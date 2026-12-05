@@ -42,11 +42,11 @@ their settings UI automatically:
 - One **schema→form renderer** in `packages/ui` walks the zod schema (via JSON Schema) and
   emits design-system form controls: strings, numbers, booleans, enums/selects, nested
   groups, URLs, secrets (keychain-referenced, never inline).
-- The *same renderer* powers node-parameter forms in the flow designer — one mechanism, two
+- The _same renderer_ powers node-parameter forms in the flow designer — one mechanism, two
   consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
   every read, so a stale or hand-edited store fails loudly instead of misbehaving.
-- Overrides that change *behavior per target* (e.g. a provider profile's capabilities for a
+- Overrides that change _behavior per target_ (e.g. a provider profile's capabilities for a
   specific model) are settings data too — the per-model toggling that Monday could only
   express as string matching becomes a form field.
 
@@ -61,16 +61,16 @@ their settings UI automatically:
 
 ## First-party views (extensions, like any other)
 
-| View | Role |
-|---|---|
-| `chat` | conversation surface; emits `chat.prompt`, attaches to reply streams |
-| `log-explorer` | fact browser: filters, from/to, paging; trace waterfall renderer |
+| View            | Role                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `chat`          | conversation surface; emits `chat.prompt`, attaches to reply streams                                                  |
+| `log-explorer`  | fact browser: filters, from/to, paging; trace waterfall renderer                                                      |
 | `flow-designer` | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; node forms from capability schemas |
-| `schedules` | manage cron/once triggers and their flows |
-| `extensions` | approve/pin, enable/disable, configure |
-| `settings` | app-level settings |
+| `schedules`     | manage cron/once triggers and their flows                                                                             |
+| `extensions`    | approve/pin, enable/disable, configure                                                                                |
+| `settings`      | app-level settings                                                                                                    |
 
-The designer is deliberately *not* special: it is a view over the same flow data the engine,
+The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions
 through the same `FlowStorePort`.
 

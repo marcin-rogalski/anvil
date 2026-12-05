@@ -24,8 +24,7 @@ schema into design-system forms — the mechanism extension settings (epic 14), 
       epic 02, now with real content)
 - [ ] **Schema→form renderer**: `SchemaForm` component — walks a zod schema via
       `z.toJSONSchema()`, emits design-system controls per type (string/number/boolean/enum/
-      url/date/nested object/array-of-scalars), supports groups (zod object nesting), labels
-      + descriptions from `.describe()`, validation display (zod issues → field errors),
+      url/date/nested object/array-of-scalars), supports groups (zod object nesting), labels + descriptions from `.describe()`, validation display (zod issues → field errors),
       secret fields (keychain-referenced values, never inline), and `ui:` hints escape hatch
       (widget, order, width) via a documented annotation convention
 - [ ] Form state management: controlled values, dirty tracking, submit/cancel, schema

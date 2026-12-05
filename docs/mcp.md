@@ -14,7 +14,7 @@ flows, query the log, and drive the app exactly as a human does.
   `StartFlowRunUsecase`, `InvokeCapabilityPort`, `ManageFlowPort`… The MCP server is just
   another `infrastructure/driving` adapter (`McpEndpoint`) translating JSON-RPC tool calls
   into usecase invocations — the same translation the IPC endpoints do for the renderer.
-  (Precisely: both ride the usecases; the *bus* stays for events and signals.)
+  (Precisely: both ride the usecases; the _bus_ stays for events and signals.)
 - Tool schemas are **derived, never hand-written**: a capability's zod input schema becomes
   the MCP tool `inputSchema` (zod 4 → JSON Schema natively). One schema powers edges, forms,
   tools, and runtime validation — ADR-0008.
@@ -37,20 +37,20 @@ treated agent-authored extensions: **proposed, not executed.**
 
 ## What MCP exposes (v1 surface)
 
-| Area | Tools (derived from driving ports) |
-|---|---|
-| Capabilities | list capabilities (with schemas); invoke any non-gated capability |
-| Flows | list/get revisions; save flow (→ `proposed`); run flow; cancel run |
-| Log | query facts (filters, from/to, paged); read trace waterfall |
-| Events | emit fact (gated by type registry + approval policy) |
-| Extensions | list; get settings; propose settings change (gated) |
-| Schedules | list; create/modify (gated); run now |
+| Area         | Tools (derived from driving ports)                                 |
+| ------------ | ------------------------------------------------------------------ |
+| Capabilities | list capabilities (with schemas); invoke any non-gated capability  |
+| Flows        | list/get revisions; save flow (→ `proposed`); run flow; cancel run |
+| Log          | query facts (filters, from/to, paged); read trace waterfall        |
+| Events       | emit fact (gated by type registry + approval policy)               |
+| Extensions   | list; get settings; propose settings change (gated)                |
+| Schedules    | list; create/modify (gated); run now                               |
 
 ## Two mounts
 
 1. **In-process** — the app's own models. During an agent turn, the assistant extension
    hands the provider Anvil's tools; tool calls re-enter through `McpEndpoint` in-process,
-   no network involved. This closes the loop: *models use the app's capabilities as tools*,
+   no network involved. This closes the loop: _models use the app's capabilities as tools_,
    and the same capability that a flow node invokes is the one a model calls.
 2. **Localhost HTTP** — Streamable HTTP transport for external agents (Claude Code, Cursor,
    anything speaking MCP). Mounted on the same localhost listener as the webhook endpoint
@@ -58,7 +58,7 @@ treated agent-authored extensions: **proposed, not executed.**
 
 ## Why this is load-bearing
 
-MCP parity is what makes Anvil a *core* rather than an app: any external agent can drive
+MCP parity is what makes Anvil a _core_ rather than an app: any external agent can drive
 it, any model inside it can use it, and humans and agents walk the same doors with the same
 schemas and the same approval boundaries. It also forecloses Monday's failure mode where
 agent tooling (`monday.ts`) grew a private path into the database beside the app's own

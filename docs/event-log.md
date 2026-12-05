@@ -2,23 +2,23 @@
 
 The source of truth. Every durable occurrence in Anvil — prompts, readings, replies, run
 lifecycle, rejections, approvals — is a **fact**: one small, type-separated entity appended
-to an immutable log. Monday's principle holds: *the log is truth, context is ephemeral.*
+to an immutable log. Monday's principle holds: _the log is truth, context is ephemeral._
 The backend decision is ADR-0003 (SQLite, single store).
 
 ## Fact shape
 
 ```ts
 interface Fact {
-  id: string          // ULID — time-ordered, globally unique
-  seq: number         // monotonic per-database sequence — the real ordering spine
-  time: string        // ISO 8601, when it happened (may differ from append time)
-  type: string        // namespaced, registered: "chat.prompt", "sensor.temp.threshold"
-  source: string      // registered source id: "marcin", "ha-bridge", "flow:agent-turn"
-  traceId: string     // one conversation/run/workflow; OTel-style correlation
-  spanId?: string
-  parentSpanId?: string
-  priority?: "critical" | "normal" | "low"
-  payload: unknown    // JSON; large content by reference (file path + sha256), never inline blobs
+  id: string; // ULID — time-ordered, globally unique
+  seq: number; // monotonic per-database sequence — the real ordering spine
+  time: string; // ISO 8601, when it happened (may differ from append time)
+  type: string; // namespaced, registered: "chat.prompt", "sensor.temp.threshold"
+  source: string; // registered source id: "marcin", "ha-bridge", "flow:agent-turn"
+  traceId: string; // one conversation/run/workflow; OTel-style correlation
+  spanId?: string;
+  parentSpanId?: string;
+  priority?: 'critical' | 'normal' | 'low';
+  payload: unknown; // JSON; large content by reference (file path + sha256), never inline blobs
 }
 ```
 
@@ -29,12 +29,12 @@ Queries page on `seq`; `time` is for humans and from/to filters.
 
 One bus carries two grades of message:
 
-| | Fact | Signal |
-|---|---|---|
-| Logged | yes — durable, queryable, replayable | no — ephemeral |
-| Dispatched on bus | yes | yes |
-| Consumers | everyone (filtered by type) | only attached subscribers (e.g. `stream:<id>`) |
-| Examples | `chat.prompt`, `reply.completed`, `trigger.rejected` | stream chunks, cursor/typing indicators |
+|                   | Fact                                                 | Signal                                         |
+| ----------------- | ---------------------------------------------------- | ---------------------------------------------- |
+| Logged            | yes — durable, queryable, replayable                 | no — ephemeral                                 |
+| Dispatched on bus | yes                                                  | yes                                            |
+| Consumers         | everyone (filtered by type)                          | only attached subscribers (e.g. `stream:<id>`) |
+| Examples          | `chat.prompt`, `reply.completed`, `trigger.rejected` | stream chunks, cursor/typing indicators        |
 
 The distinction is what keeps the log from exploding: a 4 000-token reply writes **one**
 `reply.completed` fact, while its chunks travel as signals (see `docs/streaming.md`).
@@ -63,13 +63,13 @@ refusals so nothing disappears unnoticed.
 
 ```ts
 interface EventQuery {
-  types?: string[]        // filter by type(s), prefix matching allowed ("sensor.*")
-  sources?: string[]
-  traceId?: string
-  from?: string           // ISO time bounds
-  to?: string
-  after?: number          // keyset cursor on seq — the pagination mechanism
-  limit?: number          // bounded; default small; no unbounded reads
+  types?: string[]; // filter by type(s), prefix matching allowed ("sensor.*")
+  sources?: string[];
+  traceId?: string;
+  from?: string; // ISO time bounds
+  to?: string;
+  after?: number; // keyset cursor on seq — the pagination mechanism
+  limit?: number; // bounded; default small; no unbounded reads
 }
 ```
 
@@ -82,11 +82,11 @@ concurrent appends and O(log n) at any depth. Indexes: `seq` (primary), `time`, 
 Derived state is never stored as a second source of truth; it is a **projection** — a pure
 fold over facts, rebuilt or advanced incrementally from a remembered `lastSeq`:
 
-- *Unprocessed inbox* — facts addressed to a consumer with no handling fact yet.
-- *Active model* — last `model.selected` fact (Monday's B8 had three competing sources;
+- _Unprocessed inbox_ — facts addressed to a consumer with no handling fact yet.
+- _Active model_ — last `model.selected` fact (Monday's B8 had three competing sources;
   here there is exactly one, and it is in the log).
-- *Flow run waterfall* — all facts under a `traceId`, ordered by `seq`.
-- *Schedule queue* — `schedule.fired` facts without a terminal run fact.
+- _Flow run waterfall_ — all facts under a `traceId`, ordered by `seq`.
+- _Schedule queue_ — `schedule.fired` facts without a terminal run fact.
 
 Projections are registered definitions, one per concept — Monday's audit found three to four
 diverging thread projections; Anvil allows one definition per projection and the log explorer

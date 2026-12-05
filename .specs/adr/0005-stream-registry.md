@@ -54,7 +54,7 @@ graph edges:
 - **Async iterator inside the event payload** (as originally proposed) — rejected: facts
   must be JSON-serializable; iterators are single-reader, cannot be logged, and dangle when
   a producer errors or a consumer outlives the run. The registry provides iterator
-  *ergonomics* with id-based *plumbing*.
+  _ergonomics_ with id-based _plumbing_.
 - **Streaming edges inside the flow graph** — rejected: partial-data edges, ambiguous
   "node finished" semantics, per-edge error/retry/cancel complexity, and streaming that only
   works inside flows. Control flow stays in the graph; content flows on the bus.

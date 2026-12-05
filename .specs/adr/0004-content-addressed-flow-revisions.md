@@ -8,7 +8,7 @@
 Flows are data documents edited from three surfaces: the canvas designer, code (shipped
 flows), and MCP (agents authoring flows). Requirements from the owner: reproduce any past
 run against the exact flow shape that ran, revert to previous shapes, keep log size bounded;
-sharing and branching are explicitly *not* wanted. Monday's lesson on state: whatever is
+sharing and branching are explicitly _not_ wanted. Monday's lesson on state: whatever is
 versioned must have exactly one home, or sources diverge.
 
 ## Decision

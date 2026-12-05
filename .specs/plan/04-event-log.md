@@ -21,12 +21,12 @@ from it. Doc: `docs/event-log.md`. ADR: 0003.
       returns a typed result — never throws at callers, never drops silently
 - [ ] Type + source registries: registered at boot (seeded types: `log.*` rejections;
       registration usecases `RegisterEventType`, `RegisterSource` for later epics); duplicate
-     /conflicting registration fails loudly
+      /conflicting registration fails loudly
 - [ ] Query port: `EventQueryPort.query({ types (prefix globs allowed), sources, traceId,
-      from, to, after (seq cursor), limit })` — bounded, keyset-paginated; `getTrace(traceId)`
+  from, to, after (seq cursor), limit })` — bounded, keyset-paginated; `getTrace(traceId)`
       convenience for waterfalls; no unbounded read path exists in the port
 - [ ] Projection checkpoint store (same database): `projection_checkpoints(name, lastSeq,
-      state)`; `ProjectionRunner` service: advance-incrementally from `lastSeq`, rebuild from
+  state)`; `ProjectionRunner` service: advance-incrementally from `lastSeq`, rebuild from
       zero when asked; first projection: `unprocessed` (facts of registered "addressed" types
       without a handling fact — minimal, proves the mechanism)
 - [ ] Contract tests (`SqliteEventLog.int.test.ts`): append/read round-trip, seq monotonicity

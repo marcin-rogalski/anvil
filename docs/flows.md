@@ -9,26 +9,26 @@ every other surface reads. Versioning of these documents is ADR-0004.
 
 ```ts
 interface Flow {
-  id: string
-  name: string
-  trigger: Trigger                       // docs/triggers.md — event | http | cron | once | manual
-  nodes: FlowNode[]
-  edges: FlowEdge[]
+  id: string;
+  name: string;
+  trigger: Trigger; // docs/triggers.md — event | http | cron | once | manual
+  nodes: FlowNode[];
+  edges: FlowEdge[];
 }
 
 interface FlowNode {
-  id: string
-  capability: string                     // capability id, e.g. "context.build"
-  binding?: string                       // dynamic binding: capability id resolved from this
-                                         // expression over incoming data (e.g. "$input.modelRef")
-  params?: Record<string, unknown>       // validated against the capability's input schema
-  provides?: string[]                    // blackboard keys this node provides
-  consumes?: string[]                    // blackboard keys this node reads
+  id: string;
+  capability: string; // capability id, e.g. "context.build"
+  binding?: string; // dynamic binding: capability id resolved from this
+  // expression over incoming data (e.g. "$input.modelRef")
+  params?: Record<string, unknown>; // validated against the capability's input schema
+  provides?: string[]; // blackboard keys this node provides
+  consumes?: string[]; // blackboard keys this node reads
 }
 
 interface FlowEdge {
-  from: { node: string; output?: string }
-  to: { node: string; input: string }
+  from: { node: string; output?: string };
+  to: { node: string; input: string };
 }
 ```
 
@@ -37,7 +37,7 @@ Edges carry the primary data between nodes; the blackboard
 `consumes` are validated against the graph before the run starts.
 
 **Dynamic binding** is what makes one flow serve many providers: the `provider.chat` node's
-capability id is resolved *at runtime* from a value on an edge or in `params`. The engine
+capability id is resolved _at runtime_ from a value on an edge or in `params`. The engine
 looks the id up in the registry per run. Fixed-id and dynamically-bound nodes coexist in the
 same flow.
 
@@ -84,7 +84,7 @@ Flows are configuration, but they are versioned like commits (ADR-0004):
   never enter the log, so log size is untouched by flow history, and any past run resolves
   to the exact shape that ran. Reproduction and revert are both satisfied by the same
   mechanism.
-- **Revert** writes the old shape *as a new head revision*; history is never destroyed.
+- **Revert** writes the old shape _as a new head revision_; history is never destroyed.
 - **Status**: revisions are `active` or `proposed`. Flows authored by an agent (via MCP)
   arrive as `proposed` and require human approval to become `active` — Monday's "everything
   the agent creates starts disabled", applied to workflows. A `proposed` revision's trigger

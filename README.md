@@ -48,16 +48,16 @@ declared permissions instead).
 
 ## Documents
 
-| Doc | Subject |
-|---|---|
-| [docs/architecture.md](docs/architecture.md) | Hexagonal layers, engines, packages, the trigger→flow→capability mapping |
-| [docs/event-log.md](docs/event-log.md) | Fact shape, facts vs signals, registries, query port, pagination, projections |
-| [docs/capabilities.md](docs/capabilities.md) | Extension model, capability contract, zod single source of truth, blackboard |
-| [docs/flows.md](docs/flows.md) | Flow data model, execution, dynamic binding, revisions, run facts |
-| [docs/triggers.md](docs/triggers.md) | Unified trigger model: event, http, cron/once, manual; inbound adapters |
-| [docs/streaming.md](docs/streaming.md) | Stream registry, start/terminal facts, chunk signals, attach semantics |
-| [docs/mcp.md](docs/mcp.md) | MCP parity rule, mounts, approval gate, derived tool schemas |
-| [docs/ui-shell.md](docs/ui-shell.md) | Shell layout contract, view contributions, dynamic settings, design system |
-| [docs/tooling.md](docs/tooling.md) | The stack and what each tool is for |
-| [docs/glossary.md](docs/glossary.md) | The nouns, pinned |
-| `.specs/adr/` | Decision records: the significant choices and their alternatives |
+| Doc                                          | Subject                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------- |
+| [docs/architecture.md](docs/architecture.md) | Hexagonal layers, engines, packages, the trigger→flow→capability mapping      |
+| [docs/event-log.md](docs/event-log.md)       | Fact shape, facts vs signals, registries, query port, pagination, projections |
+| [docs/capabilities.md](docs/capabilities.md) | Extension model, capability contract, zod single source of truth, blackboard  |
+| [docs/flows.md](docs/flows.md)               | Flow data model, execution, dynamic binding, revisions, run facts             |
+| [docs/triggers.md](docs/triggers.md)         | Unified trigger model: event, http, cron/once, manual; inbound adapters       |
+| [docs/streaming.md](docs/streaming.md)       | Stream registry, start/terminal facts, chunk signals, attach semantics        |
+| [docs/mcp.md](docs/mcp.md)                   | MCP parity rule, mounts, approval gate, derived tool schemas                  |
+| [docs/ui-shell.md](docs/ui-shell.md)         | Shell layout contract, view contributions, dynamic settings, design system    |
+| [docs/tooling.md](docs/tooling.md)           | The stack and what each tool is for                                           |
+| [docs/glossary.md](docs/glossary.md)         | The nouns, pinned                                                             |
+| `.specs/adr/`                                | Decision records: the significant choices and their alternatives              |

@@ -24,8 +24,7 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
       incompatible connection refused with a visible reason; edge labels show the carried
       field; multi-output nodes support named outputs
 - [ ] Trigger editor: per-kind forms — event (type picker from the type registry + filter
-      builder), http (method, path, schema builders for query/headers/body), cron (expression
-      + human-readable preview + next-fires list from the scheduler), once (instant picker),
+      builder), http (method, path, schema builders for query/headers/body), cron (expression + human-readable preview + next-fires list from the scheduler), once (instant picker),
       manual (none); trigger changes save as a new revision
 - [ ] Save/revision flow: dirty tracking; save → `ManageFlowUsecase.SaveFlow` (first-party
       path: active head; the designer never writes `proposed` — agent authorship stays

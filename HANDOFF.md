@@ -40,33 +40,33 @@ artifacts). The audit ran against monday commit `f7bf9b8` (+ uncommitted changes
 2026-12-05, "Runda 1". Note: the audit's index (`audit/README.md`) lists files 02–06 as
 "not started" although they contain full Round-1 content — the index was never updated.
 
-| File | What's in it |
-|---|---|
-| `/Users/marcinrogalski/Projekty/monday/audit/README.md` | Audit index, methodology, gate results |
-| `/Users/marcinrogalski/Projekty/monday/audit/01-architektura.md` | Layer map; all inference moved to a Node sidecar; event model missing; O(n) log reads |
-| `/Users/marcinrogalski/Projekty/monday/audit/02-modularnosc.md` | Extension "bus"; pinning holes (TOCTOU, fail-open); no sandbox |
-| `/Users/marcinrogalski/Projekty/monday/audit/03-bugi.md` | Bugs: B1–B9 blocking, D1–D9 improvements, O1–O3 observations |
-| `/Users/marcinrogalski/Projekty/monday/audit/04-jakosc-kodu.md` | Duplication; tests beside (not of) the real system; naming |
-| `/Users/marcinrogalski/Projekty/monday/audit/05-kontekst-pamiec-watki.md` | Context assembled in 3 layers; per-model behavior by string matching; compaction; memory; learn silently withdrawn |
-| `/Users/marcinrogalski/Projekty/monday/audit/06-inspiracje-zewnetrzne.md` | External research: OpenClaw, Letta/MemGPT, OpenHands, Google ADK, ACP, Mem0/Zep, Open WebUI, n8n-adjacent patterns |
-| `/Users/marcinrogalski/Projekty/monday/docs/zdarzenia.md` | Monday's event model: envelope (traceId/spanId, priority, source registry, rejection facts) — Anvil's fact model generalizes it |
-| `/Users/marcinrogalski/Projekty/monday/docs/kontekst.md` | Continuous-context principle ("log is truth, context is ephemeral") — kept verbatim in spirit |
-| `/Users/marcinrogalski/Projekty/monday/docs/ustalenia.md` | Monday's decisions of record (partly stale — the audit proves several claims false) |
-| `/Users/marcinrogalski/Projekty/monday/docs/koncept.md` | The original vision Anvil generalizes |
+| File                                                                      | What's in it                                                                                                                    |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `/Users/marcinrogalski/Projekty/monday/audit/README.md`                   | Audit index, methodology, gate results                                                                                          |
+| `/Users/marcinrogalski/Projekty/monday/audit/01-architektura.md`          | Layer map; all inference moved to a Node sidecar; event model missing; O(n) log reads                                           |
+| `/Users/marcinrogalski/Projekty/monday/audit/02-modularnosc.md`           | Extension "bus"; pinning holes (TOCTOU, fail-open); no sandbox                                                                  |
+| `/Users/marcinrogalski/Projekty/monday/audit/03-bugi.md`                  | Bugs: B1–B9 blocking, D1–D9 improvements, O1–O3 observations                                                                    |
+| `/Users/marcinrogalski/Projekty/monday/audit/04-jakosc-kodu.md`           | Duplication; tests beside (not of) the real system; naming                                                                      |
+| `/Users/marcinrogalski/Projekty/monday/audit/05-kontekst-pamiec-watki.md` | Context assembled in 3 layers; per-model behavior by string matching; compaction; memory; learn silently withdrawn              |
+| `/Users/marcinrogalski/Projekty/monday/audit/06-inspiracje-zewnetrzne.md` | External research: OpenClaw, Letta/MemGPT, OpenHands, Google ADK, ACP, Mem0/Zep, Open WebUI, n8n-adjacent patterns              |
+| `/Users/marcinrogalski/Projekty/monday/docs/zdarzenia.md`                 | Monday's event model: envelope (traceId/spanId, priority, source registry, rejection facts) — Anvil's fact model generalizes it |
+| `/Users/marcinrogalski/Projekty/monday/docs/kontekst.md`                  | Continuous-context principle ("log is truth, context is ephemeral") — kept verbatim in spirit                                   |
+| `/Users/marcinrogalski/Projekty/monday/docs/ustalenia.md`                 | Monday's decisions of record (partly stale — the audit proves several claims false)                                             |
+| `/Users/marcinrogalski/Projekty/monday/docs/koncept.md`                   | The original vision Anvil generalizes                                                                                           |
 
 ### 2.2 Lessons → Anvil decisions (the "why" behind the design)
 
-| Monday finding | Anvil's answer |
-|---|---|
-| B1: packaged release can't locate its sidecar (build-machine paths) | Electron single runtime (ADR-0001); epic 19 smoke runs against the **packaged** app and greps for build paths |
-| B8: active model had three sources of truth + hardcoded default | Facts only: `model.selected` in the log; "active model" is a projection (epic 04) |
-| B9: full log read on every operation | Keyset pagination on `seq`; no unbounded read path exists in the port (epic 04) |
-| D3/D4: TOCTOU hash-vs-import; fail-open approval | Loader hashes **the exact bytes it imports**; fail-closed approval registry (epic 10) |
-| 05: context in 3 layers, per-model toggles by name-string matching | Capabilities + profiles **as data**; one zod schema per capability (ADR-0008); epic 18 acceptance asserts zero name-based inference |
-| 05 §5.4: control directives smuggled in reply text | Typed facts/signals only; approvals travel as facts through a gate (epic 15), never as text |
-| Learn silently withdrawn while docs claimed it shipped | Doc-sync rule: lying docs are bugs; doc-sync + rot-check gates (epic 03) |
-| Scheduler bypassed the event model | Scheduler **is** a source: fires `schedule.fired` facts (ADR-0006) |
-| 3–4 diverging thread projections | One registered definition per projection (epic 04) |
+| Monday finding                                                      | Anvil's answer                                                                                                                      |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| B1: packaged release can't locate its sidecar (build-machine paths) | Electron single runtime (ADR-0001); epic 19 smoke runs against the **packaged** app and greps for build paths                       |
+| B8: active model had three sources of truth + hardcoded default     | Facts only: `model.selected` in the log; "active model" is a projection (epic 04)                                                   |
+| B9: full log read on every operation                                | Keyset pagination on `seq`; no unbounded read path exists in the port (epic 04)                                                     |
+| D3/D4: TOCTOU hash-vs-import; fail-open approval                    | Loader hashes **the exact bytes it imports**; fail-closed approval registry (epic 10)                                               |
+| 05: context in 3 layers, per-model toggles by name-string matching  | Capabilities + profiles **as data**; one zod schema per capability (ADR-0008); epic 18 acceptance asserts zero name-based inference |
+| 05 §5.4: control directives smuggled in reply text                  | Typed facts/signals only; approvals travel as facts through a gate (epic 15), never as text                                         |
+| Learn silently withdrawn while docs claimed it shipped              | Doc-sync rule: lying docs are bugs; doc-sync + rot-check gates (epic 03)                                                            |
+| Scheduler bypassed the event model                                  | Scheduler **is** a source: fires `schedule.fired` facts (ADR-0006)                                                                  |
+| 3–4 diverging thread projections                                    | One registered definition per projection (epic 04)                                                                                  |
 
 ## 3. Repo state
 

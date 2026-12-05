@@ -7,27 +7,27 @@ dependency; numbers suggest execution order but dependencies rule.
 
 ## Epic index
 
-| # | Epic | Phase | Depends on | Delivers |
-|---|---|---|---|---|
-| 01 | [Scaffolding](01-scaffolding.md) | A foundations | — | Monorepo runs; Electron window opens; git initialized |
-| 02 | [Tooling](02-tooling.md) | A foundations | 01 | All quality gates runnable via `make verify`; boundaries enforced |
-| 03 | [AI workflow & rules](03-ai-workflow.md) | A foundations | 01, 02 | AGENTS.md per package, workflow doc, project skills |
-| 04 | [Event log](04-event-log.md) | B core engines | 02 | Facts append/query with registries, rejection, keyset paging |
-| 05 | [Event bus](05-event-bus.md) | B core engines | 04 | Fact/signal dispatch; emit + broadcast; subscriptions |
-| 06 | [Streaming](06-streaming.md) | B core engines | 05 | Stream registry; ≤4 log rows per stream; attach iterables |
-| 07 | [SDK & capability contract](07-sdk-capabilities.md) | C flows | 04, 05 | Capabilities definable, registered, invoked directly |
-| 08 | [Flow store & revisions](08-flow-store.md) | C flows | 04, 07 | Flows saved as content-addressed revisions; active/proposed |
-| 09 | [Flow engine](09-flow-engine.md) | C flows | 05, 07, 08 | Runs execute: nodes, edges, blackboard, manual + event triggers |
-| 10 | [Extension engine](10-extension-engine.md) | C flows | 07, 08 | File-based extensions: approval, hash-pinned load, lifecycle |
-| 11 | [HTTP webhooks](11-http-webhooks.md) | C flows | 09 | Flows triggered by validated HTTP calls at the edge |
-| 12 | [Schedules](12-schedules.md) | C flows | 09 | Flows triggered by cron/once; scheduler as a source |
-| 13 | [Design system & forms](13-design-system.md) | D surfaces | 02 | Tokens, components, contrast gate, schema→form renderer |
-| 14 | [Shell & log explorer](14-shell-log-explorer.md) | D surfaces | 04, 10, 13 | App shell contract; views; settings; extensions view; fact browser |
-| 15 | [Approval gate](15-approval-gate.md) | D surfaces | 04, 09, 14 | Sensitive/agent-originated ops route through human approval |
-| 16 | [MCP server & parity](16-mcp.md) | D surfaces | 07–12, 15 | Every driving port exposed over MCP; parity gate; two mounts |
-| 17 | [Flow designer](17-flow-designer.md) | E proof | 09, 12, 13, 14, 15 | Canvas editor over flow documents; typed edges; revisions UI |
-| 18 | [Chat & providers](18-chat-providers.md) | E proof | 06, 07, 09–11, 14, 16 | The capstone: chat over real providers with streaming, end-to-end |
-| 19 | [Distribution](19-distribution.md) | E proof | 18 | Packaged app, tray residency, local install, release smoke |
+| #   | Epic                                                | Phase          | Depends on            | Delivers                                                           |
+| --- | --------------------------------------------------- | -------------- | --------------------- | ------------------------------------------------------------------ |
+| 01  | [Scaffolding](01-scaffolding.md)                    | A foundations  | —                     | Monorepo runs; Electron window opens; git initialized              |
+| 02  | [Tooling](02-tooling.md)                            | A foundations  | 01                    | All quality gates runnable via `make verify`; boundaries enforced  |
+| 03  | [AI workflow & rules](03-ai-workflow.md)            | A foundations  | 01, 02                | AGENTS.md per package, workflow doc, project skills                |
+| 04  | [Event log](04-event-log.md)                        | B core engines | 02                    | Facts append/query with registries, rejection, keyset paging       |
+| 05  | [Event bus](05-event-bus.md)                        | B core engines | 04                    | Fact/signal dispatch; emit + broadcast; subscriptions              |
+| 06  | [Streaming](06-streaming.md)                        | B core engines | 05                    | Stream registry; ≤4 log rows per stream; attach iterables          |
+| 07  | [SDK & capability contract](07-sdk-capabilities.md) | C flows        | 04, 05                | Capabilities definable, registered, invoked directly               |
+| 08  | [Flow store & revisions](08-flow-store.md)          | C flows        | 04, 07                | Flows saved as content-addressed revisions; active/proposed        |
+| 09  | [Flow engine](09-flow-engine.md)                    | C flows        | 05, 07, 08            | Runs execute: nodes, edges, blackboard, manual + event triggers    |
+| 10  | [Extension engine](10-extension-engine.md)          | C flows        | 07, 08                | File-based extensions: approval, hash-pinned load, lifecycle       |
+| 11  | [HTTP webhooks](11-http-webhooks.md)                | C flows        | 09                    | Flows triggered by validated HTTP calls at the edge                |
+| 12  | [Schedules](12-schedules.md)                        | C flows        | 09                    | Flows triggered by cron/once; scheduler as a source                |
+| 13  | [Design system & forms](13-design-system.md)        | D surfaces     | 02                    | Tokens, components, contrast gate, schema→form renderer            |
+| 14  | [Shell & log explorer](14-shell-log-explorer.md)    | D surfaces     | 04, 10, 13            | App shell contract; views; settings; extensions view; fact browser |
+| 15  | [Approval gate](15-approval-gate.md)                | D surfaces     | 04, 09, 14            | Sensitive/agent-originated ops route through human approval        |
+| 16  | [MCP server & parity](16-mcp.md)                    | D surfaces     | 07–12, 15             | Every driving port exposed over MCP; parity gate; two mounts       |
+| 17  | [Flow designer](17-flow-designer.md)                | E proof        | 09, 12, 13, 14, 15    | Canvas editor over flow documents; typed edges; revisions UI       |
+| 18  | [Chat & providers](18-chat-providers.md)            | E proof        | 06, 07, 09–11, 14, 16 | The capstone: chat over real providers with streaming, end-to-end  |
+| 19  | [Distribution](19-distribution.md)                  | E proof        | 18                    | Packaged app, tray residency, local install, release smoke         |
 
 ## Dependency graph
 
@@ -54,8 +54,8 @@ dependency; numbers suggest execution order but dependencies rule.
 
 ## Working agreement
 
-1. **One epic at a time.** Claim it, work its tasks top-down, check them off *in the epic
-   file* as they complete.
+1. **One epic at a time.** Claim it, work its tasks top-down, check them off _in the epic
+   file_ as they complete.
 2. **An epic is done when**: every task checked · acceptance criteria met · `make verify`
    green · docs/ and ADRs updated **in the same change** if behavior moved (lying docs are
    treated as bugs — Monday's lesson) · an entry added to root `CHANGELOG.md` · commits

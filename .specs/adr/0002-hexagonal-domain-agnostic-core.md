@@ -22,7 +22,7 @@ easy so modules can be fixed and rearranged during implementation.
   three ways. Dependency direction enforced mechanically by eslint-plugin-boundaries.
 - **The core's vocabulary is exactly**: Fact (event), Source, Flow, Trigger, Capability,
   View, Revision, Stream, Settings. Words like chat, provider, model, agent, memory,
-  schedule are *not* core concepts — they are extensions composed of capabilities.
+  schedule are _not_ core concepts — they are extensions composed of capabilities.
 - The canonical mapping: **triggers are driving adapters, flows are the application layer
   and domain, capabilities are the implementations** (see `docs/architecture.md`).
 

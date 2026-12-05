@@ -9,17 +9,17 @@ inbound adapters plus the UI/MCP surface. Every adapter does the identical thing
 
 ## The four trigger kinds
 
-| Trigger | Declared on the flow | Fed by |
-|---|---|---|
-| `event` | `{ type: "sensor.temp.threshold", filter? }` | bus — `FactConsumer` matches appended facts |
-| `http` | `{ method, path, query?, headers?, body? }` | HTTP listener — `WebhookEndpoint` |
-| `cron` / `once` | `{ cron: "*/5 * * * *" }` / `{ once: "2026-12-06T09:00" }` | scheduler — `ScheduleConsumer` |
-| `manual` | `{}` | invoked directly from UI or MCP |
+| Trigger         | Declared on the flow                                       | Fed by                                      |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| `event`         | `{ type: "sensor.temp.threshold", filter? }`               | bus — `FactConsumer` matches appended facts |
+| `http`          | `{ method, path, query?, headers?, body? }`                | HTTP listener — `WebhookEndpoint`           |
+| `cron` / `once` | `{ cron: "*/5 * * * *" }` / `{ once: "2026-12-06T09:00" }` | scheduler — `ScheduleConsumer`              |
+| `manual`        | `{}`                                                       | invoked directly from UI or MCP             |
 
-Each kind differs only in *how the payload arrives*; validation, run start, tracing, and
+Each kind differs only in _how the payload arrives_; validation, run start, tracing, and
 cancellation are shared. A schedule is just another **source**: the scheduler appends
 `schedule.fired { scheduleId, at }` facts like any emitter — Monday's audit fault was its
-scheduler bypassing the event model; here it *is* the event model.
+scheduler bypassing the event model; here it _is_ the event model.
 
 ## The http trigger
 
@@ -52,7 +52,7 @@ via correlation ids — the same mechanism the approval flow will use.
 
 `SchedulerPort` (driven; `NodeCronScheduler` adapter) registers the cron/once triggers of
 active flows and fires `schedule.fired` facts on tick. There is no tick loop inside an
-extension and no special "cron extension" machinery: *the rules are flows*. A first-party
+extension and no special "cron extension" machinery: _the rules are flows_. A first-party
 `schedules` extension (capabilities + view) manages them — `schedule.list`,
 `schedule.create`, `schedule.runNow` — which is consistent with the no-kinds rule:
 capabilities, views, shipped flows, nothing more.

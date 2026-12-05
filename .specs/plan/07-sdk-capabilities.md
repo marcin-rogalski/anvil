@@ -10,7 +10,7 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
 ## Tasks
 
 - [ ] `packages/sdk` runtime: `defineCapability({ id, description, input, output,
-      permissions, run })` — validates the definition at define-time (id namespace shape,
+  permissions, run })` — validates the definition at define-time (id namespace shape,
       schemas are zod, permissions are known tokens); returns an opaque registration object
 - [ ] Capability DTOs: input/output types live with the contract (exported from sdk, typed
       by the schema via `z.infer`); `CapabilityDescriptor` (id, description, inputSchema,
@@ -46,7 +46,7 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
 ## Acceptance
 
 - A capability defined in a test registers, invokes with validated in/out, and leaves
-  `capability.*` facts in the log; an invalid invocation is rejected *as a fact*, not thrown
+  `capability.*` facts in the log; an invalid invocation is rejected _as a fact_, not thrown
   past the gate.
 - Blackboard: two consumers of one provided key observe a single factory invocation.
 - `@anvil/sdk` imports nothing from core internals (boundaries lint proves it).

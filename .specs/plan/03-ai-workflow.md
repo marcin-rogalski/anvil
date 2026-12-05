@@ -32,8 +32,8 @@ where. This epic is what makes every later epic cheap to execute.
       implementations), definition of done, glossary pointer. Constants-only policy
       applied; each dynamic question points at a skill/script instead of an answer.
 - [ ] AGENTS rot-check gate: `.scripts/check-agents.mjs` fails any `AGENTS.md` containing
-      rot-prone patterns (ISO dates, semver strings, status words: *currently / now /
-      latest / TODO*, numeric counts); pattern list documented and tunable; wired into
+      rot-prone patterns (ISO dates, semver strings, status words: _currently / now /
+      latest / TODO_, numeric counts); pattern list documented and tunable; wired into
       `make verify`.
 - [ ] Per-package `AGENTS.md` (`packages/core`, `packages/sdk`, `packages/ui`,
       `src/`, `extensions/`): local rules only — boundaries ("extensions import sdk

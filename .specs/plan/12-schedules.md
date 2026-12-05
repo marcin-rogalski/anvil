@@ -4,7 +4,7 @@
 **Depends on**: 09
 **Delivers**: time as a trigger, working in full: `SchedulerPort` + `NodeCronScheduler`
 register the cron/once triggers of active flows; on fire, the scheduler appends
-`schedule.fired` facts like any source (it *is* the event model, per ADR-0006);
+`schedule.fired` facts like any source (it _is_ the event model, per ADR-0006);
 `ScheduleConsumer` starts the runs; `once` self-deregisters. No cron machinery inside
 extensions — the rules are flows. Doc: `docs/triggers.md`.
 

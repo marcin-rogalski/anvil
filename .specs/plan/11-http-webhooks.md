@@ -30,7 +30,7 @@ facts; routes live only while their flow is active. Doc: `docs/triggers.md`. ADR
 - [ ] Deactivation behavior: deactivating a flow removes its routes immediately; calls to
       removed routes hit the 404 path (tested — "disable = off" is a stated semantic)
 - [ ] Security posture: localhost bind only (no external interface); no auth in v1
-      (documented); shared-secret header validation available as a *declared* header schema
+      (documented); shared-secret header validation available as a _declared_ header schema
       (mechanism exists, not enforced by default)
 - [ ] Integration tests (real listener, real HTTP client): valid call → 202 + run starts +
       facts; unknown path → 404 + fact; bad body → 400 + fact naming field; header subset

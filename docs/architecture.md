@@ -11,7 +11,7 @@ request travels through the system. Decisions behind this shape are recorded in
 
 Everything in Anvil is one of three things:
 
-1. **Driving adapters** — everything that gets things *into* the system: the HTTP listener
+1. **Driving adapters** — everything that gets things _into_ the system: the HTTP listener
    (webhooks), the scheduler (cron/once), the event bus consumer (fact subscriptions), the
    IPC surface (renderer UI), the MCP server (external and in-app agents). Each one matches
    an input against an active flow's trigger (or a direct capability request) and starts a

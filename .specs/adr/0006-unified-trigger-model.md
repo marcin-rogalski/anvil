@@ -17,7 +17,7 @@ special call paths beside the journal.
 **One mechanism, four trigger kinds, three thin inbound adapters:**
 
 - A flow declares its `trigger`: `event { type, filter? }`, `http { method, path, query?,
-  headers?, body? }`, `cron {…}` / `once {…}`, or `manual`.
+headers?, body? }`, `cron {…}` / `once {…}`, or `manual`.
 - Driving adapters — `FactConsumer` (bus), `WebhookEndpoint` (HTTP listener),
   `ScheduleConsumer` (scheduler) — do one identical job: **match an active flow's trigger →
   hand it a validated payload → start a run** via `StartFlowRunUsecase`. Manual invocation
@@ -54,13 +54,13 @@ special call paths beside the journal.
   four lifecycles, four storage decisions, four paths into the app; this is precisely the
   bypass pattern Monday's audit penalized.
 - **Everything-through-events only** (webhook adapter emits facts; all reactions are event
-  triggers; no http/cron trigger kinds) — rejected as the *sole* model: it hides the
+  triggers; no http/cron trigger kinds) — rejected as the _sole_ model: it hides the
   request's schema and route identity from the flow that owns it, scatters one feature
   (a webhook endpoint) across adapter config + separate subscriber flows, and makes
   per-route validation ownership unclear. Trigger kinds keep the declaration on the flow.
 - **Extensions own their listeners** (`net.listen` servers) — rejected as the primary path:
   N ports, N validation stories, no unified rejection facts; kept only as an escape hatch
   for exotic non-HTTP protocols, permission-gated.
-- **A first-class "automation/rules" module** beside flows — rejected: rules *are* flows
+- **A first-class "automation/rules" module** beside flows — rejected: rules _are_ flows
   with schedule triggers; a second concept would diverge from the first (Monday's
   three-copies lesson).

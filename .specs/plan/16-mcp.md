@@ -16,8 +16,7 @@ does. Doc: `docs/mcp.md`. ADR: 0007.
       each tool's `inputSchema` = `z.toJSONSchema()` of the port/usecase input schema
       (ADR-0008), description from the port's documented contract
 - [ ] v1 tool surface (from `docs/mcp.md`): capabilities (list with schemas / invoke);
-      flows (list / get revision / save → proposed / run / cancel); log (query with filters
-      + paging / get trace); events (emit — gated by type registry + class map); extensions
+      flows (list / get revision / save → proposed / run / cancel); log (query with filters + paging / get trace); events (emit — gated by type registry + class map); extensions
       (list / get settings / propose settings change); schedules (list / create-modify /
       run now); approvals (list pending / decide)
 - [ ] Approval integration: tools whose operation class is `gated`/`humanAlways` (epic 15

@@ -34,7 +34,7 @@ from that declaration:**
 
 - **Positive**: one shape, five consumers, zero drift by construction; changing a capability
   updates edges, forms, tools, and validation together.
-- **Positive**: typed edges are what make the canvas designer *safer than n8n* — n8n's
+- **Positive**: typed edges are what make the canvas designer _safer than n8n_ — n8n's
   JSON-soup expressions are its largest daily-friction source; Anvil's are checked.
 - **Positive**: runtime and design-time views of a shape cannot disagree, so "works in the
   editor, fails at runtime" class of bugs is mostly eliminated.

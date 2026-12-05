@@ -1,6 +1,6 @@
 # Capabilities and extensions
 
-Extensions are the only way anything gets *into* Anvil beyond its core engines. There are no
+Extensions are the only way anything gets _into_ Anvil beyond its core engines. There are no
 extension kinds — no "provider type", no "source type". An extension is a package that
 registers **capabilities** (the universal callable unit), optionally **views** (React), and
 optionally **shipped flows** (data). The no-kinds decision keeps the core small and lets
@@ -11,18 +11,19 @@ modules be rearranged during implementation without migrating a taxonomy.
 ```ts
 // what an extension author writes against (packages/sdk):
 export default defineExtension({
-  id: "omlx-provider",
-  version: "1.2.0",
-  api: "^1",                          // SDK contract version — negotiated at load
-  permissions: ["net.local", "log.emit"],
-  settings: z.object({                // rendered by the design system (docs/ui-shell.md)
+  id: 'omlx-provider',
+  version: '1.2.0',
+  api: '^1', // SDK contract version — negotiated at load
+  permissions: ['net.local', 'log.emit'],
+  settings: z.object({
+    // rendered by the design system (docs/ui-shell.md)
     baseUrl: z.string().url(),
     defaultModel: z.string(),
   }),
-  capabilities: [listModels, chat],   // typed functions, below
-  views: [chatView],                  // optional React contributions
-  flows: [agentTurn],                 // optional shipped flow documents (data)
-})
+  capabilities: [listModels, chat], // typed functions, below
+  views: [chatView], // optional React contributions
+  flows: [agentTurn], // optional shipped flow documents (data)
+});
 ```
 
 Lifecycle, carrying Monday's security lessons in corrected form:
@@ -31,7 +32,7 @@ Lifecycle, carrying Monday's security lessons in corrected form:
 2. **Approve** — an approved-extensions registry stores the SHA-256 of the exact bytes that
    will be loaded. **Fail-closed**: no registry entry → nothing loads (Monday's D4 fail-open
    is impossible by design).
-3. **Load** — the loader imports *the buffered bytes it hashed* (no read-then-reimport by
+3. **Load** — the loader imports _the buffered bytes it hashed_ (no read-then-reimport by
    path: Monday's D3 TOCTOU is closed), and checks `api` contract compatibility — a mismatch
    refuses the load instead of drifting (Monday's wire-enum divergence).
 4. **Run** — capabilities register into the registry; views and flows contribute to the shell.
@@ -48,13 +49,15 @@ A capability is the single callable unit of the system:
 
 ```ts
 const chat = defineCapability({
-  id: "provider.chat",
-  description: "Stream a completion from an oMLX model",
+  id: 'provider.chat',
+  description: 'Stream a completion from an oMLX model',
   input: z.object({ plan: ContextPlanDto, modelRef: z.string() }),
-  output: ReplyDto,                    // or a stream handle — docs/streaming.md
-  permissions: ["net.local"],
-  async run(input, ctx) { /* blackboard, ctx.emit/ctx.broadcast */ },
-})
+  output: ReplyDto, // or a stream handle — docs/streaming.md
+  permissions: ['net.local'],
+  async run(input, ctx) {
+    /* blackboard, ctx.emit/ctx.broadcast */
+  },
+});
 ```
 
 Properties that matter:
@@ -87,11 +90,11 @@ rather than by passing large blobs along edges alone. Edges carry primary data; 
 blackboard carries lazily-resolved capabilities:
 
 ```ts
-ctx.provide("session", loadSessionInfo)   // register a lazy, cacheable getter
-ctx.use("session")                        // resolve once, cache for the run
-ctx.use("memoryHits")                     // expensive pulls happen at most once
-ctx.emit(fact)                            // durable — logged, trace-linked
-ctx.broadcast(signal)                     // ephemeral — bus only
+ctx.provide('session', loadSessionInfo); // register a lazy, cacheable getter
+ctx.use('session'); // resolve once, cache for the run
+ctx.use('memoryHits'); // expensive pulls happen at most once
+ctx.emit(fact); // durable — logged, trace-linked
+ctx.broadcast(signal); // ephemeral — bus only
 ```
 
 - A capability **declares what it provides and what it consumes**; the engine validates the

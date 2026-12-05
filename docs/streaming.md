@@ -20,11 +20,11 @@ ctx.emit({ type: "stream.completed", streamId, text })   // FACT — logged
 
 ```ts
 // consumer (the chat view, a monitor, a logger — as many as want it):
-for await (const chunk of bus.attach(streamId)) render(chunk)
+for await (const chunk of bus.attach(streamId)) render(chunk);
 ```
 
-`bus.attach(streamId)` returns a real async iterable. The consumer *writes* an iterator;
-it never *receives* one in a payload — facts are JSON rows, an iterator is a live object
+`bus.attach(streamId)` returns a real async iterable. The consumer _writes_ an iterator;
+it never _receives_ one in a payload — facts are JSON rows, an iterator is a live object
 that cannot be logged, cannot be shared by multiple readers, and cannot outlive its producer
 safely. The registry provides what a raw iterator could not:
 
