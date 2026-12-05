@@ -1,3 +1,3 @@
 import { run } from './lib/run.mjs';
 
-process.exit(run('pnpm', ['exec', 'eslint', '.']));
+process.exit(run('pnpm', ['exec', 'biome', 'lint', '.']));

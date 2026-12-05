@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "packageManager": "pnpm@12.26.0",
   "main": "./out/main/index.js",
+  "type": "module",
   "scripts": {
     "dev": "make dev",
     "test": "make test",

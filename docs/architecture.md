@@ -46,9 +46,8 @@ infrastructure/
   dtos/            boundary schemas (zod), generated from the same schemas as MCP tools
 ```
 
-Dependencies point inward and nothing imports outward. Enforced by
-eslint-plugin-boundaries (ADR-0002), the same mechanism that held Monday's frontend to its
-ports.
+Dependencies point inward and nothing imports outward. ADR-0002 names the direction;
+the lint gate that enforces it and its current deferral are recorded in ADR-0010.
 
 ## Packages
 

@@ -17,7 +17,7 @@ against a requirement we actually have.
 | Scheduling              | **node-cron** (behind `SchedulerPort`)                       | Small, stable cron parsing; the port keeps the engine independent of the library                                                                                                                        |
 | Unit/integration tests  | **Vitest**                                                   | Workspace-native, fast, coverage built in; the whole monorepo tests in one runner                                                                                                                       |
 | E2E                     | **Playwright**                                               | First-class Electron support (drives the real app window); replaces Monday's webdriverio + tauri-service stack with fewer moving parts and better traces                                                |
-| Lint/architecture gates | **ESLint + eslint-plugin-boundaries**                        | Enforces the hexagon's dependency direction mechanically (ADR-0002) — Monday proved this gate works                                                                                                     |
+| Lint/architecture gates | **Biome linter**                                             | Recommended rules on every linted file; boundary enforcement deferred to ADR-0010 until a TS7-compatible parser or importer-conditional rule exists                                                     |
 | Dead code               | **knip**                                                     | Unused exports/files fail CI; Monday's audit found 6 stale types — the gate exists to keep that count at zero                                                                                           |
 | Contrast                | **script + tokens.css check**                                | WCAG 2.2 gate over every color pair in light/dark/high-contrast (transplanted from Monday)                                                                                                              |
 | Hooks                   | **lefthook**                                                 | Format + lint + typecheck + affected tests on commit                                                                                                                                                    |
@@ -27,7 +27,7 @@ against a requirement we actually have.
 ## Quality gates (CI)
 
 1. `tsc --noEmit` (strict) — workspace-wide.
-2. `eslint .` — includes boundaries rules; architecture violations are lint errors.
+2. `biome lint .` — recommended rules; boundary enforcement deferred (ADR-0010).
 3. `vitest run` — unit + integration; every port has contract tests against its adapters.
 4. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow, cron→flow,
    approval round-trip).

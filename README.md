@@ -35,7 +35,8 @@ directly, without flows.
 - **MCP parity.** Every driving port has an MCP surface by default. UI and MCP are two driving
   adapters over the same usecases; sensitive operations route through an approval gate.
 - **Hexagonal.** Dependencies point inward: domain ← application ← infrastructure. The
-  direction is enforced by eslint-plugin-boundaries, not by discipline.
+  direction is enforced by a lint gate, not by discipline (mechanism and its current
+  deferral: ADR-0010).
 - **Extensions have no kinds.** An extension is a manifest plus capabilities, views, and
   optionally shipped flows. That is the whole taxonomy.
 

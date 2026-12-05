@@ -2,17 +2,10 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
     "ignoreUnknown": true,
-    "includes": [
-      "**",
-      "!**/dist/**",
-      "!**/out/**",
-      "!**/reports/**",
-      "!**/node_modules/**",
-      "!pnpm-lock.yaml"
-    ]
+    "includes": ["**", "!**/dist", "!**/out", "!**/reports", "!**/node_modules", "!pnpm-lock.yaml"]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
-  "linter": { "enabled": false },
+  "linter": { "enabled": true },
   "assist": { "enabled": false }
 }

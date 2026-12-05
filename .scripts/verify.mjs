@@ -6,6 +6,8 @@ const reportDir = `reports/verify/${runId}`;
 
 const gates = [
   { name: 'typecheck', args: ['exec', 'tsc', '-b'] },
+  { name: 'lint', args: ['exec', 'biome', 'lint', '.'] },
+  { name: 'format-check', args: ['exec', 'biome', 'format', '.'] },
   { name: 'test', args: ['exec', 'vitest', 'run'] },
 ];
 
