@@ -1,0 +1,56 @@
+# Epic 10 — Extension engine
+
+**Phase**: C — flows
+**Depends on**: 07, 08
+**Delivers**: file-based extensions, working in full and security-correct: manifests
+validated, discovery, approval with hash pinning of **the exact bytes loaded** (fail-closed,
+no TOCTOU), API-version negotiation, permission enforcement, lifecycle (change → pending,
+disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities.md`.
+
+## Tasks
+
+- [ ] Manifest schema (zod, sdk): `id`, `version`, `api: "^N"`, `permissions[]`,
+      `settings` schema, contributions — `capabilities` (module exports), `views` (deferred
+      to epic 14 — parsed and stored now), `flows` (documents), declared fact types
+- [ ] Discovery: scan `extensions/` (first-party, shipped) and the user extensions dir
+      (`~/.anvil/extensions/<id>/`); parse manifests; invalid manifest → extension in
+      `invalid` state with a fact, never a crash
+- [ ] Approval registry (`SqliteApprovalStore` or JSON — decision in tasks): stores
+      `{ extensionId, contentHash, approvedAt, manifestHash }` **outside** the extension
+      folder (Monday's layout mistake); **fail-closed**: no registry ⇒ nothing loads
+      (Monday D4 inverted); `ApproveExtension` / `RevokeExtension` usecases appending
+      `extension.approved` / `extension.revoked` facts
+- [ ] Hash-and-load without TOCTOU: loader reads bytes → hashes → **imports the buffered
+      bytes** (`import(data:` URL / module-runner over buffer), never re-reads by path
+      (Monday D3 closed); a test mutates the file between hash and import attempts and
+      proves the loaded module is the hashed one
+- [ ] API version negotiation: extension `api: "^1"` vs sdk contract version — mismatch
+      refuses the load with `extension.loadRejected` fact (Monday's unversioned-wire lesson)
+- [ ] Capability registration: loaded extension's capabilities register into
+      `CapabilityRegistryPort` with the extension's **granted permissions** as the caller
+      identity; `InvokeCapabilityUsecase` (epic 07) enforces them — unpermitted effect
+      → `capability.rejected` fact
+- [ ] Lifecycle: file change (dev watch, debounced) → hash mismatch → unload + status
+      `pending` (re-approval required); `DeactivateExtension` → unload + deregister
+      capabilities/flows/triggers; reactivation revalidates everything
+- [ ] Shipped flows: extension `flows` install as revisions via `ManageFlowUsecase` —
+      first-party extensions ship `active`, user/agent-sourced ship `proposed` (epic 15
+      gates activation); flow facts carry the extension id as author source
+- [ ] Settings storage: per-extension values validated against the manifest schema on every
+      read (stale/hand-edited values fail loudly); `GetExtensionSettings` /
+      `SaveExtensionSettings` usecases (UI lands epic 14)
+- [ ] `ExtensionLoader` contract tested with real files in temp dirs (no mocks): approve →
+      load → invoke → mutate file → pending → re-approve → reload
+- [ ] Docs: `docs/capabilities.md` lifecycle section — mark implemented; ADR if the storage
+      choice for approvals deviates from ADR-0003's single-store decision (it shouldn't)
+
+## Acceptance
+
+- An extension file dropped into the user dir stays `pending` until approved; after
+  approval its capabilities appear in the registry and invoke with enforced permissions.
+- Deleting/altering any byte of an approved extension returns it to `pending` — the loaded
+  module is provably the hashed bytes (TOCTOU test).
+- Running the sidecar-less loader with an empty approval registry loads **nothing**.
+- An extension shipping a flow: install → revision exists → (first-party: active and
+  triggerable; user: proposed and inert).
+- All of the above proven by integration tests against real files and real SQLite.

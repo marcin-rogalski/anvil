@@ -1,0 +1,49 @@
+# Epic 06 — Streaming
+
+**Phase**: B — core engines
+**Depends on**: 05
+**Delivers**: high-volume ephemeral content, working in full: the stream registry with
+start/terminal facts, chunk-only signals on `stream:<id>` topics, attachable async iterables
+with enforced termination and late-attacher buffering. ≤ 4 log rows per stream regardless of
+volume. Doc: `docs/streaming.md`. ADR: 0005.
+
+## Tasks
+
+- [ ] Domain: `StreamHandle` (`streamId`, `push(chunk)`, `close()`), stream meta
+      (traceId, kind, openedBy capability, openedAt), terminal fact payload shapes
+      (`completed` with final text/ref, `aborted` with partial, `failed` with error+reason)
+- [ ] `StreamRegistry` (application/services): `openStream(meta)` → handle + emits
+      `stream.started` fact; `push` → signal on `stream:<id>` topic + bounded per-stream
+      buffer (configurable cap; overrun → oldest-chunk eviction with a counter in the
+      terminal fact, never unbounded memory); terminal emission closes the stream and
+      detaches all iterators
+- [ ] `bus.attach(streamId, { fromSeq? })` → async iterable of chunks: replays buffer from
+      `fromSeq` (late attacher catch-up), then live; completes when a terminal fact for the
+      stream is observed; throws/ends cleanly if the stream is already terminal at attach time
+- [ ] Terminal facts as the single source of stream end-state: `stream.completed` /
+      `stream.aborted` / `stream.failed` — exactly one per stream (enforced: second terminal
+      attempt is a no-op + `stream.doubleTerminal` rejection fact)
+- [ ] Cancellation path: `cancelStream(streamId, reason)` → emits `stream.aborted` with
+      partial content; registry exposes the producer's `AbortSignal` so capabilities can
+      observe cancellation (contract documented for epic 09's run cancellation)
+- [ ] Crash honesty: on boot, streams with `stream.started` and no terminal fact within the
+      same process lifetime are marked incomplete — query helper `incompleteStreams()` used
+      by the waterfall (no cleanup writes; the log tells the truth)
+- [ ] Contract tests: open→push×N→complete yields exactly 2–4 facts + N signals; attach
+      mid-stream replays buffer then live; two concurrent attachers on one stream; terminal
+      closes all iterators (no hang); double-terminal rejected; buffer overrun evicts and
+      counts; cancel produces aborted with partial text
+- [ ] Performance test: 10k chunks — registry memory bounded by buffer cap, attach latency
+      stable, no signal loss for attached subscribers
+- [ ] SDK: `openStream` / `attach` exposed to capabilities (runtime wiring completed in
+      epic 07 when `ctx` exists; types land now)
+- [ ] Docs: verify `docs/streaming.md` matches; log-math claim (≤4 rows) proven by a test
+
+## Acceptance
+
+- A 4 000-token simulated reply writes exactly `stream.started` + `stream.completed` to the
+  log; 4 000 chunks exist only as signals.
+- A view attaching mid-stream receives earlier buffered chunks then live chunks; stopping
+  mid-stream ends its iterable without a hang.
+- Cancelling a stream emits `aborted` with the partial text and closes every attacher.
+- The ≤4-rows claim is enforced by a test, not by hope.

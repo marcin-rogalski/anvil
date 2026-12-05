@@ -1,0 +1,103 @@
+# Event log
+
+The source of truth. Every durable occurrence in Anvil — prompts, readings, replies, run
+lifecycle, rejections, approvals — is a **fact**: one small, type-separated entity appended
+to an immutable log. Monday's principle holds: *the log is truth, context is ephemeral.*
+The backend decision is ADR-0003 (SQLite, single store).
+
+## Fact shape
+
+```ts
+interface Fact {
+  id: string          // ULID — time-ordered, globally unique
+  seq: number         // monotonic per-database sequence — the real ordering spine
+  time: string        // ISO 8601, when it happened (may differ from append time)
+  type: string        // namespaced, registered: "chat.prompt", "sensor.temp.threshold"
+  source: string      // registered source id: "marcin", "ha-bridge", "flow:agent-turn"
+  traceId: string     // one conversation/run/workflow; OTel-style correlation
+  spanId?: string
+  parentSpanId?: string
+  priority?: "critical" | "normal" | "low"
+  payload: unknown    // JSON; large content by reference (file path + sha256), never inline blobs
+}
+```
+
+`seq` exists because timestamps alone are ambiguous (same-millisecond writes, clock skew).
+Queries page on `seq`; `time` is for humans and from/to filters.
+
+## Facts vs signals
+
+One bus carries two grades of message:
+
+| | Fact | Signal |
+|---|---|---|
+| Logged | yes — durable, queryable, replayable | no — ephemeral |
+| Dispatched on bus | yes | yes |
+| Consumers | everyone (filtered by type) | only attached subscribers (e.g. `stream:<id>`) |
+| Examples | `chat.prompt`, `reply.completed`, `trigger.rejected` | stream chunks, cursor/typing indicators |
+
+The distinction is what keeps the log from exploding: a 4 000-token reply writes **one**
+`reply.completed` fact, while its chunks travel as signals (see `docs/streaming.md`).
+`emit` appends + dispatches a fact; `broadcast` dispatches a signal only.
+
+## Writing: one gate
+
+All appends go through a single usecase (`RecordEventUsecase` → `EventLogPort.append`).
+There is no direct table access from extensions or views. At the gate:
+
+- **Type registry** — every `type` must be declared (by an extension's manifest or shipped
+  flows), with a description and default priority. Unknown type → the fact is refused and a
+  `log.typeRejected` fact is appended instead.
+- **Source registry** — every `source` must be registered. Unknown source →
+  `log.sourceRejected`.
+- **Schema validation** — declared types may carry a zod payload schema; invalid payloads
+  are rejected the same way.
+
+Rejected facts are facts, not silent drops — Monday's lesson, kept: the log records its own
+refusals so nothing disappears unnoticed.
+
+## Reading: the query port
+
+`EventLogPort.query` is the only read path, and it is built for paged access from day one
+(Monday's audit B9: full-log reads on every operation were a first-month failure):
+
+```ts
+interface EventQuery {
+  types?: string[]        // filter by type(s), prefix matching allowed ("sensor.*")
+  sources?: string[]
+  traceId?: string
+  from?: string           // ISO time bounds
+  to?: string
+  after?: number          // keyset cursor on seq — the pagination mechanism
+  limit?: number          // bounded; default small; no unbounded reads
+}
+```
+
+Pagination is **keyset on `seq`** (cursor = last seen seq), not OFFSET — stable under
+concurrent appends and O(log n) at any depth. Indexes: `seq` (primary), `time`, `type`,
+`source`, `trace_id`.
+
+## Projections
+
+Derived state is never stored as a second source of truth; it is a **projection** — a pure
+fold over facts, rebuilt or advanced incrementally from a remembered `lastSeq`:
+
+- *Unprocessed inbox* — facts addressed to a consumer with no handling fact yet.
+- *Active model* — last `model.selected` fact (Monday's B8 had three competing sources;
+  here there is exactly one, and it is in the log).
+- *Flow run waterfall* — all facts under a `traceId`, ordered by `seq`.
+- *Schedule queue* — `schedule.fired` facts without a terminal run fact.
+
+Projections are registered definitions, one per concept — Monday's audit found three to four
+diverging thread projections; Anvil allows one definition per projection and the log explorer
+renders them.
+
+## Guarantees
+
+- **Append-only.** Facts are never updated or deleted in v1. Retention/compaction is out of
+  scope but the schema does not prevent it later.
+- **Order.** Total order by `seq`; `time` is metadata.
+- **Crash safety.** WAL mode; a fact is either appended or absent — no torn writes.
+- **Replay.** Because everything durable is a fact, any state (including flow runs) can be
+  reconstructed by folding the log — this is what makes the revision pointers in
+  `docs/flows.md` sufficient for reproduction.
