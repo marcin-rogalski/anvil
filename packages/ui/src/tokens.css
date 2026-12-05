@@ -1,0 +1,18 @@
+/* Layer 1 of 3, primitives: raw scales that carry no meaning of their own. */
+:root {
+  --anvil-gray-900: #17181a;
+  --anvil-gray-100: #f5f6f7;
+}
+
+/* Layer 2 of 3, semantic: roles that map primitives onto modes. */
+:root {
+  --anvil-bg: var(--anvil-gray-900);
+  --anvil-fg: var(--anvil-gray-100);
+}
+
+/* Layer 3 of 3, component: tokens a component composes from semantic roles. */
+.anvil-placeholder {
+  padding: 8px 16px;
+  color: var(--anvil-fg);
+  background: var(--anvil-bg);
+}

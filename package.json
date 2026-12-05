@@ -1,0 +1,15 @@
+{
+  "name": "anvil",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "make dev",
+    "test": "make test",
+    "typecheck": "make typecheck",
+    "verify": "make verify"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}
