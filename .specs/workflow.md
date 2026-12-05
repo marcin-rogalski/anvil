@@ -30,6 +30,8 @@ asserting constants, mocking the unit under test, snapshot-only tests, and
 asserting absence of behavior, which also needs an ADR per the plan's working
 agreement.
 
-Hygiene: one behavior per test and the name states it; tests live in the package
-they describe; integration tiers never mock SQLite, the bus or the loader; the
-same schema and contract fixtures are shared, never copied.
+Hygiene: one behavior per test and the name states it. Three tiers: unit
+tests colocate beside the file they test; integration and contract tests
+colocate beside the adapter they exercise; e2e lives in tests/e2e/. No other
+test directory exists. Integration tiers never mock SQLite, the bus or the
+loader; the same schema and contract fixtures are shared, never copied.
