@@ -16,3 +16,20 @@ everything an Orca user can.
 Why: Orca state does not travel with the repository. An action that exists only
 in an Orca automation breaks on a fresh clone, in CI, and for any agent or
 person not sitting inside Orca.
+
+## Tests ship with the code, and only pay for themselves
+
+Every behavior change carries its tests in the same commit: unit tests for pure
+logic and invariants, contract tests for every port against its real adapter,
+e2e (Playwright over the real app) for user-visible journeys. Coverage is a
+signal, not a target; there is no percentage gate.
+
+A test earns its place by failing when behavior a caller or user depends on
+regresses. Tests that only move a number are rejected in review and deleted:
+asserting constants, mocking the unit under test, snapshot-only tests, and
+asserting absence of behavior, which also needs an ADR per the plan's working
+agreement.
+
+Hygiene: one behavior per test and the name states it; tests live in the package
+they describe; integration tiers never mock SQLite, the bus or the loader; the
+same schema and contract fixtures are shared, never copied.
