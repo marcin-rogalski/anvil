@@ -3,13 +3,29 @@
   "private": true,
   "version": "0.0.0",
   "packageManager": "pnpm@12.26.0",
+  "main": "./out/main/index.js",
   "scripts": {
     "dev": "make dev",
     "test": "make test",
     "typecheck": "make typecheck",
     "verify": "make verify"
   },
+  "dependencies": {
+    "@anvil/core": "workspace:*",
+    "@anvil/sdk": "workspace:*",
+    "@anvil/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "devDependencies": {
-    "typescript": "7.0.2"
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.6.1",
+    "electron-vite": "6.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

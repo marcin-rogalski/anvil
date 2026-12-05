@@ -60,7 +60,7 @@ packages/sdk       public extension API: defineCapability, defineView, blackboar
                    fact/signal helpers, stream handles — message-passing shaped, versioned
 packages/ui        design system: tokens (three layers), components, schema→form renderer,
                    log explorer components
-apps/desktop       Electron shell: main (composition root), preload, renderer (React)
+src/               Electron shell (workspace root package): main, preload, renderer (React)
 extensions/        first-party: chat, assistant, webhook-sources, schedules, log-explorer,
                    flow-designer (canvas), provider extensions
 ```

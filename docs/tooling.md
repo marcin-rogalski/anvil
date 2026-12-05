@@ -21,7 +21,7 @@ against a requirement we actually have.
 | Dead code | **knip** | Unused exports/files fail CI; Monday's audit found 6 stale types — the gate exists to keep that count at zero |
 | Contrast | **script + tokens.css check** | WCAG 2.2 gate over every color pair in light/dark/high-contrast (transplanted from Monday) |
 | Hooks | **lefthook** | Format + lint + typecheck + affected tests on commit |
-| Repo layout | **pnpm workspaces** | `packages/core`, `packages/sdk`, `packages/ui`, `apps/desktop`, `extensions/*` (see `docs/architecture.md`) |
+| Repo layout | **pnpm workspaces** | `packages/core`, `packages/sdk`, `packages/ui`, `src/` (root app), `extensions/*` (see `docs/architecture.md`) |
 
 ## Quality gates (CI)
 

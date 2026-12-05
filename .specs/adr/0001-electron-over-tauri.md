@@ -30,7 +30,7 @@ only if desktop footprint (memory/disk) becomes a real problem.
   problem; the SDK can stay message-passing shaped without serialization being a daily
   concern; e2e via Playwright drives the real Electron window.
 - **Positive**: the hexagon still applies — Electron is "just" the infrastructure layer's
-  host; core/engine code has no Electron imports outside `apps/desktop`.
+  host; core/engine code has no Electron imports outside `src/`.
 - **Negative**: larger footprint than a Tauri app (Chromium + Node per app); acceptable for
   a personal local core on a 64 GB machine.
 - **Negative**: security surface of Node in the main process — mitigated by the approval
@@ -38,7 +38,7 @@ only if desktop footprint (memory/disk) becomes a real problem.
   `docs/capabilities.md`); not eliminated.
 - **Accepted risk**: if Anvil ever needs a Rust-grade embedded core, the port/adapter split
   keeps the domain and application layers movable — but that is a rewrite of
-  `apps/desktop` + driven adapters, not a no-op.
+  `src/` + driven adapters, not a no-op.
 
 ## Alternatives considered
 

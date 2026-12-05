@@ -1,10 +1,10 @@
 .PHONY: dev test typecheck verify
 
 dev:
-	pnpm --filter @anvil/desktop dev
+	pnpm exec electron-vite dev
 
 test:
-	pnpm --filter @anvil/core --filter @anvil/sdk --filter @anvil/ui --filter @anvil/desktop --if-present test
+	pnpm exec vitest run
 
 typecheck:
 	pnpm exec tsc -b

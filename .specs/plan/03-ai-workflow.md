@@ -36,7 +36,7 @@ where. This epic is what makes every later epic cheap to execute.
       latest / TODO*, numeric counts); pattern list documented and tunable; wired into
       `make verify`.
 - [ ] Per-package `AGENTS.md` (`packages/core`, `packages/sdk`, `packages/ui`,
-      `apps/desktop`, `extensions/`): local rules only — boundaries ("extensions import sdk
+      `src/`, `extensions/`): local rules only — boundaries ("extensions import sdk
       only", "domain imports nothing", "ui uses semantic tokens only"), each package's test
       command; same constants-only policy.
 - [ ] `.specs/workflow.md`: task lifecycle (claim epic → tasks top-down → implement → gates
