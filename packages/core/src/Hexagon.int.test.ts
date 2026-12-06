@@ -814,6 +814,16 @@ describe('the event-log hexagon', () => {
       expect(good.head.status).toBe('active');
     });
 
+    it('rejects a five-field hour above 23', async () => {
+      const result = await save(
+        flowDoc({ id: 'test.cron-hour', trigger: { kind: 'cron', cron: '0 30 * * *' } }),
+      );
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('out of range');
+    });
+
     it('accepts a timezone on a schedule trigger and rejects an unknown one', async () => {
       const good = await save(
         flowDoc({

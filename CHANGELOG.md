@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- `NodeCronScheduler`: the timer half of the schedule surface — holds registrations, ticks
+  at one-second granularity, matches cron fields against wall-clock time in the schedule's
+  timezone (a DST-skipped time never fires; an ambiguous time fires once), resolves `once`
+  instants in their timezone, and hands due schedules to a handler. It holds no facts, no
+  store and no policy — what a fire means belongs to the driving adapter (epic 12).
+- One cron bounds table (`domain/CronFields`) now backs both save validation and scheduler
+  matching; the six-row table had misaligned five-field expressions, which would have let a
+  five-field hour above 23 through save (epic 12).
 - Schedule fact vocabulary: the `scheduler` source and `schedule.fired` / `schedule.missed` /
   `schedule.skippedOverlap` fact types join the registries — the scheduler appends facts like
   any emitter (ADR-0006) (epic 12).

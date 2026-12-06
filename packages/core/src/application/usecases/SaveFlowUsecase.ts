@@ -1,20 +1,12 @@
 import { flowSchema } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
+import { CRON_FIELD_BOUNDS } from '../../domain/CronFields';
 import { FLOW_REJECTED, FLOW_SAVED } from '../../domain/FactType';
 import { FLOW_SOURCE } from '../../domain/SourceRegistry';
 import type { FlowRevisionStatus, FlowStorePort } from '../ports/adapters/FlowStorePort';
 import type { SaveFlowInput, SaveFlowPort, SaveFlowResult } from '../ports/usecases/SaveFlowPort';
 import type { EventBus } from '../services/EventBus';
 import type { FlowGraphService } from '../services/FlowGraphService';
-
-const CRON_FIELD_BOUNDS: readonly (readonly [number, number])[] = [
-  [0, 59], // second (six-field expressions only)
-  [0, 59], // minute
-  [0, 23], // hour
-  [1, 31], // day of month
-  [1, 12], // month
-  [0, 7], // day of week
-];
 
 export class SaveFlowUsecase implements SaveFlowPort {
   readonly #store: FlowStorePort;
@@ -125,9 +117,10 @@ export class SaveFlowUsecase implements SaveFlowPort {
         `or 6 (second first), got ${fields.length}`
       );
     }
+    const bounds = fields.length === 6 ? CRON_FIELD_BOUNDS : CRON_FIELD_BOUNDS.slice(1);
     for (const [index, field] of fields.entries()) {
-      const bounds = CRON_FIELD_BOUNDS[index] ?? [0, 59];
-      if (!this.#cronFieldIsValid(field, bounds[0], bounds[1])) {
+      const [min, max] = bounds[index] ?? [0, 59];
+      if (!this.#cronFieldIsValid(field, min, max)) {
         return `field ${index + 1} ("${field}") is out of range`;
       }
     }

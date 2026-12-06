@@ -1,5 +1,6 @@
 export * from './BusFilter';
 export * from './BusMessage';
+export * from './CronFields';
 export * from './Fact';
 export * from './FactType';
 export * from './FactTypeRegistry';
