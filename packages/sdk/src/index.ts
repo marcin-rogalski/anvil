@@ -6,3 +6,4 @@ export interface ExtensionDefinition {
 export declare function defineExtension<T extends ExtensionDefinition>(definition: T): T;
 
 export * from './CapabilityBus';
+export * from './CapabilityStreams';

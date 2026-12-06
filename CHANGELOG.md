@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming SDK: `packages/sdk` types the capability stream surface — `openStream` /
+  `attach`, the `StreamProducer` handle and its completed/failed `StreamOutcome`; types
+  only until the extension engine lands in epic 07 (epic 06).
 - Streaming performance: a 10 000-chunk test proves registry memory stays bounded by the
   buffer cap (late-attacher replay is exactly the cap, eviction counted in the terminal
   fact), per-chunk delivery p95 stays under 50 ms, and no chunk is lost to a bus subscriber

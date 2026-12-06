@@ -56,8 +56,11 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       (10 000 chunks: per-chunk delivery p95 under 50 ms, a late attacher replays exactly
       the buffer cap with the eviction counted in the terminal fact, and every chunk
       reaches both a bus subscriber and the attached iterator)
-- [ ] SDK: `openStream` / `attach` exposed to capabilities (runtime wiring completed in
+- [x] SDK: `openStream` / `attach` exposed to capabilities (runtime wiring completed in
       epic 07 when `ctx` exists; types land now)
+      (`packages/sdk` gains a `CapabilityStreams` surface — `openStream`/`attach`, the
+      `StreamProducer` handle and the completed/failed `StreamOutcome`; the runtime supplies
+      trace and opener, exactly as `CapabilityBus` does)
 - [ ] Docs: verify `docs/streaming.md` matches; log-math claim (≤4 rows) proven by a test
 
 ## Acceptance
