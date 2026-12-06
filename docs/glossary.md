@@ -4,7 +4,7 @@ The nouns of Anvil, pinned. If two docs or two implementations use different wor
 thing, this file is the arbiter — naming drift is what broke Monday. Class/file naming
 follows the project mold (`<Noun>Port`, `<Verb><Object>Usecase`, driving adapters
 `Endpoint`/`Consumer`, driven adapters `<Technology><Noun>`); this file pins _concepts_, the
-mold pins _identifiers_.
+mold pins _identifiers_ — the full mold and its review checklist: `docs/naming.md`.
 
 ## Core nouns
 

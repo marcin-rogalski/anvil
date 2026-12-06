@@ -61,4 +61,6 @@ declared permissions instead).
 | [docs/ui-shell.md](docs/ui-shell.md)         | Shell layout contract, view contributions, dynamic settings, design system    |
 | [docs/tooling.md](docs/tooling.md)           | The stack and what each tool is for                                           |
 | [docs/glossary.md](docs/glossary.md)         | The nouns, pinned                                                             |
+| [docs/naming.md](docs/naming.md)             | The identifier mold and its review checklist                                  |
+| [CHANGELOG.md](CHANGELOG.md)                 | What changed and exactly when                                                 |
 | `.specs/adr/`                                | Decision records: the significant choices and their alternatives              |
