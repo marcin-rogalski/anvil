@@ -22,22 +22,80 @@ The app window layout is fixed by the shell, not by extensions:
 └────────┴──────────────────────────────────────────┘
 ```
 
-- **Left menu** — one entry per registered view; ordering declared by the view's manifest.
-- **Settings button** — bottom of the menu; opens the settings surface for the active
-  extension or the app (below).
+- **Left menu** — one entry per view an approved extension's manifest contributes; ordering
+  is the contribution's `order`.
+- **Settings button** — bottom of the menu; opens the shell-provided settings surface: the
+  extensions list with approve / re-approve / revoke, per-extension settings forms, and the
+  flows list (below).
 - **View content** — the selected view's React component, rendered in the main region.
 - **Footer** — views may define footer content (status lines, contextual actions); absent
   footer, the region collapses.
 
-Views are React components contributed through the extension manifest
-(`views: [chatView]`), registered at load, hot-reloadable in dev under the same approval
-gate as capabilities. A view's data access goes through the IPC surface → the same usecases
-MCP exposes; there is no back door into the log or the registry.
+**Implemented** (epic 14): the layout, the menu built from contributions, the settings
+surface, the footer region and the IPC data path all ship, and the e2e journeys walk them.
+A view is two artifacts — the manifest contribution, the declarative half discovery and the
+menu read, and the `defineView` component the renderer bundles from the extension's `./view`
+export. The author contract in full: [View API](#view-api) below. A view's data access goes
+through the IPC surface → the same usecases MCP exposes; there is no back door into the log
+or the registry, and `.scripts/check-renderer-boundary.mjs` fails a renderer bundle that
+imports core internals.
+
+## View API — the extension-author contract
+
+The manifest declares; the module renders. Both halves are validated: a contribution whose
+id has no bundled component renders an ErrorState, never a crash, and a loader that finds a
+mismatch between the two refuses it.
+
+The manifest contribution — what the menu is built from:
+
+```json
+{
+  "contributions": {
+    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1, "menuIcon": "💬" }]
+  }
+}
+```
+
+The component — `defineView` from `@anvil/sdk`, exported from the package's `./view` entry:
+
+```tsx
+export const chatView = defineView({
+  id: 'omlx.chat', // matches the manifest contribution — the two halves must agree
+  title: 'Chat',
+  order: 1,
+  menuIcon: '💬',
+  component: ChatPanel,
+  footer: <StatusLine />, // optional; renders in the shell's footer region
+});
+```
+
+- **First-party only for now.** The renderer registry
+  (`src/renderer/src/shell/viewRegistry.ts`) bundles view components from the repository's
+  extensions at build time. An external extension's view renders an ErrorState until the
+  runtime loader exists — the module itself still loads and its capabilities work; only the
+  screen is missing (epic 14 deviations).
+- **Boundary.** View code (bundled into the renderer) may import `@anvil/sdk`,
+  `@anvil/sdk/react` and `@anvil/ui`; the extension's module (`index.js`) stays
+  `@anvil/sdk`-only.
+
+### Reading data
+
+A view reads through the IPC client, never through core. `useFacts` (from
+`@anvil/sdk/react`) wraps query, keyset paging and the live `facts.appended` subscription:
+
+```tsx
+const { facts, hasMore, loading, error, loadMore, retry } = useFacts({ types: ['flow.*'] });
+```
+
+Pushed facts append at the tail only while the view sits at the tail, and only when the log
+itself would have returned them — the hook mirrors the server-side filter semantics. Other
+channels (`flows.list`, `extensions.*`) go through `getIpcClient()` from `@anvil/sdk`, which
+re-validates every response against the channel contract.
 
 ## Dynamic settings: schema → form
 
-Extensions declare options as a zod schema (see `docs/capabilities.md`); the core renders
-their settings UI automatically:
+Extensions declare options as a zod schema (see `docs/capabilities.md`); the shell's
+settings surface renders them automatically:
 
 - One **schema→form renderer** in `packages/ui` (`SchemaForm`, state in the `useSchemaForm`
   hook) walks the zod schema via `z.toJSONSchema()` and emits design-system form controls:
@@ -46,8 +104,15 @@ their settings UI automatically:
   descriptions from `.describe()`; zod issues render as field errors; a secret field is a
   masked input holding a keychain reference, never the value itself (resolution arrives with
   settings storage).
-- The _same renderer_ powers node-parameter forms in the flow designer — one mechanism, two
-  consumers, zero per-extension UI code for configuration.
+- **Server validation is authoritative.** A zod schema does not cross the IPC bridge, so
+  `extensions.settings.get` returns the schema serialised and the form renders it in its
+  `jsonSchema` mode. The save usecase validates; its rejection reason
+  (`notLoaded`, `noSettingsSchema`, `invalidSettings`) is the only error the form shows.
+  Field-level client errors are deferred (epic 14 deviations).
+- The form opens per-extension from the settings surface. The app-level section (listener
+  port, defaults) is deferred: the webhook port stays env-driven.
+- The _same renderer_ will power node-parameter forms in the flow designer — one mechanism,
+  two consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
   every read, so a stale or hand-edited store fails loudly instead of misbehaving.
 - Overrides that change _behavior per target_ (e.g. a provider profile's capabilities for a
@@ -119,16 +184,16 @@ default route keeps the scaffold and links to it.
 Calm by default: few notifications, few badges; the log explorer and waterfall carry the
 "what is happening" burden instead of popups.
 
-## First-party views (extensions, like any other)
+## Views — shipped, shell-provided, planned
 
-| View            | Role                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `chat`          | conversation surface; emits `chat.prompt`, attaches to reply streams                                                  |
-| `log-explorer`  | fact browser: filters, from/to, paging; trace waterfall renderer                                                      |
-| `flow-designer` | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; node forms from capability schemas |
-| `schedules`     | manage cron/once triggers and their flows                                                                             |
-| `extensions`    | approve/pin, enable/disable, configure                                                                                |
-| `settings`      | app-level settings                                                                                                    |
+| View            | Status                                             | Role                                                                                                                  |
+| --------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `log-explorer`  | shipped — `extensions/log-explorer`                | fact browser: filters, from/to, paging; trace waterfall renderer                                                      |
+| `extensions`    | shell-provided surface, not an extension view      | approve/pin, enable/disable, configure                                                                                |
+| `settings`      | shell-provided surface; app-level section deferred | app-level settings                                                                                                    |
+| `chat`          | planned                                            | conversation surface; emits `chat.prompt`, attaches to reply streams                                                  |
+| `flow-designer` | planned                                            | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; node forms from capability schemas |
+| `schedules`     | planned                                            | manage cron/once triggers and their flows                                                                             |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions
@@ -137,7 +202,7 @@ through the same `FlowStorePort`.
 ## Windows and residency
 
 Windows are clients of the core: the engine, log, and listeners live in the main process and
-keep running when windows close (the app persists in the tray/menu bar, per Monday's
-arrangement). Multi-window is not a v1 goal, but nothing in the shell contract forbids it —
-views are registered contributions, and state lives in the core, not in a webview's
-`localStorage` (Monday's A7 lesson).
+keep running when windows close. Tray/menu-bar residency is a later epic (the plan puts it
+in epic 19); v1: closing the window keeps the main process alive. Multi-window is not a v1
+goal, but nothing in the shell contract forbids it — views are contributed entries, and
+state lives in the core, not in a webview's `localStorage` (Monday's A7 lesson).

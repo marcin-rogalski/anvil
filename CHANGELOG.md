@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Docs and deviations (epic 14): `docs/ui-shell.md` marks the shell contract
+  implemented and documents the view API as the extension-author contract —
+  manifest contributions mirroring `defineView`, the first-party-only component
+  registry, `useFacts` data access; `docs/capabilities.md` drops the stale
+  "views stay opaque" wording and its example now shows both artifacts, module
+  and manifest. The epic's deviations (node:sqlite driver, two-artifact views,
+  shell-provided settings surface, server-owned validation, and the rest) are
+  recorded in the plan.
 - E2e journeys (epic 14): six journeys run against the built app — the shell window
   with its menu, the settings surface with both empty states, the log explorer showing
   live startup facts, a seeded log paged (the first page is exactly the default limit;

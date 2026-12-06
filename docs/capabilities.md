@@ -13,13 +13,16 @@ its permission check, the blackboard and the call context. The extension lifecyc
 today too: the manifest schema, discovery, hash-pinned approval, buffered-bytes loading
 with `api` negotiation, permission gating, shipped-flow install, settings, and the change
 watcher — implemented in epic 10 and proven by integration tests against real files and
-real SQLite. Views are the exception: parsed and stored as opaque records until epic 14
-gives them a shape.
+real SQLite. Views got their shape in epic 14: the manifest declares the contributions the
+menu is built from, and `defineView` hands the shell a React component — the author contract
+is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
+components: first-party views are bundled at build time, external ones render an ErrorState
+until the renderer loader exists.
 
 ## The extension
 
 ```ts
-// what an extension author writes against (packages/sdk):
+// The module — what the loader imports and defines (packages/sdk):
 export default defineExtension({
   id: 'omlx-provider',
   version: '1.2.0',
@@ -31,10 +34,26 @@ export default defineExtension({
     defaultModel: z.string(),
   }),
   capabilities: [listModels, chat], // typed functions, below
-  views: [chatView], // optional React contributions
-  flows: [agentTurn], // optional shipped flow documents (data)
 });
 ```
+
+```json
+// The manifest (anvil.extension.json) — the declarative half discovery reads:
+{
+  "id": "omlx-provider",
+  "version": "1.2.0",
+  "api": "^1",
+  "permissions": ["net.local", "log.emit"],
+  "contributions": {
+    "capabilities": ["provider.list_models", "provider.chat"],
+    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1 }]
+  }
+}
+```
+
+The manifest's capability ids must match the module's registered ones exactly — a
+mismatch refuses the load. Shipped flows ride under `contributions.flows` as flow
+documents (data), and a folder contributing nothing at all is refused (`noContributions`).
 
 Lifecycle — implemented — carrying Monday's security lessons in corrected form:
 
@@ -49,8 +68,8 @@ Lifecycle — implemented — carrying Monday's security lessons in corrected fo
    refuses the load instead of drifting (Monday's wire-enum divergence). A capability
    demanding more permission than the manifest granted is refused too.
 4. **Run** — capabilities register into the registry; shipped flows install as revisions —
-   first-party `active`, external `proposed` (epic 15 gates activation); views stay opaque
-   records until epic 14.
+   first-party `active`, external `proposed` (epic 15 gates activation); view contributions
+   become menu entries the shell renders (`docs/ui-shell.md`).
 5. **Change** — any file change invalidates the hash → the extension unloads (capabilities
    and shipped flows) and returns to `pending` until re-approved. The dev watcher (a
    debounced `fs.watch` over the roots) fires the same revalidation.

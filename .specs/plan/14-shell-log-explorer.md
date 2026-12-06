@@ -42,7 +42,7 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
 - [x] E2E journeys (Playwright): shell renders menu from registered views; log explorer
       browses a seeded fact log and pages; waterfall renders a seeded run trace; extension
       approve flow (drop pending extension → approve in UI → active)
-- [ ] Docs: `docs/ui-shell.md` — shell contract marked implemented; view API documented as
+- [x] Docs: `docs/ui-shell.md` — shell contract marked implemented; view API documented as
       the extension-author contract
 
 ## Acceptance
@@ -54,3 +54,35 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
 - An extension in `pending` can be approved through the UI and becomes active without
   restart.
 - E2e journeys pass against a built app; renderer violates no boundary.
+
+## Deviations
+
+- The SQLite driver is `node:sqlite`, not ADR-0003's `better-sqlite3`: the driver is Node's
+  built-in, so Electron ships it with no native rebuild — exactly the negative ADR-0003
+  warned about. The ADR stays as the historical record of the store decision;
+  `docs/tooling.md` carries the driver rationale.
+- A view is two artifacts: the manifest contribution (discovery and the menu read it) and
+  the `defineView` component the renderer bundles from the extension's `./view` export at
+  build time. External extension views render an ErrorState until a runtime component loader
+  exists — the module still loads and its capabilities work; only the screen is missing.
+  Hot-reload of views is deferred with it.
+- `defineExtension` no longer requires capabilities, and the loader refuses a folder that
+  contributes nothing at all (`noContributions`): the manifest decides what an extension
+  contributes, so a views-only extension is legitimate — the log explorer proves it.
+- The extensions list and settings surface are shell-provided components, not
+  extension-contributed views: an extension must not be able to approve or configure other
+  extensions through a view it ships.
+- Settings validation is server-side only. The save usecase owns validation and answers with
+  a reason string (`notLoaded`, `noSettingsSchema`, `invalidSettings`); the form shows the
+  reason. Field-level client errors are deferred.
+- The app-level settings section (listener port, defaults) is deferred: the webhook port
+  stays env-driven (`ANVIL_WEBHOOK_PORT`).
+- The domain has no `revoked` status: revoking removes the approval, and discovery
+  re-classifies the extension to `pending`. The surface shows pending/approved/active/
+  invalid, which is what the discovery classification actually produces.
+- The preload runs with `sandbox: false`: electron-vite emits the preload as ESM, which a
+  sandboxed preload cannot load. `contextIsolation` stays on; the hardening question is
+  epic 19's.
+- The boundary rule was amended with the epic: extension modules (main process) import
+  `@anvil/sdk` only, but view code (bundled into the renderer) may also import `@anvil/ui`.
+  Root `AGENTS.md`, `extensions/AGENTS.md` and the add-extension skill carry the wording.
