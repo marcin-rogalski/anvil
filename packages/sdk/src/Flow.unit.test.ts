@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { flowSchema, triggerSchema } from './Flow';
+import type { Flow, Trigger } from './Flow';
+
+const manualFlow = {
+  id: 'agent.turn',
+  name: 'Agent turn',
+  trigger: { kind: 'manual' },
+  nodes: [
+    { id: 'context', capability: 'context.build' },
+    { id: 'chat', binding: '$input.modelRef' },
+  ],
+  edges: [{ from: { node: 'context' }, to: { node: 'chat', input: 'modelRef' } }],
+} satisfies Flow;
+
+describe('flowSchema', () => {
+  it('parses a complete flow document', () => {
+    expect(flowSchema.parse(manualFlow)).toEqual(manualFlow);
+  });
+
+  it('rejects a flow id without a namespace', () => {
+    expect(flowSchema.safeParse({ ...manualFlow, id: 'turn' }).success).toBe(false);
+  });
+
+  it('rejects a node with no id', () => {
+    const nodes = [{ capability: 'context.build' }];
+    expect(flowSchema.safeParse({ ...manualFlow, nodes }).success).toBe(false);
+  });
+
+  it('rejects an edge endpoint that is not a node id string', () => {
+    const edges = [{ from: { node: 1 }, to: { node: 'chat', input: 'x' } }];
+    expect(flowSchema.safeParse({ ...manualFlow, edges }).success).toBe(false);
+  });
+});
+
+describe('triggerSchema', () => {
+  it('parses every declared kind', () => {
+    const triggers = [
+      { kind: 'event', type: 'sensor.temp.threshold', filter: { sources: ['sensor'] } },
+      { kind: 'http', method: 'POST', path: '/hooks/turn' },
+      { kind: 'cron', cron: '*/5 * * * *' },
+      { kind: 'once', once: '2026-12-06T09:00' },
+      { kind: 'manual' },
+    ] satisfies Trigger[];
+    for (const trigger of triggers) {
+      expect(triggerSchema.parse(trigger)).toEqual(trigger);
+    }
+  });
+
+  it('rejects an unknown kind', () => {
+    expect(triggerSchema.safeParse({ kind: 'websocket' }).success).toBe(false);
+  });
+
+  it('rejects an http path that does not start with a slash', () => {
+    const trigger = { kind: 'http', method: 'GET', path: 'hooks/turn' };
+    expect(triggerSchema.safeParse(trigger).success).toBe(false);
+  });
+
+  it('rejects an unknown http method', () => {
+    const trigger = { kind: 'http', method: 'PURGE', path: '/hooks/turn' };
+    expect(triggerSchema.safeParse(trigger).success).toBe(false);
+  });
+});

@@ -9,3 +9,4 @@ export * from './Capability';
 export * from './CapabilityBus';
 export * from './CapabilityStreams';
 export * from './CallContext';
+export * from './Flow';

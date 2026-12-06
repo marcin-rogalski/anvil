@@ -37,8 +37,8 @@ export interface CapabilityDefinitionInput<TInput extends ZodType, TOutput exten
   ) => z.infer<TOutput> | Promise<z.infer<TOutput>>;
 }
 
-// A capability id is a namespaced lowercase id, the same shape a fact type carries.
-const CAPABILITY_ID_PATTERN = /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/;
+// A namespaced lowercase id — the shape capability ids, flow ids and fact types carry.
+export const NAMESPACED_ID_PATTERN = /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/;
 
 export function defineCapability<TInput extends ZodType, TOutput extends ZodType>(
   definition: CapabilityDefinitionInput<TInput, TOutput>,
@@ -53,7 +53,7 @@ export function defineCapability<TInput extends ZodType, TOutput extends ZodType
     consumes = [],
     run,
   } = definition;
-  if (!CAPABILITY_ID_PATTERN.test(id)) {
+  if (!NAMESPACED_ID_PATTERN.test(id)) {
     throw new Error(
       `capability "${id}" has an invalid id: expected a namespaced lowercase id like "provider.chat"`,
     );

@@ -9,7 +9,7 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
 
 ## Tasks
 
-- [ ] Domain + schemas: `Flow` (`id`, `name`, `trigger`, `nodes[]`, `edges[]`), `FlowNode`
+- [x] Domain + schemas: `Flow` (`id`, `name`, `trigger`, `nodes[]`, `edges[]`), `FlowNode`
       (`capability` id or `binding` expression, `params`, `provides`/`consumes`), `FlowEdge`,
       `Trigger` discriminated union (`event` | `http` | `cron` | `once` | `manual`) — all zod,
       exported from sdk so designers/MCP/extensions share one definition (ADR-0008)

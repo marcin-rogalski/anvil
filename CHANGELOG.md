@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow schemas: `packages/sdk` gains the flow document as zod — `flowSchema`,
+  `flowNodeSchema`, `flowEdgeSchema` and the `triggerSchema` discriminated union
+  (`event` | `http` | `cron` | `once` | `manual`) with their inferred types, one
+  definition designers, MCP and extensions share (ADR-0008); the namespaced-id pattern
+  is now one exported constant behind capability and flow ids alike (epic 08).
 - SDK packaging: `@anvil/sdk` version 1.0.0 carries the `api: "^1"` contract (negotiation
   lands in epic 10); the ctx surface docblocks point at the invoke gate that assembles them,
   and `docs/capabilities.md` marks what is code-level now vs file-level in epic 10 (epic 07).
