@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event triggers go live: `FactConsumer` (the first driving adapter, built by the new
+  `composedDriving`) subscribes to the bus, feeds every fact to `TriggerMatcher`, and starts
+  a run per match — one fact fans out to every active flow whose event trigger matches, and
+  a fact nothing watches starts nothing (epic 09).
 - Flow engine: `StartFlowRunUsecase` runs an active head revision — the run opens before
   graph validation so an unsound graph fails as a started run, nodes invoke through the
   capability gate in dependency order with one shared blackboard and one abort signal, edges

@@ -11,6 +11,7 @@ import type { Fact } from './domain/Fact';
 import { SYSTEM_SOURCE } from './domain/SourceRegistry';
 import { Blackboard } from './application/services/Blackboard';
 import { composedDriven } from './composedDriven';
+import { composedDriving } from './composedDriving';
 import { composedUsecases } from './composedUsecases';
 import type { RecordEventInput } from './application/ports/usecases/RecordEventPort';
 import type { UnprocessedState } from './domain/UnprocessedProjection';
@@ -1261,6 +1262,84 @@ describe('the event-log hexagon', () => {
         status: 'rejected',
         reason: 'flowNotActive',
       });
+    });
+
+    it('rejects cancelling an unknown run', async () => {
+      expect(await usecases.cancelRun.cancelRun({ runId: 'run-ghost' })).toEqual({
+        status: 'rejected',
+        reason: 'unknownRun',
+      });
+    });
+  });
+
+  describe('the fact consumer', () => {
+    const saveEventFlow = (id: string, type: string) =>
+      usecases.saveFlow.saveFlow({
+        flow: {
+          id,
+          name: id,
+          trigger: { kind: 'event', type },
+          nodes: [{ id: 'echo', capability: 'system.echo', params: { text: id } }],
+          edges: [],
+        },
+        author: 'human',
+        traceId: 'trace-consume',
+      });
+
+    it('fans one fact out to every active flow whose event trigger matches', async () => {
+      for (const [id, type] of [
+        ['consume.first', 'system.ping'],
+        ['consume.second', 'system.*'],
+        ['consume.other', 'app.request'],
+      ] as const) {
+        const saved = await saveEventFlow(id, type);
+        if (saved.status === 'rejected') {
+          throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+        }
+      }
+      composedDriving(usecases);
+      const emitted = await usecases.eventBus.emit({
+        type: 'system.ping',
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-trigger',
+        payload: { note: 'fan-out' },
+      });
+      if (emitted.status !== 'recorded') {
+        throw new Error(`expected the fact to be recorded, got "${emitted.reason}"`);
+      }
+      // Runs start after the fact dispatches, so their completion is polled for.
+      let completed: Fact[] = [];
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        completed = await driven.eventLog.query({ types: ['flow.run.completed'] });
+        if (completed.length === 2) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(completed).toHaveLength(2);
+      const started = await driven.eventLog.query({ types: ['flow.run.started'] });
+      expect(started.map((fact) => fact.payload)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ flowId: 'consume.first' }),
+          expect.objectContaining({ flowId: 'consume.second' }),
+        ]),
+      );
+    });
+
+    it('starts no run for a fact no event trigger matches', async () => {
+      const saved = await saveEventFlow('consume.silent', 'app.request');
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      composedDriving(usecases);
+      await usecases.eventBus.emit({
+        type: 'system.ping',
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-trigger',
+        payload: { note: 'unwatched' },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
     });
   });
 });

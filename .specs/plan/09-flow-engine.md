@@ -42,7 +42,7 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
       declared per node (retry: bounded attempts with backoff; error-edge: route to a
       declared alternative node) — v1 ships retry + fail; error edges parsed and validated
       but executable in a follow-up if scope bites
-- [ ] `FactConsumer` (infrastructure/driving): subscribes to the bus (epic 05), feeds the
+- [x] `FactConsumer` (infrastructure/driving): subscribes to the bus (epic 05), feeds the
       matcher, starts runs — event triggers live from this epic
 - [x] Manual invocation: `StartFlowRunUsecase` callable directly (no trigger) — the surface
       epic 14 (Run now) and epic 16 (MCP `flow.run`) will use
