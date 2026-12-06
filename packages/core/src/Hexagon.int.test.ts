@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { SignalMessage } from './domain/BusMessage';
 import { SYSTEM_PING } from './domain/FactType';
 import type { Fact } from './domain/Fact';
 import { SYSTEM_SOURCE } from './domain/SourceRegistry';
@@ -203,5 +204,65 @@ describe('the event-log hexagon', () => {
     samples.sort((left, right) => left - right);
     const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
     expect(p95).toBeLessThan(50);
+  });
+
+  describe('the event bus', () => {
+    it('makes a recorded fact observable to a live subscriber in the same call', async () => {
+      const received: Fact[] = [];
+      usecases.eventBus.subscribe({ types: [SYSTEM_PING.type] }, (message) => {
+        if ('fact' in message) {
+          received.push(message.fact);
+        }
+      });
+
+      await usecases.eventBus.emit({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-live',
+        payload: { note: 'live' },
+      });
+
+      expect(received).toHaveLength(1);
+      expect(await driven.eventLog.query({ traceId: 'trace-live' })).toHaveLength(1);
+    });
+
+    it('broadcasts a signal to subscribers without writing a log line', async () => {
+      await usecases.eventBus.emit({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-signal',
+        payload: {},
+      });
+      const loggedBefore = (await driven.eventLog.query({})).length;
+      const signals: SignalMessage[] = [];
+      usecases.eventBus.subscribe({ topic: 'stream:x' }, (message) => {
+        if ('topic' in message) {
+          signals.push(message);
+        }
+      });
+
+      usecases.eventBus.broadcast({ topic: 'stream:x', payload: { chunk: 1 } });
+
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.topic).toBe('stream:x');
+      expect((await driven.eventLog.query({})).length).toBe(loggedBefore);
+    });
+
+    it('records a handler error as a fact under the originating trace', async () => {
+      usecases.eventBus.subscribe({}, () => {
+        throw new Error('boom');
+      });
+
+      await usecases.eventBus.emit({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-error',
+        payload: {},
+      });
+
+      const [error] = await driven.eventLog.query({ types: ['bus.handlerError'] });
+      expect(error?.traceId).toBe('trace-error');
+      expect(error?.payload).toMatchObject({ error: 'boom', name: SYSTEM_PING.type });
+    });
   });
 });

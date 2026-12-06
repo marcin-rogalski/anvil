@@ -1,11 +1,13 @@
 import {
+  BUS_HANDLER_ERROR,
+  BUS_SUBSCRIBER_OVERRUN,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
   SYSTEM_PING,
 } from './domain/FactType';
 import { FactTypeRegistry } from './domain/FactTypeRegistry';
-import { LOG_SOURCE, SYSTEM_SOURCE, SourceRegistry } from './domain/SourceRegistry';
+import { BUS_SOURCE, LOG_SOURCE, SYSTEM_SOURCE, SourceRegistry } from './domain/SourceRegistry';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
 import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteProjectionCheckpointStore';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
@@ -18,10 +20,13 @@ export function composedDriven(dbPath: string) {
     LOG_TYPE_REJECTED,
     LOG_SOURCE_REJECTED,
     LOG_PAYLOAD_REJECTED,
+    BUS_HANDLER_ERROR,
+    BUS_SUBSCRIBER_OVERRUN,
   ]) {
     typeRegistry.register(descriptor);
   }
   const sourceRegistry = new SourceRegistry();
+  sourceRegistry.register(BUS_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
   return {

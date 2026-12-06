@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event bus composition: the bus is constructed with the record usecase and its failure facts
+  and `bus` source registered at boot; the hexagon integration test proves a recorded fact
+  reaches a live subscriber in the same call, a broadcast signal writes no log line, and a
+  handler error lands as a fact under the originating trace (epic 05).
 - Event bus: an `EventBus` service that emits facts (recorded through the gate, then dispatched
   inline to matching subscribers) and broadcasts signals (dispatched only, never logged), with
   typed subscriptions, handler isolation that records `bus.handlerError`, and a backpressure

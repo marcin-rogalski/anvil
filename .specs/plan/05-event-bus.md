@@ -28,10 +28,14 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
       (deviation: the bound counts in-flight async handler calls per subscriber — a synchronous
       handler can never overrun, an async one that falls behind is detached before it can load
       the emitter)
-- [ ] Wire bus into `RecordEventUsecase` path: recording a fact = append + dispatch atomically
-      per subscriber (append failure ⇒ no dispatch; dispatch is post-commit)
-- [ ] Contract tests: emit→subscribe round-trip for facts and signals; filter matrix;
+- [x] Wire bus into `RecordEventUsecase` path: recording a fact = append + dispatch atomically
+      per subscriber (append failure ⇒ no dispatch; dispatch is post-commit) (deviation: the bus
+      wraps the usecase — `emit` awaits `recordEvent` and dispatches only once the append commits,
+      so the usecase itself stays pure and a failed append never dispatches)
+- [x] Contract tests: emit→subscribe round-trip for facts and signals; filter matrix;
       handler isolation; overrun detach; ordering under burst (1k facts, multiple subscribers)
+      (unit tests on the bus with a faked gate; the hexagon integration test proves the same
+      round-trip, the silent broadcast, and the handler-error fact against real SQLite)
 - [ ] SDK surface (types only, runtime lands in epic 07): `ctx.emit` / `ctx.broadcast`
       signatures defined in `packages/sdk` so capabilities can be typed against the bus now
 - [ ] Docs: `docs/event-log.md` — confirm fact/signal section matches implementation; note
