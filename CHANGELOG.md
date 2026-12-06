@@ -12,6 +12,8 @@ detail, this file keeps the digest.
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
   mapped to primitive types — so a flow document stays data and the edge derives the zod
   schemas at validation time (epic 11).
+- Audit fix: the extension watcher test carries an explicit 15 s timeout — vitest's 5 s
+  default killed it mid-wait while FSEvents lagged under parallel load (epic 10).
 - Webhook fact vocabulary: the `webhook` source and `trigger.matched` / `trigger.rejected` /
   `webhook.routeCollision` fact types join the registries, and a flow save that claims an
   `method + path` another active flow already owns is refused with `flow.rejected` — the

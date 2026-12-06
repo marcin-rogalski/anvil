@@ -2013,6 +2013,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       expect(unknown).toEqual({ status: 'revalidated', unloaded: false });
     });
 
+    // The wait inside can outlast vitest's 5 s default while FSEvents lag under load.
     it('a changed file unloads the loaded extension through the watcher', async () => {
       const root = join(directory, 'user-extensions');
       const userDirectory = dropExtension(root, 'demo.watch', 'demo.watch.echo');
@@ -2066,7 +2067,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       } finally {
         consumer.stop();
       }
-    });
+    }, 15000);
 
     it('saves and reads settings validated against the module schema', async () => {
       const root = join(directory, 'user-extensions');
