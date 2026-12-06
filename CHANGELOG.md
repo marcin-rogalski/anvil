@@ -14,6 +14,10 @@ detail, this file keeps the digest.
   schemas at validation time (epic 11).
 - Audit fix: the extension watcher test carries an explicit 15 s timeout — vitest's 5 s
   default killed it mid-wait while FSEvents lagged under parallel load (epic 10).
+- `HttpListener`: the socket half of the webhook surface — one localhost port (default
+  43117, configurable), a body bound that stops buffering at the cap (default 1 MiB,
+  configurable), requests handed to the driving adapter as boundary DTOs; proven against
+  a real server with real fetch calls (epic 11).
 - Webhook fact vocabulary: the `webhook` source and `trigger.matched` / `trigger.rejected` /
   `webhook.routeCollision` fact types join the registries, and a flow save that claims an
   `method + path` another active flow already owns is refused with `flow.rejected` — the
