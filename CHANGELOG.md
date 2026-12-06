@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- The approvals bridge (epic 15): three channels join the contract — `approvals.list`
+  (pending proposals, field by field, the payload snapshot never crossing),
+  `approvals.decide` (approve / reject, with the gate's refusals), and
+  `flows.getRevision` (a revision's document, for the proposal diff view). The endpoint
+  maps every answer field by field, and the client re-validates what crosses into the
+  renderer, so a view can never hold a shape the contract does not promise (epic 15).
 - Critical interrupt and the test agent surface (epic 15): a critical-priority fact the
   interrupt policy names cancels the live runs the policy admits, through the same
   `CancelRunUsecase` the human stop uses — the interrupt is free (latency matters) and the

@@ -49,6 +49,9 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     getExtensionSettings: usecases.getExtensionSettings,
     saveExtensionSettings: usecases.saveExtensionSettings,
     extensionFolder: driven.extensionFolder,
+    listApprovals: usecases.listApprovals,
+    decideApproval: usecases.decideApproval,
+    flowStore: driven.flowStore,
     config: {
       firstPartyRoots: [input.firstPartyRoot],
       externalRoots: [input.externalRoot],

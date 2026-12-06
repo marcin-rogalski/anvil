@@ -73,6 +73,9 @@ describe('IpcEndpoint', () => {
       getExtensionSettings: usecases.getExtensionSettings,
       saveExtensionSettings: usecases.saveExtensionSettings,
       extensionFolder: driven.extensionFolder,
+      listApprovals: usecases.listApprovals,
+      decideApproval: usecases.decideApproval,
+      flowStore: driven.flowStore,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
   });
@@ -229,6 +232,9 @@ describe('IpcEndpoint', () => {
         },
       },
       extensionFolder: driven.extensionFolder,
+      listApprovals: usecases.listApprovals,
+      decideApproval: usecases.decideApproval,
+      flowStore: driven.flowStore,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('extensions.settings.save', {
@@ -273,6 +279,87 @@ describe('IpcEndpoint', () => {
     expect(response.flows).toEqual([
       { flowId: 'demo.flow', name: 'Demo flow', status: 'active', triggerKind: 'manual' },
     ]);
+  });
+
+  it('round-trips a pending proposal over the bridge: list, decide, decide again', async () => {
+    await driven.approvalRequests.save({
+      id: 'approval-1',
+      subject: { kind: 'operation', operationId: 'extension.revoke' },
+      origin: { kind: 'agent', agentId: 'agent-x' },
+      requestedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      status: 'pending',
+      payloadSnapshot: { extensionId: 'demo.gone' },
+      traceId: 'trace-bridge',
+    });
+
+    const listed = (await endpoint.handle('approvals.list', {})) as IpcResponse<'approvals.list'>;
+    expect(listed.approvals).toHaveLength(1);
+    expect(listed.approvals[0]).toEqual({
+      id: 'approval-1',
+      subject: { kind: 'operation', operationId: 'extension.revoke' },
+      origin: { kind: 'agent', agentId: 'agent-x' },
+      requestedAt: expect.any(String),
+      expiresAt: expect.any(String),
+      status: 'pending',
+      traceId: 'trace-bridge',
+    });
+
+    const decided = (await endpoint.handle('approvals.decide', {
+      approvalId: 'approval-1',
+      decision: 'approve',
+    })) as IpcResponse<'approvals.decide'>;
+    expect(decided).toEqual({ status: 'decided' });
+
+    const after = (await endpoint.handle('approvals.list', {})) as IpcResponse<'approvals.list'>;
+    expect(after.approvals).toHaveLength(0);
+
+    const again = (await endpoint.handle('approvals.decide', {
+      approvalId: 'approval-1',
+      decision: 'approve',
+    })) as IpcResponse<'approvals.decide'>;
+    expect(again).toEqual({ status: 'refused', reason: 'alreadyDecided' });
+  });
+
+  it('refuses to decide an unknown approval', async () => {
+    const refused = (await endpoint.handle('approvals.decide', {
+      approvalId: 'ghost',
+      decision: 'reject',
+    })) as IpcResponse<'approvals.decide'>;
+    expect(refused).toEqual({ status: 'refused', reason: 'unknownApproval' });
+  });
+
+  it('serves a revision for the diff view', async () => {
+    const saved = await usecases.saveFlow.saveFlow({
+      flow: {
+        id: 'demo.flow',
+        name: 'Demo flow',
+        trigger: { kind: 'manual' },
+        nodes: [],
+        edges: [],
+      },
+      author: 'human',
+      traceId: 'trace-revision',
+    });
+    if (saved.status !== 'saved') {
+      throw new Error(`expected the save to succeed, got "${saved.status}"`);
+    }
+    const fetched = (await endpoint.handle('flows.getRevision', {
+      revisionId: saved.revision.revisionId,
+    })) as IpcResponse<'flows.getRevision'>;
+    expect(fetched.status).toBe('ok');
+    expect(fetched.revision).toMatchObject({
+      flowId: 'demo.flow',
+      revisionId: saved.revision.revisionId,
+      status: 'active',
+      author: 'human',
+      content: { id: 'demo.flow', name: 'Demo flow' },
+    });
+
+    const unknown = (await endpoint.handle('flows.getRevision', {
+      revisionId: 'rev-ghost',
+    })) as IpcResponse<'flows.getRevision'>;
+    expect(unknown).toEqual({ status: 'rejected', reason: 'unknownRevision' });
   });
 
   it('refuses unknown channels and malformed requests', async () => {

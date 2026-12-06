@@ -3,15 +3,23 @@ import { sep } from 'node:path';
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { ipcChannels } from '@anvil/sdk';
-import type { FactDto, IpcChannelName, IpcRequest, IpcResponse } from '@anvil/sdk';
+import type { ApprovalDto, FactDto, IpcChannelName, IpcRequest, IpcResponse } from '@anvil/sdk';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
+import type { FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
 import type { ApproveExtensionPort } from '../../application/ports/usecases/ApproveExtensionPort';
+import type { DecideApprovalPort } from '../../application/ports/usecases/DecideApprovalPort';
 import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
+import type { ListApprovalsPort } from '../../application/ports/usecases/ListApprovalsPort';
 import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPort';
 import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
 import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
+import type {
+  ApprovalOrigin,
+  ApprovalRequest,
+  ApprovalSubject,
+} from '../../domain/ApprovalRequest';
 import type { Fact } from '../../domain/Fact';
 
 export interface IpcEndpointConfig {
@@ -34,6 +42,9 @@ export class IpcEndpoint {
   readonly #getExtensionSettings: GetExtensionSettingsPort;
   readonly #saveExtensionSettings: SaveExtensionSettingsPort;
   readonly #extensionFolder: ExtensionFolderPort;
+  readonly #listApprovals: ListApprovalsPort;
+  readonly #decideApproval: DecideApprovalPort;
+  readonly #flowStore: FlowStorePort;
   readonly #config: IpcEndpointConfig;
 
   constructor(deps: {
@@ -45,6 +56,9 @@ export class IpcEndpoint {
     getExtensionSettings: GetExtensionSettingsPort;
     saveExtensionSettings: SaveExtensionSettingsPort;
     extensionFolder: ExtensionFolderPort;
+    listApprovals: ListApprovalsPort;
+    decideApproval: DecideApprovalPort;
+    flowStore: FlowStorePort;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
@@ -55,6 +69,9 @@ export class IpcEndpoint {
     this.#getExtensionSettings = deps.getExtensionSettings;
     this.#saveExtensionSettings = deps.saveExtensionSettings;
     this.#extensionFolder = deps.extensionFolder;
+    this.#listApprovals = deps.listApprovals;
+    this.#decideApproval = deps.decideApproval;
+    this.#flowStore = deps.flowStore;
     this.#config = deps.config;
   }
 
@@ -137,18 +154,49 @@ export class IpcEndpoint {
           extensionId: input.extensionId,
           values: input.values,
         });
-        switch (result.status) {
-          case 'saved':
-            return { status: 'saved' };
-          case 'pending':
-            return {
-              status: 'pending',
-              approvalId: result.approvalId,
-              expiresAt: result.expiresAt,
-            };
-          case 'rejected':
-            return { status: 'rejected', reason: result.reason };
+        if (result.status === 'pending') {
+          return {
+            status: 'pending',
+            approvalId: result.approvalId,
+            expiresAt: result.expiresAt,
+          };
         }
+        if (result.status === 'rejected') {
+          return { status: 'rejected', reason: result.reason };
+        }
+        return { status: 'saved' };
+      }
+      case 'flows.getRevision': {
+        const input = request as IpcRequest<'flows.getRevision'>;
+        const revision = await this.#flowStore.getRevision(input.revisionId);
+        if (revision === undefined) {
+          return { status: 'rejected', reason: 'unknownRevision' };
+        }
+        return {
+          status: 'ok',
+          revision: {
+            flowId: revision.flowId,
+            revisionId: revision.revisionId,
+            status: revision.status,
+            author: revision.author,
+            createdAt: revision.createdAt,
+            content: revision.content,
+          },
+        };
+      }
+      case 'approvals.list': {
+        const result = await this.#listApprovals.listApprovals();
+        return { approvals: result.approvals.map((approval) => this.#toApprovalDto(approval)) };
+      }
+      case 'approvals.decide': {
+        const input = request as IpcRequest<'approvals.decide'>;
+        const result = await this.#decideApproval.decideApproval({
+          approvalId: input.approvalId,
+          decision: input.decision,
+        });
+        return result.status === 'decided'
+          ? { status: 'decided' }
+          : { status: 'refused', reason: result.reason };
       }
     }
   }
@@ -199,6 +247,35 @@ export class IpcEndpoint {
       priority: fact.priority,
       payload: fact.payload,
     };
+  }
+
+  // The same rule as the fact DTO: the fields are chosen here, never carried by a spread —
+  // and the payload snapshot stays behind the bridge by design.
+  #toApprovalDto(approval: ApprovalRequest): ApprovalDto {
+    return {
+      id: approval.id,
+      subject: this.#toSubjectDto(approval.subject),
+      origin: this.#toOriginDto(approval.origin),
+      requestedAt: approval.requestedAt,
+      expiresAt: approval.expiresAt,
+      status: approval.status,
+      traceId: approval.traceId,
+    };
+  }
+
+  #toSubjectDto(subject: ApprovalSubject): ApprovalDto['subject'] {
+    switch (subject.kind) {
+      case 'flowRevision':
+        return { kind: 'flowRevision', flowId: subject.flowId, revisionId: subject.revisionId };
+      case 'settingsChange':
+        return { kind: 'settingsChange', extensionId: subject.extensionId };
+      case 'operation':
+        return { kind: 'operation', operationId: subject.operationId };
+    }
+  }
+
+  #toOriginDto(origin: ApprovalOrigin): ApprovalDto['origin'] {
+    return origin.kind === 'agent' ? { kind: 'agent', agentId: origin.agentId } : { kind: 'human' };
   }
 
   static #knownChannelOrThrow(channel: string): IpcChannelName {

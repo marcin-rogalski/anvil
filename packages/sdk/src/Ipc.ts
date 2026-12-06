@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
+import { flowSchema } from './Flow';
 import { viewContributionSchema } from './View';
 
 /** The wire form of a fact: the domain type serialised field by field for the bridge. */
@@ -17,6 +18,36 @@ export const factSchema = z.object({
 });
 
 export type FactDto = z.infer<typeof factSchema>;
+
+/** The wire form of an approval subject: what a proposal asks to execute once decided. */
+const approvalSubjectSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('flowRevision'),
+    flowId: z.string().min(1),
+    revisionId: z.string().min(1),
+  }),
+  z.object({ kind: z.literal('settingsChange'), extensionId: z.string().min(1) }),
+  z.object({ kind: z.literal('operation'), operationId: z.string().min(1) }),
+]);
+
+/** The wire form of an approval origin: a human at the surface, or a named agent. */
+const approvalOriginSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('human') }),
+  z.object({ kind: z.literal('agent'), agentId: z.string().min(1) }),
+]);
+
+/** The wire form of a pending proposal; the payload snapshot never crosses the bridge. */
+const approvalSchema = z.object({
+  id: z.string(),
+  subject: approvalSubjectSchema,
+  origin: approvalOriginSchema,
+  requestedAt: z.string(),
+  expiresAt: z.string(),
+  status: z.enum(['pending', 'approved', 'rejected', 'expired']),
+  traceId: z.string(),
+});
+
+export type ApprovalDto = z.infer<typeof approvalSchema>;
 
 /** Typed channel contracts, imported by both sides of the bridge: the endpoint validates
  * requests in and responses out; the client validates responses in (ADR-0007 — MCP will
@@ -107,6 +138,41 @@ export const ipcChannels = {
             .strict(),
         ),
       })
+      .strict(),
+  },
+  'flows.getRevision': {
+    request: z.object({ revisionId: z.string().min(1) }).strict(),
+    response: z
+      .object({
+        status: z.enum(['ok', 'rejected']),
+        revision: z
+          .object({
+            flowId: z.string().min(1),
+            revisionId: z.string().min(1),
+            status: z.enum(['active', 'proposed']),
+            author: z.enum(['agent', 'human']),
+            createdAt: z.string(),
+            content: flowSchema,
+          })
+          .strict()
+          .optional(),
+        reason: z.string().optional(),
+      })
+      .strict(),
+  },
+  'approvals.list': {
+    request: z.object({}).strict(),
+    response: z.object({ approvals: z.array(approvalSchema) }).strict(),
+  },
+  'approvals.decide': {
+    request: z
+      .object({
+        approvalId: z.string().min(1),
+        decision: z.enum(['approve', 'reject']),
+      })
+      .strict(),
+    response: z
+      .object({ status: z.enum(['decided', 'refused']), reason: z.string().optional() })
       .strict(),
   },
 } as const;
