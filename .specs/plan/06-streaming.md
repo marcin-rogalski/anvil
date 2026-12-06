@@ -43,10 +43,14 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       by the waterfall (no cleanup writes; the log tells the truth)
       (`incompleteStreams()` pages the log by keyset cursor and reports started-without-terminal
       streams; the waterfall that consumes it arrives with the log-explorer view)
-- [ ] Contract tests: open→push×N→complete yields exactly 2–4 facts + N signals; attach
+- [x] Contract tests: open→push×N→complete yields exactly 2–4 facts + N signals; attach
       mid-stream replays buffer then live; two concurrent attachers on one stream; terminal
       closes all iterators (no hang); double-terminal rejected; buffer overrun evicts and
       counts; cancel produces aborted with partial text
+      (unit tests cover the attach, cancel, double-terminal and overrun behaviour; the
+      hexagon proves the log math against real SQLite — 4 000 chunks write exactly
+      `stream.started` + `stream.completed`, every chunk arrives as a signal, a mid-stream
+      attach replays then goes live, and cancel ends the iterator with the partial)
 - [ ] Performance test: 10k chunks — registry memory bounded by buffer cap, attach latency
       stable, no signal loss for attached subscribers
 - [ ] SDK: `openStream` / `attach` exposed to capabilities (runtime wiring completed in

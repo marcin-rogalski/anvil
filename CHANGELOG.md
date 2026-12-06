@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming composition: the five stream fact types and the `stream` source are registered
+  at boot and the `StreamRegistry` is wired into `composedUsecases`; the hexagon test
+  proves the log math against real SQLite — 4 000 chunks write exactly `stream.started` +
+  `stream.completed`, every chunk arrives as a signal, a mid-stream attach replays then
+  goes live, and cancel ends the iterator with the partial (epic 06).
 - Streaming crash honesty: `StreamRegistry.incompleteStreams()` pages the log for
   `stream.started` facts with no terminal fact and reports them incomplete — no cleanup
   writes; the absence is the record (epic 06).

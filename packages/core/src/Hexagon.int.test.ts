@@ -265,4 +265,80 @@ describe('the event-log hexagon', () => {
       expect(error?.payload).toMatchObject({ error: 'boom', name: SYSTEM_PING.type });
     });
   });
+
+  describe('the stream registry', () => {
+    it('writes two log rows for a 4 000-chunk stream and delivers every chunk as a signal', async () => {
+      const handle = await usecases.streamRegistry.openStream({
+        traceId: 'trace-stream',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+      const signals: string[] = [];
+      usecases.eventBus.subscribe({ topic: `stream:${handle.streamId}` }, (message) => {
+        if ('topic' in message && typeof message.payload === 'string') {
+          signals.push(message.payload);
+        }
+      });
+
+      for (let index = 0; index < 4_000; index += 1) {
+        handle.push(`chunk-${index}`);
+      }
+      await handle.close({ kind: 'completed', text: 'chunk-3999' });
+
+      expect(signals).toHaveLength(4_000);
+      const rows = await driven.eventLog.query({ types: ['stream.*'] });
+      expect(rows.map((fact) => fact.type)).toEqual(['stream.started', 'stream.completed']);
+      expect(rows[1]?.payload).toMatchObject({
+        streamId: handle.streamId,
+        text: 'chunk-3999',
+        evicted: 3_744,
+      });
+    });
+
+    it('reports an open stream as incomplete until it reaches a terminal', async () => {
+      const handle = await usecases.streamRegistry.openStream({
+        traceId: 'trace-dead',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+
+      const [incomplete] = await usecases.streamRegistry.incompleteStreams();
+      expect(incomplete).toMatchObject({
+        streamId: handle.streamId,
+        traceId: 'trace-dead',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+
+      await handle.close({ kind: 'completed', text: 'done' });
+      expect(await usecases.streamRegistry.incompleteStreams()).toEqual([]);
+    });
+
+    it('replays a mid-stream attacher, delivers live chunks, and ends on cancel', async () => {
+      const handle = await usecases.streamRegistry.openStream({
+        traceId: 'trace-attach',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+      handle.push('hello');
+      handle.push(' ');
+      const iterator = usecases.streamRegistry.attach(handle.streamId);
+      expect((await iterator.next()).value).toBe('hello');
+      expect((await iterator.next()).value).toBe(' ');
+
+      const live = iterator.next();
+      handle.push('world');
+      expect((await live).value).toBe('world');
+
+      await usecases.streamRegistry.cancelStream(handle.streamId, 'user stopped');
+      expect((await iterator.next()).done).toBe(true);
+
+      const [aborted] = await driven.eventLog.query({ types: ['stream.aborted'] });
+      expect(aborted?.payload).toMatchObject({
+        streamId: handle.streamId,
+        partial: 'hello world',
+        reason: 'user stopped',
+      });
+    });
+  });
 });
