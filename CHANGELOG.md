@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Blackboard: the run's data object as an application service — `provide`/`use` resolve a
+  key once per run (the in-flight promise is the cache unit, so racing consumers share one
+  factory call), `set`/`get` hold ephemeral state, and a failed resolution is dropped so a
+  later consumer retries (epic 07).
 - Capability registry: `CapabilityRegistryPort` and the `InMemoryCapabilityRegistry` driven
   adapter — register refuses a duplicate id, `get` resolves by id, `list` filters by declared
   permission; core now imports the capability contract from `@anvil/sdk` (epic 07).
