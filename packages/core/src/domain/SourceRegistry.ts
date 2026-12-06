@@ -1,3 +1,4 @@
+export const BUS_SOURCE = 'bus';
 export const LOG_SOURCE = 'log';
 export const SYSTEM_SOURCE = 'system';
 

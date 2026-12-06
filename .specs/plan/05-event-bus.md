@@ -8,7 +8,7 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
 
 ## Tasks
 
-- [ ] Domain: bus message types — `FactMessage` (a persisted fact + dispatch metadata) and
+- [x] Domain: bus message types — `FactMessage` (a persisted fact + dispatch metadata) and
       `SignalMessage` (ephemeral, topic + payload); subscription filter type (type patterns
       incl. `prefix.*`, optional source/trace filters, priority pass-through)
 - [ ] `EventBus` service (application/services): `emit(fact)` → append via

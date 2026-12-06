@@ -1,3 +1,5 @@
+export * from './BusFilter';
+export * from './BusMessage';
 export * from './Fact';
 export * from './FactType';
 export * from './FactTypeRegistry';

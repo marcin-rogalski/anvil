@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUS_HANDLER_ERROR,
+  BUS_SUBSCRIBER_OVERRUN,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
@@ -26,6 +28,8 @@ describe('fact type namespace rule', () => {
       LOG_TYPE_REJECTED,
       LOG_SOURCE_REJECTED,
       LOG_PAYLOAD_REJECTED,
+      BUS_HANDLER_ERROR,
+      BUS_SUBSCRIBER_OVERRUN,
     ]) {
       expect(isNamespacedFactType(descriptor.type)).toBe(true);
     }

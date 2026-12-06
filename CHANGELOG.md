@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event bus domain: the bus message types (`FactMessage`, `SignalMessage`), the subscription
+  filter, and the `bus.handlerError` / `bus.subscriberOverrun` fact types the bus records its
+  own failures through the write gate (epic 05).
 - Event log contract tests: query filters combine by intersection — a prefix glob narrowed by
   source and trace returns exactly the matching facts (epic 04).
 - Event log composition: registries seeded at boot and the graph wired in
