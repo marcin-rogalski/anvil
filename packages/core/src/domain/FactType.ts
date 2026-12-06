@@ -15,6 +15,24 @@ export const SYSTEM_PING: FactTypeDescriptor = {
   defaultPriority: 'low',
 };
 
+export const LOG_TYPE_REJECTED: FactTypeDescriptor = {
+  type: 'log.typeRejected',
+  description: 'An append was refused because the fact type is not registered.',
+  defaultPriority: 'critical',
+};
+
+export const LOG_SOURCE_REJECTED: FactTypeDescriptor = {
+  type: 'log.sourceRejected',
+  description: 'An append was refused because the source is not registered.',
+  defaultPriority: 'critical',
+};
+
+export const LOG_PAYLOAD_REJECTED: FactTypeDescriptor = {
+  type: 'log.payloadRejected',
+  description: 'An append was refused because the payload failed its declared schema.',
+  defaultPriority: 'critical',
+};
+
 export function isNamespacedFactType(type: string): boolean {
-  return /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(type);
+  return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }
