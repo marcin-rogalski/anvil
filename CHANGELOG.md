@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event log projections: derived state is a pure fold over facts, checkpointed per projection
+  in `projection_checkpoints`, advanced incrementally or rebuilt from zero (epic 04).
 - Event log write gate: RecordEventUsecase validates type, source and payload, and records
   refusals as `log.*Rejected` facts instead of dropping or throwing (epic 04).
 - Event log storage: SqliteEventLog with forward-only migrations, ULID ids and keyset

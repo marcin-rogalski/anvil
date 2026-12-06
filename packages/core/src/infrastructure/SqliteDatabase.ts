@@ -18,6 +18,11 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX facts_type_idx ON facts (type);
    CREATE INDEX facts_source_idx ON facts (source);
    CREATE INDEX facts_trace_idx ON facts (trace_id);`,
+  `CREATE TABLE projection_checkpoints (
+     name TEXT PRIMARY KEY,
+     last_seq INTEGER NOT NULL,
+     state TEXT NOT NULL
+   );`,
 ];
 
 export class SqliteDatabase {
