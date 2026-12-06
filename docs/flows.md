@@ -25,6 +25,7 @@ interface FlowNode {
   params?: Record<string, unknown>; // validated against the capability's input schema
   provides?: string[]; // blackboard keys this node provides
   consumes?: string[]; // blackboard keys this node reads
+  onError?: 'retry' | 'errorEdge'; // what a failing node does before the run fails
 }
 
 interface FlowEdge {
@@ -48,24 +49,39 @@ same flow.
 
 1. A trigger matches (driving adapter) or a surface invokes the flow manually (UI/MCP).
 2. The engine opens a **run**: fresh `traceId`, a `flow.run.started` fact carrying
-   `{ flowId, revisionId }` — the pointer that makes every run reproducible against its
-   exact flow shape.
-3. Nodes execute in dependency order. Each node: validate input against the capability's
-   schema → invoke → validate output → append node facts (`node.finished` / `node.failed`)
-   under the run's trace.
-4. Edges deliver validated outputs as the next nodes' inputs. Type checking happens at
-   design time in the editor and again at runtime at the gate.
-5. Terminal: `flow.run.completed` or `flow.run.failed`. The log explorer renders any trace
-   as a waterfall — observability for complex workflows falls out of the trace fields, with
-   no extra instrumentation.
+   `{ flowId, revisionId, runId }` — the pointer that makes every run reproducible against
+   its exact flow shape, and the id a cancellation can reach.
+3. The graph is validated **after** the run is open: an unsound graph (dangling edge, unknown
+   capability, cycle) fails as `flow.run.failed` under a started run, so the waterfall always
+   tells the whole story — no failure happens without a trace.
+4. Nodes execute in dependency order. Each node: resolve its capability (fixed id, or a
+   binding over the incoming data / the triggering fact) → invoke through the capability gate
+   (input validation, permissions, output validation — the same door manual invocations use)
+   → `node.started` / `node.finished` / `node.failed` bracket the invocation under the run's
+   trace.
+5. Edges deliver the producing node's output — or one named field of it — under the field the
+   edge names; a node with no inbound edge receives its `params` alone. The gate's input
+   validation is the runtime type check.
+6. Terminal: `flow.run.completed`, `flow.run.failed` or `flow.run.cancelled`. The log
+   explorer renders any trace as a waterfall — observability for complex workflows falls out
+   of the trace fields, with no extra instrumentation.
 
-**Cancellation** is first-class: a `critical`-priority interrupt or a user stop cancels the
-run — `AbortSignal` propagates into the running capability, the run fact closes as
-`flow.run.cancelled` with the last completed node recorded. Flows never hang a run silently.
+**Cancellation** is first-class: `CancelRunUsecase` fires the run's `AbortSignal`; the engine
+observes it at node boundaries and closes the run as `flow.run.cancelled` carrying the reason
+and the last completed node. A long invocation observes the same signal through its call
+context. The `critical`-priority interrupt path (epic 15) reuses the same usecase. Flows never
+hang a run silently.
 
-**Errors.** A failing node fails the run by default; a node may declare an error edge (or
-retry policy) for recoverable steps. Failures are facts — the log always shows why a run
-ended, including which capability rejected and why.
+**Errors.** A failing node fails the run. A node may declare `onError`:
+
+- `"retry"` — the invocation is retried up to three attempts with a 100 ms backoff. Only the
+  invocation retries: an unresolvable binding fails at once, since retrying a deterministic
+  failure changes nothing.
+- `"errorEdge"` — parsed and validated, but routing to an alternative node is not executable
+  yet; such a node fails with an explicit "error edges are not executable yet" message.
+
+Failures are facts — the log always shows why a run ended, including which capability
+rejected and why.
 
 ## Shipped flows
 

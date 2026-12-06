@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow error policy and scale: a node may declare `onError: "retry"` — the capability gate
+  invocation retries up to three attempts with a 100 ms backoff — and `onError: "errorEdge"`,
+  parsed and validated but not yet executable (the node fails with an explicit message); a
+  1000-node chain runs end to end in ~150 ms as a perf smoke, and `docs/flows.md` +
+  `docs/triggers.md` now describe the shipped execution and mark event/manual live with
+  http/cron pending (epic 09).
 - Event triggers go live: `FactConsumer` (the first driving adapter, built by the new
   `composedDriving`) subscribes to the bus, feeds every fact to `TriggerMatcher`, and starts
   a run per match — one fact fans out to every active flow whose event trigger matches, and

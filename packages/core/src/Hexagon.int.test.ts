@@ -1270,6 +1270,159 @@ describe('the event-log hexagon', () => {
         reason: 'unknownRun',
       });
     });
+
+    it('retries a failing invocation and completes when an attempt succeeds', async () => {
+      let attempts = 0;
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.flaky',
+          description: 'Fails until its third attempt.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: (): { ok: true } => {
+            attempts += 1;
+            if (attempts < 3) {
+              throw new Error(`attempt ${attempts} failed`);
+            }
+            return { ok: true };
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.retry',
+        name: 'Retry',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'flaky', capability: 'test.flaky', onError: 'retry' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.retry' });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      expect(attempts).toBe(3);
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      expect(facts.filter((fact) => fact.type === 'capability.failed')).toHaveLength(2);
+      expect(facts.filter((fact) => fact.type === 'node.started')).toHaveLength(1);
+      expect(facts.filter((fact) => fact.type === 'node.finished')).toHaveLength(1);
+    });
+
+    it('fails the run once the bounded retry attempts are exhausted', async () => {
+      let attempts = 0;
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.alwaysFails',
+          description: 'Fails every attempt.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: (): { ok: true } => {
+            attempts += 1;
+            throw new Error(`attempt ${attempts} failed`);
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.exhausted',
+        name: 'Exhausted',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'flaky', capability: 'test.alwaysFails', onError: 'retry' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.exhausted' });
+      if (result.status !== 'failed') {
+        throw new Error(`expected the run to fail, got "${result.status}"`);
+      }
+      expect(attempts).toBe(3);
+      expect(result.error).toContain('attempt 3 failed');
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      expect(facts.filter((fact) => fact.type === 'capability.failed')).toHaveLength(3);
+      expect(facts.filter((fact) => fact.type === 'node.failed')).toHaveLength(1);
+    });
+
+    it('fails explicitly when an errorEdge node fails, because error edges do not run yet', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.throws',
+          description: 'Always throws.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: (): { ok: true } => {
+            throw new Error('no route for you');
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.errorEdge',
+        name: 'Error edge',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'risky', capability: 'test.throws', onError: 'errorEdge' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.errorEdge' });
+      if (result.status !== 'failed') {
+        throw new Error(`expected the run to fail, got "${result.status}"`);
+      }
+      expect(result.error).toContain('error edges are not executable yet');
+      expect(result.error).toContain('no route for you');
+    });
+
+    it('runs a 1000-node chain end to end', async () => {
+      const nodes = Array.from({ length: 1000 }, (_unused, index) =>
+        index === 0
+          ? { id: 'n0', capability: 'system.echo', params: { text: 'chain' } }
+          : { id: `n${index}`, capability: 'system.echo' },
+      );
+      const edges = Array.from({ length: 999 }, (_unused, index) => ({
+        from: { node: `n${index}`, output: 'echoed' },
+        to: { node: `n${index + 1}`, input: 'text' },
+      }));
+      const saved = await save({
+        id: 'engine.chain',
+        name: 'Chain',
+        trigger: { kind: 'manual' },
+        nodes,
+        edges,
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const startedAt = Date.now();
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.chain' });
+      const elapsedMs = Date.now() - startedAt;
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      // The smoke: a thousand nodes complete without hanging or losing a fact. The log
+      // pages at 1000, so the count is collected across pages.
+      expect(elapsedMs).toBeLessThan(10_000);
+      const collected: Fact[] = [];
+      let after: number | undefined;
+      for (;;) {
+        const page = await driven.eventLog.query({
+          traceId: result.run.traceId,
+          after,
+          limit: 1000,
+        });
+        for (const fact of page) {
+          collected.push(fact);
+        }
+        const last = page.at(-1);
+        if (page.length < 1000 || !last) {
+          break;
+        }
+        after = last.seq;
+      }
+      expect(collected.filter((fact) => fact.type === 'node.finished')).toHaveLength(1000);
+      expect(collected.filter((fact) => fact.type === 'capability.invoked')).toHaveLength(1000);
+    }, 60_000);
   });
 
   describe('the fact consumer', () => {

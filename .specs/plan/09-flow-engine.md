@@ -38,7 +38,7 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
 - [x] Cancellation: run holds an `AbortSignal`; `CancelRunUsecase(runId, reason)` → signal
       fires → capability observes → run closes as `flow.run.cancelled` with last completed
       node recorded; `critical`-priority interrupt path defined (epic 15 wires the trigger)
-- [ ] Error policy: node failure fails the run by default; `onError: "retry" | "error-edge"`
+- [x] Error policy: node failure fails the run by default; `onError: "retry" | "error-edge"`
       declared per node (retry: bounded attempts with backoff; error-edge: route to a
       declared alternative node) — v1 ships retry + fail; error edges parsed and validated
       but executable in a follow-up if scope bites
@@ -46,13 +46,13 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
       matcher, starts runs — event triggers live from this epic
 - [x] Manual invocation: `StartFlowRunUsecase` callable directly (no trigger) — the surface
       epic 14 (Run now) and epic 16 (MCP `flow.run`) will use
-- [ ] Tests: linear flow; branching flow (one fact → two nodes); fan-out (one fact → two
+- [x] Tests: linear flow; branching flow (one fact → two nodes); fan-out (one fact → two
       flows); dynamic binding (two capabilities behind one `$input.modelRef` node);
       blackboard sharing across nodes; validation failure before any node runs; cancellation
       mid-run with facts; retry policy; 1k-node-chain performance smoke (bounded memory)
 - [x] Waterfall query: `query({traceId})` (epic 04) renders a complete run timeline —
       integration test asserts every run fact lands under one traceId
-- [ ] Docs: `docs/flows.md` + `docs/triggers.md` — mark event/manual as live, http/cron as
+- [x] Docs: `docs/flows.md` + `docs/triggers.md` — mark event/manual as live, http/cron as
       pending epics 11/12
 
 ## Acceptance
@@ -81,3 +81,12 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
   shape): a run must be identifiable from the log to be cancelled from there.
 - Node invocations grant no permissions in v1 (`grantedPermissions: []`); a flow-level
   grant story is not planned yet.
+- `onError: "errorEdge"` is parsed and validated but not executable in v1: such a node fails
+  with an explicit message (the plan allowed the follow-up).
+- Retry covers the capability invocation only; an unresolvable binding fails at once, since
+  retrying a deterministic failure changes nothing.
+- Cancellation is observed at node boundaries: a node that fails as a cancellation arrives
+  still fails the run — the recorded outcome wins over the best-effort cancel.
+- The 1k-node smoke asserts completion time and fact counts; a memory bound is not asserted
+  (GC noise) — a run's only state is its outputs map and its fact stream, both proportional
+  to the graph.

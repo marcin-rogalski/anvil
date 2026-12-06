@@ -13,7 +13,10 @@ import {
 import type { FlowRun, FlowRunStatus } from '../../domain/FlowRun';
 import { FLOW_SOURCE } from '../../domain/SourceRegistry';
 import type { FlowStorePort } from '../ports/adapters/FlowStorePort';
-import type { InvokeCapabilityPort } from '../ports/usecases/InvokeCapabilityPort';
+import type {
+  InvokeCapabilityInput,
+  InvokeCapabilityPort,
+} from '../ports/usecases/InvokeCapabilityPort';
 import type {
   StartFlowRunInput,
   StartFlowRunPort,
@@ -49,6 +52,10 @@ type NodeOutcome =
   | { readonly status: 'failed'; readonly error: string };
 
 export class StartFlowRunUsecase implements StartFlowRunPort {
+  // Bounded attempts keep a persistently failing node from holding a run open forever.
+  private static readonly maxNodeAttempts = 3;
+  private static readonly retryBackoffMs = 100;
+
   readonly #store: FlowStorePort;
   readonly #graph: FlowGraphService;
   readonly #bus: EventBus;
@@ -162,19 +169,34 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
       nodeId: node.id,
       capabilityId,
     });
-    const result = await this.#invoke.invokeCapability({
+    const invocation: InvokeCapabilityInput = {
       capabilityId,
       input: incoming,
       traceId: identity.traceId,
       grantedPermissions: [],
       blackboard: execution.blackboard,
       signal: execution.controller.signal,
-    });
+    };
+    let result = await this.#invoke.invokeCapability(invocation);
+    let attempt = 0;
+    while (
+      result.status !== 'invoked' &&
+      node.onError === 'retry' &&
+      attempt < StartFlowRunUsecase.maxNodeAttempts - 1
+    ) {
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, StartFlowRunUsecase.retryBackoffMs));
+      result = await this.#invoke.invokeCapability(invocation);
+    }
     if (result.status !== 'invoked') {
-      const error =
+      const base =
         result.status === 'rejected'
           ? `the gate rejected the invocation: ${result.reason}`
           : result.error;
+      const error =
+        node.onError === 'errorEdge'
+          ? `error edges are not executable yet; the invocation failed: ${base}`
+          : base;
       await this.#emitFact(identity, NODE_FAILED.type, {
         runId: identity.runId,
         nodeId: node.id,

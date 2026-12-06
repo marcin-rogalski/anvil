@@ -30,6 +30,7 @@ export const flowNodeSchema = z.object({
   params: z.record(z.string(), z.unknown()).optional(),
   provides: z.array(z.string().min(1)).optional(),
   consumes: z.array(z.string().min(1)).optional(),
+  onError: z.enum(['retry', 'errorEdge']).optional(),
 });
 
 export type FlowNode = z.infer<typeof flowNodeSchema>;

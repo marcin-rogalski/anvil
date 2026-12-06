@@ -24,6 +24,6 @@ export interface EventQuery {
   readonly traceId?: string;
   readonly from?: string;
   readonly to?: string;
-  readonly after?: number;
+  readonly after?: number | undefined;
   readonly limit?: number;
 }

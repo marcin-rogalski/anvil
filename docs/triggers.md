@@ -18,6 +18,10 @@ inbound adapters plus the UI/MCP surface. Every adapter does the identical thing
 
 The union discriminates on `kind`, the one field every declaration carries.
 
+Status: `event` and `manual` are live — the bus feeds `FactConsumer`, and surfaces invoke
+`StartFlowRunUsecase` directly. `http` and `cron`/`once` are pending (epics 11, 12); their
+sections below describe the design they will implement.
+
 Each kind differs only in _how the payload arrives_; validation, run start, tracing, and
 cancellation are shared. A schedule is just another **source**: the scheduler appends
 `schedule.fired { scheduleId, at }` facts like any emitter — Monday's audit fault was its
