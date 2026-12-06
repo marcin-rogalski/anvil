@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Audit fix: `openStream` now refuses the stream when the log refuses `stream.started`
+  instead of leaving a zombie handle, and an aborted stream records the whole arrived text
+  as its partial, past the buffer cap or not (epic 06).
 - Streaming docs: `docs/streaming.md` and `docs/architecture.md` now match the
   implementation — async `openStream`, registry-recorded start/terminal facts, `ctx.attach`
   instead of `bus.attach`, and `cancelStream`-driven cancellation; the ≤4-rows claim cites

@@ -34,6 +34,7 @@ interface StreamState {
   readonly openedAt: string;
   readonly controller: AbortController;
   buffer: BufferedChunk[];
+  text: string;
   seq: number;
   evicted: number;
   terminal: StreamTerminal | undefined;
@@ -67,18 +68,24 @@ export class StreamRegistry {
       openedAt: new Date().toISOString(),
       controller: new AbortController(),
       buffer: [],
+      text: '',
       seq: 0,
       evicted: 0,
       terminal: undefined,
       waiters: new Set(),
     };
     this.#streams.set(streamId, state);
-    await this.#bus.emit({
+    const started = await this.#bus.emit({
       type: STREAM_STARTED.type,
       source: STREAM_SOURCE,
       traceId: meta.traceId,
       payload: { streamId, kind: meta.kind, openedBy: meta.openedBy, openedAt: state.openedAt },
     });
+    if (started.status !== 'recorded') {
+      // A refused start leaves no stream: a handle the log never heard of would push into a void.
+      this.#streams.delete(streamId);
+      throw new Error(`stream.started was refused: ${started.reason}`);
+    }
     return {
       streamId,
       push: (chunk: StreamChunk) => this.#push(state, chunk),
@@ -91,9 +98,8 @@ export class StreamRegistry {
     if (!state) {
       throw new Error(`stream "${streamId}" is not open`);
     }
-    const partial = state.buffer.map((entry) => entry.chunk).join('');
     state.controller.abort();
-    return this.#emitTerminal(state, { kind: 'aborted', partial, reason });
+    return this.#emitTerminal(state, { kind: 'aborted', partial: state.text, reason });
   }
 
   abortSignalFor(streamId: string): AbortSignal | undefined {
@@ -180,6 +186,8 @@ export class StreamRegistry {
     if (state.terminal !== undefined) {
       return;
     }
+    // Accumulated past the buffer cap: an aborted partial is the text that arrived, not the buffered tail.
+    state.text += chunk;
     state.seq += 1;
     state.buffer.push({ seq: state.seq, chunk });
     if (state.buffer.length > this.#bufferCap) {

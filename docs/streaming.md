@@ -33,7 +33,7 @@ safely. The registry provides what a raw iterator could not:
 - **Enforced termination.** Any terminal fact — completed, aborted, failed — closes every
   attached iterable. Consumer loops end cleanly; nothing hangs.
 - **Late attachers.** The registry buffers chunks for the run's duration, so a view opened
-  mid-stream catches up from the beginning (or from a cursor).
+  mid-stream catches up from the buffer — the most recent chunks by default, or from a cursor.
 - **Crash honesty.** A run that dies leaves `stream.started` with no terminal fact; the
   waterfall shows an incomplete run. No cleanup job, no lying log.
 

@@ -32,6 +32,30 @@ class FakeRecordEvent implements RecordEventPort {
   }
 }
 
+class RejectingRecordEvent implements RecordEventPort {
+  refusedStreamId: string | undefined;
+
+  async recordEvent(input: RecordEventInput): Promise<RecordEventResult> {
+    const payload = input.payload;
+    if (typeof payload === 'object' && payload !== null && 'streamId' in payload) {
+      this.refusedStreamId = String(payload.streamId);
+    }
+    return {
+      status: 'rejected',
+      reason: 'invalidPayload',
+      rejection: {
+        id: 'rejection-1',
+        seq: 1,
+        time: '2026-12-06T00:00:00.000Z',
+        type: 'log.payloadRejected',
+        source: 'log',
+        traceId: input.traceId,
+        payload: {},
+      },
+    };
+  }
+}
+
 class FakeEventLog implements EventLogPort {
   readonly facts: Fact[] = [];
   #seq = 0;
@@ -114,6 +138,19 @@ describe('StreamRegistry', () => {
       });
       expect(started?.payload).toHaveProperty('openedAt');
     });
+
+    it('leaves no stream behind when the log refuses the start', async () => {
+      const recordEvent = new RejectingRecordEvent();
+      const bus = new EventBus(recordEvent);
+      const registry = new StreamRegistry(bus, new FakeEventLog());
+
+      await expect(registry.openStream(meta())).rejects.toThrow(/refused/);
+
+      if (!recordEvent.refusedStreamId) {
+        throw new Error('expected the refused start to carry a stream id');
+      }
+      expect(registry.abortSignalFor(recordEvent.refusedStreamId)).toBeUndefined();
+    });
   });
 
   describe('push', () => {
@@ -193,7 +230,7 @@ describe('StreamRegistry', () => {
   });
 
   describe('cancelStream', () => {
-    it('aborts the producer signal and records aborted with the buffered partial', async () => {
+    it('aborts the producer signal and records aborted with the arrived partial', async () => {
       const { registry, recordEvent } = setup();
       const handle = await registry.openStream(meta());
       handle.push('partial ');
@@ -206,6 +243,22 @@ describe('StreamRegistry', () => {
       expect(callOf(recordEvent.calls, 'stream.aborted')?.payload).toMatchObject({
         partial: 'partial text',
         reason: 'user stopped',
+      });
+    });
+
+    it('reports the whole arrived text as partial past the buffer cap', async () => {
+      const { registry, recordEvent } = setup(2);
+      const handle = await registry.openStream(meta());
+      handle.push('a');
+      handle.push('b');
+      handle.push('c');
+      handle.push('d');
+
+      await registry.cancelStream(handle.streamId, 'user stopped');
+
+      expect(callOf(recordEvent.calls, 'stream.aborted')?.payload).toMatchObject({
+        partial: 'abcd',
+        evicted: 2,
       });
     });
 
