@@ -35,3 +35,16 @@ tests colocate beside the file they test; integration and contract tests
 colocate beside the adapter they exercise; e2e lives in tests/e2e/. No other
 test directory exists. Integration tiers never mock SQLite, the bus or the
 loader; the same schema and contract fixtures are shared, never copied.
+
+Specs for behavior that is not built yet live in `tests/e2e/awaiting-backend/`
+and must stay red; the `awaiting-backend` gate fails if one turns green by
+accident or is empty. When the behavior lands, the spec moves into the main
+suite in the same commit.
+
+## CI is local until a remote exists
+
+The repository has no remote yet, so `make verify` is the CI-equivalent: the
+same eight gates, run by the same command, on the same machine. No gate lives
+only in a hosted runner. When a remote is added, a GitHub Actions workflow runs
+`make verify` on push and pull requests, and this section is replaced by that
+workflow file.

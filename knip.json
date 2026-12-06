@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6.51.1/schema.json",
+  "ignoreBinaries": ["make"],
+  "ignoreDependencies": ["@biomejs/biome"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/renderer/index.html",
+        ".scripts/*.mjs",
+        "tests/e2e/awaiting-backend/playwright.config.ts"
+      ]
+    },
+    "packages/ui": {
+      "ignoreDependencies": ["react", "@types/react"]
+    }
+  }
+}

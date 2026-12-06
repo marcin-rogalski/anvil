@@ -1,0 +1,4 @@
+pre-commit:
+  commands:
+    gates:
+      run: node .scripts/pre-commit.mjs

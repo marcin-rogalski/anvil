@@ -15,27 +15,35 @@ against a requirement we actually have.
 | MCP                     | **@modelcontextprotocol/sdk** (Streamable HTTP + in-process) | The parity rule (`docs/mcp.md`) needs a maintained server implementation, not a hand-rolled JSON-RPC layer                                                                                              |
 | Flow canvas             | **React Flow (xyflow)**                                      | The React twin of the Vue Flow editor n8n uses; battle-tested node/edge canvas, works as a plain view over our flow documents                                                                           |
 | Scheduling              | **node-cron** (behind `SchedulerPort`)                       | Small, stable cron parsing; the port keeps the engine independent of the library                                                                                                                        |
-| Unit/integration tests  | **Vitest**                                                   | Workspace-native, fast, coverage built in; the whole monorepo tests in one runner                                                                                                                       |
+| Unit/integration tests  | **Vitest**                                                   | Three projects in one runner: core (node), ui (jsdom), app (node); v8 coverage is scoped to core until other packages earn it                                                                           |
 | E2E                     | **Playwright**                                               | First-class Electron support (drives the real app window); replaces Monday's webdriverio + tauri-service stack with fewer moving parts and better traces                                                |
 | Lint/architecture gates | **Biome linter**                                             | Recommended rules on every linted file; boundary enforcement deferred to ADR-0010 until a TS7-compatible parser or importer-conditional rule exists                                                     |
 | Dead code               | **knip**                                                     | Unused exports/files fail CI; Monday's audit found 6 stale types — the gate exists to keep that count at zero                                                                                           |
-| Contrast                | **script + tokens.css check**                                | WCAG 2.2 gate over every color pair in light/dark/high-contrast (transplanted from Monday)                                                                                                              |
-| Hooks                   | **lefthook**                                                 | Format + lint + typecheck + affected tests on commit                                                                                                                                                    |
-| Formatting              | **Biome**                                                    | Formatter for code, css, json and markdown; `biome.json` holds the style; `make format-check` gates it; lint stays ESLint because boundaries (ADR-0002) need its plugin                                 |
+| Contrast                | **script + tokens.css check**                                | WCAG 2.2 AA over the semantic fg/bg pair of every mode block in tokens.css; new modes are checked the moment they exist (transplanted from Monday)                                                      |
+| Hooks                   | **lefthook**                                                 | Pre-commit: Biome check on staged files, typecheck, and the vitest projects touched by the staged paths                                                                                                 |
+| Formatting              | **Biome**                                                    | Formatter for code, css, json and markdown; `biome.json` holds the style; `make format-check` gates it; the same Biome lints, because no ESLint parser reads TS 7 yet (ADR-0010)                        |
 | Repo layout             | **pnpm workspaces**                                          | `packages/core`, `packages/sdk`, `packages/ui`, `src/` (root app), `extensions/*` (see `docs/architecture.md`)                                                                                          |
 
-## Quality gates (CI)
+## Quality gates
 
-1. `tsc --noEmit` (strict) — workspace-wide.
+`make verify` runs these in order; until the repo has a remote it is also the CI
+equivalent (`.specs/workflow.md`):
+
+1. `tsc -b` (strict) — workspace-wide, including e2e specs and configs.
 2. `biome lint .` — recommended rules; boundary enforcement deferred (ADR-0010).
-3. `vitest run` — unit + integration; every port has contract tests against its adapters.
-4. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow, cron→flow,
-   approval round-trip).
-5. `knip` — zero unused exports.
-6. Contrast check — every token pair, all three modes.
-7. **MCP parity check** — driving ports vs exposed tools, no drift (`docs/mcp.md`).
-8. **Schema-parity check** — every capability's input schema round-trips to a valid JSON
-   Schema (the form renderer and MCP both consume it; a schema that can't convert is a bug).
+3. `biome format .` — the style in `biome.json`.
+4. `vitest run` — unit + contract tests; every port gets contract tests against its
+   real adapters as it lands.
+5. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow,
+   cron→flow, approval round-trip arrive with their epics).
+6. `awaiting-backend` — specs in `tests/e2e/awaiting-backend/` must stay red; a spec
+   that turns green or is empty fails the gate.
+7. `knip` — zero unused exports or files.
+8. Contrast check — every mode's semantic fg/bg pair, WCAG 2.2 AA.
+
+Two more gates come with their epics: **MCP parity** (driving ports vs exposed
+tools, `docs/mcp.md`) and **schema-parity** (every capability schema round-trips to
+a valid JSON Schema for the form renderer and MCP, ADR-0008).
 
 Mutation testing (Stryker) is available in the toolkit but deliberately not a v1 gate —
 Monday's audit showed mutation gates rot when teams silence them in UI code; we'd adopt it

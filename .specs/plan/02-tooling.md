@@ -17,21 +17,29 @@ later epic inherits these gates automatically.
       importer-conditional allowlist rule exists yet — so the hexagon direction
       (domain ← application ← infrastructure, `extensions/*` import only
       `@anvil/sdk`) is reviewed by hand until a revisit trigger fires
-- [ ] Vitest: workspace config (node environment for core, jsdom for ui), coverage via v8;
-      thresholds scaffolded for `packages/core` first
-- [ ] Playwright + Electron e2e harness: builds the app (debug, webdriver-capable), runs
+- [x] Vitest: three projects — core (node), ui (jsdom), app (node, so colocated root
+      `src/` tests cannot be silently missed); v8 coverage is root-scoped to
+      `packages/core` with thresholds scaffolded at zero (vitest 5 makes coverage a
+      root-only option)
+- [x] Playwright + Electron e2e harness: `make e2e` builds the app first, then runs
       journeys from `tests/e2e/`; first journey: _window opens, placeholder visible_
-- [ ] `tests/e2e/awaiting-backend/` convention from day one: specs for not-yet-built behavior
-      must fail; gate script refuses to pass while any spec is empty-and-green-by-accident
-- [ ] knip config: unused exports/files fail; baseline zero from the start
-- [ ] Contrast gate: `.scripts/check-contrast.mjs` over `tokens.css` — every semantic pair,
-      light + dark + high-contrast, WCAG 2.2
-- [ ] lefthook: pre-commit = format-check + lint staged + typecheck + tests affected by
-      staged files
-- [ ] CI workflow (GitHub Actions) running `make verify` — or, if the repo stays local,
-      `make verify` as the documented CI-equivalent and the decision noted in
+- [x] `tests/e2e/awaiting-backend/` convention from day one: specs for not-yet-built
+      behavior must fail; `.scripts/check-awaiting-backend.mjs` fails on a spec that
+      turns green by accident or collects no tests (verified in all three states)
+- [x] knip config: unused exports/files fail; baseline zero. Config carries entries for
+      `.scripts/*.mjs` and the awaiting-backend config (Makefile- and gate-invoked,
+      invisible to knip), ignores the `make` binary and Biome (invoked from scripts and
+      hooks), and ignores ui's react devDeps (implicit jsx-runtime use)
+- [x] Contrast gate: `.scripts/check-contrast.mjs` over `tokens.css` — the semantic
+      fg/bg pair of every mode block, WCAG 2.2 AA; light/dark/high-contrast modes join
+      the gate the moment the tokens define them; proven to fail a deliberate
+      low-contrast pair
+- [x] lefthook: pre-commit = `.scripts/pre-commit.mjs` — Biome check on staged files,
+      typecheck, and the vitest projects touched by staged paths
+- [x] CI: no remote exists yet, so `make verify` is the documented CI-equivalent;
+      decision and revisit trigger (add a remote → GitHub Actions) in
       `.specs/workflow.md`
-- [ ] `reports/` gitignored; gate logs reproducible locally
+- [x] `reports/` gitignored (epic 01); `coverage/` added; gate logs reproducible locally
 
 ## Acceptance
 
