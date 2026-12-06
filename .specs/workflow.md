@@ -1,8 +1,7 @@
 # Workflow rules
 
-How work happens in this repository. Epic 03 completes this file (commit
-conventions, AGENTS.md guidance, changelog rules); rules decided before that
-land here first.
+How work happens in this repository. The taxonomy that says where each kind of
+information lives is `.specs/README.md`.
 
 ## The Makefile and .scripts/ are the action surface
 
@@ -41,7 +40,59 @@ and must stay red; the `awaiting-backend` gate fails if one turns green by
 accident or is empty. When the behavior lands, the spec moves into the main
 suite in the same commit.
 
-## CI is local until a remote exists
+## Task lifecycle
+
+One epic at a time, in its own Orca worktree. Within an epic:
+
+1. Claim: mark the task line in `.specs/plan/<epic>.md` as the one being done.
+2. Implement top-down; tests ship in the same commit (rule above).
+3. Run the gates: `make verify`.
+4. Sync docs: a behavior change updates `docs/` in the same commit — lying docs are bugs.
+5. Add the changelog entry (rule below), unless the commit carries `[no-changelog]`.
+6. Check the task off in the plan; update the Orca card comment.
+7. Commit. An epic ends when its acceptance holds and the owner approves the merge.
+
+## Commit conventions
+
+The message says why and which failure the change prevents; what changed is visible in
+the diff. Stage files by name — never `git commit -a`, which also takes work that was
+already uncommitted. A merge of an epic lands on `main` fast-forward when its gates
+are green and the owner approved; the Orca card carries the state until then.
+
+## Doc-sync rule
+
+A commit that changes behavior (`packages/*/src`, `src/`) must update `docs/` or the
+changelog in the same commit, or carry `[no-changelog]` in the commit body. The
+`prepare-commit-msg` hook enforces it (`.scripts/check-doc-sync.mjs`); a doc that
+describes what the code no longer does is a bug, fixed in the same commit.
+
+## Changelog rule
+
+Root `CHANGELOG.md` is the history: monthly sections, day-dated entries, one to three
+lines, epic and task reference, commit sha.
+
+- Earns an entry: behavior changes, new or changed gates, doc moves and deletions,
+  decisions with a user-visible effect, epics merging.
+- Does not: trivial refactors, test-only commits, formatting, dependency bumps without
+  behavior change — those live in git alone.
+- Compaction: entries older than three months, or a month section that outgrows its
+  block, are compacted by the `compact-changelog` skill into a summarized block. Git
+  keeps the detail; the changelog keeps the digest.
+
+## ADR triggers
+
+Write an ADR when a choice is significant and contested: toolchain, storage, wire or
+module boundaries, anything a later epic inherits and cannot cheaply reverse. Not an
+ADR: local implementation details, style, anything a doc can state without an argument.
+Index and template: `.specs/adr/README.md`.
+
+## Skills convention
+
+`skills/` holds step-by-step recipes for recurring work (`add-capability`,
+`write-adr`, `compact-changelog`, …). A recipe references docs and gates; it never
+restates them, because a restated fact rots in two places. Dynamic data — current
+capability list, plan state, recent history — comes from tools and skills, never from
+prose.
 
 The repository has no remote yet, so `make verify` is the CI-equivalent: the
 same eight gates, run by the same command, on the same machine. No gate lives

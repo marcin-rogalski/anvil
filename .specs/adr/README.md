@@ -1,0 +1,43 @@
+# Architecture decision records
+
+Numbered records of the decisions that shape the system. A record is accepted once the
+owner decides; after that only its status line may change. Reversing a decision means a
+new ADR that supersedes the old one and says why.
+
+## Status values
+
+- `Proposed` — written, awaiting the owner's decision
+- `Accepted` — decided and in force
+- `Superseded by ADR-<n>` — replaced; the old record stays for the argument it preserves
+
+## Template
+
+```md
+# <n>. <Title, one line>
+
+- Date: <YYYY-MM-DD>
+- Status: <Proposed | Accepted | Superseded by ADR-<n>>
+
+## Context
+
+## Decision
+
+## Consequences
+
+## Alternatives considered
+```
+
+## Index
+
+| #    | Title                                                     | Status   |
+| ---- | --------------------------------------------------------- | -------- |
+| 0001 | Electron over Tauri for v1                                | Accepted |
+| 0002 | Hexagonal architecture with a domain-agnostic core        | Accepted |
+| 0003 | SQLite as the single store                                | Accepted |
+| 0004 | Content-addressed append-only flow revisions              | Accepted |
+| 0005 | Streaming via a stream registry with start/terminal facts | Accepted |
+| 0006 | Unified trigger model: triggers are driving adapters      | Accepted |
+| 0007 | MCP parity: every driving port has an MCP surface         | Accepted |
+| 0008 | One zod schema per capability: the single source of truth | Accepted |
+| 0009 | The desktop shell lives at the repository root `src/`     | Accepted |
+| 0010 | Lint on TypeScript 7 via Biome; boundary gate deferred    | Accepted |
