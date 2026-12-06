@@ -84,7 +84,12 @@ export const ipcChannels = {
       .object({ extensionId: z.string().min(1), values: z.record(z.string(), z.unknown()) })
       .strict(),
     response: z
-      .object({ status: z.enum(['saved', 'rejected']), reason: z.string().optional() })
+      .object({
+        status: z.enum(['saved', 'rejected', 'pending']),
+        reason: z.string().optional(),
+        approvalId: z.string().optional(),
+        expiresAt: z.string().optional(),
+      })
       .strict(),
   },
   'flows.list': {

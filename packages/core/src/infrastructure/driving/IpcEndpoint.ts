@@ -137,9 +137,18 @@ export class IpcEndpoint {
           extensionId: input.extensionId,
           values: input.values,
         });
-        return result.status === 'rejected'
-          ? { status: 'rejected', reason: result.reason }
-          : { status: 'saved' };
+        switch (result.status) {
+          case 'saved':
+            return { status: 'saved' };
+          case 'pending':
+            return {
+              status: 'pending',
+              approvalId: result.approvalId,
+              expiresAt: result.expiresAt,
+            };
+          case 'rejected':
+            return { status: 'rejected', reason: result.reason };
+        }
       }
     }
   }

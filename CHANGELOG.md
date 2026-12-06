@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Approval gate usecases (epic 15): the gate service routes every operation by class and
+  origin — `free` executes, `gated` and `humanAlways` from an agent become pending
+  proposals (critical priority for `humanAlways`) — while `RequestApprovalUsecase`,
+  `DecideApprovalUsecase` and `ListApprovalsUsecase` carry a proposal through to a
+  decision: approve executes the frozen action (a revision activation, a settings save, a
+  revoke, or a class-map write), reject executes nothing, and expired or already-decided
+  requests are refused. `ActivateRevisionUsecase` and `SaveExtensionSettingsUsecase` route
+  agent origins through the gate and hand back a pending reference; proposal, decision and
+  outcome share one traceId, so the whole waterfall renders in the trace view (epic 15).
 - Approval gate groundwork (epic 15): the `ApprovalRequest` domain type (subject —
   flow revision, settings change or operation — origin, TTL, payload snapshot), the
   operation class map (`free` / `gated` / `humanAlways`, fail-closed on unknown

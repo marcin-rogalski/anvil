@@ -14,19 +14,19 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
       change / operation class, origin: agent id or user, requestedAt, payload snapshot),
       facts: `approval.pending`, `approval.approved`, `approval.rejected`,
       `approval.expired`
-- [ ] Operation classes configuration (not in prompts — in config, per the principles):
+- [x] Operation classes configuration (not in prompts — in config, per the principles):
       `free` (reads, queries), `gated` (writes an agent may propose), `humanAlways`
       (destructive/irreversible: revoke extensions, deactivate flows with active runs,
       delete data) — the class map lives in a config file with a documented default; changes
       to it are themselves gated
-- [ ] `RequestApprovalUsecase` + `DecideApprovalUsecase`: gated operations route through —
+- [x] `RequestApprovalUsecase` + `DecideApprovalUsecase`: gated operations route through —
       caller receives a pending reference (and the operation **does not execute**); approve →
       the proposed action executes (or the proposed revision activates); reject → nothing
       executes; every step is a fact under one traceId (proposal → decision → outcome)
-- [ ] Flow activation gate: `ActivateRevision` on a `proposed` flow (epic 08) routes through
+- [x] Flow activation gate: `ActivateRevision` on a `proposed` flow (epic 08) routes through
       the gate by default; first-party activation may be configured `free`; the decision
       fact records who/what proposed and who decided
-- [ ] Expiry: pending approvals carry a TTL (configurable); expiry appends `approval.expired`
+- [x] Expiry: pending approvals carry a TTL (configurable); expiry appends `approval.expired`
       and the proposal becomes inert (a stale approval can never fire later)
 - [ ] UI surface (shell, epic 14): pending-approvals list (subject, origin, age, diff view
       for flow proposals — render the revision diff from the two flow documents), approve /

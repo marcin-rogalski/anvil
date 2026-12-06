@@ -1,15 +1,18 @@
 import type { ActivateRevisionPort } from './application/ports/usecases/ActivateRevisionPort';
 import type { ApproveExtensionPort } from './application/ports/usecases/ApproveExtensionPort';
 import type { CancelRunPort } from './application/ports/usecases/CancelRunPort';
+import type { DecideApprovalPort } from './application/ports/usecases/DecideApprovalPort';
 import type { DeactivateExtensionPort } from './application/ports/usecases/DeactivateExtensionPort';
 import type { DeactivateFlowPort } from './application/ports/usecases/DeactivateFlowPort';
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from './application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
+import type { ListApprovalsPort } from './application/ports/usecases/ListApprovalsPort';
 import type { ListFactsPort } from './application/ports/usecases/ListFactsPort';
 import type { ListFlowsPort } from './application/ports/usecases/ListFlowsPort';
 import type { ListSchedulesPort } from './application/ports/usecases/ListSchedulesPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
+import type { RequestApprovalPort } from './application/ports/usecases/RequestApprovalPort';
 import type { RunScheduleNowPort } from './application/ports/usecases/RunScheduleNowPort';
 import type { RevalidateExtensionPort } from './application/ports/usecases/RevalidateExtensionPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
@@ -17,6 +20,7 @@ import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExt
 import type { SaveExtensionSettingsPort } from './application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
 import type { StartFlowRunPort } from './application/ports/usecases/StartFlowRunPort';
+import { ApprovalGateService } from './application/services/ApprovalGateService';
 import { EventBus } from './application/services/EventBus';
 import { FlowGraphService } from './application/services/FlowGraphService';
 import { ProjectionRunnerService } from './application/services/ProjectionRunnerService';
@@ -26,14 +30,17 @@ import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
 import { ApproveExtensionUsecase } from './application/usecases/ApproveExtensionUsecase';
 import { CancelRunUsecase } from './application/usecases/CancelRunUsecase';
+import { DecideApprovalUsecase } from './application/usecases/DecideApprovalUsecase';
 import { DeactivateExtensionUsecase } from './application/usecases/DeactivateExtensionUsecase';
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
+import { ListApprovalsUsecase } from './application/usecases/ListApprovalsUsecase';
 import { ListFactsUsecase } from './application/usecases/ListFactsUsecase';
 import { ListFlowsUsecase } from './application/usecases/ListFlowsUsecase';
 import { ListSchedulesUsecase } from './application/usecases/ListSchedulesUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
+import { RequestApprovalUsecase } from './application/usecases/RequestApprovalUsecase';
 import { RunScheduleNowUsecase } from './application/usecases/RunScheduleNowUsecase';
 import { GetExtensionSettingsUsecase } from './application/usecases/GetExtensionSettingsUsecase';
 import { RevalidateExtensionUsecase } from './application/usecases/RevalidateExtensionUsecase';
@@ -72,6 +79,9 @@ export function composedUsecases(driven: Driven): {
   revokeExtension: RevokeExtensionPort;
   getExtensionSettings: GetExtensionSettingsPort;
   saveExtensionSettings: SaveExtensionSettingsPort;
+  requestApproval: RequestApprovalPort;
+  decideApproval: DecideApprovalPort;
+  listApprovals: ListApprovalsPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
 } {
@@ -81,6 +91,12 @@ export function composedUsecases(driven: Driven): {
     sourceRegistry: driven.sourceRegistry,
   });
   const eventBus = new EventBus(recordEvent);
+  const approvalGate = new ApprovalGateService({
+    config: driven.approvalConfig,
+    requests: driven.approvalRequests,
+    bus: eventBus,
+  });
+  const requestApproval = new RequestApprovalUsecase({ gate: approvalGate });
   const streamRegistry = new StreamRegistry(eventBus, driven.eventLog);
   const triggerMatcher = new TriggerMatcher({ store: driven.flowStore });
   const invokeCapability = new InvokeCapabilityUsecase({
@@ -104,6 +120,34 @@ export function composedUsecases(driven: Driven): {
     folder: driven.extensionFolder,
     deactivateFlow,
   });
+  const activateRevision = new ActivateRevisionUsecase({
+    store: driven.flowStore,
+    bus: eventBus,
+    gate: approvalGate,
+  });
+  const revokeExtension = new RevokeExtensionUsecase({
+    deactivate: deactivateExtension,
+    approvals: driven.approvals,
+    bus: eventBus,
+  });
+  const saveExtensionSettings = new SaveExtensionSettingsUsecase({
+    folder: driven.extensionFolder,
+    settings: driven.settings,
+    gate: approvalGate,
+  });
+  const decideApproval = new DecideApprovalUsecase({
+    gate: approvalGate,
+    requests: driven.approvalRequests,
+    bus: eventBus,
+    activateRevision,
+    saveExtensionSettings,
+    revokeExtension,
+    config: driven.approvalConfig,
+  });
+  const listApprovals = new ListApprovalsUsecase({
+    gate: approvalGate,
+    requests: driven.approvalRequests,
+  });
   return {
     recordEvent,
     listFacts: new ListFactsUsecase({ eventLog: driven.eventLog }),
@@ -113,10 +157,7 @@ export function composedUsecases(driven: Driven): {
     invokeCapability,
     saveFlow,
     listFlows,
-    activateRevision: new ActivateRevisionUsecase({
-      store: driven.flowStore,
-      bus: eventBus,
-    }),
+    activateRevision,
     revertToRevision: new RevertToRevisionUsecase({
       store: driven.flowStore,
       bus: eventBus,
@@ -149,19 +190,15 @@ export function composedUsecases(driven: Driven): {
       approvals: driven.approvals,
       deactivate: deactivateExtension,
     }),
-    revokeExtension: new RevokeExtensionUsecase({
-      deactivate: deactivateExtension,
-      approvals: driven.approvals,
-      bus: eventBus,
-    }),
+    revokeExtension,
     getExtensionSettings: new GetExtensionSettingsUsecase({
       folder: driven.extensionFolder,
       settings: driven.settings,
     }),
-    saveExtensionSettings: new SaveExtensionSettingsUsecase({
-      folder: driven.extensionFolder,
-      settings: driven.settings,
-    }),
+    saveExtensionSettings,
+    requestApproval,
+    decideApproval,
+    listApprovals,
     projectionRunner: new ProjectionRunnerService({
       eventLog: driven.eventLog,
       checkpoints: driven.checkpoints,

@@ -5,6 +5,7 @@ import { defineCapability } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
 import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ApprovalOrigin, ApprovalRequest } from './domain/ApprovalRequest';
 import type { SignalMessage } from './domain/BusMessage';
 import { SYSTEM_PING } from './domain/FactType';
 import type { Fact } from './domain/Fact';
@@ -886,7 +887,10 @@ describe('the event-log hexagon', () => {
         revisionId: saved.revision.revisionId,
         traceId: 'trace-flow',
       });
-      if (result.status !== 'activated') {
+      if (result.status === 'pending') {
+        throw new Error('expected activation, but the gate turned it into a proposal');
+      }
+      if (result.status === 'rejected') {
         throw new Error(`expected activation, got "${result.reason}"`);
       }
       expect(result.head.status).toBe('active');
@@ -2670,6 +2674,266 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         flowId: 'sched.refused-once',
       });
       expect(spentResult).toMatchObject({ status: 'rejected', reason: 'spent' });
+    });
+  });
+
+  describe('the approval gate', () => {
+    const agentOrigin: ApprovalOrigin = { kind: 'agent', agentId: 'agent-x' };
+
+    const gateFlow = (name: string) => ({
+      id: 'gate.flow',
+      name,
+      trigger: { kind: 'manual' },
+      nodes: [],
+      edges: [],
+    });
+
+    // An agent save lands as a proposed revision and moves the head onto it, still proposed.
+    const proposeRevision = async (name: string): Promise<string> => {
+      const seeded = await usecases.saveFlow.saveFlow({
+        flow: gateFlow('Gate flow'),
+        author: 'human',
+        traceId: 'trace-seed',
+      });
+      if (seeded.status === 'rejected') {
+        throw new Error(`expected the seed save to succeed, got "${seeded.reason}"`);
+      }
+      const proposed = await usecases.saveFlow.saveFlow({
+        flow: gateFlow(name),
+        author: 'agent',
+        traceId: 'trace-seed',
+      });
+      if (proposed.status !== 'saved') {
+        throw new Error(
+          `expected the proposal save to land as a new revision, got "${proposed.status}"`,
+        );
+      }
+      return proposed.revision.revisionId;
+    };
+
+    it('walks an agent proposal from a pending proposal to an active head under one trace', async () => {
+      const revisionId = await proposeRevision('Gate flow v2');
+      const proposal = await usecases.activateRevision.activateRevision({
+        revisionId,
+        traceId: 'trace-gate',
+        origin: agentOrigin,
+      });
+      expect(proposal.status).toBe('pending');
+      if (proposal.status !== 'pending') {
+        throw new Error('expected the gate to hold the activation');
+      }
+      expect(await driven.flowStore.findHead('gate.flow')).toEqual({
+        flowId: 'gate.flow',
+        revisionId,
+        status: 'proposed',
+      });
+
+      const pending = await usecases.listApprovals.listApprovals();
+      expect(pending.approvals).toHaveLength(1);
+      expect(pending.approvals[0]).toMatchObject({
+        id: proposal.approvalId,
+        status: 'pending',
+        origin: agentOrigin,
+        subject: { kind: 'flowRevision', flowId: 'gate.flow', revisionId },
+      });
+
+      const decided = await usecases.decideApproval.decideApproval({
+        approvalId: proposal.approvalId,
+        decision: 'approve',
+      });
+      expect(decided.status).toBe('decided');
+      expect(await driven.flowStore.findHead('gate.flow')).toEqual({
+        flowId: 'gate.flow',
+        revisionId,
+        status: 'active',
+      });
+
+      const facts = await driven.eventLog.query({ traceId: 'trace-gate' });
+      expect(facts.map((fact) => fact.type)).toEqual([
+        'approval.pending',
+        'approval.approved',
+        'flow.activated',
+      ]);
+      expect(facts[0]?.payload).toMatchObject({
+        approvalId: proposal.approvalId,
+        operationId: 'flow.activate',
+        origin: agentOrigin,
+      });
+      expect(facts[1]?.payload).toMatchObject({ decidedBy: { kind: 'human' } });
+      expect((await usecases.listApprovals.listApprovals()).approvals).toHaveLength(0);
+    });
+
+    it('leaves the head untouched when a human rejects the proposal', async () => {
+      const revisionId = await proposeRevision('Gate flow v2');
+      const proposal = await usecases.activateRevision.activateRevision({
+        revisionId,
+        traceId: 'trace-gate',
+        origin: agentOrigin,
+      });
+      if (proposal.status !== 'pending') {
+        throw new Error('expected the gate to hold the activation');
+      }
+      const decided = await usecases.decideApproval.decideApproval({
+        approvalId: proposal.approvalId,
+        decision: 'reject',
+      });
+      expect(decided.status).toBe('decided');
+      expect(await driven.flowStore.findHead('gate.flow')).toEqual({
+        flowId: 'gate.flow',
+        revisionId,
+        status: 'proposed',
+      });
+      const facts = await driven.eventLog.query({ traceId: 'trace-gate' });
+      expect(facts.map((fact) => fact.type)).toEqual(['approval.pending', 'approval.rejected']);
+      expect((await usecases.listApprovals.listApprovals()).approvals).toHaveLength(0);
+    });
+
+    it('activates a proposed revision directly for a human origin', async () => {
+      const revisionId = await proposeRevision('Gate flow v2');
+      const activated = await usecases.activateRevision.activateRevision({
+        revisionId,
+        traceId: 'trace-human',
+        origin: { kind: 'human' },
+      });
+      expect(activated.status).toBe('activated');
+      expect(await driven.flowStore.findHead('gate.flow')).toMatchObject({ status: 'active' });
+      expect((await usecases.listApprovals.listApprovals()).approvals).toHaveLength(0);
+      expect(
+        await driven.eventLog.query({ traceId: 'trace-human', types: ['approval.pending'] }),
+      ).toHaveLength(0);
+    });
+
+    it('expires a proposal that outlives its ttl', async () => {
+      const stale: ApprovalRequest = {
+        id: 'approval-stale',
+        subject: { kind: 'flowRevision', flowId: 'gate.flow', revisionId: 'rev-2' },
+        origin: agentOrigin,
+        requestedAt: new Date(Date.now() - 120_000).toISOString(),
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+        status: 'pending',
+        payloadSnapshot: { revisionId: 'rev-2' },
+        traceId: 'trace-stale',
+      };
+      await driven.approvalRequests.save(stale);
+      const refused = await usecases.decideApproval.decideApproval({
+        approvalId: 'approval-stale',
+        decision: 'approve',
+      });
+      expect(refused).toEqual({ status: 'refused', reason: 'expired' });
+      expect((await driven.approvalRequests.find('approval-stale'))?.status).toBe('expired');
+      expect(
+        await driven.eventLog.query({ traceId: 'trace-stale', types: ['approval.expired'] }),
+      ).toHaveLength(1);
+      expect((await usecases.listApprovals.listApprovals()).approvals).toHaveLength(0);
+    });
+
+    it('frees an operation the class map releases', async () => {
+      await driven.approvalConfig.saveOperationClasses({ 'flow.activate': 'free' });
+      const revisionId = await proposeRevision('Gate flow v2');
+      const activated = await usecases.activateRevision.activateRevision({
+        revisionId,
+        traceId: 'trace-free',
+        origin: agentOrigin,
+      });
+      expect(activated.status).toBe('activated');
+      expect((await usecases.listApprovals.listApprovals()).approvals).toHaveLength(0);
+    });
+
+    it('proposes a humanAlways operation with a critical pending fact', async () => {
+      const proposal = await usecases.requestApproval.requestApproval({
+        subject: { kind: 'operation', operationId: 'extension.revoke' },
+        origin: agentOrigin,
+        payloadSnapshot: { extensionId: 'demo.gone' },
+        traceId: 'trace-revoke',
+      });
+      expect(proposal.status).toBe('pending');
+      if (proposal.status !== 'pending') {
+        throw new Error('expected the gate to hold the revocation');
+      }
+      const [fact] = await driven.eventLog.query({
+        traceId: 'trace-revoke',
+        types: ['approval.pending'],
+      });
+      expect(fact?.priority).toBe('critical');
+
+      const decided = await usecases.decideApproval.decideApproval({
+        approvalId: proposal.approvalId,
+        decision: 'approve',
+      });
+      expect(decided.status).toBe('decided');
+      expect((await driven.approvalRequests.find(proposal.approvalId))?.status).toBe('approved');
+    });
+
+    it('holds a settings change pending until a human approves it', async () => {
+      const root = join(directory, 'user-extensions');
+      const extensionDirectory = join(root, 'demo-settings');
+      mkdirSync(extensionDirectory, { recursive: true });
+      writeFileSync(
+        join(extensionDirectory, 'anvil.extension.json'),
+        JSON.stringify({
+          id: 'demo.settings',
+          version: '1.0.0',
+          api: '^1',
+          contributions: { capabilities: ['demo.settings.echo'] },
+        }),
+      );
+      writeFileSync(
+        join(extensionDirectory, 'index.js'),
+        `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const capability = defineCapability({
+  id: 'demo.settings.echo',
+  description: 'A demo capability.',
+  input: z.object({ text: z.string() }),
+  output: z.object({ text: z.string() }),
+  run: (input) => ({ text: 'demo: ' + input.text }),
+});
+
+export default defineExtension({
+  id: 'demo.settings',
+  version: '1.0.0',
+  api: '^1',
+  settings: z.object({ baseUrl: z.string() }),
+  capabilities: [capability],
+});
+`,
+      );
+      await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-settings',
+      });
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.settings',
+        directory: extensionDirectory,
+        traceId: 'trace-settings',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved') {
+        throw new Error('expected the extension to load');
+      }
+
+      const proposal = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.settings',
+        values: { baseUrl: 'http://localhost:9' },
+        origin: agentOrigin,
+        traceId: 'trace-settings-gate',
+      });
+      expect(proposal.status).toBe('pending');
+      if (proposal.status !== 'pending') {
+        throw new Error('expected the gate to hold the settings change');
+      }
+
+      const decided = await usecases.decideApproval.decideApproval({
+        approvalId: proposal.approvalId,
+        decision: 'approve',
+      });
+      expect(decided.status).toBe('decided');
+      const values = await usecases.getExtensionSettings.getExtensionSettings({
+        extensionId: 'demo.settings',
+      });
+      expect(values).toEqual({ status: 'ok', values: { baseUrl: 'http://localhost:9' } });
+      const facts = await driven.eventLog.query({ traceId: 'trace-settings-gate' });
+      expect(facts.map((fact) => fact.type)).toEqual(['approval.pending', 'approval.approved']);
     });
   });
 });

@@ -1,0 +1,307 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type {
+  ApprovalOrigin,
+  ApprovalRequest,
+  ApprovalSubject,
+} from '../../domain/ApprovalRequest';
+import { composedDriven } from '../../composedDriven';
+import type { FlowRevision } from '../ports/adapters/FlowStorePort';
+import type {
+  ActivateRevisionInput,
+  ActivateRevisionPort,
+} from '../ports/usecases/ActivateRevisionPort';
+import type {
+  SaveExtensionSettingsInput,
+  SaveExtensionSettingsPort,
+} from '../ports/usecases/SaveExtensionSettingsPort';
+import type {
+  RevokeExtensionInput,
+  RevokeExtensionPort,
+} from '../ports/usecases/RevokeExtensionPort';
+import { ApprovalGateService } from '../services/ApprovalGateService';
+import { EventBus } from '../services/EventBus';
+import { DecideApprovalUsecase } from './DecideApprovalUsecase';
+import { RecordEventUsecase } from './RecordEventUsecase';
+
+const agent: ApprovalOrigin = { kind: 'agent', agentId: 'agent-x' };
+
+function revisionOf(revisionId: string): FlowRevision {
+  return {
+    revisionId,
+    flowId: 'gate.flow',
+    content: {
+      id: 'gate.flow',
+      name: 'Gate flow',
+      trigger: { kind: 'manual' },
+      nodes: [],
+      edges: [],
+    },
+    status: 'active',
+    author: 'agent',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+describe('DecideApprovalUsecase', () => {
+  let directory: string;
+  let driven: ReturnType<typeof composedDriven>;
+  let decide: DecideApprovalUsecase;
+  let activated: ActivateRevisionInput[];
+  let settingsCalls: SaveExtensionSettingsInput[];
+  let revoked: RevokeExtensionInput[];
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'anvil-decide-'));
+    driven = composedDriven(join(directory, 'anvil.db'));
+    const recordEvent = new RecordEventUsecase({
+      eventLog: driven.eventLog,
+      typeRegistry: driven.typeRegistry,
+      sourceRegistry: driven.sourceRegistry,
+    });
+    const bus = new EventBus(recordEvent);
+    const gate = new ApprovalGateService({
+      config: driven.approvalConfig,
+      requests: driven.approvalRequests,
+      bus,
+    });
+    activated = [];
+    settingsCalls = [];
+    revoked = [];
+    const activateRevision: ActivateRevisionPort = {
+      async activateRevision(input) {
+        activated.push(input);
+        return {
+          status: 'activated',
+          revision: revisionOf(input.revisionId),
+          head: { flowId: 'gate.flow', revisionId: input.revisionId, status: 'active' },
+        };
+      },
+    };
+    const saveExtensionSettings: SaveExtensionSettingsPort = {
+      async saveExtensionSettings(input) {
+        settingsCalls.push(input);
+        return { status: 'saved' };
+      },
+    };
+    const revokeExtension: RevokeExtensionPort = {
+      async revokeExtension(input) {
+        revoked.push(input);
+        return { status: 'revoked', wasLoaded: true };
+      },
+    };
+    decide = new DecideApprovalUsecase({
+      gate,
+      requests: driven.approvalRequests,
+      bus,
+      activateRevision,
+      saveExtensionSettings,
+      revokeExtension,
+      config: driven.approvalConfig,
+    });
+  });
+
+  afterEach(() => {
+    driven.db.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  let nextId = 0;
+  const seed = async (input: {
+    subject: ApprovalSubject;
+    origin: ApprovalOrigin;
+    payloadSnapshot: unknown;
+    traceId: string;
+    expiresAt?: string;
+    status?: ApprovalRequest['status'];
+  }): Promise<ApprovalRequest> => {
+    nextId += 1;
+    const request: ApprovalRequest = {
+      id: `approval-${nextId}`,
+      subject: input.subject,
+      origin: input.origin,
+      requestedAt: new Date().toISOString(),
+      expiresAt: input.expiresAt ?? new Date(Date.now() + 3_600_000).toISOString(),
+      status: input.status ?? 'pending',
+      payloadSnapshot: input.payloadSnapshot,
+      traceId: input.traceId,
+    };
+    await driven.approvalRequests.save(request);
+    return request;
+  };
+
+  const flowRevision = (revisionId = 'rev-2'): ApprovalSubject => ({
+    kind: 'flowRevision',
+    flowId: 'gate.flow',
+    revisionId,
+  });
+
+  it('refuses an unknown approval', async () => {
+    expect(await decide.decideApproval({ approvalId: 'ghost', decision: 'approve' })).toEqual({
+      status: 'refused',
+      reason: 'unknownApproval',
+    });
+  });
+
+  it('refuses a second decision on an already-decided request', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    await driven.approvalRequests.save({ ...request, status: 'approved' });
+    expect(await decide.decideApproval({ approvalId: request.id, decision: 'approve' })).toEqual({
+      status: 'refused',
+      reason: 'alreadyDecided',
+    });
+    expect(activated).toHaveLength(0);
+    expect(await driven.eventLog.query({ types: ['approval.approved'] })).toHaveLength(0);
+  });
+
+  it('expires a stale request instead of deciding it', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect(await decide.decideApproval({ approvalId: request.id, decision: 'approve' })).toEqual({
+      status: 'refused',
+      reason: 'expired',
+    });
+    expect((await driven.approvalRequests.find(request.id))?.status).toBe('expired');
+    expect(
+      await driven.eventLog.query({ types: ['approval.expired'], traceId: 'trace-gate' }),
+    ).toHaveLength(1);
+    expect(activated).toHaveLength(0);
+  });
+
+  it('rejects without executing and records the decision under the proposal trace', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'reject' });
+    expect(result.status).toBe('decided');
+    if (result.status !== 'decided') {
+      throw new Error('expected a decision');
+    }
+    expect(result.approval).toMatchObject({
+      status: 'rejected',
+      decidedBy: { kind: 'human' },
+    });
+    expect((await driven.approvalRequests.find(request.id))?.status).toBe('rejected');
+    expect(activated).toHaveLength(0);
+    const [fact] = await driven.eventLog.query({
+      types: ['approval.rejected'],
+      traceId: 'trace-gate',
+    });
+    expect(fact?.payload).toMatchObject({
+      approvalId: request.id,
+      operationId: 'flow.activate',
+      subject: flowRevision(),
+      origin: agent,
+      decidedBy: { kind: 'human' },
+    });
+  });
+
+  it('approves by activating the revision under the proposal trace', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    expect(activated).toEqual([
+      { revisionId: 'rev-2', traceId: 'trace-gate', origin: { kind: 'human' } },
+    ]);
+    expect((await driven.approvalRequests.find(request.id))?.status).toBe('approved');
+    const [fact] = await driven.eventLog.query({
+      types: ['approval.approved'],
+      traceId: 'trace-gate',
+    });
+    expect(fact?.payload).toMatchObject({ approvalId: request.id, decidedBy: { kind: 'human' } });
+  });
+
+  it('executes an agent decision as its origin', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    await decide.decideApproval({
+      approvalId: request.id,
+      decision: 'approve',
+      decidedBy: { kind: 'agent', agentId: 'decer' },
+    });
+    expect(activated).toEqual([
+      { revisionId: 'rev-2', traceId: 'trace-gate', origin: { kind: 'agent', agentId: 'decer' } },
+    ]);
+  });
+
+  it('approves a settings change by saving the frozen values', async () => {
+    const request = await seed({
+      subject: { kind: 'settingsChange', extensionId: 'demo.extension' },
+      origin: agent,
+      payloadSnapshot: { values: { baseUrl: 'http://localhost:9' } },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    expect(settingsCalls).toEqual([
+      {
+        extensionId: 'demo.extension',
+        values: { baseUrl: 'http://localhost:9' },
+        origin: { kind: 'human' },
+      },
+    ]);
+  });
+
+  it('approves a revoke operation by revoking the snapshotted extension', async () => {
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'extension.revoke' },
+      origin: agent,
+      payloadSnapshot: { extensionId: 'demo.extension' },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    expect(revoked).toEqual([{ extensionId: 'demo.extension', traceId: 'trace-gate' }]);
+  });
+
+  it('approves a class-map change by writing the configuration', async () => {
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'approval.classMap.set' },
+      origin: agent,
+      payloadSnapshot: { 'flow.activate': 'free' },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    const classes = await driven.approvalConfig.getOperationClasses();
+    expect(classes['flow.activate']).toBe('free');
+  });
+
+  it('skips execution for an operation it does not know', async () => {
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'mystery.operation' },
+      origin: agent,
+      payloadSnapshot: {},
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    expect(activated).toHaveLength(0);
+    expect(settingsCalls).toHaveLength(0);
+    expect(revoked).toHaveLength(0);
+  });
+});

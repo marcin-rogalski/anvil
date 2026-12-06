@@ -1,0 +1,134 @@
+import type {
+  ApprovalRequest,
+  ExtensionRevokeSnapshot,
+  SettingsChangeSnapshot,
+} from '../../domain/ApprovalRequest';
+import { operationIdOf } from '../../domain/ApprovalRequest';
+import { APPROVAL_APPROVED, APPROVAL_REJECTED } from '../../domain/FactType';
+import { APPROVAL_SOURCE } from '../../domain/SourceRegistry';
+import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
+import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
+import type { ActivateRevisionPort } from '../ports/usecases/ActivateRevisionPort';
+import type {
+  DecideApprovalInput,
+  DecideApprovalPort,
+  DecideApprovalResult,
+} from '../ports/usecases/DecideApprovalPort';
+import type { RevokeExtensionPort } from '../ports/usecases/RevokeExtensionPort';
+import type { SaveExtensionSettingsPort } from '../ports/usecases/SaveExtensionSettingsPort';
+import type { OperationClassMap } from '../../domain/OperationClassMap';
+import type { ApprovalGateService } from '../services/ApprovalGateService';
+import type { EventBus } from '../services/EventBus';
+
+export class DecideApprovalUsecase implements DecideApprovalPort {
+  readonly #gate: ApprovalGateService;
+  readonly #requests: ApprovalRequestStorePort;
+  readonly #bus: EventBus;
+  readonly #activateRevision: ActivateRevisionPort;
+  readonly #saveExtensionSettings: SaveExtensionSettingsPort;
+  readonly #revokeExtension: RevokeExtensionPort;
+  readonly #config: ApprovalConfigPort;
+
+  constructor(deps: {
+    gate: ApprovalGateService;
+    requests: ApprovalRequestStorePort;
+    bus: EventBus;
+    activateRevision: ActivateRevisionPort;
+    saveExtensionSettings: SaveExtensionSettingsPort;
+    revokeExtension: RevokeExtensionPort;
+    config: ApprovalConfigPort;
+  }) {
+    this.#gate = deps.gate;
+    this.#requests = deps.requests;
+    this.#bus = deps.bus;
+    this.#activateRevision = deps.activateRevision;
+    this.#saveExtensionSettings = deps.saveExtensionSettings;
+    this.#revokeExtension = deps.revokeExtension;
+    this.#config = deps.config;
+  }
+
+  async decideApproval(input: DecideApprovalInput): Promise<DecideApprovalResult> {
+    const request = await this.#requests.find(input.approvalId);
+    if (request === undefined) {
+      return { status: 'refused', reason: 'unknownApproval' };
+    }
+    if (request.status !== 'pending') {
+      return { status: 'refused', reason: 'alreadyDecided' };
+    }
+    if (await this.#gate.expireIfStale(request)) {
+      return { status: 'refused', reason: 'expired' };
+    }
+    const decidedBy = input.decidedBy ?? { kind: 'human' };
+    const decided: ApprovalRequest = {
+      ...request,
+      status: input.decision === 'approve' ? 'approved' : 'rejected',
+      decidedAt: new Date().toISOString(),
+      decidedBy,
+    };
+    await this.#requests.save(decided);
+    await this.#bus.emit({
+      type: input.decision === 'approve' ? APPROVAL_APPROVED.type : APPROVAL_REJECTED.type,
+      source: APPROVAL_SOURCE,
+      traceId: request.traceId,
+      payload: {
+        approvalId: request.id,
+        operationId: operationIdOf(request.subject),
+        subject: request.subject,
+        origin: request.origin,
+        decidedBy,
+      },
+    });
+    if (input.decision === 'approve') {
+      await this.#execute(decided);
+    }
+    return { status: 'decided', approval: decided };
+  }
+
+  // The snapshots were frozen by the gate's own propose callers, so the casts name
+  // shapes this codebase wrote; an unusable snapshot leaves the outcome fact missing.
+  async #execute(request: ApprovalRequest): Promise<void> {
+    const origin = request.decidedBy ?? { kind: 'human' };
+    switch (request.subject.kind) {
+      case 'flowRevision':
+        await this.#activateRevision.activateRevision({
+          revisionId: request.subject.revisionId,
+          traceId: request.traceId,
+          origin,
+        });
+        return;
+      case 'settingsChange': {
+        const snapshot = request.payloadSnapshot as SettingsChangeSnapshot;
+        await this.#saveExtensionSettings.saveExtensionSettings({
+          extensionId: request.subject.extensionId,
+          values: snapshot.values,
+          origin,
+        });
+        return;
+      }
+      case 'operation':
+        await this.#executeOperation(request, request.subject.operationId);
+        return;
+    }
+  }
+
+  async #executeOperation(request: ApprovalRequest, operationId: string): Promise<void> {
+    switch (operationId) {
+      case 'approval.classMap.set':
+        await this.#config.saveOperationClasses(request.payloadSnapshot as OperationClassMap);
+        return;
+      case 'extension.revoke': {
+        const snapshot = request.payloadSnapshot as ExtensionRevokeSnapshot;
+        if (typeof snapshot.extensionId !== 'string') {
+          return;
+        }
+        await this.#revokeExtension.revokeExtension({
+          extensionId: snapshot.extensionId,
+          traceId: request.traceId,
+        });
+        return;
+      }
+      default:
+        return;
+    }
+  }
+}

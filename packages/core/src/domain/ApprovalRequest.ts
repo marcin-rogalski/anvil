@@ -11,6 +11,28 @@ export type ApprovalSubject =
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 
+/** The operation id a subject proposes under — the key the class map is read by. */
+export function operationIdOf(subject: ApprovalSubject): string {
+  switch (subject.kind) {
+    case 'flowRevision':
+      return 'flow.activate';
+    case 'settingsChange':
+      return 'extension.settings.save';
+    case 'operation':
+      return subject.operationId;
+  }
+}
+
+/** The validated values a settings-change proposal will save once approved. */
+export interface SettingsChangeSnapshot {
+  readonly values: Record<string, unknown>;
+}
+
+/** The extension an operation proposal will revoke once approved. */
+export interface ExtensionRevokeSnapshot {
+  readonly extensionId: string;
+}
+
 /**
  * A gated operation a non-human origin proposed; nothing has executed while it is
  * `pending`, and an expired request can never execute.

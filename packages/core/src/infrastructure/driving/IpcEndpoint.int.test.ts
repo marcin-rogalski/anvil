@@ -209,6 +209,39 @@ describe('IpcEndpoint', () => {
     expect(invalid).toEqual({ status: 'rejected', reason: 'invalidSettings' });
   });
 
+  // The bridge is a human surface today, so a real save never comes back pending; the stub
+  // pins the wire mapping for the agent origins the gate will admit.
+  it('maps a pending settings save onto the wire', async () => {
+    const pendingEndpoint = new IpcEndpoint({
+      listFacts: usecases.listFacts,
+      listFlows: usecases.listFlows,
+      discoverExtensions: usecases.discoverExtensions,
+      approveExtension: usecases.approveExtension,
+      revokeExtension: usecases.revokeExtension,
+      getExtensionSettings: usecases.getExtensionSettings,
+      saveExtensionSettings: {
+        async saveExtensionSettings() {
+          return {
+            status: 'pending',
+            approvalId: 'approval-1',
+            expiresAt: '2026-12-06T00:00:00.000Z',
+          };
+        },
+      },
+      extensionFolder: driven.extensionFolder,
+      config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
+    });
+    const response = (await pendingEndpoint.handle('extensions.settings.save', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 'http://localhost:9999' },
+    })) as IpcResponse<'extensions.settings.save'>;
+    expect(response).toEqual({
+      status: 'pending',
+      approvalId: 'approval-1',
+      expiresAt: '2026-12-06T00:00:00.000Z',
+    });
+  });
+
   it('refuses settings for an extension that is not loaded', async () => {
     const fetched = (await endpoint.handle('extensions.settings.get', {
       extensionId: 'demo.extension',
