@@ -42,6 +42,19 @@ The distinction is what keeps the log from exploding: a 4 000-token reply writes
 `reply.completed` fact, while its chunks travel as signals (see `docs/streaming.md`).
 `emit` appends + dispatches a fact; `broadcast` dispatches a signal only.
 
+## Dispatch
+
+Dispatch is synchronous within the emitting operation: `emit` appends the fact through the gate
+and then delivers it inline, so a live subscriber sees the fact before `emit` resolves; a
+refusal dispatches the rejection fact instead of the refused one. The bus never awaits a
+handler, so delivery never blocks on a slow subscriber.
+
+Handlers are isolated — a handler that throws, or whose promise rejects later, is recorded as a
+`bus.handlerError` fact under the originating trace while delivery continues. A subscriber that
+falls behind by more than a fixed bound of in-flight async work is detached and recorded as
+`bus.subscriberOverrun`. Bus failure facts are recorded, not re-dispatched, so errors cannot
+cascade.
+
 ## Writing: one gate
 
 All appends go through a single usecase (`RecordEventUsecase` → `EventLogPort.append`).

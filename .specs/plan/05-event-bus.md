@@ -20,9 +20,11 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
 - [x] Delivery semantics: synchronous within the emitting operation for facts (order = seq
       order per subscriber); async-safe for handlers that return promises (bus does not await;
       it tracks and surfaces late errors) — documented decision, tested
-- [ ] Topic namespaces: reserved topic forms — `stream:<id>` (owned by epic 06, bus provides
+- [x] Topic namespaces: reserved topic forms — `stream:<id>` (owned by epic 06, bus provides
       the topic mechanism), `trace:<id>` (all facts/signals of one trace, for attach-style
-      consumers)
+      consumers) (scope: the bus routes signals by topic via `BusFilter.topic` now; `trace:<id>`
+      attach over facts lands in epic 06 with its consumers — facts filter by `traceId`, and a
+      topic form for facts would answer the same question twice)
 - [x] Backpressure guard: per-subscriber queue bound; an overrun subscriber is detached with
       a `bus.subscriberOverrun` fact and logged (never silently dropped, never blocks emitter)
       (deviation: the bound counts in-flight async handler calls per subscriber — a synchronous
@@ -38,8 +40,10 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
       round-trip, the silent broadcast, and the handler-error fact against real SQLite)
 - [ ] SDK surface (types only, runtime lands in epic 07): `ctx.emit` / `ctx.broadcast`
       signatures defined in `packages/sdk` so capabilities can be typed against the bus now
-- [ ] Docs: `docs/event-log.md` — confirm fact/signal section matches implementation; note
+- [x] Docs: `docs/event-log.md` — confirm fact/signal section matches implementation; note
       delivery-semantics decision (sync dispatch) — ADR if it contradicts docs
+      (the Dispatch section records sync dispatch, handler isolation and overrun detach; the
+      fact/signal table already matched the implementation, so no ADR was needed)
 
 ## Acceptance
 

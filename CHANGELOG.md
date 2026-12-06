@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event bus docs: `docs/event-log.md` gains a Dispatch section recording the delivery
+  semantics — synchronous dispatch within emit, handler isolation, overrun detach
+  (epic 05).
 - Event bus composition: the bus is constructed with the record usecase and its failure facts
   and `bus` source registered at boot; the hexagon integration test proves a recorded fact
   reaches a live subscriber in the same call, a broadcast signal writes no log line, and a
