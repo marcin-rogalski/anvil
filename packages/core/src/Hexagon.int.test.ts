@@ -1509,7 +1509,7 @@ describe('the event-log hexagon', () => {
           throw new Error(`expected the save to succeed, got "${saved.reason}"`);
         }
       }
-      composedDriving(usecases);
+      composedDriving(usecases, driven);
       const emitted = await usecases.eventBus.emit({
         type: 'system.ping',
         source: SYSTEM_SOURCE,
@@ -1543,7 +1543,7 @@ describe('the event-log hexagon', () => {
       if (saved.status === 'rejected') {
         throw new Error(`expected the save to succeed, got "${saved.reason}"`);
       }
-      composedDriving(usecases);
+      composedDriving(usecases, driven);
       await usecases.eventBus.emit({
         type: 'system.ping',
         source: SYSTEM_SOURCE,
@@ -2151,6 +2151,261 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         values: { level: 1 },
       });
       expect(noSchema).toEqual({ status: 'rejected', reason: 'noSettingsSchema' });
+    });
+  });
+
+  describe('the webhook surface', () => {
+    let driving: ReturnType<typeof composedDriving> | undefined;
+
+    const saveHttpFlow = async (flow: unknown, author: 'agent' | 'human' = 'human') => {
+      const saved = await usecases.saveFlow.saveFlow({ flow, author, traceId: 'trace-hook' });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      return saved;
+    };
+
+    const echoFlow = (id: string, trigger: Record<string, unknown>) => ({
+      id,
+      name: 'Hook flow',
+      trigger: { kind: 'http', method: 'POST', path: `/${id.replaceAll('.', '-')}`, ...trigger },
+      nodes: [{ id: 'echo', capability: 'system.echo', params: { text: 'hello' } }],
+      edges: [],
+    });
+
+    const startWebhook = async (config: { webhookMaxBodyBytes?: number } = {}) => {
+      const composed = composedDriving(usecases, driven, { webhookPort: 0, ...config });
+      await composed.webhook.start();
+      driving = composed;
+      return composed.webhookListener.boundPort;
+    };
+
+    const untilFact = async (type: string): Promise<Fact[]> => {
+      for (let attempt = 0; attempt < 150; attempt += 1) {
+        const found = await driven.eventLog.query({ types: [type] });
+        if (found.length > 0) {
+          return found;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return driven.eventLog.query({ types: [type] });
+    };
+
+    afterEach(async () => {
+      await driving?.webhook.stop();
+      driving = undefined;
+    });
+
+    it('accepts a call as a run and records the matched payload', async () => {
+      for (const which of ['one', 'two'] as const) {
+        driven.capabilityRegistry.register(
+          defineCapability({
+            id: `test.hook.${which}`,
+            description: `Answers the ${which} model.`,
+            input: z.object({}),
+            output: z.object({ which: z.literal(which) }),
+            run: () => ({ which }),
+          }),
+        );
+      }
+      await saveHttpFlow({
+        id: 'hooks.payload',
+        name: 'Payload hook',
+        trigger: {
+          kind: 'http',
+          method: 'POST',
+          path: '/hooks/payload',
+          body: { modelRef: 'string' },
+        },
+        nodes: [{ id: 'choose', binding: '$fact.payload.body.modelRef' }],
+        edges: [],
+      });
+      const port = await startWebhook();
+      const response = await fetch(`http://127.0.0.1:${port}/hooks/payload`, {
+        method: 'POST',
+        body: '{"modelRef":"test.hook.one"}',
+      });
+      expect(response.status).toBe(202);
+      expect(await untilFact('flow.run.completed')).toHaveLength(1);
+      const matched = await driven.eventLog.query({ types: ['trigger.matched'] });
+      expect(matched).toHaveLength(1);
+      expect(matched[0]?.payload).toEqual({
+        method: 'POST',
+        path: '/hooks/payload',
+        flowId: 'hooks.payload',
+        body: { modelRef: 'test.hook.one' },
+      });
+      const invoked = await driven.eventLog.query({ types: ['capability.invoked'] });
+      expect(invoked[0]?.payload).toMatchObject({ capabilityId: 'test.hook.one' });
+    });
+
+    it('refuses an unknown route with a 404 and a fact', async () => {
+      const port = await startWebhook();
+      const response = await fetch(`http://127.0.0.1:${port}/hooks/nope`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: 'unknownRoute' });
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.payload).toEqual({
+        method: 'POST',
+        path: '/hooks/nope',
+        reason: 'unknownRoute',
+      });
+      expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
+    });
+
+    it('refuses a body that does not match the declared shape', async () => {
+      await saveHttpFlow(echoFlow('hooks.body', { path: '/hooks/body', body: { text: 'string' } }));
+      const port = await startWebhook();
+      const wrongType = await fetch(`http://127.0.0.1:${port}/hooks/body`, {
+        method: 'POST',
+        body: '{"text":42}',
+      });
+      expect(wrongType.status).toBe(400);
+      expect(await wrongType.json()).toEqual({ error: 'schemaMismatch', field: 'text' });
+
+      const missing = await fetch(`http://127.0.0.1:${port}/hooks/body`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(missing.status).toBe(400);
+
+      const unparseable = await fetch(`http://127.0.0.1:${port}/hooks/body`, {
+        method: 'POST',
+        body: 'not json',
+      });
+      expect(unparseable.status).toBe(400);
+
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected).toHaveLength(3);
+      expect(rejected[0]?.payload).toMatchObject({ reason: 'schemaMismatch', field: 'text' });
+      expect(rejected[1]?.payload).toMatchObject({ reason: 'schemaMismatch', field: 'text' });
+      expect(rejected[2]?.payload).toMatchObject({ reason: 'schemaMismatch', field: 'body' });
+      expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
+    });
+
+    it('validates a declared header subset', async () => {
+      await saveHttpFlow(
+        echoFlow('hooks.secret', {
+          path: '/hooks/secret',
+          headers: { 'X-Shared-Secret': 'string' },
+        }),
+      );
+      const port = await startWebhook();
+      const missing = await fetch(`http://127.0.0.1:${port}/hooks/secret`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(missing.status).toBe(400);
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected[0]?.payload).toMatchObject({ field: 'x-shared-secret' });
+
+      const present = await fetch(`http://127.0.0.1:${port}/hooks/secret`, {
+        method: 'POST',
+        body: '{}',
+        headers: { 'X-Shared-Secret': 's3cret' },
+      });
+      expect(present.status).toBe(202);
+      expect(await untilFact('flow.run.completed')).toHaveLength(1);
+      const matched = await driven.eventLog.query({ types: ['trigger.matched'] });
+      expect(matched[0]?.payload).toMatchObject({ headers: { 'x-shared-secret': 's3cret' } });
+    });
+
+    it('coerces a declared query number and refuses a bad one', async () => {
+      await saveHttpFlow(
+        echoFlow('hooks.query', {
+          method: 'GET',
+          path: '/hooks/query',
+          query: { since: 'number' },
+        }),
+      );
+      const port = await startWebhook();
+      const bad = await fetch(`http://127.0.0.1:${port}/hooks/query?since=abc`);
+      expect(bad.status).toBe(400);
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected[0]?.payload).toMatchObject({ reason: 'schemaMismatch', field: 'since' });
+
+      const good = await fetch(`http://127.0.0.1:${port}/hooks/query?since=5`);
+      expect(good.status).toBe(202);
+      expect(await untilFact('flow.run.completed')).toHaveLength(1);
+      const matched = await driven.eventLog.query({ types: ['trigger.matched'] });
+      expect(matched[0]?.payload).toMatchObject({ query: { since: 5 } });
+    });
+
+    it('records a route collision when activation slips one past save', async () => {
+      const port = await startWebhook();
+      const proposed = await saveHttpFlow(echoFlow('hooks.b', { path: '/hooks/duel' }), 'agent');
+      const owner = await saveHttpFlow(echoFlow('hooks.a', { path: '/hooks/duel' }));
+      expect(owner.status).toBe('saved');
+
+      const activated = await usecases.activateRevision.activateRevision({
+        revisionId: proposed.revision.revisionId,
+        traceId: 'trace-hook',
+      });
+      expect(activated.status).toBe('activated');
+
+      // The rebuild floats on the activation fact's dispatch, so its record is polled for.
+      const collision = await untilFact('webhook.routeCollision');
+      expect(collision).toHaveLength(1);
+      expect(collision[0]?.payload).toEqual({
+        method: 'POST',
+        path: '/hooks/duel',
+        flowId: 'hooks.b',
+        claimedBy: 'hooks.a',
+      });
+
+      const response = await fetch(`http://127.0.0.1:${port}/hooks/duel`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(response.status).toBe(202);
+      expect(await untilFact('flow.run.completed')).toHaveLength(1);
+      const started = await driven.eventLog.query({ types: ['flow.run.started'] });
+      expect(started[0]?.payload).toMatchObject({ flowId: 'hooks.a' });
+    });
+
+    it('drops the route the moment the flow is deactivated', async () => {
+      await saveHttpFlow(echoFlow('hooks.off', { path: '/hooks/off' }));
+      const port = await startWebhook();
+      const before = await fetch(`http://127.0.0.1:${port}/hooks/off`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(before.status).toBe(202);
+      expect(await untilFact('flow.run.completed')).toHaveLength(1);
+
+      const deactivated = await usecases.deactivateFlow.deactivateFlow({
+        flowId: 'hooks.off',
+        traceId: 'trace-hook',
+      });
+      expect(deactivated.status).toBe('deactivated');
+
+      const after = await fetch(`http://127.0.0.1:${port}/hooks/off`, {
+        method: 'POST',
+        body: '{}',
+      });
+      expect(after.status).toBe(404);
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.payload).toMatchObject({ reason: 'unknownRoute' });
+    });
+
+    it('refuses an oversized body with a 413 and a fact', async () => {
+      await saveHttpFlow(echoFlow('hooks.big', { path: '/hooks/big', body: { text: 'string' } }));
+      const port = await startWebhook({ webhookMaxBodyBytes: 16 });
+      const response = await fetch(`http://127.0.0.1:${port}/hooks/big`, {
+        method: 'POST',
+        body: 'x'.repeat(4096),
+      });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({ error: 'bodyTooLarge' });
+      const rejected = await driven.eventLog.query({ types: ['trigger.rejected'] });
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.payload).toMatchObject({ reason: 'bodyTooLarge', flowId: 'hooks.big' });
+      expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
     });
   });
 });

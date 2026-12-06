@@ -12,6 +12,13 @@ detail, this file keeps the digest.
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
   mapped to primitive types — so a flow document stays data and the edge derives the zod
   schemas at validation time (epic 11).
+- `WebhookEndpoint`: the http-side trigger — the route table rebuilds from active heads on
+  every flow lifecycle fact, calls validate at the edge against the trigger's declared
+  query/headers/body shapes, and accepted calls record `trigger.matched` then start a run
+  fire-and-forget with the payload riding along as the trigger fact. Refusals answer
+  404/400/413 with a `trigger.rejected` fact naming the failed field; two active flows
+  claiming one route leave it to the lower flow id and record `webhook.routeCollision`
+  (epic 11).
 - Audit fix: the extension watcher test carries an explicit 15 s timeout — vitest's 5 s
   default killed it mid-wait while FSEvents lagged under parallel load (epic 10).
 - `HttpListener`: the socket half of the webhook surface — one localhost port (default
