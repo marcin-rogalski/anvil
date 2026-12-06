@@ -2,5 +2,6 @@ packages:
   - "packages/*"
   - "extensions/*"
 
-onlyBuiltDependencies:
-  - electron
+allowBuilds:
+  electron: true
+  lefthook: true
