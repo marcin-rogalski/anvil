@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The MCP HTTP mount (epic 16): `/mcp` joins the webhook on the shared localhost
+  listener — one port, two doors. A raw mount table sits ahead of the DTO fallback, and
+  the bounded body reader is shared, so both doors keep the same memory bound. Each
+  session gets its own server carrying the client's name as origin; an optional bearer
+  token (`ANVIL_MCP_TOKEN`) refuses unauthenticated clients, the documented loopback
+  default being none. An external client's journey runs over a real socket: list the
+  surface, emit, save proposed, and a run that cannot fire (epic 16).
 - The MCP tool surface (epic 16): `McpEndpoint`, built on `@modelcontextprotocol/sdk`,
   exposes the v1 tools — capabilities, flows, log, events, extensions, schedules, approvals —
   over the same usecases the IPC endpoint rides, with the caller's origin stamped into every

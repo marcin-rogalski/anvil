@@ -9,6 +9,7 @@ import {
   composedUsecases,
   ExtensionChangeConsumer,
   IpcEndpoint,
+  McpEndpoint,
 } from '@anvil/core';
 
 export interface StartShellInput {
@@ -22,6 +23,8 @@ export interface StartShellInput {
   /** The interrupt policy file; missing or invalid interrupts nothing. */
   readonly interruptPolicyPath?: string | undefined;
   readonly webhookPort?: number | undefined;
+  /** When set, the /mcp mount demands this bearer token; the loopback default is none. */
+  readonly mcpToken?: string | undefined;
   /** Every recorded fact, in wire form, the moment it lands — the renderer's live tail. */
   readonly onFact: (fact: FactDto) => void;
 }
@@ -58,6 +61,17 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     },
   });
 
+  // The MCP mount joins the webhook's listener before it starts: one port, two doors.
+  const mcp = new McpEndpoint({
+    usecases,
+    flowStore: driven.flowStore,
+    capabilityRegistry: driven.capabilityRegistry,
+    extensionFolder: driven.extensionFolder,
+    extensionRoots: roots,
+    mcpToken: input.mcpToken,
+  });
+  mcp.mount(driving.webhookListener);
+
   // Subscribed before the startup pass so the facts the pass itself records reach the
   // renderer like any other.
   const unsubscribe = usecases.eventBus.subscribe({}, (message) => {
@@ -78,6 +92,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     stop: async () => {
       unsubscribe();
       watcher.stop();
+      await mcp.stop();
       await driving.webhook.stop();
       await driving.scheduleConsumer.stop();
       driven.db.close();

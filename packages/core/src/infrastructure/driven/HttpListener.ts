@@ -2,20 +2,33 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { WebhookRequestDto } from '../dtos/WebhookRequestDto';
 import type { WebhookResponseDto } from '../dtos/WebhookResponseDto';
 
-// The socket half of the webhook surface: one localhost port, requests handed to the
-// driving adapter as DTOs. The body bound stops buffering at the cap, so an oversized
-// body is refused without ever being held whole.
+// The socket half of the app's inbound HTTP: one localhost port. A mounted path is
+// handed the raw socket — a streaming transport cannot ride a DTO — and everything
+// else reaches the driving adapter as DTOs.
 export class HttpListener {
   static readonly defaultPort = 43117;
   static readonly defaultMaxBodyBytes = 1_048_576;
 
   readonly #port: number;
   readonly #maxBodyBytes: number;
+  readonly #mounts = new Map<
+    string,
+    (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
+  >();
   #server: Server | undefined;
 
   constructor(deps: { port?: number | undefined; maxBodyBytes?: number | undefined }) {
     this.#port = deps.port ?? HttpListener.defaultPort;
     this.#maxBodyBytes = deps.maxBodyBytes ?? HttpListener.defaultMaxBodyBytes;
+  }
+
+  /** Mounts one path ahead of the DTO fallback: the handler owns the response entirely,
+   * errors and all. Mounted before or after start — the table is read per request. */
+  mount(
+    path: string,
+    handler: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>,
+  ): void {
+    this.#mounts.set(path, handler);
   }
 
   async start(handle: (request: WebhookRequestDto) => Promise<WebhookResponseDto>): Promise<void> {
@@ -59,9 +72,22 @@ export class HttpListener {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const mounted = this.#mounts.get(url.pathname);
+    if (mounted !== undefined) {
+      try {
+        await mounted(request, response);
+      } catch {
+        if (!response.headersSent) {
+          response.writeHead(500);
+          response.end();
+        }
+      }
+      return;
+    }
     let result: WebhookResponseDto;
     try {
-      result = await handle(await this.#toRequest(request));
+      result = await handle(await this.#toRequest(request, url));
     } catch {
       result = { status: 500 };
     }
@@ -74,9 +100,8 @@ export class HttpListener {
     }
   }
 
-  async #toRequest(request: IncomingMessage): Promise<WebhookRequestDto> {
-    const body = await this.#readBody(request);
-    const url = new URL(request.url ?? '/', 'http://localhost');
+  async #toRequest(request: IncomingMessage, url: URL): Promise<WebhookRequestDto> {
+    const body = await HttpListener.readBoundedBody(request, this.#maxBodyBytes);
     return {
       method: request.method ?? '',
       path: url.pathname,
@@ -87,17 +112,21 @@ export class HttpListener {
     };
   }
 
-  #readBody(request: IncomingMessage): Promise<{ text: string | undefined; tooLarge: boolean }> {
+  /** Reads a request body up to the byte bound: beyond it the rest is drained, never
+   * buffered — the bound is memory, not attention. */
+  static readBoundedBody(
+    request: IncomingMessage,
+    maxBytes: number,
+  ): Promise<{ text: string | undefined; tooLarge: boolean }> {
     return new Promise((resolve) => {
       const chunks: Buffer[] = [];
       let size = 0;
       let tooLarge = false;
       request.on('data', (chunk: Buffer) => {
         if (tooLarge) {
-          // Drain without buffering: the bound is memory, not attention.
           return;
         }
-        if (size + chunk.length > this.#maxBodyBytes) {
+        if (size + chunk.length > maxBytes) {
           tooLarge = true;
           chunks.length = 0;
           return;

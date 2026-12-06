@@ -104,4 +104,54 @@ describe('HttpListener', () => {
     const listener = new HttpListener({ port: 0 });
     expect(() => listener.boundPort).toThrow('not started');
   });
+
+  it('hands a mounted path the raw socket and keeps the DTO fallback for the rest', async () => {
+    const seen: WebhookRequestDto[] = [];
+    const listener = new HttpListener({ port: 0 });
+    const mountedUrls: Array<string | undefined> = [];
+    listener.mount('/mcp', (request, response) => {
+      mountedUrls.push(request.url);
+      response.writeHead(200, { 'content-type': 'text/plain' });
+      response.end('raw');
+    });
+    await listener.start(async (request) => {
+      seen.push(request);
+      return { status: 202 };
+    });
+    try {
+      const mounted = await fetch(`http://127.0.0.1:${listener.boundPort}/mcp`, {
+        method: 'POST',
+        body: '{"jsonrpc":"2.0"}',
+      });
+      expect(mounted.status).toBe(200);
+      expect(await mounted.text()).toBe('raw');
+      expect(mountedUrls).toEqual(['/mcp']);
+
+      const fallback = await fetch(`http://127.0.0.1:${listener.boundPort}/hooks/echo`, {
+        method: 'POST',
+        body: '{"text":"hi"}',
+      });
+      expect(fallback.status).toBe(202);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe('/hooks/echo');
+    } finally {
+      await listener.stop();
+    }
+  });
+
+  it('answers 500 when a mounted handler throws before writing', async () => {
+    const listener = new HttpListener({ port: 0 });
+    listener.mount('/mcp', () => {
+      throw new Error('transport down');
+    });
+    await listener.start(async () => ({ status: 202 }));
+    try {
+      const response = await fetch(`http://127.0.0.1:${listener.boundPort}/mcp`, {
+        method: 'POST',
+      });
+      expect(response.status).toBe(500);
+    } finally {
+      await listener.stop();
+    }
+  });
 });

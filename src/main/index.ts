@@ -37,6 +37,7 @@ function resolvePaths(): {
   approvalConfigPath: string;
   interruptPolicyPath: string;
   webhookPort: number | undefined;
+  mcpToken: string | undefined;
 } {
   return {
     dbPath: process.env.ANVIL_DB_PATH ?? join(app.getPath('userData'), 'anvil.db'),
@@ -49,6 +50,8 @@ function resolvePaths(): {
     interruptPolicyPath:
       process.env.ANVIL_INTERRUPT_POLICY ?? join(app.getPath('userData'), 'interrupt-policy.json'),
     webhookPort: resolveWebhookPort(),
+    // The token is opaque: a shared secret for non-local agents, none on loopback.
+    mcpToken: process.env.ANVIL_MCP_TOKEN,
   };
 }
 
