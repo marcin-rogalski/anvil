@@ -26,53 +26,38 @@ where. This epic is what makes every later epic cheap to execute.
 
 ## Tasks
 
-- [ ] Root `AGENTS.md`: what Anvil is (one paragraph from README), the map (docs/, .specs/,
-      skills/, Makefile — where to look), commands (`make` targets), the architectural
-      invariant (triggers = driving adapters, flows = application, capabilities =
-      implementations), definition of done, glossary pointer. Constants-only policy
-      applied; each dynamic question points at a skill/script instead of an answer.
-- [ ] AGENTS rot-check gate: `.scripts/check-agents.mjs` fails any `AGENTS.md` containing
-      rot-prone patterns (ISO dates, semver strings, status words: _currently / now /
-      latest / TODO_, numeric counts); pattern list documented and tunable; wired into
-      `make verify`.
-- [ ] Per-package `AGENTS.md` (`packages/core`, `packages/sdk`, `packages/ui`,
-      `src/`, `extensions/`): local rules only — boundaries ("extensions import sdk
-      only", "domain imports nothing", "ui uses semantic tokens only"), each package's test
-      command; same constants-only policy.
-- [ ] `.specs/workflow.md`: task lifecycle (claim epic → tasks top-down → implement → gates
-      → doc sync → changelog entry → check off → commit); commit conventions (why + failure
-      prevented); **doc-sync rule** (behavior change updates `docs/` in the same commit —
-      lying docs are bugs); **changelog rule** (what earns an entry: behavior changes, new
-      gates, doc moves; what doesn't: trivial commits); ADR triggers; branch/merge policy;
-      skills convention (generic `skills/` dir).
-- [ ] Root `CHANGELOG.md` + format: monthly sections, day-dated entries — what changed
-      (1–3 lines), epic/task reference, commit sha. **Compaction rule**: entries older than
-      3 months (or past a section size) are compacted by the `compact-changelog` skill into
-      a summarized block — git keeps the detail, the changelog keeps the digest. Purpose:
-      know what changed lately and exactly when; spot files that went stale.
-- [ ] `.specs/README.md` — the taxonomy: `docs/` = system description (how it works,
-      present tense) · `.specs/adr/` = decisions (why; immutable, numbered, status lifecycle)
-      · `.specs/plan/` = work (what/order; checkboxes are the board) ·
-      `.specs/workflow.md` = process (how we work) · root `CHANGELOG.md` = history (what/
-      when) · `skills/` = recipes (how to do recurring work). Boundary rule: one fact, one
-      home; no status docs.
-- [ ] Naming enforcement: the mold (`<Noun>Port`, `<Verb><Object>Usecase`, driving
-      `Endpoint`/`Consumer`, driven `<Technology><Noun>`, PascalCase per class, no
-      dot-suffixed files) mapped against `docs/glossary.md`; wireable parts become ESLint
-      file-naming rules, the rest a review checklist.
-- [ ] `skills/` (generic directory): `add-capability`, `add-trigger-kind`, `add-view`,
-      `add-extension`, `write-adr`, `compact-changelog` — step-by-step recipes referencing
-      docs, never restating them. Skills are the delivery mechanism for dynamic data.
-- [ ] Glossary cross-check: every noun used in AGENTS.md / workflow / skills exists in
-      `docs/glossary.md` or is added in the same change.
-- [ ] Doc-sync gate (tunable): pre-commit or CI — a commit touching `packages/*/src`
-      requires a `CHANGELOG.md` update or a `[no-changelog]` marker in the commit body.
-- [ ] `.specs/adr/README.md`: numbering, status values (Proposed/Accepted/Superseded),
-      template snippet, index of 0001–0008.
-- [ ] Dry run: implement one trivial slice (`system.ping` fact type + test) following only
-      the written rules — including a changelog entry and a constants-only AGENTS.md — then
-      run the rot-check and doc-sync gates against it and fix whatever confused. The rules
-      are tested by using them.
+- [x] Root `AGENTS.md`: what Anvil is, the map, the commands, the invariant, the
+      definition of done, glossary pointer. Constants-only; every dynamic question points
+      at the tool or skill that answers it
+- [x] AGENTS rot-check gate: `.scripts/check-agents.mjs` fails any `AGENTS.md` carrying
+      rot-prone patterns (ISO dates, semver, status words, numeric counts); the pattern
+      list lives in the script and is tunable there; wired into `make verify`
+- [x] Per-package `AGENTS.md` (`packages/core`, `packages/sdk`, `packages/ui`, `src/`,
+      `extensions/`): local rules only — boundaries and each package's test command;
+      same constants-only policy
+- [x] `.specs/workflow.md`: task lifecycle, commit conventions, doc-sync rule, changelog
+      rule with the three-month compaction threshold, ADR triggers, branch/merge policy,
+      skills convention; the handoff's durable owner-work rules folded in here
+- [x] Root `CHANGELOG.md` + format: monthly sections, day-dated entries with epic/task
+      references; a commit never cites its own sha; compaction demonstrated on seeded old
+      entries (valid digest, every sha reachable in git)
+- [x] `.specs/README.md` — the taxonomy with the one-fact-one-home rule and the ban on
+      status documents
+- [x] Naming enforcement: the mold mapped against the glossary in `docs/naming.md`; the
+      wireable lint rules need a TS7-compatible parser that does not exist (ADR-0010), so
+      they ship as a review checklist instead, with the deferral recorded
+- [x] `skills/` (generic directory): `add-capability`, `add-trigger-kind`, `add-view`,
+      `add-extension`, `write-adr`, `compact-changelog` — recipes reference docs, never
+      restate them
+- [x] Glossary cross-check: `manifest` and `port` were load-bearing but unpinned; added in
+      the same change. Workflow vocabulary (gate, changelog, skill) lives in
+      `.specs/README.md`, not the domain glossary
+- [x] Doc-sync gate: the `prepare-commit-msg` hook runs `.scripts/check-doc-sync.mjs`;
+      proven in all three directions (fail, marker, changelog staged)
+- [x] `.specs/adr/README.md`: numbering, status lifecycle, template, index of 0001–0010
+- [x] Dry run: `system.ping` fact type + colocated tests (31a6a17) written only by the
+      rules; the rot-check and doc-sync gates ran against it and the changelog rule was
+      clarified when the self-sha question surfaced
 
 ## Acceptance
 

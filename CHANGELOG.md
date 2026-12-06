@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- `HANDOFF.md` removed; its durable owner-work rules now live in `.specs/workflow.md`
+  (epic 03).
 - Dry-run slice: the core domain declares the `system.ping` fact type and the fact-type
   namespace rule, with colocated tests; the written rules were exercised end to end
   (epic 03).
