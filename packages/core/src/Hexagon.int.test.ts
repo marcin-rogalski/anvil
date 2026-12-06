@@ -721,6 +721,42 @@ describe('the event-log hexagon', () => {
       expect(await driven.eventLog.query({ types: ['flow.saved'] })).toHaveLength(1);
     });
 
+    it('refuses a save whose http route another active flow already owns', async () => {
+      const httpFlow = (id: string, method: string, path: string) =>
+        flowDoc({
+          id,
+          trigger: { kind: 'http', method, path },
+          nodes: [{ id: 'echo', capability: 'system.echo' }],
+          edges: [],
+        });
+      const owner = await save(httpFlow('hooks.owner', 'POST', '/hooks/duel'));
+      if (owner.status === 'rejected') {
+        throw new Error(`expected the owner save to succeed, got "${owner.reason}"`);
+      }
+
+      const intruder = await save(httpFlow('hooks.intruder', 'POST', '/hooks/duel'));
+      if (intruder.status !== 'rejected') {
+        throw new Error('expected the intruder save to be rejected');
+      }
+      expect(intruder.reason).toContain('/hooks/duel');
+      expect(intruder.reason).toContain('hooks.owner');
+      expect(await driven.flowStore.findHead('hooks.intruder')).toBeUndefined();
+      const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
+      expect(rejected?.payload).toMatchObject({ flowId: 'hooks.intruder' });
+
+      const agent = await save(httpFlow('hooks.agent', 'POST', '/hooks/duel'), 'agent');
+      expect(agent.status).toBe('rejected');
+
+      const otherMethod = await save(httpFlow('hooks.get', 'GET', '/hooks/duel'));
+      expect(otherMethod.status).toBe('saved');
+
+      const otherPath = await save(httpFlow('hooks.other', 'POST', '/hooks/other'));
+      expect(otherPath.status).toBe('saved');
+
+      const reSave = await save(httpFlow('hooks.owner', 'POST', '/hooks/duel'));
+      expect(reSave.status).toBe('noop');
+    });
+
     it('rejects a flow referencing an unknown capability with a fact', async () => {
       const result = await save(flowDoc({ nodes: [{ id: 'ghost', capability: 'nope.missing' }] }));
       if (result.status !== 'rejected') {

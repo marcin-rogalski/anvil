@@ -197,6 +197,26 @@ export const EXTENSION_INVALID: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const TRIGGER_MATCHED: FactTypeDescriptor = {
+  type: 'trigger.matched',
+  description:
+    'An http call matched an active flow route at the edge; the fact carries the payload.',
+  defaultPriority: 'normal',
+};
+
+export const TRIGGER_REJECTED: FactTypeDescriptor = {
+  type: 'trigger.rejected',
+  description: 'An inbound http call was refused at the edge; the fact names the reason.',
+  defaultPriority: 'normal',
+};
+
+export const WEBHOOK_ROUTE_COLLISION: FactTypeDescriptor = {
+  type: 'webhook.routeCollision',
+  description:
+    'Two active flows claimed one method+path; the flow that lost the route is recorded.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

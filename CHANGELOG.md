@@ -12,6 +12,10 @@ detail, this file keeps the digest.
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
   mapped to primitive types — so a flow document stays data and the edge derives the zod
   schemas at validation time (epic 11).
+- Webhook fact vocabulary: the `webhook` source and `trigger.matched` / `trigger.rejected` /
+  `webhook.routeCollision` fact types join the registries, and a flow save that claims an
+  `method + path` another active flow already owns is refused with `flow.rejected` — the
+  route table never has to choose between two active flows (epic 11).
 - Audit fix: a hexagon test proves the api-mismatch refusal lands as an
   `extension.loadRejected` fact — the approval stands, the capability never registers
   (epic 10).

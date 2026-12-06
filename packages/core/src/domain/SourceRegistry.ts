@@ -5,6 +5,7 @@ export const FLOW_SOURCE = 'flow';
 export const LOG_SOURCE = 'log';
 export const STREAM_SOURCE = 'stream';
 export const SYSTEM_SOURCE = 'system';
+export const WEBHOOK_SOURCE = 'webhook';
 
 export class SourceRegistrationError extends Error {
   constructor(message: string) {

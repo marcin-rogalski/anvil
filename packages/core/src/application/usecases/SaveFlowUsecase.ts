@@ -41,7 +41,10 @@ export class SaveFlowUsecase implements SaveFlowPort {
       );
     }
     const flow = parsed.data;
-    const problem = this.#graph.findProblem(flow) ?? this.#triggerProblem(flow);
+    const problem =
+      this.#graph.findProblem(flow) ??
+      this.#triggerProblem(flow) ??
+      (await this.#routeProblem(flow));
     if (problem) {
       return this.#reject(input, flow.id, problem);
     }
@@ -82,6 +85,26 @@ export class SaveFlowUsecase implements SaveFlowPort {
     const problem = this.#cronProblem(flow.trigger.cron);
     if (problem) {
       return `trigger has an invalid cron expression "${flow.trigger.cron}": ${problem}`;
+    }
+    return undefined;
+  }
+
+  // A route is owned by one active flow; a save claiming an owned route fails here, before
+  // anything is written, so the route table never has to choose between two active flows.
+  async #routeProblem(flow: Flow): Promise<string | undefined> {
+    if (flow.trigger.kind !== 'http') {
+      return undefined;
+    }
+    const { method, path } = flow.trigger;
+    for (const head of await this.#store.listHeads({ status: 'active' })) {
+      if (head.flowId === flow.id) {
+        continue;
+      }
+      const revision = await this.#store.getRevision(head.revisionId);
+      const trigger = revision?.content.trigger;
+      if (trigger?.kind === 'http' && trigger.method === method && trigger.path === path) {
+        return `trigger claims ${method} ${path}, already owned by active flow "${head.flowId}"`;
+      }
     }
     return undefined;
   }

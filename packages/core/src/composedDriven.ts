@@ -30,6 +30,9 @@ import {
   STREAM_FAILED,
   STREAM_STARTED,
   SYSTEM_PING,
+  TRIGGER_MATCHED,
+  TRIGGER_REJECTED,
+  WEBHOOK_ROUTE_COLLISION,
 } from './domain/FactType';
 import { FactTypeRegistry } from './domain/FactTypeRegistry';
 import {
@@ -40,6 +43,7 @@ import {
   LOG_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
+  WEBHOOK_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
@@ -89,6 +93,9 @@ export function composedDriven(dbPath: string) {
     EXTENSION_LOADED,
     EXTENSION_LOAD_REJECTED,
     EXTENSION_INVALID,
+    TRIGGER_MATCHED,
+    TRIGGER_REJECTED,
+    WEBHOOK_ROUTE_COLLISION,
   ]) {
     typeRegistry.register(descriptor);
   }
@@ -100,6 +107,7 @@ export function composedDriven(dbPath: string) {
   sourceRegistry.register(LOG_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
+  sourceRegistry.register(WEBHOOK_SOURCE);
   const capabilityRegistry = new InMemoryCapabilityRegistry();
   capabilityRegistry.register(SYSTEM_ECHO);
   capabilityRegistry.register(SYSTEM_NOW);
