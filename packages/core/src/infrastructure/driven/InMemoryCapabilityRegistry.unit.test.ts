@@ -37,6 +37,16 @@ describe('InMemoryCapabilityRegistry', () => {
     expect(() => registry.register(capability('system.echo'))).toThrow(/already registered/);
   });
 
+  it('unregisters a capability and stays silent for an unknown id', () => {
+    const registry = new InMemoryCapabilityRegistry();
+    registry.register(capability('system.echo'));
+
+    registry.unregister('system.echo');
+
+    expect(registry.get('system.echo')).toBeUndefined();
+    expect(() => registry.unregister('system.missing')).not.toThrow();
+  });
+
   it('lists every registration in registration order', () => {
     const registry = new InMemoryCapabilityRegistry();
     registry.register(capability('system.echo'));

@@ -1,0 +1,38 @@
+import type { ExtensionDefinition } from '@anvil/sdk';
+
+/**
+ * An extension's folder as the application sees it: the exact bytes an approval pins,
+ * and the load itself — approval-verified, buffered, registered.
+ */
+export interface ExtensionFolderPort {
+  read(input: ExtensionFolderInput): Promise<FolderRead | FolderReadRefusal>;
+  load(input: ExtensionFolderInput): Promise<FolderLoadResult>;
+  /** True when the extension was loaded and is now unloaded. */
+  unload(extensionId: string): Promise<boolean>;
+  getLoaded(extensionId: string): Promise<LoadedExtension | undefined>;
+}
+
+export interface ExtensionFolderInput {
+  readonly extensionId: string;
+  readonly directory: string;
+}
+
+export interface FolderRead {
+  readonly manifestText: string;
+  readonly manifestHash: string;
+  readonly contentHash: string;
+}
+
+export interface FolderReadRefusal {
+  readonly reason: string;
+}
+
+export type FolderLoadResult =
+  | { readonly status: 'loaded'; readonly definition: ExtensionDefinition }
+  | { readonly status: 'refused'; readonly reason: string };
+
+export interface LoadedExtension {
+  readonly extensionId: string;
+  readonly directory: string;
+  readonly definition: ExtensionDefinition;
+}

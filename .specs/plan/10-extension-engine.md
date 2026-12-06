@@ -20,7 +20,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
       folder (Monday's layout mistake); **fail-closed**: no registry ⇒ nothing loads
       (Monday D4 inverted); `ApproveExtension` / `RevokeExtension` usecases appending
       `extension.approved` / `extension.revoked` facts
-- [ ] Hash-and-load without TOCTOU: loader reads bytes → hashes → **imports the buffered
+- [x] Hash-and-load without TOCTOU: loader reads bytes → hashes → **imports the buffered
       bytes** (`import(data:` URL / module-runner over buffer), never re-reads by path
       (Monday D3 closed); a test mutates the file between hash and import attempts and
       proves the loaded module is the hashed one
@@ -65,3 +65,6 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - Views are parsed and stored as opaque records until epic 14 gives them a shape.
 - API negotiation is v1-simple: the manifest's `api` caret major must equal the sdk's
   `SDK_API_CONTRACT` major.
+- The loader also requires the module's capability ids to equal the manifest's
+  `contributions.capabilities`: the declarative half must not under- or over-state what the
+  module provides (a mismatch is a refused load).

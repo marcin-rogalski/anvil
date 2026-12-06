@@ -15,6 +15,10 @@ export class InMemoryCapabilityRegistry implements CapabilityRegistryPort {
     this.#capabilities.set(id, capability);
   }
 
+  unregister(capabilityId: string): void {
+    this.#capabilities.delete(capabilityId);
+  }
+
   get(capabilityId: string): RegisteredCapability | undefined {
     return this.#capabilities.get(capabilityId);
   }

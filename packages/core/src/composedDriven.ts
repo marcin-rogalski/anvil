@@ -36,6 +36,7 @@ import {
   SYSTEM_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
+import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
@@ -89,13 +90,16 @@ export function composedDriven(dbPath: string) {
   const capabilityRegistry = new InMemoryCapabilityRegistry();
   capabilityRegistry.register(SYSTEM_ECHO);
   capabilityRegistry.register(SYSTEM_NOW);
+  const approvals = new SqliteApprovalStore(db);
+  const extensionFolder = new FilesystemExtensionFolder({ approvals, capabilityRegistry });
   return {
     db,
     eventLog: new SqliteEventLog(db),
     flowStore: new SqliteFlowStore(db),
     checkpoints: new SqliteProjectionCheckpointStore(db),
-    approvals: new SqliteApprovalStore(db),
+    approvals,
     settings: new SqliteSettingsStore(db),
+    extensionFolder,
     typeRegistry,
     sourceRegistry,
     capabilityRegistry,

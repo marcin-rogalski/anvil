@@ -12,6 +12,10 @@ class FakeRegistry implements CapabilityRegistryPort {
     this.#capabilities.set(capability.descriptor.id, capability);
   }
 
+  unregister(capabilityId: string): void {
+    this.#capabilities.delete(capabilityId);
+  }
+
   get(capabilityId: string): RegisteredCapability | undefined {
     return this.#capabilities.get(capabilityId);
   }

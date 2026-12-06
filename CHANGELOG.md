@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension loader: `ExtensionFolderPort` + `FilesystemExtensionFolder` — reads an
+  extension folder's exact bytes once, hash-checks them against the approval registry,
+  negotiates the sdk api major, and imports the buffered module through a data-URL with
+  resolve hooks mapping `@anvil/sdk` to the host sdk, so a file changing after hashing
+  cannot swap the loaded code; unapproved, changed, mis-versioned, invalid or
+  over-permissioned folders are refused results, never loads; capabilities register into
+  the registry, and `unregister` + `unload` drain it again (epic 10).
 - Extension stores: the `approvals` and `settings` tables join the single database
   (ADR-0003), behind `ApprovalStorePort` — hash-pinned approval records, re-approval moves
   the pin, revocation deletes — and `SettingsStorePort`, per-extension option values as
