@@ -1094,6 +1094,28 @@ describe('the event-log hexagon', () => {
       expect(secondInvoked[0]?.payload).toMatchObject({ capabilityId: 'test.model.two' });
     });
 
+    it('fails the node when a $fact binding has no triggering fact', async () => {
+      const saved = await save({
+        id: 'engine.noFact',
+        name: 'No fact',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'bound', binding: '$fact.payload.modelRef' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.noFact' });
+      if (result.status !== 'failed') {
+        throw new Error(`expected the run to fail, got "${result.status}"`);
+      }
+      expect(result.error).toContain('resolved to no capability id');
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      expect(facts.filter((fact) => fact.type === 'node.failed')).toHaveLength(1);
+      expect(facts.filter((fact) => fact.type === 'node.started')).toHaveLength(0);
+      expect(facts.filter((fact) => fact.type === 'capability.invoked')).toHaveLength(0);
+    });
+
     it('shares one blackboard across the nodes of a run', async () => {
       driven.capabilityRegistry.register(
         defineCapability({
