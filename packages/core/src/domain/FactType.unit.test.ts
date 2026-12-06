@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_PING, isNamespacedFactType } from './fact-types';
+import { SYSTEM_PING, isNamespacedFactType } from './FactType';
 
 describe('fact type namespace rule', () => {
   it('accepts lowercase namespaced types', () => {

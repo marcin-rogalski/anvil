@@ -1,9 +1,12 @@
-export type FactPriority = 'critical' | 'normal' | 'low';
+import type { ZodType } from 'zod';
+
+import type { FactPriority } from './Fact';
 
 export interface FactTypeDescriptor {
   readonly type: string;
   readonly description: string;
   readonly defaultPriority: FactPriority;
+  readonly payloadSchema?: ZodType;
 }
 
 export const SYSTEM_PING: FactTypeDescriptor = {

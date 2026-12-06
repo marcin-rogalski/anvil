@@ -1,0 +1,21 @@
+export class SourceRegistrationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SourceRegistrationError';
+  }
+}
+
+export class SourceRegistry {
+  readonly #sources = new Set<string>();
+
+  register(source: string): void {
+    if (this.#sources.has(source)) {
+      throw new SourceRegistrationError(`source "${source}" is already registered`);
+    }
+    this.#sources.add(source);
+  }
+
+  has(source: string): boolean {
+    return this.#sources.has(source);
+  }
+}
