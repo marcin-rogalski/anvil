@@ -18,10 +18,9 @@ inbound adapters plus the UI/MCP surface. Every adapter does the identical thing
 
 The union discriminates on `kind`, the one field every declaration carries.
 
-Status: `event`, `manual` and `http` are live — the bus feeds `FactConsumer`, the localhost
-listener feeds `WebhookEndpoint`, and surfaces invoke `StartFlowRunUsecase` directly.
-`cron`/`once` are pending (epic 12); its section below describes the design it will
-implement.
+Status: all four kinds are live — the bus feeds `FactConsumer`, the localhost listener
+feeds `WebhookEndpoint`, the scheduler feeds `ScheduleConsumer`, and surfaces invoke
+`StartFlowRunUsecase` directly.
 
 Each kind differs only in _how the payload arrives_; validation, run start, tracing, and
 cancellation are shared. A schedule is just another **source**: the scheduler appends
@@ -77,15 +76,47 @@ own trace carries its waterfall, and the `trigger.matched` fact links the call t
 
 ## The scheduler
 
-`SchedulerPort` (driven; `NodeCronScheduler` adapter) registers the cron/once triggers of
-active flows and fires `schedule.fired` facts on tick. There is no tick loop inside an
-extension and no special "cron extension" machinery: _the rules are flows_. A first-party
-`schedules` extension (capabilities + view) manages them — `schedule.list`,
-`schedule.create`, `schedule.runNow` — which is consistent with the no-kinds rule:
-capabilities, views, shipped flows, nothing more.
+`cron` and `once` are live. `NodeCronScheduler` (driven) is the timer: it holds the
+registrations, ticks at one-second granularity, and hands due schedules to
+`ScheduleConsumer` (driving), which records them as `schedule.fired` facts and starts runs
+through the same path event triggers use. The timer holds no facts, no store and no
+policy — a schedule is just another **source**, and the fire path is fact → consumer → run
+(ADR-0006).
 
-`once` is the one-shot variant (your `one_time_run`): it fires, appends its fact, and
-deregisters itself.
+A cron expression carries five fields (minute hour day-of-month month day-of-week) or six
+(second first, for sub-minute schedules). When both day-of-month and day-of-week are
+restricted they intersect — cron's either-or rule for the two date fields is not
+implemented. Day-of-week accepts 0-7, with 7 also meaning Sunday.
+
+A schedule may name an IANA timezone (`tz`); without it the system timezone applies. Cron
+matches wall-clock time in that zone, so a time DST skipped (spring forward) simply does
+not fire that day, and an ambiguous time (fall back) fires once. A `once` instant without
+a zone designator is wall clock in the schedule's zone.
+
+**Semantics worth stating:**
+
+1. **A schedule lives only while its flow is active.** Registrations re-sync from active
+   heads on every flow lifecycle fact; deactivating deregisters at once. The scheduler
+   holds no authoritative state: deleting its runtime and rebooting reconstructs it from
+   the flow store.
+2. **`once` fires once.** It marks its revision spent in the flow store and deregisters
+   itself, so it never re-fires after reboot; a new revision of the flow can carry a new
+   `once`. A `once` more than the missed grace (default 5 minutes, configurable) past its
+   time — whether the app was down or asleep — is recorded as `schedule.missed` and spent:
+   decided, recorded, never silently skipped, never fired late.
+3. **A schedule does not double-start.** A fire whose previous run is still active is
+   recorded as `schedule.skippedOverlap` instead of starting a second run. The guard covers
+   any live run of the flow; manual runs themselves are not guarded — the designer's
+   "Run now" starts a run regardless.
+4. **Manual fire rides the same fact.** `RunScheduleNowUsecase` appends the same
+   `schedule.fired` fact a tick appends, so the consumer cannot tell them apart and the
+   overlap guard covers both. `ListSchedulesUsecase` derives the active registrations from
+   the flow store — the scheduler holds nothing to list.
+
+There is no tick loop inside an extension and no special "cron extension" machinery: _the
+rules are flows_. A first-party `schedules` extension (capabilities + view) manages them —
+`schedule.list` and `schedule.runNow` wrapping the management usecases — which is
+consistent with the no-kinds rule: capabilities, views, shipped flows, nothing more.
 
 ## Manual invocation
 

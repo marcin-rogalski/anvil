@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Trigger docs: `docs/triggers.md` marks `cron`/`once` live — five- or six-field cron, the
+  `tz` field and its DST semantics, the 5-minute missed grace, the overlap guard, the
+  spent `once`, and the manual fire riding the same fact — and the epic-12 plan records its
+  deviations, including why there is no `SchedulerPort` (epic 12).
 - `ScheduleConsumer`: the schedule-side trigger — registrations re-sync from active heads
   on every flow lifecycle fact, dues become `schedule.fired` facts, and the fire path is
   fact → consumer → run, identical in shape to the event trigger. A fired `once` marks its
