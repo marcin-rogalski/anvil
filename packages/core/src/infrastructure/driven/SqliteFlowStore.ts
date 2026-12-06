@@ -13,20 +13,20 @@ import type {
 } from '../../application/ports/adapters/FlowStorePort';
 import type { SqliteDatabase } from '../SqliteDatabase';
 
-interface RevisionRow {
+type RevisionRow = {
   revision_id: string;
   flow_id: string;
   content: string;
   status: string;
   author: string;
   created_at: string;
-}
+};
 
-interface HeadRow {
+type HeadRow = {
   flow_id: string;
   revision_id: string;
   status: string;
-}
+};
 
 const REVISION_COLUMNS =
   'revision_id, flow_id, content, status, author, created_at FROM flow_revisions';

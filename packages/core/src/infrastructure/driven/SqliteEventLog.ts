@@ -7,7 +7,7 @@ import type {
 import type { Fact, FactPriority } from '../../domain/Fact';
 import type { SqliteDatabase } from '../SqliteDatabase';
 
-interface FactRow {
+type FactRow = {
   seq: number;
   id: string;
   time: string;
@@ -18,7 +18,7 @@ interface FactRow {
   parent_span_id: string | null;
   priority: string | null;
   payload: string;
-}
+};
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 

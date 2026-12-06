@@ -179,7 +179,8 @@ describe('the event-log hexagon', () => {
       `INSERT INTO facts (id, time, type, source, trace_id, span_id, parent_span_id, priority, payload)
        VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?);`,
     );
-    driven.db.connection.transaction(() => {
+    driven.db.connection.exec('BEGIN');
+    try {
       for (let seq = 1; seq <= 10_000; seq += 1) {
         insert.run(
           `seed-${seq}`,
@@ -190,7 +191,11 @@ describe('the event-log hexagon', () => {
           '{}',
         );
       }
-    })();
+      driven.db.connection.exec('COMMIT');
+    } catch (error) {
+      driven.db.connection.exec('ROLLBACK');
+      throw error;
+    }
 
     const seen: number[] = [];
     let cursor = 0;

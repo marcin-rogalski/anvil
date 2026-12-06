@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 // Forward-only: a migration is applied once and never edited after.
 const MIGRATIONS: readonly string[] = [
@@ -54,15 +54,15 @@ const MIGRATIONS: readonly string[] = [
 ];
 
 export class SqliteDatabase {
-  readonly #connection: Database.Database;
+  readonly #connection: DatabaseSync;
 
   constructor(path: string) {
-    this.#connection = new Database(path);
+    this.#connection = new DatabaseSync(path);
     this.#connection.exec('PRAGMA journal_mode = WAL;');
     this.#migrate();
   }
 
-  get connection(): Database.Database {
+  get connection(): DatabaseSync {
     return this.#connection;
   }
 

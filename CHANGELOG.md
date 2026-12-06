@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- SQLite driver swapped (epic 14): `SqliteDatabase` now runs on Node's built-in `node:sqlite`
+  instead of better-sqlite3 — Electron's Node ships `node:sqlite` natively, while
+  better-sqlite3 is a native module needing a per-Electron rebuild (ADR-0003's warned-about
+  negative). Every core test passes against the new driver; the shell can now compose the
+  real core in the main process.
 - IPC surface (epic 14): typed channel contracts in the sdk (`ipcChannels`/`ipcEvents`,
   zod on both ends), `IpcEndpoint` — the renderer's driving adapter over the same usecases
   MCP will translate (ADR-0007) — and `ListFactsUsecase`: bounded keyset reads whose

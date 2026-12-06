@@ -4,11 +4,11 @@ import type {
 } from '../../application/ports/adapters/ProjectionCheckpointStorePort';
 import type { SqliteDatabase } from '../SqliteDatabase';
 
-interface CheckpointRow {
+type CheckpointRow = {
   name: string;
   last_seq: number;
   state: string;
-}
+};
 
 export class SqliteProjectionCheckpointStore implements ProjectionCheckpointStorePort {
   readonly #db: SqliteDatabase;

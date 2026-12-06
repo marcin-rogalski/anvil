@@ -4,12 +4,12 @@ import type {
 } from '../../application/ports/adapters/ApprovalStorePort';
 import type { SqliteDatabase } from '../SqliteDatabase';
 
-interface ApprovalRow {
+type ApprovalRow = {
   extension_id: string;
   content_hash: string;
   manifest_hash: string;
   approved_at: string;
-}
+};
 
 export class SqliteApprovalStore implements ApprovalStorePort {
   readonly #db: SqliteDatabase;

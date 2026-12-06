@@ -1,10 +1,10 @@
 import type { SettingsStorePort } from '../../application/ports/adapters/SettingsStorePort';
 import type { SqliteDatabase } from '../SqliteDatabase';
 
-interface SettingsRow {
+type SettingsRow = {
   extension_id: string;
   content: string;
-}
+};
 
 export class SqliteSettingsStore implements SettingsStorePort {
   readonly #db: SqliteDatabase;
