@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Table, type TableColumn } from './Table';
 
@@ -32,5 +32,37 @@ describe('Table', () => {
     render(<Table columns={columns} rows={[]} rowKey={(fact) => fact.id} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(2);
     expect(screen.queryAllByRole('row')).toHaveLength(1);
+  });
+
+  it('opens a row by click, Enter or Space when interactive', () => {
+    const seen: string[] = [];
+    render(
+      <Table
+        columns={columns}
+        rows={[{ id: 'a1', type: 'flow.saved' }]}
+        rowKey={(fact) => fact.id}
+        onRowClick={(fact) => seen.push(fact.id)}
+      />,
+    );
+    const row = screen.getAllByRole('row')[1];
+    if (!row) throw new Error('expected a body row');
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: 'Enter' });
+    fireEvent.keyDown(row, { key: ' ' });
+    expect(seen).toEqual(['a1', 'a1', 'a1']);
+  });
+
+  it('leaves rows inert without a click handler', () => {
+    render(
+      <Table
+        columns={columns}
+        rows={[{ id: 'a1', type: 'flow.saved' }]}
+        rowKey={(fact) => fact.id}
+      />,
+    );
+    const row = screen.getAllByRole('row')[1];
+    if (!row) throw new Error('expected a body row');
+    expect(row).not.toHaveAttribute('tabindex');
+    expect(row).not.toHaveAttribute('data-interactive');
   });
 });

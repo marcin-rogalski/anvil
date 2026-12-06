@@ -11,11 +11,13 @@ export function Table<T>({
   rows,
   rowKey,
   ariaLabel,
+  onRowClick,
 }: {
   columns: readonly TableColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
   ariaLabel?: string | undefined;
+  onRowClick?: ((row: T) => void) | undefined;
 }) {
   return (
     <table className="anvil-table" aria-label={ariaLabel}>
@@ -30,7 +32,21 @@ export function Table<T>({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={rowKey(row)}>
+          <tr
+            key={rowKey(row)}
+            data-interactive={onRowClick === undefined ? undefined : true}
+            tabIndex={onRowClick === undefined ? undefined : 0}
+            onClick={onRowClick === undefined ? undefined : () => onRowClick(row)}
+            onKeyDown={
+              onRowClick === undefined
+                ? undefined
+                : (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    onRowClick(row);
+                  }
+            }
+          >
             {columns.map((column) => (
               <td key={column.header} data-align={column.align}>
                 {column.render(row)}

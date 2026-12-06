@@ -17,6 +17,7 @@
   "references": [
     { "path": "./packages/core" },
     { "path": "./packages/sdk" },
-    { "path": "./packages/ui" }
+    { "path": "./packages/ui" },
+    { "path": "./extensions/log-explorer" }
   ]
 }

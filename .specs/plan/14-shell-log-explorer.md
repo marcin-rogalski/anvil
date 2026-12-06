@@ -21,11 +21,11 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
       shell renders the selected view's React component in the content region; view API
       (sdk): `{ id, title, order, component, footer?, menuIcon? }`; invalid/failed view
       renders an ErrorState, never crashes the shell
-- [ ] View↔core data access: views call usecases through the IPC bridge only; a
+- [x] View↔core data access: views call usecases through the IPC bridge only; a
       `useFacts(query)`-style hook (sdk/renderer shared) wraps query + pagination +
       subscription (new facts refresh paged views live — bus-driven invalidation over IPC
       events)
-- [ ] **Log explorer view** (first-party, `extensions/log-explorer`): fact browser — type
+- [x] **Log explorer view** (first-party, `extensions/log-explorer`): fact browser — type
       filter (incl. `prefix.*`), source filter, from/to pickers, trace filter, keyset paging
       (load-more on seq cursor), row detail drawer (full payload + trace fields); trace
       waterfall — facts of one traceId as a timeline/waterfall (node facts nested under run

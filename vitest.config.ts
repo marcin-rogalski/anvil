@@ -26,7 +26,7 @@ export default defineConfig({
         test: {
           name: 'sdk',
           root: 'packages/sdk',
-          environment: 'node',
+          environment: 'jsdom',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
         },
       },
@@ -47,6 +47,14 @@ export default defineConfig({
           root: '.',
           environment: 'node',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+        },
+      },
+      {
+        test: {
+          name: 'extensions',
+          root: '.',
+          environment: 'node',
+          include: ['extensions/*/src/**/*.test.ts'],
         },
       },
     ],

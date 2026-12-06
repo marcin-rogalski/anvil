@@ -1,0 +1,16 @@
+{
+  "id": "log.explorer",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [],
+    "views": [
+      {
+        "id": "log.explorer.facts",
+        "title": "Log explorer",
+        "order": 1,
+        "menuIcon": "🧾"
+      }
+    ]
+  }
+}

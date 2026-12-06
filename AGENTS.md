@@ -15,8 +15,9 @@ core is a plugin. The concept in full: `README.md`. The nouns in full:
 
 Triggers are driving adapters, flows are the application layer, capabilities are the
 implementations. Dependencies point inward: domain ← application ← infrastructure.
-Extensions import `@anvil/sdk` and nothing else. The mechanism that enforces the
-direction, and the deferral that suspended it: ADR-0010.
+An extension's module imports `@anvil/sdk` and nothing else; its view code, which the
+renderer bundles, may also import the `@anvil/ui` design system. The mechanism that
+enforces the direction, and the deferral that suspended it: ADR-0010.
 
 ## Map
 

@@ -1,7 +1,14 @@
 import { useId } from 'react';
 import { Field, getDescribedBy } from '../Field/Field';
 
-export type InputType = 'text' | 'password' | 'url' | 'date' | 'email' | 'search';
+export type InputType =
+  | 'text'
+  | 'password'
+  | 'url'
+  | 'date'
+  | 'datetime-local'
+  | 'email'
+  | 'search';
 
 export function Input({
   label,

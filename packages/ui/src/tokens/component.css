@@ -289,6 +289,15 @@
   background: color-mix(in srgb, var(--anvil-fg) 4%, transparent);
 }
 
+.anvil-table tbody tr[data-interactive] {
+  cursor: pointer;
+}
+
+.anvil-table tbody tr[data-interactive]:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: calc(-1 * var(--anvil-ring-width));
+}
+
 .anvil-table [data-align="right"] {
   text-align: right;
 }

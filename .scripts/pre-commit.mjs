@@ -24,7 +24,9 @@ step('typecheck', run('pnpm', ['exec', 'tsc', '-b']));
 const projects = new Set();
 for (const file of staged) {
   if (file.startsWith('packages/core/')) projects.add('core');
+  else if (file.startsWith('packages/sdk/')) projects.add('sdk');
   else if (file.startsWith('packages/ui/')) projects.add('ui');
+  else if (file.startsWith('extensions/')) projects.add('extensions');
   else if (file.startsWith('src/')) projects.add('app');
 }
 if (projects.size === 0) {

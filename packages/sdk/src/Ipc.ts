@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ZodType } from 'zod';
 import { viewContributionSchema } from './View';
 
 /** The wire form of a fact: the domain type serialised field by field for the bridge. */
@@ -103,4 +104,49 @@ export type IpcEventPayload<E extends IpcEventName> = z.infer<(typeof ipcEvents)
 export interface IpcBridge {
   invoke<C extends IpcChannelName>(channel: C, request: IpcRequest<C>): Promise<IpcResponse<C>>;
   on<E extends IpcEventName>(event: E, handler: (payload: IpcEventPayload<E>) => void): () => void;
+}
+
+/** The transport the preload exposes: strings in, unvalidated payloads out. */
+export interface RawIpcBridge {
+  invoke(channel: string, request: unknown): Promise<unknown>;
+  on(event: string, handler: (payload: unknown) => void): () => void;
+}
+
+// Main validates requests in and responses out; this client re-validates what crosses
+// into the renderer, so a bad response fails here and never inside a view.
+export function createIpcClient(raw: RawIpcBridge): IpcBridge {
+  return {
+    async invoke<C extends IpcChannelName>(
+      channel: C,
+      request: IpcRequest<C>,
+    ): Promise<IpcResponse<C>> {
+      const response = await raw.invoke(channel, request);
+      const contract: { response: ZodType } = ipcChannels[channel];
+      return contract.response.parse(response) as IpcResponse<C>;
+    },
+    on<E extends IpcEventName>(
+      event: E,
+      handler: (payload: IpcEventPayload<E>) => void,
+    ): () => void {
+      const contract: ZodType = ipcEvents[event];
+      return raw.on(event, (payload) => {
+        handler(contract.parse(payload) as IpcEventPayload<E>);
+      });
+    },
+  };
+}
+
+let client: IpcBridge | undefined;
+
+/** Called once at renderer startup, wrapping the preload bridge before any view renders. */
+export function setIpcClient(value: IpcBridge): void {
+  client = value;
+}
+
+/** Throws until `setIpcClient` has run, so a view can never talk over an unwired bridge. */
+export function getIpcClient(): IpcBridge {
+  if (client === undefined) {
+    throw new Error('the ipc client has not been registered');
+  }
+  return client;
 }

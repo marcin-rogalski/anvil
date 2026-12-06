@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Log explorer and the shared facts view (epic 14): the validating IPC client moved
+  into the sdk (`createIpcClient` + a registered singleton the renderer wires once at
+  startup), and `useFacts(query)` in `@anvil/sdk/react` wraps query, keyset paging and
+  the live `facts.appended` subscription — tail appends filtered by a client mirror of
+  the log's own filter semantics. The first real view, `extensions/log-explorer`, is a
+  views-only extension: type/source/trace/time filters with a debounce, critical
+  rejections highlighted, a per-row detail drawer and a trace waterfall nested under
+  parent spans; e2e clicks the menu entry through to the startup fact that approved
+  it. Table rows became keyboard-interactive and Input gained `datetime-local`.
 - Shell layout and view mechanism (epic 14): the default route is now the shell —
   a left menu built from approved extensions' view contributions (ordered,
   icon-capable), a pinned settings button, loading/empty/error states in the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, EmptyState, ErrorState, Spinner } from '@anvil/ui';
+import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
-import { anvil } from '../ipc';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
 import { viewDefinitionFor } from './viewRegistry';
@@ -17,7 +17,7 @@ export function ShellLayout() {
 
   useEffect(() => {
     let live = true;
-    anvil
+    getIpcClient()
       .invoke('extensions.list', {})
       .then((response) => {
         if (live) setListing(response.extensions);
