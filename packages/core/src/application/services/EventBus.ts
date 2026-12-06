@@ -99,7 +99,12 @@ export class EventBus {
 
   #recordBusFact(type: string, message: BusMessage, payload: unknown): void {
     const traceId = 'fact' in message ? message.fact.traceId : crypto.randomUUID();
-    void this.#recordEvent.recordEvent({ type, source: BUS_SOURCE, traceId, payload });
+    // The log is the bottom of the stack: a failed record has nowhere left to be reported.
+    void this.#recordEvent
+      .recordEvent({ type, source: BUS_SOURCE, traceId, payload })
+      .catch((error: unknown) => {
+        console.error(`anvil: could not record ${type}`, error);
+      });
   }
 
   #messageName(message: BusMessage): string {

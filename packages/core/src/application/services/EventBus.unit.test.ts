@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Fact } from '../../domain/Fact';
 import type { BusMessage, SignalMessage } from '../../domain/BusMessage';
 import type {
@@ -10,10 +10,14 @@ import { EventBus } from './EventBus';
 
 class FakeRecordEvent implements RecordEventPort {
   readonly calls: RecordEventInput[] = [];
+  readonly failFor = new Set<string>();
   #seq = 0;
 
   async recordEvent(input: RecordEventInput): Promise<RecordEventResult> {
     this.calls.push(input);
+    if (this.failFor.has(input.type)) {
+      throw new Error('the log is down');
+    }
     this.#seq += 1;
     if (input.type === 'will-be-rejected') {
       return {
@@ -232,6 +236,29 @@ describe('EventBus', () => {
       expect(errorFact).toBeDefined();
       expect(errorFact?.traceId).toBeTruthy();
       expect(errorFact?.payload).toMatchObject({ error: 'signal boom', name: 'stream:x' });
+    });
+
+    it('surfaces a failed recording of its own failure fact and keeps delivering', async () => {
+      const recordEvent = new FakeRecordEvent();
+      recordEvent.failFor.add('bus.handlerError');
+      const bus = new EventBus(recordEvent);
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const received: BusMessage[] = [];
+      bus.subscribe({}, () => {
+        throw new Error('handler boom');
+      });
+      bus.subscribe({}, (message) => {
+        received.push(message);
+      });
+
+      await bus.emit(emitInput('sensor.temp'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      await bus.emit(emitInput('sensor.next'));
+      expect(received).toHaveLength(2);
+      expect(factOf(received[1]).type).toBe('sensor.next');
+      spy.mockRestore();
     });
   });
 
