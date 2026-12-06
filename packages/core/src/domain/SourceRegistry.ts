@@ -1,3 +1,4 @@
+export const APPROVAL_SOURCE = 'approval';
 export const BUS_SOURCE = 'bus';
 export const CAPABILITY_SOURCE = 'capability';
 export const EXTENSION_SOURCE = 'extension';

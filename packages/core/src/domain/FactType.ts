@@ -238,6 +238,32 @@ export const SCHEDULE_SKIPPED_OVERLAP: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const APPROVAL_PENDING: FactTypeDescriptor = {
+  type: 'approval.pending',
+  description:
+    'A gated operation was proposed by a non-human origin; nothing has executed while it is pending.',
+  defaultPriority: 'normal',
+};
+
+export const APPROVAL_APPROVED: FactTypeDescriptor = {
+  type: 'approval.approved',
+  description:
+    'A human approved a pending proposal; the fact names proposer and decider, and the approved action then executes.',
+  defaultPriority: 'normal',
+};
+
+export const APPROVAL_REJECTED: FactTypeDescriptor = {
+  type: 'approval.rejected',
+  description: 'A human rejected a pending proposal; nothing executed.',
+  defaultPriority: 'normal',
+};
+
+export const APPROVAL_EXPIRED: FactTypeDescriptor = {
+  type: 'approval.expired',
+  description: "A pending proposal's TTL elapsed; the proposal is inert and can never fire.",
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

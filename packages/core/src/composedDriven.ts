@@ -1,4 +1,10 @@
+import { dirname, join } from 'node:path';
+
 import {
+  APPROVAL_APPROVED,
+  APPROVAL_EXPIRED,
+  APPROVAL_PENDING,
+  APPROVAL_REJECTED,
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
   CAPABILITY_FAILED,
@@ -39,6 +45,7 @@ import {
 } from './domain/FactType';
 import { FactTypeRegistry } from './domain/FactTypeRegistry';
 import {
+  APPROVAL_SOURCE,
   BUS_SOURCE,
   CAPABILITY_SOURCE,
   EXTENSION_SOURCE,
@@ -50,9 +57,11 @@ import {
   WEBHOOK_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
+import { FileApprovalConfig } from './infrastructure/driven/FileApprovalConfig';
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
+import { SqliteApprovalRequestStore } from './infrastructure/driven/SqliteApprovalRequestStore';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
 import { SqliteFlowStore } from './infrastructure/driven/SqliteFlowStore';
@@ -62,7 +71,7 @@ import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
 import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
 
-export function composedDriven(dbPath: string) {
+export function composedDriven(dbPath: string, approvalConfigPath?: string) {
   const db = new SqliteDatabase(dbPath);
   const typeRegistry = new FactTypeRegistry();
   for (const descriptor of [
@@ -97,6 +106,10 @@ export function composedDriven(dbPath: string) {
     EXTENSION_LOADED,
     EXTENSION_LOAD_REJECTED,
     EXTENSION_INVALID,
+    APPROVAL_PENDING,
+    APPROVAL_APPROVED,
+    APPROVAL_REJECTED,
+    APPROVAL_EXPIRED,
     TRIGGER_MATCHED,
     TRIGGER_REJECTED,
     WEBHOOK_ROUTE_COLLISION,
@@ -107,6 +120,7 @@ export function composedDriven(dbPath: string) {
     typeRegistry.register(descriptor);
   }
   const sourceRegistry = new SourceRegistry();
+  sourceRegistry.register(APPROVAL_SOURCE);
   sourceRegistry.register(BUS_SOURCE);
   sourceRegistry.register(CAPABILITY_SOURCE);
   sourceRegistry.register(EXTENSION_SOURCE);
@@ -132,6 +146,10 @@ export function composedDriven(dbPath: string) {
     checkpoints: new SqliteProjectionCheckpointStore(db),
     approvals,
     settings: new SqliteSettingsStore(db),
+    approvalConfig: new FileApprovalConfig(
+      approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json'),
+    ),
+    approvalRequests: new SqliteApprovalRequestStore(db),
     extensionFolder,
     extensionDirectory,
     typeRegistry,

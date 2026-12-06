@@ -10,7 +10,7 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
 
 ## Tasks
 
-- [ ] Domain: `ApprovalRequest` (id, subject: what is proposed — flow revision / settings
+- [x] Domain: `ApprovalRequest` (id, subject: what is proposed — flow revision / settings
       change / operation class, origin: agent id or user, requestedAt, payload snapshot),
       facts: `approval.pending`, `approval.approved`, `approval.rejected`,
       `approval.expired`

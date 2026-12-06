@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Approval gate groundwork (epic 15): the `ApprovalRequest` domain type (subject —
+  flow revision, settings change or operation — origin, TTL, payload snapshot), the
+  operation class map (`free` / `gated` / `humanAlways`, fail-closed on unknown
+  operations) as configuration with documented defaults, the four `approval.*` fact
+  types with a new `approval` source, a file-backed config port, and the
+  `approval_requests` table behind a new store port and SQLite adapter (epic 15).
 - Docs and deviations (epic 14): `docs/ui-shell.md` marks the shell contract
   implemented and documents the view API as the extension-author contract —
   manifest contributions mirroring `defineView`, the first-party-only component

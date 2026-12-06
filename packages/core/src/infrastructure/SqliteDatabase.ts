@@ -51,6 +51,19 @@ const MIGRATIONS: readonly string[] = [
      revision_id TEXT PRIMARY KEY,
      spent_at TEXT NOT NULL
    );`,
+  `CREATE TABLE approval_requests (
+     id TEXT PRIMARY KEY,
+     subject TEXT NOT NULL,
+     origin TEXT NOT NULL,
+     requested_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL,
+     status TEXT NOT NULL,
+     decided_at TEXT,
+     decided_by TEXT,
+     trace_id TEXT NOT NULL,
+     payload_snapshot TEXT NOT NULL
+   );
+   CREATE INDEX approval_requests_status_idx ON approval_requests (status, expires_at);`,
 ];
 
 export class SqliteDatabase {

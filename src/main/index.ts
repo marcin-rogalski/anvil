@@ -29,6 +29,7 @@ function resolvePaths(): {
   dbPath: string;
   firstPartyRoot: string;
   externalRoot: string;
+  approvalConfigPath: string;
   webhookPort: number | undefined;
 } {
   return {
@@ -37,6 +38,8 @@ function resolvePaths(): {
       process.env.ANVIL_FIRST_PARTY_EXTENSIONS ?? join(app.getAppPath(), 'extensions'),
     externalRoot:
       process.env.ANVIL_EXTERNAL_EXTENSIONS ?? join(app.getPath('userData'), 'extensions'),
+    approvalConfigPath:
+      process.env.ANVIL_APPROVAL_CONFIG ?? join(app.getPath('userData'), 'approval-config.json'),
     webhookPort: resolveWebhookPort(),
   };
 }
