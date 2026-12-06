@@ -12,6 +12,7 @@
     "verify": "make verify"
   },
   "dependencies": {
+    "@anvil/approvals": "workspace:*",
     "@anvil/core": "workspace:*",
     "@anvil/log-explorer": "workspace:*",
     "@anvil/sdk": "workspace:*",

@@ -46,8 +46,8 @@ class StubFlowStore implements FlowStorePort {
     return this.revisions.get(revisionId);
   }
 
-  async listRevisions(_flowId: string): Promise<FlowRevision[]> {
-    throw new Error('the list path never lists revisions');
+  async listRevisions(flowId: string): Promise<FlowRevision[]> {
+    return [...this.revisions.values()].filter((revision) => revision.flowId === flowId);
   }
 
   async markRevisionSpent(_revisionId: string): Promise<void> {
@@ -85,9 +85,37 @@ describe('ListFlowsUsecase', () => {
     );
     const result = await new ListFlowsUsecase({ store }).listFlows();
     expect(result.flows).toEqual([
-      { flowId: 'demo.flow', name: 'Demo flow', status: 'active', triggerKind: 'manual' },
-      { flowId: 'agent.flow', name: 'Agent flow', status: 'proposed', triggerKind: 'event' },
+      {
+        flowId: 'demo.flow',
+        name: 'Demo flow',
+        status: 'active',
+        triggerKind: 'manual',
+        activeRevisionId: 'rev-1',
+      },
+      {
+        flowId: 'agent.flow',
+        name: 'Agent flow',
+        status: 'proposed',
+        triggerKind: 'event',
+        activeRevisionId: undefined,
+      },
     ]);
+  });
+
+  it('names the newest active revision behind a proposed head', async () => {
+    const first = flowAt('demo.flow', 'Demo flow', 'manual');
+    const second = { ...first, name: 'Demo flow v2' };
+    const proposed = { ...second, name: 'Agent draft' };
+    const store = new StubFlowStore(
+      [{ flowId: 'demo.flow', revisionId: 'rev-3', status: 'proposed' }],
+      [
+        revisionFor('rev-1', first, 'active'),
+        revisionFor('rev-2', second, 'active'),
+        revisionFor('rev-3', proposed, 'proposed'),
+      ],
+    );
+    const result = await new ListFlowsUsecase({ store }).listFlows();
+    expect(result.flows[0]).toMatchObject({ status: 'proposed', activeRevisionId: 'rev-2' });
   });
 
   it('skips a head whose revision is missing instead of failing the list', async () => {

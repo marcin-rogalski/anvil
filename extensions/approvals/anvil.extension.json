@@ -1,0 +1,16 @@
+{
+  "id": "anvil.approvals",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [],
+    "views": [
+      {
+        "id": "anvil.approvals.pending",
+        "title": "Approvals",
+        "order": 2,
+        "menuIcon": "🛡️"
+      }
+    ]
+  }
+}

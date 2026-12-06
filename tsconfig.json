@@ -18,6 +18,7 @@
     { "path": "./packages/core" },
     { "path": "./packages/sdk" },
     { "path": "./packages/ui" },
-    { "path": "./extensions/log-explorer" }
+    { "path": "./extensions/log-explorer" },
+    { "path": "./extensions/approvals" }
   ]
 }

@@ -1,0 +1,116 @@
+/* The approvals surface — semantic tokens only, like the rest of the shell. Layout, not
+   components: every control comes from @anvil/ui. */
+.approvals-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-4);
+  min-width: 0;
+}
+
+.approvals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anvil-space-3);
+}
+
+.approvals-heading {
+  margin: 0;
+  font-size: var(--anvil-text-lg);
+  font-weight: 600;
+}
+
+.approvals-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--anvil-space-3);
+  padding: var(--anvil-space-6) 0;
+}
+
+.approvals-action-error {
+  margin: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-danger);
+  border-radius: var(--anvil-radius-sm);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-sm);
+}
+
+.approvals-mono {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+}
+
+.approvals-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+}
+
+.approvals-meta {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.approvals-actions {
+  display: inline-flex;
+  gap: var(--anvil-space-2);
+}
+
+/* The proposal diff: sections of added, removed and changed pieces, calm by default. */
+.diff-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+}
+
+.diff-banner {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.diff-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+}
+
+.diff-section-title {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+}
+
+.diff-json {
+  margin: 0;
+  padding: var(--anvil-space-2);
+  background: var(--anvil-panel);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-sm);
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

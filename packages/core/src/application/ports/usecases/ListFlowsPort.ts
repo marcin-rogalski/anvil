@@ -6,6 +6,8 @@ export interface FlowListing {
   readonly name: string;
   readonly status: FlowHeadStatus;
   readonly triggerKind: string;
+  /** The document the engine runs today; undefined while the flow has never been active. */
+  readonly activeRevisionId?: string | undefined;
 }
 
 export interface ListFlowsResult {

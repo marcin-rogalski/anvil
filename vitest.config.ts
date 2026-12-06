@@ -54,7 +54,7 @@ export default defineConfig({
           name: 'extensions',
           root: '.',
           environment: 'node',
-          include: ['extensions/*/src/**/*.test.ts'],
+          include: ['extensions/*/src/**/*.test.ts', 'extensions/*/src/**/*.test.tsx'],
         },
       },
     ],

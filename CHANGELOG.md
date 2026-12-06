@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- The approvals view (epic 15): a first-party `extensions/approvals` extension contributes
+  the Approvals screen — the pending queue (subject, origin, age, expiry) with approve and
+  reject over `approvals.decide`, refreshed by every `approval.*` fact while it sits open.
+  A flow proposal opens a structured diff against the document the engine runs today:
+  `flows.list` now names the active revision behind a moved head, and `diffFlows` compares
+  name, trigger, nodes by id and edges — added, removed, changed — as data, never as text
+  (epic 15).
 - The approvals bridge (epic 15): three channels join the contract — `approvals.list`
   (pending proposals, field by field, the payload snapshot never crossing),
   `approvals.decide` (approve / reject, with the gate's refusals), and

@@ -1,10 +1,11 @@
 import type { ViewDefinition } from '@anvil/sdk';
+import { approvalsView } from '@anvil/approvals/view';
 import { logExplorerView } from '@anvil/log-explorer/view';
 
 // First-party views are bundled at build time. The renderer cannot load an external
 // extension's component until a runtime loader exists, so an id without a definition
 // here resolves to the shell's error state instead of a component.
-const firstPartyViews: readonly ViewDefinition[] = [logExplorerView];
+const firstPartyViews: readonly ViewDefinition[] = [logExplorerView, approvalsView];
 
 export function viewDefinitionFor(id: string): ViewDefinition | undefined {
   return firstPartyViews.find((view) => view.id === id);

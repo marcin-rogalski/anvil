@@ -273,11 +273,19 @@ describe('IpcEndpoint', () => {
       author: 'human',
       traceId: 'trace-flows',
     });
-    expect(saved.status).toBe('saved');
+    if (saved.status !== 'saved') {
+      throw new Error(`expected the save to succeed, got "${saved.status}"`);
+    }
 
     const response = (await endpoint.handle('flows.list', {})) as IpcResponse<'flows.list'>;
     expect(response.flows).toEqual([
-      { flowId: 'demo.flow', name: 'Demo flow', status: 'active', triggerKind: 'manual' },
+      {
+        flowId: 'demo.flow',
+        name: 'Demo flow',
+        status: 'active',
+        triggerKind: 'manual',
+        activeRevisionId: saved.revision.revisionId,
+      },
     ]);
   });
 

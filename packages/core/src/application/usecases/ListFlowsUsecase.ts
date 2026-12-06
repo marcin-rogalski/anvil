@@ -1,4 +1,5 @@
 import type { FlowStorePort } from '../ports/adapters/FlowStorePort';
+import type { FlowHead } from '../ports/adapters/FlowStorePort';
 import type { FlowListing, ListFlowsPort, ListFlowsResult } from '../ports/usecases/ListFlowsPort';
 
 export class ListFlowsUsecase implements ListFlowsPort {
@@ -21,8 +22,25 @@ export class ListFlowsUsecase implements ListFlowsPort {
         name: revision.content.name,
         status: head.status,
         triggerKind: revision.content.trigger.kind,
+        activeRevisionId: await this.#activeRevisionIdOf(head),
       });
     }
     return { flows };
+  }
+
+  // The head has already moved to a proposal when the status is not active, so the running
+  // document is the newest revision still marked active — the diff view's "before" side.
+  async #activeRevisionIdOf(head: FlowHead): Promise<string | undefined> {
+    if (head.status === 'active') {
+      return head.revisionId;
+    }
+    const revisions = await this.#store.listRevisions(head.flowId);
+    for (let index = revisions.length - 1; index >= 0; index -= 1) {
+      const candidate = revisions[index];
+      if (candidate?.status === 'active') {
+        return candidate.revisionId;
+      }
+    }
+    return undefined;
   }
 }
