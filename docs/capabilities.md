@@ -6,13 +6,15 @@ registers **capabilities** (the universal callable unit), optionally **views** (
 optionally **shipped flows** (data). The no-kinds decision keeps the core small and lets
 modules be rearranged during implementation without migrating a taxonomy.
 
-## What exists now, and what arrives in epic 10
+## What exists now
 
-The capability side of this doc is code today: `defineCapability`, the registry, the invoke
-gate with its permission check, the blackboard and the call context are implemented and
-tested. The extension lifecycle — `defineExtension`, discovery, approval, loading from
-files, `api` negotiation, settings, views, shipped flows — is epic 10; until then
-capabilities are built-ins and test-defined code registered at composition.
+The capability side is code today: `defineCapability`, the registry, the invoke gate with
+its permission check, the blackboard and the call context. The extension lifecycle is code
+today too: the manifest schema, discovery, hash-pinned approval, buffered-bytes loading
+with `api` negotiation, permission gating, shipped-flow install, settings, and the change
+watcher — implemented in epic 10 and proven by integration tests against real files and
+real SQLite. Views are the exception: parsed and stored as opaque records until epic 14
+gives them a shape.
 
 ## The extension
 
@@ -34,18 +36,27 @@ export default defineExtension({
 });
 ```
 
-Lifecycle, carrying Monday's security lessons in corrected form:
+Lifecycle — implemented — carrying Monday's security lessons in corrected form:
 
-1. **Discover** — extension folders are scanned; manifests parsed and validated.
-2. **Approve** — an approved-extensions registry stores the SHA-256 of the exact bytes that
-   will be loaded. **Fail-closed**: no registry entry → nothing loads (Monday's D4 fail-open
-   is impossible by design).
+1. **Discover** — extension folders under the configured roots are scanned; manifests
+   parsed and validated; a broken folder is reported `invalid` with a fact, never a crash.
+2. **Approve** — the approvals table (single store, ADR-0003) stores the SHA-256 of the
+   exact manifest and module bytes that will be loaded. **Fail-closed**: no registry entry,
+   or hashes that no longer match → nothing loads (Monday's D4 fail-open is impossible by
+   design). Approval also states the folder's origin: first-party or external.
 3. **Load** — the loader imports _the buffered bytes it hashed_ (no read-then-reimport by
    path: Monday's D3 TOCTOU is closed), and checks `api` contract compatibility — a mismatch
-   refuses the load instead of drifting (Monday's wire-enum divergence).
-4. **Run** — capabilities register into the registry; views and flows contribute to the shell.
-5. **Change** — any file change invalidates the hash → the extension unloads and returns to
-   `pending` until re-approved. Hot reload in dev follows the same gate.
+   refuses the load instead of drifting (Monday's wire-enum divergence). A capability
+   demanding more permission than the manifest granted is refused too.
+4. **Run** — capabilities register into the registry; shipped flows install as revisions —
+   first-party `active`, external `proposed` (epic 15 gates activation); views stay opaque
+   records until epic 14.
+5. **Change** — any file change invalidates the hash → the extension unloads (capabilities
+   and shipped flows) and returns to `pending` until re-approved. The dev watcher (a
+   debounced `fs.watch` over the roots) fires the same revalidation.
+
+Settings values are validated against the module's zod schema on every read and every
+write; a stale or hand-edited row is refused loudly, an invalid save writes nothing.
 
 There is no OS sandbox in v1 (approved extensions are trusted local code); the SDK is
 nevertheless **message-passing shaped and serializable-first**, so moving an extension
@@ -75,9 +86,9 @@ Properties that matter:
   the MCP tool `inputSchema` (zod 4 → JSON Schema natively), and runtime validation of every
   invocation. **One schema, five consumers** — ADR-0008. This is the structural answer to
   Monday's three-copies-of-truth disease.
-- **Declared permissions.** Checked at the gate against the caller's granted permissions
-  (v1: the internal context; the approved manifest arrives with epic 10); an unpermitted
-  effect fails the invocation and appends a fact.
+- **Declared permissions.** Checked at the gate against the caller's granted permissions;
+  an extension's manifest grant gates what its capabilities may declare — one demanding
+  more is refused at load. An unpermitted effect fails the invocation and appends a fact.
 - **Addressable at runtime.** Capabilities live in a registry keyed by id
   (`CapabilityRegistryPort`), which is what makes dynamic binding in flows possible
   (`docs/flows.md`).

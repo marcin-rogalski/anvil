@@ -1545,7 +1545,12 @@ describe('the event-log hexagon', () => {
       edges: [],
     });
 
-    const moduleOf = (id: string, capabilityId: string, permissions?: string[]): string =>
+    const moduleOf = (
+      id: string,
+      capabilityId: string,
+      permissions?: string[],
+      settings?: string,
+    ): string =>
       `import { defineCapability, defineExtension, z } from '@anvil/sdk';
 
 const capability = defineCapability({
@@ -1560,7 +1565,7 @@ export default defineExtension({
   id: '${id}',
   version: '1.0.0',
   api: '^1',
-  capabilities: [capability],
+${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [capability],
 });
 `;
 
@@ -1990,6 +1995,90 @@ export default defineExtension({
       } finally {
         consumer.stop();
       }
+    });
+
+    it('saves and reads settings validated against the module schema', async () => {
+      const root = join(directory, 'user-extensions');
+      mkdirSync(root, { recursive: true });
+      const userDirectory = mkdtempSync(join(root, 'demo-settings-'));
+      writeFileSync(
+        join(userDirectory, 'anvil.extension.json'),
+        manifestOf('demo.settings', ['demo.settings.echo']),
+      );
+      writeFileSync(
+        join(userDirectory, 'index.js'),
+        moduleOf(
+          'demo.settings',
+          'demo.settings.echo',
+          undefined,
+          'z.object({ level: z.number() })',
+        ),
+      );
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.settings',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const saved = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.settings',
+        values: { level: 3 },
+      });
+      expect(saved).toEqual({ status: 'saved' });
+      const read = await usecases.getExtensionSettings.getExtensionSettings({
+        extensionId: 'demo.settings',
+      });
+      expect(read).toEqual({ status: 'ok', values: { level: 3 } });
+
+      const invalidSave = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.settings',
+        values: { level: 'deep' },
+      });
+      expect(invalidSave).toEqual({ status: 'rejected', reason: 'invalidSettings' });
+      const stillThere = await usecases.getExtensionSettings.getExtensionSettings({
+        extensionId: 'demo.settings',
+      });
+      expect(stillThere).toEqual({ status: 'ok', values: { level: 3 } });
+
+      // The store never validates: a hand-edited row must fail loudly on read.
+      await driven.settings.save('demo.settings', { level: 'hand-edited' });
+      const edited = await usecases.getExtensionSettings.getExtensionSettings({
+        extensionId: 'demo.settings',
+      });
+      expect(edited).toEqual({ status: 'rejected', reason: 'invalidSettings' });
+    });
+
+    it('refuses settings for an extension that is not loaded or has no schema', async () => {
+      const ghost = await usecases.getExtensionSettings.getExtensionSettings({
+        extensionId: 'demo.ghost',
+      });
+      expect(ghost).toEqual({ status: 'rejected', reason: 'notLoaded' });
+      const ghostSave = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.ghost',
+        values: { level: 1 },
+      });
+      expect(ghostSave).toEqual({ status: 'rejected', reason: 'notLoaded' });
+
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.bare', 'demo.bare.echo');
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.bare',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      const noSchema = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.bare',
+        values: { level: 1 },
+      });
+      expect(noSchema).toEqual({ status: 'rejected', reason: 'noSettingsSchema' });
     });
   });
 });

@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension settings: `GetExtensionSettingsUsecase` / `SaveExtensionSettingsUsecase` —
+  values are validated against the module's zod schema on every read and every write; a
+  stale or hand-edited row is refused loudly, an invalid save writes nothing, and an
+  extension without a schema is refused on save. `docs/capabilities.md` now marks the
+  extension lifecycle implemented (epic 10).
 - Extension lifecycle: `RevalidateExtensionUsecase` re-checks a loaded extension against
   its approval after a folder change — diverged bytes, or a broken folder, deactivate it
   and it awaits re-approval as `pending`. `ExtensionChangeConsumer` is the dev watch: a

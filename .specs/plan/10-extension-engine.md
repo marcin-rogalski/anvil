@@ -36,12 +36,12 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - [x] Shipped flows: extension `flows` install as revisions via `ManageFlowUsecase` —
       first-party extensions ship `active`, user/agent-sourced ship `proposed` (epic 15
       gates activation); flow facts carry the extension id as author source
-- [ ] Settings storage: per-extension values validated against the manifest schema on every
+- [x] Settings storage: per-extension values validated against the manifest schema on every
       read (stale/hand-edited values fail loudly); `GetExtensionSettings` /
       `SaveExtensionSettings` usecases (UI lands epic 14)
 - [x] `ExtensionLoader` contract tested with real files in temp dirs (no mocks): approve →
       load → invoke → mutate file → pending → re-approve → reload
-- [ ] Docs: `docs/capabilities.md` lifecycle section — mark implemented; ADR if the storage
+- [x] Docs: `docs/capabilities.md` lifecycle section — mark implemented; ADR if the storage
       choice for approvals deviates from ADR-0003's single-store decision (it shouldn't)
 
 ## Acceptance
