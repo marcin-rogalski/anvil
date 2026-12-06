@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Display and feedback components: Tag (a tone is the badge use), Card,
+  List/ListItem, Table, Tabs, Spinner, ProgressBar, EmptyState, ErrorState,
+  Tooltip and Dialog — a side-placed Dialog is the sheet — each tested for
+  the states a design system is judged by: closed and open, hover and focus
+  reveal, selected rows, empty bodies, focus restored on close (epic 13).
 - Form controls: Button (primary/secondary/ghost/danger, with disabled and
   loading states), Input, Textarea, Select, NumberField and Toggle — each in
   its own folder over a shared Field frame that binds label, description and

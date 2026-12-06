@@ -166,9 +166,315 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anvil-button[data-loading]::after {
+  .anvil-button[data-loading]::after,
+  .anvil-spinner {
     animation: none;
   }
+}
+
+/* tag */
+.anvil-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--anvil-space-2);
+  border-radius: 999px;
+  font-size: var(--anvil-text-xs);
+  font-weight: 500;
+}
+
+.anvil-tag[data-tone="neutral"] {
+  background: color-mix(in srgb, var(--anvil-fg) 10%, transparent);
+  color: var(--anvil-fg-muted);
+}
+
+.anvil-tag[data-tone="accent"] {
+  background: color-mix(in srgb, var(--anvil-accent) 18%, transparent);
+  color: var(--anvil-accent);
+}
+
+.anvil-tag[data-tone="success"] {
+  background: color-mix(in srgb, var(--anvil-success) 18%, transparent);
+  color: var(--anvil-success);
+}
+
+.anvil-tag[data-tone="danger"] {
+  background: color-mix(in srgb, var(--anvil-danger) 18%, transparent);
+  color: var(--anvil-danger);
+}
+
+/* card */
+.anvil-card {
+  background: var(--anvil-panel);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+}
+
+.anvil-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  padding: var(--anvil-space-3) var(--anvil-space-4);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.anvil-card-title {
+  margin: 0;
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.anvil-card-actions {
+  display: flex;
+  gap: var(--anvil-space-1);
+  margin-left: auto;
+}
+
+.anvil-card-body {
+  padding: var(--anvil-space-4);
+}
+
+/* list */
+.anvil-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anvil-list-item {
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-list-item:last-child {
+  border-bottom: none;
+}
+
+.anvil-list-item[data-selected] {
+  background: color-mix(in srgb, var(--anvil-accent) 12%, transparent);
+}
+
+/* table */
+.anvil-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-table th {
+  position: sticky;
+  top: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+  background: var(--anvil-panel);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.anvil-table td {
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+  color: var(--anvil-fg);
+}
+
+.anvil-table tbody tr:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 4%, transparent);
+}
+
+.anvil-table [data-align="right"] {
+  text-align: right;
+}
+
+/* tabs */
+.anvil-tabs {
+  display: flex;
+  gap: var(--anvil-space-1);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.anvil-tab {
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: transparent;
+  border: none;
+  color: var(--anvil-fg-muted);
+  font: inherit;
+  font-size: var(--anvil-text-md);
+  cursor: pointer;
+}
+
+.anvil-tab[data-selected] {
+  box-shadow: inset 0 calc(-1 * var(--anvil-ring-width)) 0 var(--anvil-accent);
+  color: var(--anvil-fg);
+}
+
+/* spinner and progress */
+.anvil-spinner {
+  display: inline-block;
+  width: var(--anvil-text-lg);
+  height: var(--anvil-text-lg);
+  border: var(--anvil-ring-width) solid color-mix(in srgb, var(--anvil-fg) 25%, transparent);
+  border-top-color: var(--anvil-accent);
+  border-radius: 50%;
+  animation: anvil-spin 0.8s linear infinite;
+}
+
+.anvil-progress {
+  height: var(--anvil-space-1);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--anvil-fg) 12%, transparent);
+  overflow: hidden;
+}
+
+.anvil-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--anvil-accent);
+}
+
+/* empty and error states */
+.anvil-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--anvil-space-2);
+  padding: var(--anvil-space-7) var(--anvil-space-4);
+  text-align: center;
+}
+
+.anvil-empty-icon {
+  color: var(--anvil-fg-muted);
+}
+
+.anvil-empty-title {
+  margin: 0;
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.anvil-empty-hint {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.anvil-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  padding: var(--anvil-space-3) var(--anvil-space-4);
+  border: var(--anvil-border-width) solid color-mix(in srgb, var(--anvil-danger) 50%, transparent);
+  border-radius: var(--anvil-radius-md);
+  background: color-mix(in srgb, var(--anvil-danger) 8%, transparent);
+}
+
+.anvil-error-title {
+  margin: 0;
+  color: var(--anvil-danger);
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.anvil-error-message {
+  margin: 0;
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-error-hint {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+/* tooltip */
+/* The fieldset reset keeps the wrapper out of the way; it only reveals. */
+.anvil-tooltip {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.anvil-tooltip-content {
+  position: absolute;
+  bottom: calc(100% + var(--anvil-space-1));
+  left: 50%;
+  z-index: 10;
+  translate: -50% 0;
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-sm);
+  background: var(--anvil-panel);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-xs);
+  white-space: nowrap;
+}
+
+/* dialog and sheet */
+.anvil-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  background: var(--anvil-backdrop);
+}
+
+.anvil-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  background: var(--anvil-panel);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+}
+
+.anvil-dialog[data-placement="center"] {
+  width: min(480px, calc(100vw - var(--anvil-space-7)));
+  margin: auto;
+}
+
+.anvil-dialog[data-placement="side"] {
+  width: min(400px, 100vw);
+  height: 100%;
+  margin-left: auto;
+  border-radius: var(--anvil-radius-lg) 0 0 var(--anvil-radius-lg);
+}
+
+.anvil-dialog-header {
+  padding: var(--anvil-space-3) var(--anvil-space-4);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.anvil-dialog-title {
+  margin: 0;
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-lg);
+  font-weight: 600;
+}
+
+.anvil-dialog-body {
+  padding: var(--anvil-space-4);
+  overflow: auto;
+}
+
+.anvil-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--anvil-space-2);
+  padding: var(--anvil-space-3) var(--anvil-space-4);
+  border-top: var(--anvil-border-width) solid var(--anvil-border);
 }
 
 /* toggle */
