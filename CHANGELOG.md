@@ -12,6 +12,10 @@ detail, this file keeps the digest.
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
   mapped to primitive types — so a flow document stays data and the edge derives the zod
   schemas at validation time (epic 11).
+- Webhook docs: `docs/triggers.md` marks the `http` trigger live — declared fields are
+  required and typed, the edge derives zod from the declaration, one localhost listener on
+  port 43117 by default, fire-and-forget with correlation ids deferred — and the epic-11
+  plan records its deviations (epic 11).
 - `WebhookEndpoint`: the http-side trigger — the route table rebuilds from active heads on
   every flow lifecycle fact, calls validate at the edge against the trigger's declared
   query/headers/body shapes, and accepted calls record `trigger.matched` then start a run
