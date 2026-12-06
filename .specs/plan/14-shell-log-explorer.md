@@ -13,11 +13,11 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
 - [x] `IpcEndpoint` (infrastructure/driving): preload bridge exposing usecase ports to the
       renderer — typed channel contracts (zod on both sides, generated from the same schemas
       as MCP tools later); renderer imports **no** core internals (boundaries lint)
-- [ ] Shell layout (renderer): left menu (view entries with order from registration),
+- [x] Shell layout (renderer): left menu (view entries with order from registration),
       settings button pinned bottom, main content region, footer region (view-supplied or
       collapsed); calm styling per design system; window persists in tray later (epic 19) —
       v1: window close keeps main process alive (process-lifetime services already are)
-- [ ] View registry: extensions register views (`views` contribution, epic 10 parses them);
+- [x] View registry: extensions register views (`views` contribution, epic 10 parses them);
       shell renders the selected view's React component in the content region; view API
       (sdk): `{ id, title, order, component, footer?, menuIcon? }`; invalid/failed view
       renders an ErrorState, never crashes the shell

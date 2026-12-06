@@ -3,6 +3,7 @@ import type { ZodType } from 'zod';
 import { isZodSchema, NAMESPACED_ID_PATTERN, PERMISSION_TOKENS } from './Capability';
 import type { PermissionToken, RegisteredCapability } from './Capability';
 import { flowSchema } from './Flow';
+import { viewContributionSchema } from './View';
 
 // The api contract range this sdk implements; an extension's `api` must satisfy it.
 export const SDK_API_CONTRACT = '^1';
@@ -17,7 +18,6 @@ export interface ExtensionDefinitionInput {
   readonly permissions?: readonly PermissionToken[] | undefined;
   readonly settings?: ZodType | undefined;
   readonly capabilities: readonly RegisteredCapability[];
-  readonly views?: readonly unknown[] | undefined;
 }
 
 export interface ExtensionDefinition {
@@ -27,7 +27,6 @@ export interface ExtensionDefinition {
   readonly permissions: readonly PermissionToken[];
   readonly settings: ZodType | undefined;
   readonly capabilities: readonly RegisteredCapability[];
-  readonly views: readonly unknown[];
 }
 
 /**
@@ -35,7 +34,7 @@ export interface ExtensionDefinition {
  * refused load, never a half-registered extension.
  */
 export function defineExtension(definition: ExtensionDefinitionInput): ExtensionDefinition {
-  const { id, version, api, permissions = [], settings, capabilities, views = [] } = definition;
+  const { id, version, api, permissions = [], settings, capabilities } = definition;
   if (!NAMESPACED_ID_PATTERN.test(id)) {
     throw new Error(
       `extension "${id}" has an invalid id: expected a namespaced lowercase id like "omlx-provider"`,
@@ -55,15 +54,12 @@ export function defineExtension(definition: ExtensionDefinitionInput): Extension
   if (settings !== undefined && !isZodSchema(settings)) {
     throw new Error(`extension "${id}": settings must be a zod schema`);
   }
-  if (capabilities.length === 0) {
-    throw new Error(`extension "${id}" must declare at least one capability`);
-  }
   for (const capability of capabilities) {
     if (typeof capability.run !== 'function' || typeof capability.descriptor.id !== 'string') {
       throw new Error(`extension "${id}": every capability must come from defineCapability`);
     }
   }
-  return { id, version, api, permissions, settings, capabilities, views };
+  return { id, version, api, permissions, settings, capabilities };
 }
 
 /**
@@ -77,7 +73,7 @@ export const extensionManifestSchema = z.object({
   permissions: z.array(z.enum(PERMISSION_TOKENS)).optional(),
   contributions: z.object({
     capabilities: z.array(z.string().min(1)),
-    views: z.array(z.record(z.string(), z.unknown())).optional(),
+    views: z.array(viewContributionSchema).optional(),
     flows: z.array(flowSchema).optional(),
     factTypes: z
       .array(

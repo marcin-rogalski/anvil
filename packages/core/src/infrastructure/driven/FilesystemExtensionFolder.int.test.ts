@@ -48,6 +48,18 @@ export default defineExtension({
 `;
 }
 
+function viewsOnlyModuleText(): string {
+  return `import { defineExtension } from '@anvil/sdk';
+
+export default defineExtension({
+  id: 'demo.extension',
+  version: '1.0.0',
+  api: '^1',
+  capabilities: [],
+});
+`;
+}
+
 describe('FilesystemExtensionFolder', () => {
   let base: string;
   let db: SqliteDatabase;
@@ -258,6 +270,40 @@ describe('FilesystemExtensionFolder', () => {
     const result = await folder.load({ extensionId: 'demo.extension', directory });
 
     expect(result).toEqual({ status: 'refused', reason: 'capabilityMismatch' });
+  });
+
+  it('refuses a manifest that contributes nothing', async () => {
+    const directory = caseDirectory('demo-empty');
+    writeExtension(
+      directory,
+      manifestText({ contributions: { capabilities: [] } }),
+      viewsOnlyModuleText(),
+    );
+    await approve('demo.extension', directory);
+
+    const result = await folder.load({ extensionId: 'demo.extension', directory });
+    expect(result).toEqual({ status: 'refused', reason: 'noContributions' });
+  });
+
+  it('loads a views-only extension and registers no capability', async () => {
+    const directory = caseDirectory('demo-views');
+    writeExtension(
+      directory,
+      manifestText({
+        contributions: {
+          capabilities: [],
+          views: [{ id: 'demo.extension.panel', title: 'Demo panel', order: 1 }],
+        },
+      }),
+      viewsOnlyModuleText(),
+    );
+    await approve('demo.extension', directory);
+
+    const result = await folder.load({ extensionId: 'demo.extension', directory });
+    expect(result.status).toBe('loaded');
+    expect(registry.get('demo.echo')).toBeUndefined();
+    const loaded = await folder.getLoaded('demo.extension');
+    expect(loaded?.definition.capabilities).toEqual([]);
   });
 
   it('unloads: deregisters capabilities and forgets the extension', async () => {

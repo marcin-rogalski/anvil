@@ -158,6 +158,8 @@ export class IpcEndpoint {
         status: entry.status,
         invalidReason: entry.invalidReason,
         loaded: loaded !== undefined,
+        version: entry.version,
+        views: entry.views === undefined ? undefined : [...entry.views],
       });
     }
     return listings;

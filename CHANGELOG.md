@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Shell layout and view mechanism (epic 14): the default route is now the shell —
+  a left menu built from approved extensions' view contributions (ordered,
+  icon-capable), a pinned settings button, loading/empty/error states in the
+  content region and a view-supplied footer. The sdk gains `defineView` and a
+  shaped `views` contribution; `defineExtension` no longer demands capabilities
+  (the manifest decides contributions, and the loader refuses an extension that
+  contributes nothing). Listings carry each extension's version and views, and
+  the window finally loads its preload bridge — the scaffold's was never wired —
+  so e2e now exercises shell, bridge and endpoint together.
 - The shell runs the real core (epic 14): main composes it at startup — a
   userData database (`ANVIL_DB_PATH` overrides), first-party extensions
   auto-approved, approved ones loaded, webhook, scheduler and folder watcher

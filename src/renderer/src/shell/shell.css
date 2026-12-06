@@ -1,0 +1,114 @@
+/* The shell frame — every colour and scale here is a semantic token, so the shell
+   switches modes with everything else. Hover mixes the foreground, as component.css does. */
+.shell {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+  background: var(--anvil-bg);
+  color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui);
+  font-size: var(--anvil-text-md);
+}
+
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
+
+.shell-menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--anvil-space-4) var(--anvil-space-3);
+  background: var(--anvil-panel);
+  border-right: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.shell-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  width: 100%;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: transparent;
+  color: var(--anvil-fg);
+  border: none;
+  border-radius: var(--anvil-radius-sm);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.shell-menu-item:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+}
+
+.shell-menu-item.is-selected {
+  background: color-mix(in srgb, var(--anvil-accent) 16%, transparent);
+  color: var(--anvil-fg);
+}
+
+.shell-menu-item:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: var(--anvil-ring-width);
+}
+
+.shell-menu-icon {
+  font-size: var(--anvil-text-lg);
+}
+
+.shell-menu-bottom {
+  margin-top: auto;
+  padding-top: var(--anvil-space-4);
+}
+
+.shell-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--anvil-space-5);
+  overflow: auto;
+}
+
+.shell-view > :first-child {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.shell-view-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--anvil-space-4);
+}
+
+.shell-footer {
+  padding: var(--anvil-space-3) var(--anvil-space-5);
+  background: var(--anvil-panel);
+  border-top: var(--anvil-border-width) solid var(--anvil-border);
+  color: var(--anvil-fg-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-menu-item {
+    transition: none;
+  }
+}

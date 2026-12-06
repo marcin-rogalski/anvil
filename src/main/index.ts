@@ -42,7 +42,16 @@ function resolvePaths(): {
 }
 
 const createWindow = (): void => {
-  const window = new BrowserWindow({ width: 1024, height: 768 });
+  const window = new BrowserWindow({
+    width: 1024,
+    height: 768,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.mjs'),
+      // electron-vite emits the preload as ESM, which a sandboxed preload cannot load;
+      // the bridge stays isolated by contextIsolation regardless. Epic 19 revisits.
+      sandbox: false,
+    },
+  });
   windows.add(window);
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;

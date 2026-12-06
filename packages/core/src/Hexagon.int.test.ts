@@ -1703,7 +1703,12 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         traceId: 'trace-ext',
       });
       expect(pending).toEqual([
-        { extensionId: 'demo.pending', directory: userDirectory, status: 'pending' },
+        {
+          extensionId: 'demo.pending',
+          directory: userDirectory,
+          status: 'pending',
+          version: '1.0.0',
+        },
       ]);
       expect(driven.capabilityRegistry.get('demo.pending.echo')).toBeUndefined();
 
@@ -1841,7 +1846,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
           status: 'invalid',
           invalidReason: 'manifestInvalid',
         },
-        { extensionId: 'demo.good', directory: good, status: 'pending' },
+        { extensionId: 'demo.good', directory: good, status: 'pending', version: '1.0.0' },
       ]);
       const invalid = await driven.eventLog.query({ types: ['extension.invalid'] });
       expect(invalid).toHaveLength(1);

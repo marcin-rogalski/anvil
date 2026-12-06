@@ -56,14 +56,16 @@ export class FilesystemExtensionDirectory implements ExtensionDirectoryPort {
         invalidReason: 'manifestInvalid',
       };
     }
-    const extensionId = read.manifest.id;
+    const manifest = read.manifest;
+    const extensionId = manifest.id;
+    const fromManifest = { version: manifest.version, views: manifest.contributions.views };
     const approval = await this.#approvals.get(extensionId);
     if (approval === undefined) {
-      return { extensionId, directory, status: 'pending' };
+      return { extensionId, directory, status: 'pending', ...fromManifest };
     }
     if (approval.manifestHash !== read.manifestHash || approval.contentHash !== read.contentHash) {
-      return { extensionId, directory, status: 'pending' };
+      return { extensionId, directory, status: 'pending', ...fromManifest };
     }
-    return { extensionId, directory, status: 'approved' };
+    return { extensionId, directory, status: 'approved', ...fromManifest };
   }
 }

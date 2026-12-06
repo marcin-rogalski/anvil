@@ -24,7 +24,6 @@ describe('defineExtension', () => {
     expect(extension.id).toBe('demo.provider');
     expect(extension.permissions).toEqual([]);
     expect(extension.settings).toBeUndefined();
-    expect(extension.views).toEqual([]);
     expect(extension.capabilities).toHaveLength(1);
   });
 
@@ -58,10 +57,9 @@ describe('defineExtension', () => {
     expect(defineExtension({ ...definition, settings }).settings).toBe(settings);
   });
 
-  it('rejects an extension without capabilities', () => {
-    expect(() => defineExtension({ ...definition, capabilities: [] })).toThrow(
-      /at least one capability/,
-    );
+  it('accepts a definition without capabilities; the loader judges contributions', () => {
+    const extension = defineExtension({ ...definition, capabilities: [] });
+    expect(extension.capabilities).toEqual([]);
   });
 
   it('rejects a capability that is not a registered capability', () => {
@@ -79,7 +77,7 @@ describe('extensionManifestSchema', () => {
     permissions: ['net.local'],
     contributions: {
       capabilities: ['demo.echo'],
-      views: [{ id: 'demo.chat', title: 'Chat' }],
+      views: [{ id: 'demo.chat', title: 'Chat', order: 1 }],
       flows: [
         {
           id: 'demo.flow',
@@ -98,6 +96,7 @@ describe('extensionManifestSchema', () => {
   it('parses a full manifest', () => {
     const parsed = extensionManifestSchema.parse(manifest);
     expect(parsed.contributions.capabilities).toEqual(['demo.echo']);
+    expect(parsed.contributions.views?.[0]).toEqual({ id: 'demo.chat', title: 'Chat', order: 1 });
     expect(parsed.contributions.flows?.[0]?.id).toBe('demo.flow');
     expect(parsed.contributions.factTypes?.[0]?.type).toBe('demo.answered');
   });
@@ -121,6 +120,14 @@ describe('extensionManifestSchema', () => {
     const broken = {
       ...manifest,
       contributions: { ...manifest.contributions, flows: [{ id: 'not-a-flow' }] },
+    };
+    expect(extensionManifestSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it('rejects a view contribution without an order', () => {
+    const broken = {
+      ...manifest,
+      contributions: { ...manifest.contributions, views: [{ id: 'demo.chat', title: 'Chat' }] },
     };
     expect(extensionManifestSchema.safeParse(broken).success).toBe(false);
   });

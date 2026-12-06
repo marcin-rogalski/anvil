@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, _electron as electron } from '@playwright/test';
 
-test('window opens and the placeholder is visible', async () => {
+test('window opens with the shell', async () => {
   // Hermetic by construction: a temp database and temp extension roots, so the run
   // never touches the developer's real userData and survives whatever is installed.
   const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
@@ -19,7 +19,10 @@ test('window opens and the placeholder is visible', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await expect(window.getByText('Anvil scaffold', { exact: true })).toBeVisible();
+    await expect(window.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+    // No extension is installed under the hermetic roots, so the menu is empty and
+    // the content region shows its empty state.
+    await expect(window.getByText('No views registered', { exact: true })).toBeVisible();
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

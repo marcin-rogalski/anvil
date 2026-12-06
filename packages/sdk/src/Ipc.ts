@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { viewContributionSchema } from './View';
 
 /** The wire form of a fact: the domain type serialised field by field for the bridge. */
 export const factSchema = z.object({
@@ -46,6 +47,8 @@ export const ipcChannels = {
               status: z.enum(['invalid', 'pending', 'approved']),
               invalidReason: z.string().optional(),
               loaded: z.boolean(),
+              version: z.string().optional(),
+              views: z.array(viewContributionSchema).optional(),
             })
             .strict(),
         ),

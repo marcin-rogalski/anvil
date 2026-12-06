@@ -21,7 +21,10 @@ function writeExtensionFixture(directory: string): void {
       id: 'demo.extension',
       version: '1.0.0',
       api: '^1',
-      contributions: { capabilities: ['demo.echo'] },
+      contributions: {
+        capabilities: ['demo.echo'],
+        views: [{ id: 'demo.extension.panel', title: 'Demo panel', order: 1 }],
+      },
     }),
   );
   writeFileSync(
@@ -142,6 +145,8 @@ describe('IpcEndpoint', () => {
       extensionId: 'demo.extension',
       status: 'pending',
       loaded: false,
+      version: '1.0.0',
+      views: [{ id: 'demo.extension.panel', title: 'Demo panel', order: 1 }],
     });
 
     const approved = (await endpoint.handle('extensions.approve', {

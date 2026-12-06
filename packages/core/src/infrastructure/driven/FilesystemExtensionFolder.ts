@@ -56,6 +56,17 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
     if (manifest.id !== input.extensionId) {
       return { status: 'refused', reason: 'idMismatch' };
     }
+    // The manifest decides what an extension contributes; a module without capabilities
+    // is fine when the manifest declares views, flows or fact types.
+    const contributions = manifest.contributions;
+    if (
+      contributions.capabilities.length === 0 &&
+      (contributions.views?.length ?? 0) === 0 &&
+      (contributions.flows?.length ?? 0) === 0 &&
+      (contributions.factTypes?.length ?? 0) === 0
+    ) {
+      return { status: 'refused', reason: 'noContributions' };
+    }
     const manifestHash = this.#hash(bytes.manifest);
     const contentHash = this.#hash(bytes.module);
     const approval = await this.#approvals.get(input.extensionId);
