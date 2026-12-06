@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow engine: `StartFlowRunUsecase` runs an active head revision — the run opens before
+  graph validation so an unsound graph fails as a started run, nodes invoke through the
+  capability gate in dependency order with one shared blackboard and one abort signal, edges
+  deliver outputs or named fields, `$input` / `$fact` bindings resolve to capability ids and
+  an unresolvable one fails the node, and every step lands under one fresh traceId as a
+  waterfall; `CancelRunUsecase` fires the signal and the engine closes the run with its last
+  completed node; graph validation moved into `FlowGraphService`, shared with save (epic 09).
 - Capability gate injection: `InvokeCapabilityInput` accepts a run-scoped `Blackboard` and an
   `AbortSignal`; without them the gate keeps its per-invocation blackboard and a signal that
   never fires. `CallContext.signal` lets a long invocation observe run cancellation (epic 09).

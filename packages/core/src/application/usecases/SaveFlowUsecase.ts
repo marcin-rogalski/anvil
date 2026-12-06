@@ -2,13 +2,10 @@ import { flowSchema } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
 import { FLOW_REJECTED, FLOW_SAVED } from '../../domain/FactType';
 import { FLOW_SOURCE } from '../../domain/SourceRegistry';
-import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 import type { FlowRevisionStatus, FlowStorePort } from '../ports/adapters/FlowStorePort';
 import type { SaveFlowInput, SaveFlowPort, SaveFlowResult } from '../ports/usecases/SaveFlowPort';
 import type { EventBus } from '../services/EventBus';
-
-// A binding is a path over incoming data — "$input.modelRef": a $ head, then path segments.
-const BINDING_PATTERN = /^\$[a-zA-Z0-9_.-]+$/;
+import type { FlowGraphService } from '../services/FlowGraphService';
 
 const CRON_FIELD_BOUNDS: readonly (readonly [number, number])[] = [
   [0, 59], // minute
@@ -20,16 +17,16 @@ const CRON_FIELD_BOUNDS: readonly (readonly [number, number])[] = [
 
 export class SaveFlowUsecase implements SaveFlowPort {
   readonly #store: FlowStorePort;
-  readonly #registry: CapabilityRegistryPort;
+  readonly #graph: FlowGraphService;
   readonly #bus: EventBus;
 
   constructor(deps: {
     store: FlowStorePort;
-    registry: CapabilityRegistryPort;
+    graph: FlowGraphService;
     bus: EventBus;
   }) {
     this.#store = deps.store;
-    this.#registry = deps.registry;
+    this.#graph = deps.graph;
     this.#bus = deps.bus;
   }
 
@@ -44,7 +41,7 @@ export class SaveFlowUsecase implements SaveFlowPort {
       );
     }
     const flow = parsed.data;
-    const problem = this.#firstProblem(flow);
+    const problem = this.#graph.findProblem(flow) ?? this.#triggerProblem(flow);
     if (problem) {
       return this.#reject(input, flow.id, problem);
     }
@@ -70,34 +67,14 @@ export class SaveFlowUsecase implements SaveFlowPort {
     return { status: 'saved', revision, head };
   }
 
-  // The first reason this flow cannot be stored, or undefined when the graph is sound.
-  #firstProblem(flow: Flow): string | undefined {
-    const nodeIds = new Set<string>();
-    for (const node of flow.nodes) {
-      nodeIds.add(node.id);
-      if ((node.capability === undefined) === (node.binding === undefined)) {
-        return `node "${node.id}" must declare exactly one of capability or binding`;
-      }
-      if (node.binding !== undefined && !BINDING_PATTERN.test(node.binding)) {
-        return `node "${node.id}" has a malformed binding "${node.binding}": expected a path like "$input.modelRef"`;
-      }
-      if (node.capability !== undefined && !this.#registry.get(node.capability)) {
-        return `node "${node.id}" references unknown capability "${node.capability}"`;
-      }
+  // The trigger's own rules the schema cannot express; the graph belongs to FlowGraphService.
+  #triggerProblem(flow: Flow): string | undefined {
+    if (flow.trigger.kind !== 'cron') {
+      return undefined;
     }
-    for (const edge of flow.edges) {
-      if (!nodeIds.has(edge.from.node)) {
-        return `edge references undeclared node "${edge.from.node}"`;
-      }
-      if (!nodeIds.has(edge.to.node)) {
-        return `edge references undeclared node "${edge.to.node}"`;
-      }
-    }
-    if (flow.trigger.kind === 'cron') {
-      const problem = this.#cronProblem(flow.trigger.cron);
-      if (problem) {
-        return `trigger has an invalid cron expression "${flow.trigger.cron}": ${problem}`;
-      }
+    const problem = this.#cronProblem(flow.trigger.cron);
+    if (problem) {
+      return `trigger has an invalid cron expression "${flow.trigger.cron}": ${problem}`;
     }
     return undefined;
   }

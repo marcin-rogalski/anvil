@@ -19,6 +19,10 @@ export const triggerSchema = z.discriminatedUnion('kind', [
 
 export type Trigger = z.infer<typeof triggerSchema>;
 
+// A binding is a path over a node's incoming data — "$input.modelRef": a $ head, then
+// dot-separated segments. The resolved value must be a capability id.
+export const BINDING_PATTERN = /^\$[a-zA-Z0-9_.-]+$/;
+
 export const flowNodeSchema = z.object({
   id: z.string().min(1),
   capability: z.string().min(1).optional(),

@@ -1,19 +1,25 @@
 import type { ActivateRevisionPort } from './application/ports/usecases/ActivateRevisionPort';
+import type { CancelRunPort } from './application/ports/usecases/CancelRunPort';
 import type { DeactivateFlowPort } from './application/ports/usecases/DeactivateFlowPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
+import type { StartFlowRunPort } from './application/ports/usecases/StartFlowRunPort';
 import { EventBus } from './application/services/EventBus';
+import { FlowGraphService } from './application/services/FlowGraphService';
 import { ProjectionRunnerService } from './application/services/ProjectionRunnerService';
+import { RunRegistry } from './application/services/RunRegistry';
 import { StreamRegistry } from './application/services/StreamRegistry';
 import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
+import { CancelRunUsecase } from './application/usecases/CancelRunUsecase';
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
 import { RevertToRevisionUsecase } from './application/usecases/RevertToRevisionUsecase';
 import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
+import { StartFlowRunUsecase } from './application/usecases/StartFlowRunUsecase';
 import { SYSTEM_PING } from './domain/FactType';
 import { UnprocessedProjection } from './domain/UnprocessedProjection';
 import type { composedDriven } from './composedDriven';
@@ -30,6 +36,8 @@ export function composedUsecases(driven: Driven): {
   activateRevision: ActivateRevisionPort;
   revertToRevision: RevertToRevisionPort;
   deactivateFlow: DeactivateFlowPort;
+  startFlowRun: StartFlowRunPort;
+  cancelRun: CancelRunPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
 } {
@@ -41,19 +49,22 @@ export function composedUsecases(driven: Driven): {
   const eventBus = new EventBus(recordEvent);
   const streamRegistry = new StreamRegistry(eventBus, driven.eventLog);
   const triggerMatcher = new TriggerMatcher({ store: driven.flowStore });
+  const invokeCapability = new InvokeCapabilityUsecase({
+    registry: driven.capabilityRegistry,
+    bus: eventBus,
+    streams: streamRegistry,
+  });
+  const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
+  const runRegistry = new RunRegistry();
   return {
     recordEvent,
     eventBus,
     streamRegistry,
     triggerMatcher,
-    invokeCapability: new InvokeCapabilityUsecase({
-      registry: driven.capabilityRegistry,
-      bus: eventBus,
-      streams: streamRegistry,
-    }),
+    invokeCapability,
     saveFlow: new SaveFlowUsecase({
       store: driven.flowStore,
-      registry: driven.capabilityRegistry,
+      graph: flowGraph,
       bus: eventBus,
     }),
     activateRevision: new ActivateRevisionUsecase({
@@ -68,6 +79,14 @@ export function composedUsecases(driven: Driven): {
       store: driven.flowStore,
       bus: eventBus,
     }),
+    startFlowRun: new StartFlowRunUsecase({
+      store: driven.flowStore,
+      graph: flowGraph,
+      bus: eventBus,
+      runs: runRegistry,
+      invokeCapability,
+    }),
+    cancelRun: new CancelRunUsecase({ runs: runRegistry }),
     projectionRunner: new ProjectionRunnerService({
       eventLog: driven.eventLog,
       checkpoints: driven.checkpoints,

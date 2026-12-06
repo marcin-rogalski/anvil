@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineCapability } from '@anvil/sdk';
+import type { Flow } from '@anvil/sdk';
 import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SignalMessage } from './domain/BusMessage';
@@ -911,6 +912,355 @@ describe('the event-log hexagon', () => {
       }
       const activeHeads = await driven.flowStore.listHeads({ status: 'active' });
       expect(activeHeads.map((head) => head.flowId)).toEqual(['test.live']);
+    });
+  });
+
+  describe('the flow engine', () => {
+    const field = (value: unknown, name: string): unknown =>
+      typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>)[name]
+        : undefined;
+
+    const save = (flow: Flow): Promise<Awaited<ReturnType<typeof usecases.saveFlow.saveFlow>>> =>
+      usecases.saveFlow.saveFlow({ flow, author: 'human', traceId: 'trace-engine' });
+
+    it('runs a three-node flow end to end and renders its trace as a waterfall', async () => {
+      const saved = await save({
+        id: 'engine.waterfall',
+        name: 'Waterfall',
+        trigger: { kind: 'manual' },
+        nodes: [
+          { id: 'now', capability: 'system.now' },
+          { id: 'echo', capability: 'system.echo' },
+          { id: 'again', capability: 'system.echo' },
+        ],
+        edges: [
+          { from: { node: 'now' }, to: { node: 'echo', input: 'text' } },
+          { from: { node: 'echo', output: 'echoed' }, to: { node: 'again', input: 'text' } },
+        ],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.waterfall' });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      const types = facts.map((fact) => fact.type);
+      expect(types[0]).toBe('flow.run.started');
+      expect(types.at(-1)).toBe('flow.run.completed');
+      expect(types.filter((type) => type === 'node.started')).toHaveLength(3);
+      expect(types.filter((type) => type === 'node.finished')).toHaveLength(3);
+      expect(types.filter((type) => type === 'capability.invoked')).toHaveLength(3);
+    });
+
+    it('runs a branching graph in declaration order', async () => {
+      const saved = await save({
+        id: 'engine.branching',
+        name: 'Branching',
+        trigger: { kind: 'manual' },
+        nodes: [
+          { id: 'source', capability: 'system.echo', params: { text: 'branching' } },
+          { id: 'branch-a', capability: 'system.echo' },
+          { id: 'branch-b', capability: 'system.echo' },
+        ],
+        edges: [
+          {
+            from: { node: 'source', output: 'echoed' },
+            to: { node: 'branch-a', input: 'text' },
+          },
+          {
+            from: { node: 'source', output: 'echoed' },
+            to: { node: 'branch-b', input: 'text' },
+          },
+        ],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.branching' });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      const started = facts
+        .filter((fact) => fact.type === 'node.started')
+        .map((fact) => field(fact.payload, 'nodeId'));
+      expect(started).toEqual(['source', 'branch-a', 'branch-b']);
+    });
+
+    it('resolves a binding node from the value an edge delivers', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.bindingTarget',
+          description: 'Proves a bound invocation reached it.',
+          input: z.object({ modelRef: z.string() }),
+          output: z.object({ hit: z.literal(true) }),
+          run: (): { hit: true } => ({ hit: true }),
+        }),
+      );
+      const saved = await save({
+        id: 'engine.binding',
+        name: 'Binding',
+        trigger: { kind: 'manual' },
+        nodes: [
+          { id: 'seed', capability: 'system.echo', params: { text: 'test.bindingTarget' } },
+          { id: 'bound', binding: '$input.modelRef' },
+        ],
+        edges: [
+          {
+            from: { node: 'seed', output: 'echoed' },
+            to: { node: 'bound', input: 'modelRef' },
+          },
+        ],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.binding' });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      const invoked = facts
+        .filter((fact) => fact.type === 'capability.invoked')
+        .map((fact) => field(fact.payload, 'capabilityId'));
+      expect(invoked).toEqual(['system.echo', 'test.bindingTarget']);
+    });
+
+    it('invokes two different capabilities from one flow document via $fact', async () => {
+      for (const which of ['one', 'two'] as const) {
+        driven.capabilityRegistry.register(
+          defineCapability({
+            id: `test.model.${which}`,
+            description: `Answers the ${which} model.`,
+            input: z.object({}),
+            output: z.object({ which: z.literal(which) }),
+            run: () => ({ which }),
+          }),
+        );
+      }
+      const saved = await save({
+        id: 'engine.fact',
+        name: 'Fact binding',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'bound', binding: '$fact.payload.modelRef' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const first = await usecases.startFlowRun.startFlowRun({
+        flowId: 'engine.fact',
+        fact: {
+          id: 'fact-request-one',
+          seq: 1,
+          time: new Date().toISOString(),
+          type: 'app.request',
+          source: 'system',
+          traceId: 'trace-caller',
+          payload: { modelRef: 'test.model.one' },
+        },
+      });
+      if (first.status !== 'completed') {
+        throw new Error(`expected the first run to complete, got "${first.status}"`);
+      }
+      const second = await usecases.startFlowRun.startFlowRun({
+        flowId: 'engine.fact',
+        fact: {
+          id: 'fact-request-two',
+          seq: 2,
+          time: new Date().toISOString(),
+          type: 'app.request',
+          source: 'system',
+          traceId: 'trace-caller',
+          payload: { modelRef: 'test.model.two' },
+        },
+      });
+      if (second.status !== 'completed') {
+        throw new Error(`expected the second run to complete, got "${second.status}"`);
+      }
+      const firstInvoked = await driven.eventLog.query({
+        traceId: first.run.traceId,
+        types: ['capability.invoked'],
+      });
+      expect(firstInvoked[0]?.payload).toMatchObject({ capabilityId: 'test.model.one' });
+      const secondInvoked = await driven.eventLog.query({
+        traceId: second.run.traceId,
+        types: ['capability.invoked'],
+      });
+      expect(secondInvoked[0]?.payload).toMatchObject({ capabilityId: 'test.model.two' });
+    });
+
+    it('shares one blackboard across the nodes of a run', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.boardWrite',
+          description: 'Puts a token on the run blackboard.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: (_input, ctx): { ok: true } => {
+            ctx.set('token', 'run-42');
+            return { ok: true };
+          },
+        }),
+      );
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.boardRead',
+          description: 'Emits whatever token the run blackboard carries.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: async (_input, ctx): Promise<{ ok: true }> => {
+            const token = ctx.get('token');
+            await ctx.emit({
+              type: 'system.ping',
+              payload: { token: typeof token === 'string' ? token : 'absent' },
+            });
+            return { ok: true };
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.board',
+        name: 'Board',
+        trigger: { kind: 'manual' },
+        nodes: [
+          { id: 'write', capability: 'test.boardWrite' },
+          { id: 'read', capability: 'test.boardRead' },
+        ],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.board' });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const pings = await driven.eventLog.query({
+        traceId: result.run.traceId,
+        types: ['system.ping'],
+      });
+      expect(pings[0]?.payload).toEqual({ token: 'run-42' });
+    });
+
+    it('fails the run before any node when the seeded graph is unsound', async () => {
+      const flow: Flow = {
+        id: 'engine.unsound',
+        name: 'Unsound',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'a', capability: 'system.echo', params: { text: 'x' } }],
+        edges: [{ from: { node: 'a' }, to: { node: 'ghost', input: 'text' } }],
+      };
+      const revision = await driven.flowStore.appendRevision({
+        flow,
+        status: 'active',
+        author: 'human',
+      });
+      await driven.flowStore.setHead({
+        flowId: 'engine.unsound',
+        revisionId: revision.revisionId,
+        status: 'active',
+      });
+      const result = await usecases.startFlowRun.startFlowRun({ flowId: 'engine.unsound' });
+      if (result.status !== 'failed') {
+        throw new Error(`expected the run to fail, got "${result.status}"`);
+      }
+      const facts = await driven.eventLog.query({ traceId: result.run.traceId });
+      expect(facts.map((fact) => fact.type)).toEqual(['flow.run.started', 'flow.run.failed']);
+      expect(facts[1]?.payload).toMatchObject({
+        nodeId: '',
+        error: 'edge references undeclared node "ghost"',
+      });
+    });
+
+    it('cancels mid-run and closes with the last completed node', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.slowNode',
+          description: 'Takes long enough to be interrupted.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: async (): Promise<{ ok: true }> => {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            return { ok: true };
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.cancel',
+        name: 'Cancel',
+        trigger: { kind: 'manual' },
+        nodes: [
+          { id: 'fast', capability: 'system.echo', params: { text: 'x' } },
+          { id: 'slow', capability: 'test.slowNode' },
+          { id: 'never', capability: 'system.echo', params: { text: 'y' } },
+        ],
+        edges: [
+          { from: { node: 'fast' }, to: { node: 'slow', input: 'text' } },
+          { from: { node: 'slow' }, to: { node: 'never', input: 'text' } },
+        ],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const runPromise = usecases.startFlowRun.startFlowRun({ flowId: 'engine.cancel' });
+      // Wait until the slow node is actually running, so cancellation lands mid-node.
+      let slowStarted = false;
+      for (let attempt = 0; attempt < 100 && !slowStarted; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const nodeStarts = await driven.eventLog.query({ types: ['node.started'] });
+        slowStarted = nodeStarts.some((fact) => field(fact.payload, 'nodeId') === 'slow');
+      }
+      if (!slowStarted) {
+        throw new Error('the slow node never started');
+      }
+      const [started] = await driven.eventLog.query({ types: ['flow.run.started'] });
+      const runId = field(started?.payload, 'runId');
+      if (typeof runId !== 'string') {
+        throw new Error('the run never started');
+      }
+      const cancel = await usecases.cancelRun.cancelRun({ runId, reason: 'test stop' });
+      expect(cancel.status).toBe('cancelled');
+      const result = await runPromise;
+      if (result.status !== 'cancelled') {
+        throw new Error(`expected the run to be cancelled, got "${result.status}"`);
+      }
+      const cancelled = await driven.eventLog.query({
+        traceId: result.run.traceId,
+        types: ['flow.run.cancelled'],
+      });
+      expect(cancelled[0]?.payload).toMatchObject({
+        reason: 'test stop',
+        lastCompletedNodeId: 'slow',
+      });
+    });
+
+    it('rejects a run of an unknown flow or one without an active head', async () => {
+      expect(await usecases.startFlowRun.startFlowRun({ flowId: 'engine.ghost' })).toEqual({
+        status: 'rejected',
+        reason: 'unknownFlow',
+      });
+      const proposed = await usecases.saveFlow.saveFlow({
+        flow: {
+          id: 'engine.proposed',
+          name: 'Proposed',
+          trigger: { kind: 'manual' },
+          nodes: [{ id: 'echo', capability: 'system.echo', params: { text: 'x' } }],
+          edges: [],
+        },
+        author: 'agent',
+        traceId: 'trace-engine',
+      });
+      if (proposed.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${proposed.reason}"`);
+      }
+      expect(await usecases.startFlowRun.startFlowRun({ flowId: 'engine.proposed' })).toEqual({
+        status: 'rejected',
+        reason: 'flowNotActive',
+      });
     });
   });
 });

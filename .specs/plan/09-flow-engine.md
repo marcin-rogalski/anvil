@@ -17,25 +17,25 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
       invocation), find active flows whose `event` trigger matches (type pattern + optional
       payload filter); multiple matches all start (fan-out is by fact emission, per ADR-0006);
       `http`/`cron` matchers slot in behind the same interface (epics 11/12)
-- [ ] `StartFlowRunUsecase`: resolve active head revision → **graph validation before
+- [x] `StartFlowRunUsecase`: resolve active head revision → **graph validation before
       execution** (edges reference nodes; provides/consumes resolvable; binding expressions
       well-formed; capability ids registered) → open run (fresh traceId,
       `flow.run.started { flowId, revisionId }`) → execute
-- [ ] Execution: topological order respecting edges; each node: validate input against the
+- [x] Execution: topological order respecting edges; each node: validate input against the
       capability's schema → invoke via `InvokeCapabilityUsecase` (epic 07, so validation +
       permission facts are shared) → validate output → deliver along edges → next; node facts
       bracket every invocation
-- [ ] Blackboard per run: one `CallContext` tree rooted at the run — `provide`/`use` shared
+- [x] Blackboard per run: one `CallContext` tree rooted at the run — `provide`/`use` shared
       across nodes (epic 07 semantics); run scope ends with the run
-- [ ] **Dynamic binding**: node `binding` expression (e.g. `$input.modelRef`, `$fact.source`)
+- [x] **Dynamic binding**: node `binding` expression (e.g. `$input.modelRef`, `$fact.source`)
       resolved against the node's incoming data at run time → capability id looked up in the
       registry; unresolvable binding → `node.failed` fact + run failure (never a silent
       fallback)
-- [ ] Edge data rules: an edge delivers the producing node's output (or a named field of
+- [x] Edge data rules: an edge delivers the producing node's output (or a named field of
       it); a node with no inbound edge receives `params` only; typed edge check at runtime
       mirrors the designer's design-time check (same schema comparison helper — shared with
       epic 17)
-- [ ] Cancellation: run holds an `AbortSignal`; `CancelRunUsecase(runId, reason)` → signal
+- [x] Cancellation: run holds an `AbortSignal`; `CancelRunUsecase(runId, reason)` → signal
       fires → capability observes → run closes as `flow.run.cancelled` with last completed
       node recorded; `critical`-priority interrupt path defined (epic 15 wires the trigger)
 - [ ] Error policy: node failure fails the run by default; `onError: "retry" | "error-edge"`
@@ -44,13 +44,13 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
       but executable in a follow-up if scope bites
 - [ ] `FactConsumer` (infrastructure/driving): subscribes to the bus (epic 05), feeds the
       matcher, starts runs — event triggers live from this epic
-- [ ] Manual invocation: `StartFlowRunUsecase` callable directly (no trigger) — the surface
+- [x] Manual invocation: `StartFlowRunUsecase` callable directly (no trigger) — the surface
       epic 14 (Run now) and epic 16 (MCP `flow.run`) will use
 - [ ] Tests: linear flow; branching flow (one fact → two nodes); fan-out (one fact → two
       flows); dynamic binding (two capabilities behind one `$input.modelRef` node);
       blackboard sharing across nodes; validation failure before any node runs; cancellation
       mid-run with facts; retry policy; 1k-node-chain performance smoke (bounded memory)
-- [ ] Waterfall query: `query({traceId})` (epic 04) renders a complete run timeline —
+- [x] Waterfall query: `query({traceId})` (epic 04) renders a complete run timeline —
       integration test asserts every run fact lands under one traceId
 - [ ] Docs: `docs/flows.md` + `docs/triggers.md` — mark event/manual as live, http/cron as
       pending epics 11/12
@@ -64,3 +64,20 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
 - Dynamic binding: the same flow document invokes two different capabilities based on
   payload — the multi-provider mechanism, proven.
 - Cancellation mid-run leaves `flow.run.cancelled` with the partial progress; no hang.
+
+## Deviations
+
+- Runtime edge typing is the capability gate's input validation: the gate validates the
+  delivered value against the target capability's schema, which is strictly stronger than
+  comparing schemas; the "same schema comparison helper shared with epic 17" is deferred
+  until the designer actually needs it.
+- Cycles are rejected at save time (`FlowGraphService.findProblem`) and fail at run time —
+  the plan did not list cycles, but a graph with no dependency order cannot execute.
+- The run opens (`flow.run.started`) before graph validation, so a graph that cannot run
+  fails as `flow.run.failed` under a started run and the waterfall carries the failure.
+- `StartFlowRunInput` carries no traceId: a run owns a fresh trace; linking the caller's
+  trace (`parentSpanId`) is deferred to the surface epics (14, 16).
+- `flow.run.started` carries `runId` besides `{ flowId, revisionId }` (ADR-0004's literal
+  shape): a run must be identifiable from the log to be cancelled from there.
+- Node invocations grant no permissions in v1 (`grantedPermissions: []`); a flow-level
+  grant story is not planned yet.
