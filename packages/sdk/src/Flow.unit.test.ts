@@ -60,4 +60,26 @@ describe('triggerSchema', () => {
     const trigger = { kind: 'http', method: 'PURGE', path: '/hooks/turn' };
     expect(triggerSchema.safeParse(trigger).success).toBe(false);
   });
+
+  it('parses an http trigger declaring query, headers and body fields', () => {
+    const trigger = {
+      kind: 'http',
+      method: 'POST',
+      path: '/hooks/turn',
+      query: { since: 'number' },
+      headers: { 'x-shared-secret': 'string' },
+      body: { text: 'string' },
+    } satisfies Trigger;
+    expect(triggerSchema.parse(trigger)).toEqual(trigger);
+  });
+
+  it('rejects an http field declaration whose type is not a primitive', () => {
+    const trigger = { kind: 'http', method: 'POST', path: '/hooks/turn', body: { data: 'object' } };
+    expect(triggerSchema.safeParse(trigger).success).toBe(false);
+  });
+
+  it('rejects an http field declaration with an empty field name', () => {
+    const trigger = { kind: 'http', method: 'POST', path: '/hooks/turn', body: { '': 'string' } };
+    expect(triggerSchema.safeParse(trigger).success).toBe(false);
+  });
 });

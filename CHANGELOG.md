@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
+  mapped to primitive types — so a flow document stays data and the edge derives the zod
+  schemas at validation time (epic 11).
 - Audit fix: a hexagon test proves the api-mismatch refusal lands as an
   `extension.loadRejected` fact — the approval stands, the capability never registers
   (epic 10).
