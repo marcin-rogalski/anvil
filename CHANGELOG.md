@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Capability contract: `packages/sdk` gains the `defineCapability` runtime — define-time
+  refusal of a malformed id, non-zod schemas, unknown permission tokens and a missing run —
+  plus the `CapabilityDescriptor`, `RegisteredCapability` and `CallContext` types and the
+  permission token vocabulary (epic 07).
+
 - Audit fix: `openStream` now refuses the stream when the log refuses `stream.started`
   instead of leaving a zombie handle, and an aborted stream records the whole arrived text
   as its partial, past the buffer cap or not (epic 06).

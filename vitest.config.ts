@@ -23,6 +23,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'sdk',
+          root: 'packages/sdk',
+          environment: 'node',
+          include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+        },
+      },
+      {
+        test: {
           name: 'ui',
           root: 'packages/ui',
           environment: 'jsdom',

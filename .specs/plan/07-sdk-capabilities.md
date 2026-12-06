@@ -9,13 +9,18 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
 
 ## Tasks
 
-- [ ] `packages/sdk` runtime: `defineCapability({ id, description, input, output,
+- [x] `packages/sdk` runtime: `defineCapability({ id, description, input, output,
   permissions, run })` — validates the definition at define-time (id namespace shape,
       schemas are zod, permissions are known tokens); returns an opaque registration object
-- [ ] Capability DTOs: input/output types live with the contract (exported from sdk, typed
+      (define-time refusal covers a malformed id, non-zod schemas, unknown permission tokens
+      and a missing run; the registration carries the descriptor, `run`, and the
+      provides/consumes declarations)
+- [x] Capability DTOs: input/output types live with the contract (exported from sdk, typed
       by the schema via `z.infer`); `CapabilityDescriptor` (id, description, inputSchema,
       outputSchema, permissions) — the shape the registry, forms (epic 13), and MCP (epic 16)
       all consume
+      (`run` is typed by `z.infer` over the declared schemas; the descriptor is the shared
+      shape — the registry starts consuming it next)
 - [ ] `CapabilityRegistryPort` + `InMemoryCapabilityRegistry` (driven): register (duplicate
       id fails), get, list (filtered by permission/tag); registration is process-lifetime —
       epic 10 re-registers from files
