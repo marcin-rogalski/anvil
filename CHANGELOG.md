@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event log contract tests: query filters combine by intersection — a prefix glob narrowed by
+  source and trace returns exactly the matching facts (epic 04).
 - Event log composition: registries seeded at boot and the graph wired in
   `composedDriven`/`composedUsecases`; an end-to-end hexagon test proves rejections,
   projection advance and rebuild, and 10k-fact query p95 under 50 ms (epic 04).

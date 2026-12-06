@@ -95,6 +95,22 @@ describe('SqliteEventLog', () => {
     ]);
   });
 
+  it('combines type, source and trace filters by intersection', async () => {
+    const combined = new SqliteDatabase(join(directory, 'combined.db'));
+    const combinedLog = new SqliteEventLog(combined);
+    await combinedLog.append(newFact('sensor.temp', { source: 'ha-bridge' }));
+    await combinedLog.append(newFact('sensor.temp', { source: 'marcin' }));
+    await combinedLog.append(newFact('sensor.humidity', { source: 'ha-bridge' }));
+    await combinedLog.append(newFact('chat.prompt', { source: 'ha-bridge', traceId: 'trace-2' }));
+    const matched = await combinedLog.query({
+      types: ['sensor.*'],
+      sources: ['ha-bridge'],
+      traceId: 'trace-1',
+    });
+    combined.close();
+    expect(matched.map((fact) => fact.type)).toEqual(['sensor.temp', 'sensor.humidity']);
+  });
+
   it('uses the type and trace indexes', () => {
     const plan = db.connection
       .prepare('EXPLAIN QUERY PLAN SELECT seq FROM facts WHERE type = ?;')
