@@ -31,8 +31,8 @@ just the ground everything else is built on.
 
 ## Acceptance
 
-- Fresh clone → `pnpm install` → `make dev` (or `pnpm dev` in `apps/desktop`) opens the
-  window with the placeholder.
+- Fresh clone → `pnpm install` → `make dev` (or `pnpm dev` at the repo root; the shell
+  moved to `src/` in ADR-0009) opens the window with the placeholder.
 - `tsc -b` and `pnpm test` (empty suites) green from clean.
 - Package boundaries are importable but nothing crosses yet (no core↔sdk cycles).
 - Git history starts clean; `git status` shows no generated artifacts.
