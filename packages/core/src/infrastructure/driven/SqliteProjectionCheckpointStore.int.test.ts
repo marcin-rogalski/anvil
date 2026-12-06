@@ -54,7 +54,7 @@ describe('SqliteProjectionCheckpointStore', () => {
     const rows = reopened.connection
       .prepare('SELECT version FROM schema_migrations ORDER BY version;')
       .all() as { version: number }[];
-    expect(rows.map((row) => row.version)).toEqual([1, 2]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3]);
     reopened.close();
     db = new SqliteDatabase(join(directory, 'checkpoints.db'));
     store = new SqliteProjectionCheckpointStore(db);

@@ -23,6 +23,20 @@ const MIGRATIONS: readonly string[] = [
      last_seq INTEGER NOT NULL,
      state TEXT NOT NULL
    );`,
+  `CREATE TABLE flow_revisions (
+     revision_id TEXT PRIMARY KEY,
+     flow_id TEXT NOT NULL,
+     content TEXT NOT NULL,
+     status TEXT NOT NULL,
+     author TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX flow_revisions_flow_idx ON flow_revisions (flow_id, created_at);
+   CREATE TABLE flows (
+     flow_id TEXT PRIMARY KEY,
+     revision_id TEXT NOT NULL,
+     status TEXT NOT NULL
+   );`,
 ];
 
 export class SqliteDatabase {

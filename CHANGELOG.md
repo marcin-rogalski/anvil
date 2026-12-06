@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow store: `FlowStorePort` + `SqliteFlowStore` — immutable content-addressed revisions
+  (SHA-256 of canonical JSON with stable key order, so identical content hashes to one id)
+  behind a mutable head pointer; `INSERT OR IGNORE` dedups a re-save, the first write of a
+  revision wins and is never updated, and a forward-only migration adds the `flow_revisions`
+  and `flows` tables (epic 08).
 - Flow schemas: `packages/sdk` gains the flow document as zod — `flowSchema`,
   `flowNodeSchema`, `flowEdgeSchema` and the `triggerSchema` discriminated union
   (`event` | `http` | `cron` | `once` | `manual`) with their inferred types, one

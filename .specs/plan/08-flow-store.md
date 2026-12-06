@@ -13,9 +13,9 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
       (`capability` id or `binding` expression, `params`, `provides`/`consumes`), `FlowEdge`,
       `Trigger` discriminated union (`event` | `http` | `cron` | `once` | `manual`) — all zod,
       exported from sdk so designers/MCP/extensions share one definition (ADR-0008)
-- [ ] Canonical JSON serialization (stable key order) + SHA-256 revision id; identical
+- [x] Canonical JSON serialization (stable key order) + SHA-256 revision id; identical
       content ⇒ identical id (dedup test)
-- [ ] `SqliteFlowStore` (driven, implements `FlowStorePort`): `flow_revisions` table
+- [x] `SqliteFlowStore` (driven, implements `FlowStorePort`): `flow_revisions` table
       (revisionId, flowId, content, status, author, createdAt — append-only, no UPDATE of
       content), `flows` head pointer table (flowId → current revisionId, status); migrations
       forward-only
