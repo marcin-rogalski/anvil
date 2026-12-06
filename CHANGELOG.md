@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- SDK bus surface: `packages/sdk` types `ctx.emit` / `ctx.broadcast` as a `CapabilityBus` —
+  durable facts answered recorded-or-refused, ephemeral signals; types only until the
+  extension engine lands in epic 07 (epic 05).
 - Event bus docs: `docs/event-log.md` gains a Dispatch section recording the delivery
   semantics — synchronous dispatch within emit, handler isolation, overrun detach
   (epic 05).

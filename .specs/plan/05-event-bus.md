@@ -38,8 +38,10 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
       handler isolation; overrun detach; ordering under burst (1k facts, multiple subscribers)
       (unit tests on the bus with a faked gate; the hexagon integration test proves the same
       round-trip, the silent broadcast, and the handler-error fact against real SQLite)
-- [ ] SDK surface (types only, runtime lands in epic 07): `ctx.emit` / `ctx.broadcast`
+- [x] SDK surface (types only, runtime lands in epic 07): `ctx.emit` / `ctx.broadcast`
       signatures defined in `packages/sdk` so capabilities can be typed against the bus now
+      (`CapabilityBus`: `emit` takes type/payload/priority and answers recorded-or-refused;
+      `broadcast` takes topic/payload; source, trace and time are the runtime's)
 - [x] Docs: `docs/event-log.md` — confirm fact/signal section matches implementation; note
       delivery-semantics decision (sync dispatch) — ADR if it contradicts docs
       (the Dispatch section records sync dispatch, handler isolation and overrun detach; the
