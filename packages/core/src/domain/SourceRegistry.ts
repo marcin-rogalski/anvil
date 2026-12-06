@@ -1,5 +1,6 @@
 export const BUS_SOURCE = 'bus';
 export const LOG_SOURCE = 'log';
+export const STREAM_SOURCE = 'stream';
 export const SYSTEM_SOURCE = 'system';
 
 export class SourceRegistrationError extends Error {

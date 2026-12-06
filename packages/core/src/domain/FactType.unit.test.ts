@@ -5,6 +5,11 @@ import {
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
+  STREAM_ABORTED,
+  STREAM_COMPLETED,
+  STREAM_DOUBLE_TERMINAL,
+  STREAM_FAILED,
+  STREAM_STARTED,
   SYSTEM_PING,
   isNamespacedFactType,
 } from './FactType';
@@ -30,6 +35,11 @@ describe('fact type namespace rule', () => {
       LOG_PAYLOAD_REJECTED,
       BUS_HANDLER_ERROR,
       BUS_SUBSCRIBER_OVERRUN,
+      STREAM_STARTED,
+      STREAM_COMPLETED,
+      STREAM_ABORTED,
+      STREAM_FAILED,
+      STREAM_DOUBLE_TERMINAL,
     ]) {
       expect(isNamespacedFactType(descriptor.type)).toBe(true);
     }

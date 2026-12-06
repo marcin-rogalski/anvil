@@ -9,9 +9,11 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
 
 ## Tasks
 
-- [ ] Domain: `StreamHandle` (`streamId`, `push(chunk)`, `close()`), stream meta
+- [x] Domain: `StreamHandle` (`streamId`, `push(chunk)`, `close()`), stream meta
       (traceId, kind, openedBy capability, openedAt), terminal fact payload shapes
       (`completed` with final text/ref, `aborted` with partial, `failed` with error+reason)
+      (`close` takes the terminal and is async; `StreamChunk` is a string; `openedAt` is
+      stamped by the registry, not passed to `openStream`)
 - [ ] `StreamRegistry` (application/services): `openStream(meta)` → handle + emits
       `stream.started` fact; `push` → signal on `stream:<id>` topic + bounded per-stream
       buffer (configurable cap; overrun → oldest-chunk eviction with a counter in the

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming domain: the stream handle, chunk, terminal and meta types, plus the
+  stream.started / completed / aborted / failed / doubleTerminal fact types and the `stream`
+  source (epic 06).
 - Audit fix: the bus surfaces a failed recording of its own failure fact through the console
   instead of leaving an unhandled rejection (epic 05).
 - SDK bus surface: `packages/sdk` types `ctx.emit` / `ctx.broadcast` as a `CapabilityBus` —

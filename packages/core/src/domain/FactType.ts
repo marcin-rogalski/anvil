@@ -45,6 +45,36 @@ export const BUS_SUBSCRIBER_OVERRUN: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const STREAM_STARTED: FactTypeDescriptor = {
+  type: 'stream.started',
+  description: 'A stream was opened; its chunks follow as signals on its topic.',
+  defaultPriority: 'normal',
+};
+
+export const STREAM_COMPLETED: FactTypeDescriptor = {
+  type: 'stream.completed',
+  description: 'A stream finished; the fact carries the final text or a reference to it.',
+  defaultPriority: 'normal',
+};
+
+export const STREAM_ABORTED: FactTypeDescriptor = {
+  type: 'stream.aborted',
+  description: 'A stream was cancelled; the fact carries the partial content that arrived.',
+  defaultPriority: 'normal',
+};
+
+export const STREAM_FAILED: FactTypeDescriptor = {
+  type: 'stream.failed',
+  description: 'The producer of a stream failed; the fact carries the error and reason.',
+  defaultPriority: 'normal',
+};
+
+export const STREAM_DOUBLE_TERMINAL: FactTypeDescriptor = {
+  type: 'stream.doubleTerminal',
+  description: 'A second terminal was attempted for a stream that already ended; refused.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }
