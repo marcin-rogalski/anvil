@@ -23,21 +23,6 @@ export interface IpcEndpointConfig {
 
 type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
 
-// Field by field, never spread: a fact grows fields for the domain's reasons alone, and a
-// spread would carry them to the renderer with nobody choosing it.
-const toFactDto = (fact: Fact): FactDto => ({
-  id: fact.id,
-  seq: fact.seq,
-  time: fact.time,
-  type: fact.type,
-  source: fact.source,
-  traceId: fact.traceId,
-  spanId: fact.spanId,
-  parentSpanId: fact.parentSpanId,
-  priority: fact.priority,
-  payload: fact.payload,
-});
-
 /** The renderer's driving surface: one typed channel per question, validated at the edge
  * against the same contracts the client holds, over the same usecases MCP will translate. */
 export class IpcEndpoint {
@@ -90,7 +75,10 @@ export class IpcEndpoint {
       case 'facts.list': {
         const input = request as IpcRequest<'facts.list'>;
         const result = await this.#listFacts.listFacts(input);
-        return { facts: result.facts.map(toFactDto), hasMore: result.hasMore };
+        return {
+          facts: result.facts.map((fact) => this.#toFactDto(fact)),
+          hasMore: result.hasMore,
+        };
       }
       case 'extensions.list': {
         return { extensions: await this.#listExtensions() };
@@ -185,6 +173,23 @@ export class IpcEndpoint {
       (root) => directory === root || directory.startsWith(`${root}${sep}`),
     );
     return underFirstParty ? 'first-party' : 'external';
+  }
+
+  // Field by field, never spread: a fact grows fields for the domain's reasons alone, and
+  // a spread would carry them to the renderer with nobody choosing it.
+  #toFactDto(fact: Fact): FactDto {
+    return {
+      id: fact.id,
+      seq: fact.seq,
+      time: fact.time,
+      type: fact.type,
+      source: fact.source,
+      traceId: fact.traceId,
+      spanId: fact.spanId,
+      parentSpanId: fact.parentSpanId,
+      priority: fact.priority,
+      payload: fact.payload,
+    };
   }
 
   static #knownChannelOrThrow(channel: string): IpcChannelName {
