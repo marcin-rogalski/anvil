@@ -77,7 +77,8 @@ export function defineCapability<TInput extends ZodType, TOutput extends ZodType
   };
 }
 
-function isZodSchema(schema: unknown): boolean {
+// Duck-typed so schemas from another zod instance still pass; only parse/safeParse matter.
+export function isZodSchema(schema: unknown): boolean {
   if (typeof schema !== 'object' || schema === null) {
     return false;
   }

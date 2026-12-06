@@ -9,7 +9,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 
 ## Tasks
 
-- [ ] Manifest schema (zod, sdk): `id`, `version`, `api: "^N"`, `permissions[]`,
+- [x] Manifest schema (zod, sdk): `id`, `version`, `api: "^N"`, `permissions[]`,
       `settings` schema, contributions — `capabilities` (module exports), `views` (deferred
       to epic 14 — parsed and stored now), `flows` (documents), declared fact types
 - [ ] Discovery: scan `extensions/` (first-party, shipped) and the user extensions dir
@@ -54,3 +54,14 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - An extension shipping a flow: install → revision exists → (first-party: active and
   triggerable; user: proposed and inert).
 - All of the above proven by integration tests against real files and real SQLite.
+
+## Deviations
+
+- The `settings` zod schema lives in the module's `defineExtension`, not in the manifest: a
+  JSON manifest cannot carry zod, and two settings schemas would be two sources of truth
+  (ADR-0008). Settings are validated against the module's schema on every read.
+- An extension is `anvil.extension.json` (manifest) plus a single `index.js` module. v1 does
+  not support multi-file extensions: a data-URL import has no base for relative resolution.
+- Views are parsed and stored as opaque records until epic 14 gives them a shape.
+- API negotiation is v1-simple: the manifest's `api` caret major must equal the sdk's
+  `SDK_API_CONTRACT` major.

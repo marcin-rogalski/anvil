@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension contract (sdk): `defineExtension` validates what an extension module
+  default-exports — namespaced id, semver version, caret api range, known permission
+  tokens, zod settings, capabilities from `defineCapability` — and
+  `extensionManifestSchema` parses the declarative half of an extension (id, version, api,
+  permissions, contributions: capability ids, views, shipped flow documents, declared fact
+  types). The sdk re-exports `z` so an extension imports one package; the type-only
+  `defineExtension` placeholder is gone (epic 10).
+
 - Flow error policy and scale: a node may declare `onError: "retry"` — the capability gate
   invocation retries up to three attempts with a 100 ms backoff — and `onError: "errorEdge"`,
   parsed and validated but not yet executable (the node fails with an explicit message); a
