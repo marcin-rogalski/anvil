@@ -16,6 +16,7 @@ import { composedDriving } from './composedDriving';
 import { composedUsecases } from './composedUsecases';
 import { ExtensionChangeConsumer } from './infrastructure/driving/ExtensionChangeConsumer';
 import type { RecordEventInput } from './application/ports/usecases/RecordEventPort';
+import type { StartFlowRunResult } from './application/ports/usecases/StartFlowRunPort';
 import type { UnprocessedState } from './domain/UnprocessedProjection';
 
 describe('the event-log hexagon', () => {
@@ -2934,6 +2935,113 @@ export default defineExtension({
       expect(values).toEqual({ status: 'ok', values: { baseUrl: 'http://localhost:9' } });
       const facts = await driven.eventLog.query({ traceId: 'trace-settings-gate' });
       expect(facts.map((fact) => fact.type)).toEqual(['approval.pending', 'approval.approved']);
+    });
+  });
+
+  describe('the critical interrupt', () => {
+    const field = (value: unknown, name: string): unknown =>
+      typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>)[name]
+        : undefined;
+
+    const writePolicy = (policy: unknown): void => {
+      writeFileSync(join(directory, 'interrupt-policy.json'), JSON.stringify(policy));
+    };
+
+    // One slow node keeps the run open long enough for the interrupt to land mid-node.
+    // The run's promise rides in an object: an async function returning it would await it.
+    const startSlowRun = async (
+      flowId: string,
+    ): Promise<{ runPromise: Promise<StartFlowRunResult> }> => {
+      driven.typeRegistry.register({
+        type: 'interrupt.test',
+        description: 'A test fact that may interrupt runs.',
+        defaultPriority: 'normal',
+      });
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.slowNode',
+          description: 'Takes long enough to be interrupted.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: async (): Promise<{ ok: true }> => {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return { ok: true };
+          },
+        }),
+      );
+      const saved = await usecases.saveFlow.saveFlow({
+        flow: {
+          id: flowId,
+          name: 'Interrupt target',
+          trigger: { kind: 'manual' },
+          nodes: [{ id: 'slow', capability: 'test.slowNode' }],
+          edges: [],
+        },
+        author: 'human',
+        traceId: 'trace-interrupt-seed',
+      });
+      if (saved.status !== 'saved') {
+        throw new Error(`expected the save to succeed, got "${saved.status}"`);
+      }
+      const runPromise = usecases.startFlowRun.startFlowRun({ flowId });
+      let slowStarted = false;
+      for (let attempt = 0; attempt < 100 && !slowStarted; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const nodeStarts = await driven.eventLog.query({ types: ['node.started'] });
+        slowStarted = nodeStarts.some((fact) => field(fact.payload, 'nodeId') === 'slow');
+      }
+      if (!slowStarted) {
+        throw new Error('the slow node never started');
+      }
+      return { runPromise };
+    };
+
+    const emitInterrupt = async (priority: 'critical' | 'normal'): Promise<void> => {
+      await usecases.eventBus.emit({
+        type: 'interrupt.test',
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-interrupt',
+        priority,
+        payload: {},
+      });
+    };
+
+    it('cancels the live run when a policy-named critical fact arrives', async () => {
+      composedDriving(usecases, driven);
+      const { runPromise } = await startSlowRun('interrupt.target');
+      writePolicy({ interruptingFactTypes: ['interrupt.test'], interruptibleFlows: ['*'] });
+      await emitInterrupt('critical');
+      const result = await runPromise;
+      expect(result.status).toBe('cancelled');
+      const [cancelled] = await driven.eventLog.query({ types: ['flow.run.cancelled'] });
+      expect(field(cancelled?.payload, 'reason')).toContain('interrupt.test');
+    });
+
+    it('leaves the run alone when no policy names the interrupter', async () => {
+      composedDriving(usecases, driven);
+      const { runPromise } = await startSlowRun('interrupt.target');
+      await emitInterrupt('critical');
+      expect((await runPromise).status).toBe('completed');
+    });
+
+    it('leaves the run alone when the fact is not critical', async () => {
+      composedDriving(usecases, driven);
+      const { runPromise } = await startSlowRun('interrupt.target');
+      writePolicy({ interruptingFactTypes: ['interrupt.test'], interruptibleFlows: ['*'] });
+      await emitInterrupt('normal');
+      expect((await runPromise).status).toBe('completed');
+    });
+
+    it('interrupts only the flows the policy admits', async () => {
+      composedDriving(usecases, driven);
+      const { runPromise } = await startSlowRun('interrupt.target');
+      writePolicy({
+        interruptingFactTypes: ['interrupt.test'],
+        interruptibleFlows: ['other.flow'],
+      });
+      await emitInterrupt('critical');
+      expect((await runPromise).status).toBe('completed');
     });
   });
 });

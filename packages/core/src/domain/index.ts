@@ -5,6 +5,7 @@ export * from './CronFields';
 export * from './Fact';
 export * from './FactType';
 export * from './FactTypeRegistry';
+export * from './InterruptPolicy';
 export * from './OperationClassMap';
 export * from './Projection';
 export * from './SourceRegistry';

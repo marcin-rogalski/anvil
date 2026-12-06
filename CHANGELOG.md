@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Critical interrupt and the test agent surface (epic 15): a critical-priority fact the
+  interrupt policy names cancels the live runs the policy admits, through the same
+  `CancelRunUsecase` the human stop uses — the interrupt is free (latency matters) and the
+  engine's `flow.run.cancelled`, carrying the fact that triggered it, is its log. The policy
+  is configuration (`interrupt-policy.json`, `ANVIL_INTERRUPT_POLICY`): which fact types may
+  interrupt and which flows may be interrupted, fail-closed to nothing. The v1 agent surface
+  is a script (`.scripts/test-agent.ts`, run with `tsx`): an agent client walking the app's
+  database through the same usecases epic 16's MCP server will expose — its proposals land
+  in the app's pending list for a human to decide (epic 15).
 - Approval gate usecases (epic 15): the gate service routes every operation by class and
   origin — `free` executes, `gated` and `humanAlways` from an agent become pending
   proposals (critical priority for `humanAlways`) — while `RequestApprovalUsecase`,

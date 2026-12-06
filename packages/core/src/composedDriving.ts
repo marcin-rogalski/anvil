@@ -1,6 +1,7 @@
 import type { composedDriven } from './composedDriven';
 import type { composedUsecases } from './composedUsecases';
 import { FactConsumer } from './infrastructure/driving/FactConsumer';
+import { RunInterruptConsumer } from './infrastructure/driving/RunInterruptConsumer';
 import { ScheduleConsumer } from './infrastructure/driving/ScheduleConsumer';
 import { WebhookEndpoint } from './infrastructure/driving/WebhookEndpoint';
 import { HttpListener } from './infrastructure/driven/HttpListener';
@@ -17,6 +18,7 @@ export interface DrivingConfig {
 
 export interface Driving {
   readonly factConsumer: FactConsumer;
+  readonly runInterruptConsumer: RunInterruptConsumer;
   readonly webhook: WebhookEndpoint;
   readonly webhookListener: HttpListener;
   readonly scheduleConsumer: ScheduleConsumer;
@@ -53,6 +55,12 @@ export function composedDriving(
       bus: usecases.eventBus,
       matcher: usecases.triggerMatcher,
       startFlowRun: usecases.startFlowRun,
+    }),
+    runInterruptConsumer: new RunInterruptConsumer({
+      bus: usecases.eventBus,
+      policy: driven.interruptPolicy,
+      runs: usecases.runs,
+      cancelRun: usecases.cancelRun,
     }),
     webhook,
     webhookListener: listener,

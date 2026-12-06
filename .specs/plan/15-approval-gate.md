@@ -32,10 +32,10 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
       for flow proposals — render the revision diff from the two flow documents), approve /
       reject actions, decision trail visible in the trace waterfall; tray/system notification
       for `critical`-class pending items (mechanical, per the principles)
-- [ ] `critical` interrupt path: a `critical`-priority fact can cancel a running flow
+- [x] `critical` interrupt path: a `critical`-priority fact can cancel a running flow
       (epic 09 `CancelRunUsecase`) — the interrupt itself is `free` (latency matters) but is
       always logged as a fact; the policy (what may interrupt what) is config, tested
-- [ ] Agent-origin detection: operations arriving via MCP (epic 16) or agent-authored
+- [x] Agent-origin detection: operations arriving via MCP (epic 16) or agent-authored
       revisions carry origin metadata; the gate treats them as proposals by default —
       v1 wires the mechanism with a test agent surface (script), MCP wires in for real at
       epic 16

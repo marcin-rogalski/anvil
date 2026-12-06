@@ -58,6 +58,7 @@ import {
   SourceRegistry,
 } from './domain/SourceRegistry';
 import { FileApprovalConfig } from './infrastructure/driven/FileApprovalConfig';
+import { FileInterruptPolicy } from './infrastructure/driven/FileInterruptPolicy';
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
@@ -71,7 +72,11 @@ import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
 import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
 
-export function composedDriven(dbPath: string, approvalConfigPath?: string) {
+export function composedDriven(
+  dbPath: string,
+  approvalConfigPath?: string,
+  interruptPolicyPath?: string,
+) {
   const db = new SqliteDatabase(dbPath);
   const typeRegistry = new FactTypeRegistry();
   for (const descriptor of [
@@ -148,6 +153,9 @@ export function composedDriven(dbPath: string, approvalConfigPath?: string) {
     settings: new SqliteSettingsStore(db),
     approvalConfig: new FileApprovalConfig(
       approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json'),
+    ),
+    interruptPolicy: new FileInterruptPolicy(
+      interruptPolicyPath ?? join(dirname(dbPath), 'interrupt-policy.json'),
     ),
     approvalRequests: new SqliteApprovalRequestStore(db),
     extensionFolder,

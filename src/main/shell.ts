@@ -19,6 +19,8 @@ export interface StartShellInput {
   readonly externalRoot: string;
   /** The approval gate's config file; missing or invalid falls back to the defaults. */
   readonly approvalConfigPath?: string | undefined;
+  /** The interrupt policy file; missing or invalid interrupts nothing. */
+  readonly interruptPolicyPath?: string | undefined;
   readonly webhookPort?: number | undefined;
   /** Every recorded fact, in wire form, the moment it lands — the renderer's live tail. */
   readonly onFact: (fact: FactDto) => void;
@@ -33,7 +35,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   mkdirSync(input.firstPartyRoot, { recursive: true });
   mkdirSync(input.externalRoot, { recursive: true });
 
-  const driven = composedDriven(input.dbPath, input.approvalConfigPath);
+  const driven = composedDriven(input.dbPath, input.approvalConfigPath, input.interruptPolicyPath);
   const usecases = composedUsecases(driven);
   const driving = composedDriving(usecases, driven, { webhookPort: input.webhookPort });
   const roots = [input.firstPartyRoot, input.externalRoot];

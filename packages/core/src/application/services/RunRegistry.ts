@@ -16,6 +16,16 @@ export class RunRegistry {
     return this.#live.get(runId)?.controller;
   }
 
+  listRunIds(flowId?: string): readonly string[] {
+    const runIds: string[] = [];
+    for (const [runId, run] of this.#live) {
+      if (flowId === undefined || run.flowId === flowId) {
+        runIds.push(runId);
+      }
+    }
+    return runIds;
+  }
+
   complete(runId: string): void {
     this.#live.delete(runId);
   }
