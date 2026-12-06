@@ -154,7 +154,12 @@ export function ExtensionsView() {
 
   return (
     <section className="extensions-view">
-      <h2 className="extensions-heading">Extensions</h2>
+      <div className="extensions-header">
+        <h2 className="extensions-heading">Extensions</h2>
+        <Button variant="secondary" onClick={refresh}>
+          Refresh
+        </Button>
+      </div>
       {loadError !== undefined ? (
         <div className="extensions-state">
           <ErrorState title="The extension list could not be read" message={loadError} />

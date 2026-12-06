@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- E2e journeys (epic 14): six journeys run against the built app — the shell window
+  with its menu, the settings surface with both empty states, the log explorer showing
+  live startup facts, a seeded log paged (the first page is exactly the default limit;
+  load more extends it), a seeded trace waterfall (nesting under parent spans, the
+  critical rejection highlighted, offset labels), and the approve journey: a pending
+  extension dropped into the external root, found via a new Refresh control, approved,
+  and active without a restart. Seeds write straight into the log the app migrated,
+  behind a busy timeout so they cannot race the startup writes (epic 14).
 - Settings and extensions surface (epic 14): the shell's Settings button opens a real
   surface — installed extensions with their status (active/approved/pending/invalid),
   approve / re-approve / revoke actions, a per-extension settings form rendered by

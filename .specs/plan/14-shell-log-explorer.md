@@ -39,7 +39,7 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
       shipped flows list with status (active/proposed)
 - [x] IPC contract tests: every exposed channel round-trips with real schemas; renderer
       bundle contains no core imports (build-time check)
-- [ ] E2E journeys (Playwright): shell renders menu from registered views; log explorer
+- [x] E2E journeys (Playwright): shell renders menu from registered views; log explorer
       browses a seeded fact log and pages; waterfall renders a seeded run trace; extension
       approve flow (drop pending extension → approve in UI → active)
 - [ ] Docs: `docs/ui-shell.md` — shell contract marked implemented; view API documented as
