@@ -87,7 +87,9 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
   // The snapshots were frozen by the gate's own propose callers, so the casts name
   // shapes this codebase wrote; an unusable snapshot leaves the outcome fact missing.
   async #execute(request: ApprovalRequest): Promise<void> {
-    const origin = request.decidedBy ?? { kind: 'human' };
+    // The decision IS the routing: a frozen action re-routed with the decider's origin
+    // would propose again and nothing executes — the facts record who decided.
+    const origin = { kind: 'human' } as const;
     switch (request.subject.kind) {
       case 'flowRevision':
         await this.#activateRevision.activateRevision({

@@ -40,7 +40,9 @@ equivalent (`.specs/workflow.md`):
    cron→flow, approval round-trip arrive with their epics).
 7. `awaiting-backend` — specs in `tests/e2e/awaiting-backend/` must stay red; a spec
    that turns green or is empty fails the gate.
-8. `knip` — zero unused exports or files.
+8. `knip` — zero unused exports or files. Root dependencies the bundle externalizes are
+   invisible to the static graph and sit in `ignoreDependencies`: `@modelcontextprotocol/sdk`
+   resolves from the root `node_modules` at runtime, never from a root import.
 9. Contrast check — every mode's semantic fg/bg pair, WCAG 2.2 AA.
 
 One gate lives outside `make verify`: the doc-sync rule, enforced by the

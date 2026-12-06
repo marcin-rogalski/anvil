@@ -10,8 +10,8 @@ flows, query the log, and drive the app exactly as a human does.
 > **The MCP server is a driving adapter, equal in status to the IPC surface the UI uses.
 > Every driving port has an MCP surface by default.**
 
-- UI and MCP ride the **same usecases**: `RecordEventUsecase`, `QueryEventsPort`,
-  `StartFlowRunUsecase`, `InvokeCapabilityPort`, `ManageFlowPort`… The MCP server is just
+- UI and MCP ride the **same usecases**: `RecordEventPort`, `ListFactsPort`,
+  `StartFlowRunPort`, `InvokeCapabilityPort`, `SaveFlowPort`… The MCP server is just
   another `infrastructure/driving` adapter (`McpEndpoint`) translating JSON-RPC tool calls
   into usecase invocations — the same translation the IPC endpoints do for the renderer.
   (Precisely: both ride the usecases; the _bus_ stays for events and signals.)
@@ -24,10 +24,10 @@ flows, query the log, and drive the app exactly as a human does.
 ## The approval gate
 
 MCP callers include agents, and agent-authored change is treated the way Monday's principle
-treated agent-authored extensions: **proposed, not executed.** The gate ships; the MCP
-server that hands external agents this door arrives with epic 16. Until then the v1 agent
-surface is `.scripts/test-agent.ts` — a script walking the app's database through the same
-usecases the MCP server will expose, with no side door beside them.
+treated agent-authored extensions: **proposed, not executed.** The gate and the server ship
+together: a gated tool hands back a pending-approval reference instead of executing, and
+the frozen action runs only when the decision arrives — through `approvals.decide` or the
+Approvals view.
 
 - **Operation classes are configuration, never prompts.** A class map — `free` (reads and
   queries), `gated` (writes an agent may propose), `humanAlways` (destructive or
@@ -47,6 +47,13 @@ usecases the MCP server will expose, with no side door beside them.
   waterfall renders in the trace view. A pending request is refused once expired or already
   decided — the server re-checks on decide, so a stale approval can never fire later even
   if a surface still shows it.
+- **The decision is the routing.** The frozen action executes under human authority
+  whatever the decider was — re-routing it with the decider's origin would make the gate
+  propose again, an approval of an approval that never executes; `decidedBy` stays an
+  attribution on the facts. The `approvals.decide` door is edge-routed like any operation:
+  `approval.decide` fails closed in the class map, so by default only a human decides and
+  an agent's decision is refused (`agentDecisionNotPermitted`). Freeing it is a config
+  edit — then an agent's decision completes the loop.
 - **The human door is the Approvals view** (`extensions/approvals`): the pending queue —
   subject, origin, age, expiry — with approve and reject, and for flow proposals a
   structured diff against the document the engine runs today.
@@ -55,24 +62,51 @@ usecases the MCP server will expose, with no side door beside them.
 
 ## What MCP exposes (v1 surface)
 
-| Area         | Tools (derived from driving ports)                                 |
-| ------------ | ------------------------------------------------------------------ |
-| Capabilities | list capabilities (with schemas); invoke any non-gated capability  |
-| Flows        | list/get revisions; save flow (→ `proposed`); run flow; cancel run |
-| Log          | query facts (filters, from/to, paged); read trace waterfall        |
-| Events       | emit fact (gated by type registry + approval policy)               |
-| Extensions   | list; get settings; propose settings change (gated)                |
-| Schedules    | list; create/modify (gated); run now                               |
+Seventeen tools — every one a translation of a driving port. The parity gate (`DRIVING_PORTS`
+walked against the catalog, `McpParity.ts`) fails the build when a port has neither a tool
+nor a reviewed allowlist entry.
+
+| Area         | Tools                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| Capabilities | `capabilities.list` (with JSON Schemas); `capabilities.invoke` (only what declares no permissions)              |
+| Flows        | `flows.list`; `flows.getRevision`; `flows.save` (lands `proposed`, author `agent`); `flows.run`; `flows.cancel` |
+| Log          | `log.query` (filters, paging); `log.getTrace` (the waterfall)                                                   |
+| Events       | `events.emit` — the type and source registries govern; a rejection is itself a fact                             |
+| Extensions   | `extensions.list`; `extensions.getSettings` (values + JSON Schema); `extensions.saveSettings` (gated → pending) |
+| Schedules    | `schedules.list`; `schedules.runNow`                                                                            |
+| Approvals    | `approvals.list` (the pending queue); `approvals.decide` (edge-routed)                                          |
 
 ## Two mounts
 
-1. **In-process** — the app's own models. During an agent turn, the assistant extension
-   hands the provider Anvil's tools; tool calls re-enter through `McpEndpoint` in-process,
-   no network involved. This closes the loop: _models use the app's capabilities as tools_,
-   and the same capability that a flow node invokes is the one a model calls.
-2. **Localhost HTTP** — Streamable HTTP transport for external agents (Claude Code, Cursor,
-   anything speaking MCP). Mounted on the same localhost listener as the webhook endpoint
-   (`docs/triggers.md`), one port for the app's inbound surfaces.
+1. **In-process** — `createInProcessSession(agentId)`: a linked transport pair, the server
+   side carrying the agent origin, no network involved. The assistant extension (epic 18)
+   hands these tools to providers during agent turns; tool calls re-enter through
+   `McpEndpoint` → the same usecases. This closes the loop: _models use the app's
+   capabilities as tools_, and the same capability that a flow node invokes is the one a
+   model calls.
+2. **Localhost HTTP** — `mount(listener)`, path `/mcp`: Streamable HTTP transport for
+   external agents (Claude Code, Cursor, anything speaking MCP) on the same localhost
+   listener as the webhook endpoint (`docs/triggers.md`) — one port for the app's inbound
+   surfaces. The client's `clientInfo.name` becomes the agent identity stamped into every
+   fact and proposal.
+
+## Auth posture
+
+The bind is loopback-only (`127.0.0.1`), and the documented default for `/mcp` is **no
+token**: anything on this machine may connect. An operator who wants a lock sets
+`ANVIL_MCP_TOKEN`; the mount then demands `Authorization: Bearer <token>` and refuses the
+rest with 401. The token gates the door, not the operations — what an agent may execute is
+the class map's decision, whatever its origin. `.mcp.json.example` at the repository root
+is the committed client config: point an MCP client at `http://127.0.0.1:43117/mcp`.
+
+## The allowlist policy
+
+`MCP_PARITY_ALLOWLIST` names the driving ports that deliberately have no tool, each with
+its reason: human decisions and repair surfaces (`activateRevision`, `revertToRevision`,
+`deactivateFlow`, `revokeExtension`, the extension trust verbs), a surface owned elsewhere
+(`revalidateExtension` — the watcher), and the gate itself (`requestApproval` — agents
+propose through gated tools, never through the gate's own door). The list is reviewed, not
+a dump: an entry whose port has since gained a tool fails the gate, so it cannot rot.
 
 ## Why this is load-bearing
 

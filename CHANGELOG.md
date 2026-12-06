@@ -9,6 +9,18 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The agent decision executes what it approved (epic 16): `DecideApprovalUsecase` ran the
+  frozen action under the decider's origin, so a decision by a freed class map re-proposed
+  the action — an approval of an approval that never executed, and the tool still answered
+  `decided`. The decision is the routing: the frozen action now runs under human authority
+  whatever the decider was, and `decidedBy` stays an attribution on the facts. Both doors
+  are proven over the MCP surface: the default map refuses the agent decision and the
+  Approvals view's decide saves the settings; a freed map lets the agent decide through the
+  tool and the settings land (epic 16).
+- The MCP surface is documented as built (epic 16): `docs/mcp.md` records the seventeen
+  tools, the two mounts, the auth posture (loopback bind, optional `ANVIL_MCP_TOKEN`
+  bearer) and the allowlist policy; `.mcp.json.example` is the committed client config for
+  external agents.
 - The MCP HTTP mount (epic 16): `/mcp` joins the webhook on the shared localhost
   listener — one port, two doors. A raw mount table sits ahead of the DTO fallback, and
   the bounded body reader is shared, so both doors keep the same memory bound. Each

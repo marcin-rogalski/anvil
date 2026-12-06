@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -42,24 +43,82 @@ const DEMO_FLOW: Flow = {
 
 interface Stack {
   readonly directory: string;
+  readonly roots: string;
   readonly driven: ReturnType<typeof composedDriven>;
+  readonly usecases: ReturnType<typeof composedUsecases>;
   readonly mcp: McpEndpoint;
 }
 
-function buildStack(mcpToken?: string): Stack {
+function buildStack(options: { mcpToken?: string; approvalConfig?: unknown } = {}): Stack {
   const directory = mkdtempSync(join(tmpdir(), 'anvil-mcp-'));
   const roots = join(directory, 'extensions');
   mkdirSync(roots, { recursive: true });
-  const driven = composedDriven(join(directory, 'anvil.db'));
+  const approvalConfigPath = join(directory, 'approval-config.json');
+  if (options.approvalConfig !== undefined) {
+    writeFileSync(approvalConfigPath, JSON.stringify(options.approvalConfig));
+  }
+  const driven = composedDriven(
+    join(directory, 'anvil.db'),
+    options.approvalConfig === undefined ? undefined : approvalConfigPath,
+  );
+  const usecases = composedUsecases(driven);
   const mcp = new McpEndpoint({
-    usecases: composedUsecases(driven),
+    usecases,
     flowStore: driven.flowStore,
     capabilityRegistry: driven.capabilityRegistry,
     extensionFolder: driven.extensionFolder,
     extensionRoots: [roots],
-    mcpToken,
+    mcpToken: options.mcpToken,
   });
-  return { directory, driven, mcp };
+  return { directory, roots, driven, usecases, mcp };
+}
+
+function writeSettingsFixture(directory: string): void {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, 'anvil.extension.json'),
+    JSON.stringify({
+      id: 'demo.extension',
+      version: '1.0.0',
+      api: '^1',
+      contributions: {
+        capabilities: ['demo.echo'],
+        views: [{ id: 'demo.extension.panel', title: 'Demo panel', order: 1 }],
+      },
+    }),
+  );
+  writeFileSync(
+    join(directory, 'index.js'),
+    `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const echo = defineCapability({
+  id: 'demo.echo',
+  description: 'Echoes its input.',
+  input: z.object({ text: z.string() }),
+  output: z.object({ text: z.string() }),
+  run: (input) => input,
+});
+
+export default defineExtension({
+  id: 'demo.extension',
+  version: '1.0.0',
+  api: '^1',
+  settings: z.object({ baseUrl: z.string(), timeoutMs: z.number().optional() }),
+  capabilities: [echo],
+});
+`,
+  );
+}
+
+async function installDemoExtension(stack: Stack): Promise<void> {
+  const directory = join(stack.roots, 'demo');
+  writeSettingsFixture(directory);
+  await stack.usecases.approveExtension.approveExtension({
+    extensionId: 'demo.extension',
+    directory,
+    traceId: randomUUID(),
+    origin: 'first-party',
+  });
 }
 
 function dispose(stack: Stack): void {
@@ -169,6 +228,88 @@ describe('McpEndpoint — in-process mount', () => {
   });
 });
 
+describe('McpEndpoint — gated settings journey', () => {
+  let stack: Stack;
+
+  beforeEach(async () => {
+    stack = buildStack();
+    client = await stack.mcp.createInProcessSession('int-test-agent');
+    await installDemoExtension(stack);
+  });
+
+  afterEach(async () => {
+    await client?.close();
+    client = undefined;
+    dispose(stack);
+  });
+
+  it('proposes the change, refuses the agent decision, and saves on the human one', async () => {
+    const proposed = await call('extensions.saveSettings', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 'http://localhost:9999' },
+    });
+    expect(proposed.status).toBe('pending');
+    const approvalId = proposed.approvalId as string;
+
+    const listed = await call('approvals.list', {});
+    expect(listed.approvals).toContainEqual(
+      expect.objectContaining({ id: approvalId, status: 'pending' }),
+    );
+
+    const refused = await call('approvals.decide', { approvalId, decision: 'approve' });
+    expect(refused).toEqual({ status: 'refused', reason: 'agentDecisionNotPermitted' });
+
+    const before = await call('extensions.getSettings', { extensionId: 'demo.extension' });
+    expect((before.values ?? {}) as object).not.toHaveProperty('baseUrl');
+
+    // The Approvals view's door: decide with no decider recorded, so the usecase defaults human.
+    const decided = await stack.usecases.decideApproval.decideApproval({
+      approvalId,
+      decision: 'approve',
+    });
+    expect(decided.status).toBe('decided');
+
+    const after = await call('extensions.getSettings', { extensionId: 'demo.extension' });
+    expect(after.values).toEqual({ baseUrl: 'http://localhost:9999' });
+    expect(after.jsonSchema).toMatchObject({ type: 'object' });
+  });
+});
+
+describe('McpEndpoint — the freed class map', () => {
+  let stack: Stack;
+
+  beforeEach(async () => {
+    stack = buildStack({ approvalConfig: { operationClasses: { 'approval.decide': 'free' } } });
+    client = await stack.mcp.createInProcessSession('freed-agent');
+    await installDemoExtension(stack);
+  });
+
+  afterEach(async () => {
+    await client?.close();
+    client = undefined;
+    dispose(stack);
+  });
+
+  it('executes the frozen action when the agent decides through the tool', async () => {
+    const proposed = await call('extensions.saveSettings', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 'http://example.test' },
+    });
+    expect(proposed.status).toBe('pending');
+
+    const decided = await call('approvals.decide', {
+      approvalId: proposed.approvalId,
+      decision: 'approve',
+    });
+    expect(decided.status).toBe('decided');
+
+    // The decision is the routing: had the frozen action re-used the agent origin it would
+    // propose again, and the settings would never land.
+    const after = await call('extensions.getSettings', { extensionId: 'demo.extension' });
+    expect(after.values).toEqual({ baseUrl: 'http://example.test' });
+  });
+});
+
 describe('McpEndpoint — http mount', () => {
   let stack: Stack;
   let listener: HttpListener;
@@ -228,7 +369,7 @@ describe('McpEndpoint — http mount behind a token', () => {
   let listener: HttpListener;
 
   beforeEach(async () => {
-    stack = buildStack('s3cret');
+    stack = buildStack({ mcpToken: 's3cret' });
     listener = new HttpListener({ port: 0 });
     stack.mcp.mount(listener);
     await listener.start(async () => ({ status: 404 }));

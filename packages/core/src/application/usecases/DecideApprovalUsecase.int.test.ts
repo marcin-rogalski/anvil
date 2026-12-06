@@ -231,20 +231,27 @@ describe('DecideApprovalUsecase', () => {
     expect(fact?.payload).toMatchObject({ approvalId: request.id, decidedBy: { kind: 'human' } });
   });
 
-  it('executes an agent decision as its origin', async () => {
+  it('executes the frozen action under human authority when an agent decided', async () => {
     const request = await seed({
       subject: flowRevision(),
       origin: agent,
       payloadSnapshot: { revisionId: 'rev-2' },
       traceId: 'trace-gate',
     });
-    await decide.decideApproval({
+    const result = await decide.decideApproval({
       approvalId: request.id,
       decision: 'approve',
       decidedBy: { kind: 'agent', agentId: 'decer' },
     });
+    expect(result.status).toBe('decided');
+    if (result.status !== 'decided') {
+      throw new Error('expected a decision');
+    }
+    expect(result.approval.decidedBy).toEqual({ kind: 'agent', agentId: 'decer' });
+    // The decision IS the routing: re-routing under the decider's origin would make the
+    // gate propose again, and the approval would never reach the action it approved.
     expect(activated).toEqual([
-      { revisionId: 'rev-2', traceId: 'trace-gate', origin: { kind: 'agent', agentId: 'decer' } },
+      { revisionId: 'rev-2', traceId: 'trace-gate', origin: { kind: 'human' } },
     ]);
   });
 
