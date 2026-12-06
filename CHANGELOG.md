@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Dry-run slice: the core domain declares the `system.ping` fact type and the fact-type
+  namespace rule, with colocated tests; the written rules were exercised end to end
+  (epic 03).
 - `skills/` recipes landed: add-capability, add-trigger-kind, add-view, add-extension,
   write-adr, compact-changelog; the glossary now pins manifest and port (epic 03).
 - New gates: the AGENTS.md rot-check (`make check-agents`, wired into verify) and the

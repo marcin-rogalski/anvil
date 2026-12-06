@@ -87,6 +87,15 @@ module boundaries, anything a later epic inherits and cannot cheaply reverse. No
 ADR: local implementation details, style, anything a doc can state without an argument.
 Index and template: `.specs/adr/README.md`.
 
+## How the owner works
+
+- Discuss before building: the full scope is agreed before code, and decisions are
+  recorded as ADRs, never made silently. Pushback and precise corrections are welcome —
+  a wrong proposal corrected early becomes a better decision (ADR-0005's origin).
+- Architecture first: ports, contracts and data shapes before implementation details.
+- Deliverables are reviewed before the next task proceeds; do not run ahead of approval.
+- Planning is Jira-style: `.specs/plan/` is the board, one epic at a time.
+
 ## Skills convention
 
 `skills/` holds step-by-step recipes for recurring work (`add-capability`,
