@@ -6,7 +6,9 @@ import type { DeactivateFlowPort } from './application/ports/usecases/Deactivate
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from './application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
+import type { ListSchedulesPort } from './application/ports/usecases/ListSchedulesPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
+import type { RunScheduleNowPort } from './application/ports/usecases/RunScheduleNowPort';
 import type { RevalidateExtensionPort } from './application/ports/usecases/RevalidateExtensionPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExtensionPort';
@@ -26,7 +28,9 @@ import { DeactivateExtensionUsecase } from './application/usecases/DeactivateExt
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
+import { ListSchedulesUsecase } from './application/usecases/ListSchedulesUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
+import { RunScheduleNowUsecase } from './application/usecases/RunScheduleNowUsecase';
 import { GetExtensionSettingsUsecase } from './application/usecases/GetExtensionSettingsUsecase';
 import { RevalidateExtensionUsecase } from './application/usecases/RevalidateExtensionUsecase';
 import { RevertToRevisionUsecase } from './application/usecases/RevertToRevisionUsecase';
@@ -52,6 +56,9 @@ export function composedUsecases(driven: Driven): {
   deactivateFlow: DeactivateFlowPort;
   startFlowRun: StartFlowRunPort;
   cancelRun: CancelRunPort;
+  runs: RunRegistry;
+  listSchedules: ListSchedulesPort;
+  runScheduleNow: RunScheduleNowPort;
   discoverExtensions: DiscoverExtensionsPort;
   approveExtension: ApproveExtensionPort;
   deactivateExtension: DeactivateExtensionPort;
@@ -114,6 +121,9 @@ export function composedUsecases(driven: Driven): {
       invokeCapability,
     }),
     cancelRun: new CancelRunUsecase({ runs: runRegistry }),
+    runs: runRegistry,
+    listSchedules: new ListSchedulesUsecase({ store: driven.flowStore }),
+    runScheduleNow: new RunScheduleNowUsecase({ store: driven.flowStore, bus: eventBus }),
     discoverExtensions: new DiscoverExtensionsUsecase({
       directory: driven.extensionDirectory,
       bus: eventBus,

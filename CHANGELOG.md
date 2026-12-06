@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Schedule management: `ListSchedulesUsecase` derives the active registrations from the
+  flow store (active heads with a cron or once trigger, once ones annotated spent), and
+  `RunScheduleNowUsecase` fires one manually through the same `schedule.fired` fact a tick
+  takes — the consumer cannot tell them apart, so the overlap guard is identical by
+  construction. `RunRegistry` now tracks which flow each live run belongs to, so a schedule
+  can ask "is this flow already running?" (epic 12).
 - `NodeCronScheduler`: the timer half of the schedule surface — holds registrations, ticks
   at one-second granularity, matches cron fields against wall-clock time in the schedule's
   timezone (a DST-skipped time never fires; an ambiguous time fires once), resolves `once`

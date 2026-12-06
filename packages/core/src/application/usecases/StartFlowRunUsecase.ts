@@ -97,7 +97,7 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
       startedAt: new Date().toISOString(),
     };
     const controller = new AbortController();
-    this.#runs.register(identity.runId, controller);
+    this.#runs.register(identity.runId, identity.flowId, controller);
     await this.#emitFact(identity, FLOW_RUN_STARTED.type, {
       flowId: identity.flowId,
       revisionId: identity.revisionId,
