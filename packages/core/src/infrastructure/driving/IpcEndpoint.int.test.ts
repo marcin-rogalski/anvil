@@ -1,0 +1,226 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { IpcResponse } from '@anvil/sdk';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { RecordEventInput } from '../../application/ports/usecases/RecordEventPort';
+import { composedDriven } from '../../composedDriven';
+import { composedUsecases } from '../../composedUsecases';
+import { SYSTEM_PING } from '../../domain/FactType';
+import { SYSTEM_SOURCE } from '../../domain/SourceRegistry';
+import { IpcEndpoint } from './IpcEndpoint';
+
+const MANIFEST_NAME = 'anvil.extension.json';
+const MODULE_NAME = 'index.js';
+
+function writeExtensionFixture(directory: string): void {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, MANIFEST_NAME),
+    JSON.stringify({
+      id: 'demo.extension',
+      version: '1.0.0',
+      api: '^1',
+      contributions: { capabilities: ['demo.echo'] },
+    }),
+  );
+  writeFileSync(
+    join(directory, MODULE_NAME),
+    `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const echo = defineCapability({
+  id: 'demo.echo',
+  description: 'Echoes its input.',
+  input: z.object({ text: z.string() }),
+  output: z.object({ text: z.string() }),
+  run: (input) => input,
+});
+
+export default defineExtension({
+  id: 'demo.extension',
+  version: '1.0.0',
+  api: '^1',
+  settings: z.object({ baseUrl: z.string(), timeoutMs: z.number().optional() }),
+  capabilities: [echo],
+});
+`,
+  );
+}
+
+describe('IpcEndpoint', () => {
+  let directory: string;
+  let driven: ReturnType<typeof composedDriven>;
+  let usecases: ReturnType<typeof composedUsecases>;
+  let endpoint: IpcEndpoint;
+  let firstPartyRoot: string;
+  let externalRoot: string;
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'anvil-ipc-'));
+    firstPartyRoot = join(directory, 'first-party');
+    externalRoot = join(directory, 'external');
+    driven = composedDriven(join(directory, 'anvil.db'));
+    usecases = composedUsecases(driven);
+    endpoint = new IpcEndpoint({
+      listFacts: usecases.listFacts,
+      discoverExtensions: usecases.discoverExtensions,
+      approveExtension: usecases.approveExtension,
+      revokeExtension: usecases.revokeExtension,
+      getExtensionSettings: usecases.getExtensionSettings,
+      saveExtensionSettings: usecases.saveExtensionSettings,
+      extensionFolder: driven.extensionFolder,
+      config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
+    });
+  });
+
+  afterEach(() => {
+    driven.db.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const record = async (traceId: string, note: string): Promise<void> => {
+    const input: RecordEventInput = {
+      type: SYSTEM_PING.type,
+      source: SYSTEM_SOURCE,
+      traceId,
+      payload: { note },
+    };
+    const result = await usecases.recordEvent.recordEvent(input);
+    if (result.status !== 'recorded') {
+      throw new Error(`expected the fact to be recorded, got "${result.reason}"`);
+    }
+  };
+
+  const listFacts = async (request: unknown): Promise<IpcResponse<'facts.list'>> =>
+    (await endpoint.handle('facts.list', request)) as IpcResponse<'facts.list'>;
+
+  it('round-trips facts.list: mapped fields, filters, and a keyset page', async () => {
+    await record('trace-a', 'first');
+    await record('trace-b', 'second');
+
+    const all = await listFacts({});
+    expect(all.facts).toHaveLength(2);
+    expect(all.hasMore).toBe(false);
+    expect(all.facts[0]).toMatchObject({
+      type: SYSTEM_PING.type,
+      source: SYSTEM_SOURCE,
+      traceId: 'trace-a',
+    });
+    expect(all.facts[0]?.seq).toBeGreaterThan(0);
+    expect(all.facts[0]?.payload).toEqual({ note: 'first' });
+
+    const byTrace = await listFacts({ traceId: 'trace-b' });
+    expect(byTrace.facts).toHaveLength(1);
+    expect(byTrace.facts[0]?.payload).toEqual({ note: 'second' });
+
+    const page = await listFacts({ limit: 1 });
+    expect(page.facts).toHaveLength(1);
+    expect(page.hasMore).toBe(true);
+
+    const last = page.facts[0];
+    expect(last).toBeDefined();
+    const next = await listFacts({ after: last?.seq, limit: 1 });
+    expect(next.facts).toHaveLength(1);
+    expect(next.facts[0]?.id).not.toBe(last?.id);
+    expect(next.hasMore).toBe(false);
+  });
+
+  it('lists, approves and revokes a dropped-in extension over the bridge', async () => {
+    expect(
+      (await endpoint.handle('extensions.list', {})) as IpcResponse<'extensions.list'>,
+    ).toEqual({ extensions: [] });
+
+    const extensionDirectory = join(externalRoot, 'demo');
+    writeExtensionFixture(extensionDirectory);
+
+    const pending = (await endpoint.handle(
+      'extensions.list',
+      {},
+    )) as IpcResponse<'extensions.list'>;
+    expect(pending.extensions).toHaveLength(1);
+    expect(pending.extensions[0]).toMatchObject({
+      extensionId: 'demo.extension',
+      status: 'pending',
+      loaded: false,
+    });
+
+    const approved = (await endpoint.handle('extensions.approve', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+    })) as IpcResponse<'extensions.approve'>;
+    expect(approved).toEqual({ status: 'approved' });
+
+    const loaded = (await endpoint.handle('extensions.list', {})) as IpcResponse<'extensions.list'>;
+    expect(loaded.extensions[0]).toMatchObject({ status: 'approved', loaded: true });
+
+    const revoked = (await endpoint.handle('extensions.revoke', {
+      extensionId: 'demo.extension',
+    })) as IpcResponse<'extensions.revoke'>;
+    expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
+  });
+
+  it('refuses an approval whose folder does not exist', async () => {
+    const refused = (await endpoint.handle('extensions.approve', {
+      extensionId: 'ghost.extension',
+      directory: join(externalRoot, 'ghost'),
+    })) as IpcResponse<'extensions.approve'>;
+    expect(refused.status).toBe('rejected');
+    expect(refused.reason).toBe('unreadable');
+  });
+
+  it('round-trips the settings contract: schema, save, re-read, invalid save', async () => {
+    const extensionDirectory = join(firstPartyRoot, 'demo');
+    writeExtensionFixture(extensionDirectory);
+    const approved = (await endpoint.handle('extensions.approve', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+    })) as IpcResponse<'extensions.approve'>;
+    expect(approved.status).toBe('approved');
+
+    const fetched = (await endpoint.handle('extensions.settings.get', {
+      extensionId: 'demo.extension',
+    })) as IpcResponse<'extensions.settings.get'>;
+    expect(fetched.status).toBe('ok');
+    const schema = fetched.jsonSchema as { type?: string; properties?: Record<string, unknown> };
+    expect(schema.type).toBe('object');
+    expect(schema.properties?.baseUrl).toMatchObject({ type: 'string' });
+
+    const saved = (await endpoint.handle('extensions.settings.save', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 'http://localhost:9999', timeoutMs: 5000 },
+    })) as IpcResponse<'extensions.settings.save'>;
+    expect(saved).toEqual({ status: 'saved' });
+
+    const refetched = (await endpoint.handle('extensions.settings.get', {
+      extensionId: 'demo.extension',
+    })) as IpcResponse<'extensions.settings.get'>;
+    expect(refetched.values).toEqual({ baseUrl: 'http://localhost:9999', timeoutMs: 5000 });
+
+    const invalid = (await endpoint.handle('extensions.settings.save', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 42 },
+    })) as IpcResponse<'extensions.settings.save'>;
+    expect(invalid).toEqual({ status: 'rejected', reason: 'invalidSettings' });
+  });
+
+  it('refuses settings for an extension that is not loaded', async () => {
+    const fetched = (await endpoint.handle('extensions.settings.get', {
+      extensionId: 'demo.extension',
+    })) as IpcResponse<'extensions.settings.get'>;
+    expect(fetched).toEqual({ status: 'rejected', reason: 'notLoaded' });
+
+    const saved = (await endpoint.handle('extensions.settings.save', {
+      extensionId: 'demo.extension',
+      values: { baseUrl: 'http://localhost:9999' },
+    })) as IpcResponse<'extensions.settings.save'>;
+    expect(saved).toEqual({ status: 'rejected', reason: 'notLoaded' });
+  });
+
+  it('refuses unknown channels and malformed requests', async () => {
+    await expect(endpoint.handle('facts.nope', {})).rejects.toThrow(/unknown channel/);
+    await expect(endpoint.handle('facts.list', { limit: -1 })).rejects.toThrow(/request refused/);
+    await expect(endpoint.handle('facts.list', { surprise: true })).rejects.toThrow(
+      /request refused/,
+    );
+  });
+});

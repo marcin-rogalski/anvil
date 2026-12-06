@@ -19,11 +19,11 @@ export interface NewFact {
 
 /** Keyset pagination on seq: `after` is the last seq seen, never an offset. */
 export interface EventQuery {
-  readonly types?: readonly string[];
-  readonly sources?: readonly string[];
-  readonly traceId?: string;
-  readonly from?: string;
-  readonly to?: string;
+  readonly types?: readonly string[] | undefined;
+  readonly sources?: readonly string[] | undefined;
+  readonly traceId?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
   readonly after?: number | undefined;
-  readonly limit?: number;
+  readonly limit?: number | undefined;
 }

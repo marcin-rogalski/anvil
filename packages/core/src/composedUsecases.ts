@@ -6,6 +6,7 @@ import type { DeactivateFlowPort } from './application/ports/usecases/Deactivate
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from './application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
+import type { ListFactsPort } from './application/ports/usecases/ListFactsPort';
 import type { ListSchedulesPort } from './application/ports/usecases/ListSchedulesPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
 import type { RunScheduleNowPort } from './application/ports/usecases/RunScheduleNowPort';
@@ -28,6 +29,7 @@ import { DeactivateExtensionUsecase } from './application/usecases/DeactivateExt
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
+import { ListFactsUsecase } from './application/usecases/ListFactsUsecase';
 import { ListSchedulesUsecase } from './application/usecases/ListSchedulesUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
 import { RunScheduleNowUsecase } from './application/usecases/RunScheduleNowUsecase';
@@ -46,6 +48,7 @@ type Driven = ReturnType<typeof composedDriven>;
 
 export function composedUsecases(driven: Driven): {
   recordEvent: RecordEventPort;
+  listFacts: ListFactsPort;
   eventBus: EventBus;
   streamRegistry: StreamRegistry;
   triggerMatcher: TriggerMatcher;
@@ -99,6 +102,7 @@ export function composedUsecases(driven: Driven): {
   });
   return {
     recordEvent,
+    listFacts: new ListFactsUsecase({ eventLog: driven.eventLog }),
     eventBus,
     streamRegistry,
     triggerMatcher,

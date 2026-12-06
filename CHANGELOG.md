@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- IPC surface (epic 14): typed channel contracts in the sdk (`ipcChannels`/`ipcEvents`,
+  zod on both ends), `IpcEndpoint` — the renderer's driving adapter over the same usecases
+  MCP will translate (ADR-0007) — and `ListFactsUsecase`: bounded keyset reads whose
+  hasMore probe stays under the store ceiling, so a full page never claims to be last.
+  Contract tests round-trip every channel against the real composed graph (epic 14).
 - Design-system docs synced: `docs/ui-shell.md` describes the three token files, the theme
   mechanism, the component set, the contrast pairs and the token boundary rule; the `ui:`
   hint convention is documented as the extension-author contract with a `.meta()` example.

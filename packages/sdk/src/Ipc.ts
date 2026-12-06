@@ -1,0 +1,103 @@
+import { z } from 'zod';
+
+/** The wire form of a fact: the domain type serialised field by field for the bridge. */
+export const factSchema = z.object({
+  id: z.string(),
+  seq: z.number(),
+  time: z.string(),
+  type: z.string(),
+  source: z.string(),
+  traceId: z.string(),
+  spanId: z.string().optional(),
+  parentSpanId: z.string().optional(),
+  priority: z.enum(['critical', 'normal', 'low']).optional(),
+  payload: z.unknown(),
+});
+
+export type FactDto = z.infer<typeof factSchema>;
+
+/** Typed channel contracts, imported by both sides of the bridge: the endpoint validates
+ * requests in and responses out; the client validates responses in (ADR-0007 — MCP will
+ * translate the same usecases, so these schemas stay the single source). */
+export const ipcChannels = {
+  'facts.list': {
+    request: z
+      .object({
+        types: z.array(z.string().min(1)).optional(),
+        sources: z.array(z.string().min(1)).optional(),
+        traceId: z.string().min(1).optional(),
+        from: z.string().min(1).optional(),
+        to: z.string().min(1).optional(),
+        after: z.number().int().optional(),
+        limit: z.number().int().positive().optional(),
+      })
+      .strict(),
+    response: z.object({ facts: z.array(factSchema), hasMore: z.boolean() }).strict(),
+  },
+  'extensions.list': {
+    request: z.object({}).strict(),
+    response: z
+      .object({
+        extensions: z.array(
+          z
+            .object({
+              extensionId: z.string(),
+              directory: z.string(),
+              status: z.enum(['invalid', 'pending', 'approved']),
+              invalidReason: z.string().optional(),
+              loaded: z.boolean(),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+  },
+  'extensions.approve': {
+    request: z.object({ extensionId: z.string().min(1), directory: z.string().min(1) }).strict(),
+    response: z
+      .object({ status: z.enum(['approved', 'rejected']), reason: z.string().optional() })
+      .strict(),
+  },
+  'extensions.revoke': {
+    request: z.object({ extensionId: z.string().min(1) }).strict(),
+    response: z.object({ status: z.literal('revoked'), wasLoaded: z.boolean() }).strict(),
+  },
+  'extensions.settings.get': {
+    request: z.object({ extensionId: z.string().min(1) }).strict(),
+    response: z
+      .object({
+        status: z.enum(['ok', 'rejected']),
+        values: z.record(z.string(), z.unknown()).optional(),
+        reason: z.string().optional(),
+        // The settings schema as JSON Schema: a zod schema does not survive the bridge,
+        // and SchemaForm renders the serialised form.
+        jsonSchema: z.unknown().optional(),
+      })
+      .strict(),
+  },
+  'extensions.settings.save': {
+    request: z
+      .object({ extensionId: z.string().min(1), values: z.record(z.string(), z.unknown()) })
+      .strict(),
+    response: z
+      .object({ status: z.enum(['saved', 'rejected']), reason: z.string().optional() })
+      .strict(),
+  },
+} as const;
+
+/** Events the main process pushes to renderers; the payload schema validates both ends. */
+export const ipcEvents = {
+  'facts.appended': z.object({ fact: factSchema }).strict(),
+} as const;
+
+export type IpcChannelName = keyof typeof ipcChannels;
+export type IpcEventName = keyof typeof ipcEvents;
+export type IpcRequest<C extends IpcChannelName> = z.infer<(typeof ipcChannels)[C]['request']>;
+export type IpcResponse<C extends IpcChannelName> = z.infer<(typeof ipcChannels)[C]['response']>;
+export type IpcEventPayload<E extends IpcEventName> = z.infer<(typeof ipcEvents)[E]>;
+
+/** The bridge the preload exposes as `window.anvil` and every view consumes through it. */
+export interface IpcBridge {
+  invoke<C extends IpcChannelName>(channel: C, request: IpcRequest<C>): Promise<IpcResponse<C>>;
+  on<E extends IpcEventName>(event: E, handler: (payload: IpcEventPayload<E>) => void): () => void;
+}

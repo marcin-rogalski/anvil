@@ -1,0 +1,179 @@
+import { randomUUID } from 'node:crypto';
+import { sep } from 'node:path';
+import { z } from 'zod';
+import type { ZodType } from 'zod';
+import { ipcChannels } from '@anvil/sdk';
+import type { FactDto, IpcChannelName, IpcRequest, IpcResponse } from '@anvil/sdk';
+import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
+import type { ApproveExtensionPort } from '../../application/ports/usecases/ApproveExtensionPort';
+import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
+import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
+import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPort';
+import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
+import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
+import type { Fact } from '../../domain/Fact';
+
+export interface IpcEndpointConfig {
+  /** Shipped with the app; the shell approves these at startup without a human. */
+  readonly firstPartyRoots: readonly string[];
+  /** Dropped in by the user; every approval here is a human decision. */
+  readonly externalRoots: readonly string[];
+}
+
+type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
+
+// Field by field, never spread: a fact grows fields for the domain's reasons alone, and a
+// spread would carry them to the renderer with nobody choosing it.
+const toFactDto = (fact: Fact): FactDto => ({
+  id: fact.id,
+  seq: fact.seq,
+  time: fact.time,
+  type: fact.type,
+  source: fact.source,
+  traceId: fact.traceId,
+  spanId: fact.spanId,
+  parentSpanId: fact.parentSpanId,
+  priority: fact.priority,
+  payload: fact.payload,
+});
+
+/** The renderer's driving surface: one typed channel per question, validated at the edge
+ * against the same contracts the client holds, over the same usecases MCP will translate. */
+export class IpcEndpoint {
+  readonly #listFacts: ListFactsPort;
+  readonly #discoverExtensions: DiscoverExtensionsPort;
+  readonly #approveExtension: ApproveExtensionPort;
+  readonly #revokeExtension: RevokeExtensionPort;
+  readonly #getExtensionSettings: GetExtensionSettingsPort;
+  readonly #saveExtensionSettings: SaveExtensionSettingsPort;
+  readonly #extensionFolder: ExtensionFolderPort;
+  readonly #config: IpcEndpointConfig;
+
+  constructor(deps: {
+    listFacts: ListFactsPort;
+    discoverExtensions: DiscoverExtensionsPort;
+    approveExtension: ApproveExtensionPort;
+    revokeExtension: RevokeExtensionPort;
+    getExtensionSettings: GetExtensionSettingsPort;
+    saveExtensionSettings: SaveExtensionSettingsPort;
+    extensionFolder: ExtensionFolderPort;
+    config: IpcEndpointConfig;
+  }) {
+    this.#listFacts = deps.listFacts;
+    this.#discoverExtensions = deps.discoverExtensions;
+    this.#approveExtension = deps.approveExtension;
+    this.#revokeExtension = deps.revokeExtension;
+    this.#getExtensionSettings = deps.getExtensionSettings;
+    this.#saveExtensionSettings = deps.saveExtensionSettings;
+    this.#extensionFolder = deps.extensionFolder;
+    this.#config = deps.config;
+  }
+
+  async handle(channel: string, request: unknown): Promise<unknown> {
+    const name = IpcEndpoint.#knownChannelOrThrow(channel);
+    const contract: { request: ZodType; response: ZodType } = ipcChannels[name];
+    const parsed = contract.request.safeParse(request);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((issue) => issue.message).join('; ');
+      throw new Error(`ipc "${channel}": request refused: ${issues}`);
+    }
+    const response = await this.#dispatch(name, parsed.data);
+    return contract.response.parse(response);
+  }
+
+  async #dispatch(channel: IpcChannelName, request: unknown): Promise<unknown> {
+    switch (channel) {
+      case 'facts.list': {
+        const input = request as IpcRequest<'facts.list'>;
+        const result = await this.#listFacts.listFacts(input);
+        return { facts: result.facts.map(toFactDto), hasMore: result.hasMore };
+      }
+      case 'extensions.list': {
+        return { extensions: await this.#listExtensions() };
+      }
+      case 'extensions.approve': {
+        const input = request as IpcRequest<'extensions.approve'>;
+        const result = await this.#approveExtension.approveExtension({
+          extensionId: input.extensionId,
+          directory: input.directory,
+          traceId: randomUUID(),
+          origin: this.#originOf(input.directory),
+        });
+        return result.status === 'rejected'
+          ? { status: 'rejected', reason: result.reason }
+          : { status: 'approved' };
+      }
+      case 'extensions.revoke': {
+        const input = request as IpcRequest<'extensions.revoke'>;
+        const result = await this.#revokeExtension.revokeExtension({
+          extensionId: input.extensionId,
+          traceId: randomUUID(),
+        });
+        return { status: result.status, wasLoaded: result.wasLoaded };
+      }
+      case 'extensions.settings.get': {
+        const input = request as IpcRequest<'extensions.settings.get'>;
+        const result = await this.#getExtensionSettings.getExtensionSettings({
+          extensionId: input.extensionId,
+        });
+        if (result.status !== 'ok') {
+          return { status: 'rejected', reason: result.reason };
+        }
+        const loaded = await this.#extensionFolder.getLoaded(input.extensionId);
+        const settings = loaded?.definition.settings;
+        return {
+          status: 'ok',
+          values: result.values,
+          jsonSchema:
+            settings === undefined ? undefined : z.toJSONSchema(settings, { io: 'input' }),
+        };
+      }
+      case 'extensions.settings.save': {
+        const input = request as IpcRequest<'extensions.settings.save'>;
+        const result = await this.#saveExtensionSettings.saveExtensionSettings({
+          extensionId: input.extensionId,
+          values: input.values,
+        });
+        return result.status === 'rejected'
+          ? { status: 'rejected', reason: result.reason }
+          : { status: 'saved' };
+      }
+    }
+  }
+
+  async #listExtensions(): Promise<ExtensionListing[]> {
+    const discovered = await this.#discoverExtensions.discoverExtensions({
+      roots: [...this.#config.firstPartyRoots, ...this.#config.externalRoots],
+      traceId: randomUUID(),
+    });
+    const listings: ExtensionListing[] = [];
+    for (const entry of discovered) {
+      const loaded =
+        entry.status === 'approved'
+          ? await this.#extensionFolder.getLoaded(entry.extensionId)
+          : undefined;
+      listings.push({
+        extensionId: entry.extensionId,
+        directory: entry.directory,
+        status: entry.status,
+        invalidReason: entry.invalidReason,
+        loaded: loaded !== undefined,
+      });
+    }
+    return listings;
+  }
+
+  #originOf(directory: string): 'first-party' | 'external' {
+    const underFirstParty = this.#config.firstPartyRoots.some(
+      (root) => directory === root || directory.startsWith(`${root}${sep}`),
+    );
+    return underFirstParty ? 'first-party' : 'external';
+  }
+
+  static #knownChannelOrThrow(channel: string): IpcChannelName {
+    if (!Object.hasOwn(ipcChannels, channel)) {
+      throw new Error(`ipc: unknown channel "${channel}"`);
+    }
+    return channel as IpcChannelName;
+  }
+}
