@@ -51,8 +51,11 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       hexagon proves the log math against real SQLite — 4 000 chunks write exactly
       `stream.started` + `stream.completed`, every chunk arrives as a signal, a mid-stream
       attach replays then goes live, and cancel ends the iterator with the partial)
-- [ ] Performance test: 10k chunks — registry memory bounded by buffer cap, attach latency
+- [x] Performance test: 10k chunks — registry memory bounded by buffer cap, attach latency
       stable, no signal loss for attached subscribers
+      (10 000 chunks: per-chunk delivery p95 under 50 ms, a late attacher replays exactly
+      the buffer cap with the eviction counted in the terminal fact, and every chunk
+      reaches both a bus subscriber and the attached iterator)
 - [ ] SDK: `openStream` / `attach` exposed to capabilities (runtime wiring completed in
       epic 07 when `ctx` exists; types land now)
 - [ ] Docs: verify `docs/streaming.md` matches; log-math claim (≤4 rows) proven by a test

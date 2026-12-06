@@ -382,4 +382,43 @@ describe('StreamRegistry', () => {
       await expect(iterator.next()).rejects.toThrow(/not open/);
     });
   });
+
+  describe('performance', () => {
+    it('pushes 10 000 chunks with bounded memory, no signal loss and stable delivery', async () => {
+      const { registry, bus, recordEvent } = setup();
+      const handle = await registry.openStream(meta());
+      const signals = collectSignals(bus, handle.streamId);
+      const iterator = registry.attach(handle.streamId);
+      const chunks = 10_000;
+      const latencies: number[] = [];
+
+      for (let index = 0; index < chunks; index += 1) {
+        const pushedAt = performance.now();
+        handle.push(`chunk-${index}`);
+        const next = await iterator.next();
+        expect(next.value).toBe(`chunk-${index}`);
+        latencies.push(performance.now() - pushedAt);
+      }
+      latencies.sort((left, right) => left - right);
+      const p95 = latencies[Math.ceil(latencies.length * 0.95) - 1];
+      expect(p95).toBeLessThan(50);
+
+      expect(signals).toHaveLength(chunks);
+
+      await handle.close({ kind: 'completed', text: `chunk-${chunks - 1}` });
+      const late = registry.attach(handle.streamId);
+      let replayed = 0;
+      for (;;) {
+        const next = await late.next();
+        if (next.done) {
+          break;
+        }
+        replayed += 1;
+      }
+      expect(replayed).toBe(StreamRegistry.defaultBufferCap);
+      expect(callOf(recordEvent.calls, 'stream.completed')?.payload).toMatchObject({
+        evicted: chunks - StreamRegistry.defaultBufferCap,
+      });
+    });
+  });
 });

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming performance: a 10 000-chunk test proves registry memory stays bounded by the
+  buffer cap (late-attacher replay is exactly the cap, eviction counted in the terminal
+  fact), per-chunk delivery p95 stays under 50 ms, and no chunk is lost to a bus subscriber
+  or an attached iterator (epic 06).
 - Streaming composition: the five stream fact types and the `stream` source are registered
   at boot and the `StreamRegistry` is wired into `composedUsecases`; the hexagon test
   proves the log math against real SQLite — 4 000 chunks write exactly `stream.started` +
