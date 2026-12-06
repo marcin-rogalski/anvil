@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- SDK packaging: `@anvil/sdk` version 1.0.0 carries the `api: "^1"` contract (negotiation
+  lands in epic 10); the ctx surface docblocks point at the invoke gate that assembles them,
+  and `docs/capabilities.md` marks what is code-level now vs file-level in epic 10 (epic 07).
 - Capability gate: `InvokeCapabilityPort` + `InvokeCapabilityUsecase` — resolve, validate
   input, check declared permissions against the caller's grants, run with the full
   `CallContext` (blackboard, bus, streams, logger), validate output; every outcome records

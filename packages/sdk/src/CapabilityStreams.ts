@@ -1,7 +1,6 @@
 /**
  * The stream surface of a capability's context: openStream produces a stream whose chunks
- * flow as signals, attach consumes one. Types only — the runtime lands with the extension
- * engine in epic 07.
+ * flow as signals, attach consumes one. The invoke gate assembles it per invocation.
  */
 export interface CapabilityStreams {
   openStream(input: OpenStreamInput): Promise<StreamProducer>;

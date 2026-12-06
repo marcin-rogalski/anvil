@@ -1,6 +1,6 @@
 /**
  * The bus surface of a capability's context: emit is durable and logged, broadcast is
- * ephemeral. Types only — the runtime lands with the extension engine in epic 07.
+ * ephemeral. The invoke gate assembles it per invocation.
  */
 export interface CapabilityBus {
   emit(input: EmitFactInput): Promise<EmitFactResult>;

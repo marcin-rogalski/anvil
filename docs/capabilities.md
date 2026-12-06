@@ -6,6 +6,14 @@ registers **capabilities** (the universal callable unit), optionally **views** (
 optionally **shipped flows** (data). The no-kinds decision keeps the core small and lets
 modules be rearranged during implementation without migrating a taxonomy.
 
+## What exists now, and what arrives in epic 10
+
+The capability side of this doc is code today: `defineCapability`, the registry, the invoke
+gate with its permission check, the blackboard and the call context are implemented and
+tested. The extension lifecycle — `defineExtension`, discovery, approval, loading from
+files, `api` negotiation, settings, views, shipped flows — is epic 10; until then
+capabilities are built-ins and test-defined code registered at composition.
+
 ## The extension
 
 ```ts
@@ -52,7 +60,7 @@ const chat = defineCapability({
   id: 'provider.chat',
   description: 'Stream a completion from an oMLX model',
   input: z.object({ plan: ContextPlanDto, modelRef: z.string() }),
-  output: ReplyDto, // or a stream handle — docs/streaming.md
+  output: ReplyDto,
   permissions: ['net.local'],
   async run(input, ctx) {
     /* blackboard, ctx.emit/ctx.broadcast */
@@ -67,8 +75,9 @@ Properties that matter:
   the MCP tool `inputSchema` (zod 4 → JSON Schema natively), and runtime validation of every
   invocation. **One schema, five consumers** — ADR-0008. This is the structural answer to
   Monday's three-copies-of-truth disease.
-- **Declared permissions.** Checked at the gate against the approved manifest; an
-  unpermitted effect fails the invocation and appends a fact.
+- **Declared permissions.** Checked at the gate against the caller's granted permissions
+  (v1: the internal context; the approved manifest arrives with epic 10); an unpermitted
+  effect fails the invocation and appends a fact.
 - **Addressable at runtime.** Capabilities live in a registry keyed by id
   (`CapabilityRegistryPort`), which is what makes dynamic binding in flows possible
   (`docs/flows.md`).
@@ -93,6 +102,7 @@ blackboard carries lazily-resolved capabilities:
 ctx.provide('session', loadSessionInfo); // register a lazy, cacheable getter
 ctx.use('session'); // resolve once, cache for the run
 ctx.use('memoryHits'); // expensive pulls happen at most once
+ctx.set('draft', partial); // ephemeral state, scoped to the run
 ctx.emit(fact); // durable — logged, trace-linked
 ctx.broadcast(signal); // ephemeral — bus only
 ```

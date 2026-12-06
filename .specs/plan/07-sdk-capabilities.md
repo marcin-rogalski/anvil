@@ -60,10 +60,16 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
       rejected as facts; a throwing run and a broken output failed with the stage in the
       fact; one factory call shared through the ctx; the bus and stream wiring proven through
       a real invocation)
-- [ ] SDK packaging: `@anvil/sdk` exports only the public surface (knip-clean); version
+- [x] SDK packaging: `@anvil/sdk` exports only the public surface (knip-clean); version
       field for the `api: "^1"` contract (negotiation lands in epic 10)
-- [ ] Docs: `docs/capabilities.md` — mark what is code-level now vs file-level in epic 10;
+      (knip clean; package version 1.0.0 carries the contract; the ctx surface docblocks now
+      point at the invoke gate that assembles them. Isolation from core verified by import
+      scan — sdk imports only zod and itself; the boundaries lint that proves it mechanically
+      is deferred by ADR-0010)
+- [x] Docs: `docs/capabilities.md` — mark what is code-level now vs file-level in epic 10;
       ADR only if the ctx surface deviates from the doc
+      (the doc marks the code-level/file-level split and pins the v1 permission check to the
+      caller's grants; the ctx surface matches the doc — no ADR)
 
 ## Acceptance
 
