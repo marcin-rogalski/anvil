@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Trigger matcher: `TriggerMatcher` answers "which active flows want this fact?" — event
+  triggers match by type pattern or exact type plus an optional partial payload filter;
+  several matches are returned because fan-out is by emission. The bus and the matcher now
+  share one `matchesFactTypePattern` rule (epic 09).
 - Flow run facts: the `FlowRun` domain type and the seven execution fact types —
   `flow.run.started` / `completed` / `failed` / `cancelled` and `node.started` /
   `finished` / `failed` — registered at composition, so a run's whole timeline can render as

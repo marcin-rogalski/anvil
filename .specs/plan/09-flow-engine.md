@@ -13,7 +13,7 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
 - [x] Domain: `FlowRun` (runId, traceId, flowId, revisionId, status, startedAt), node-run
       facts (`node.started`, `node.finished`, `node.failed` with capability id + timing),
       terminal facts (`flow.run.completed` / `failed` / `cancelled`)
-- [ ] `TriggerMatcher` (application/services): given an incoming message (fact or manual
+- [x] `TriggerMatcher` (application/services): given an incoming message (fact or manual
       invocation), find active flows whose `event` trigger matches (type pattern + optional
       payload filter); multiple matches all start (fan-out is by fact emission, per ADR-0006);
       `http`/`cron` matchers slot in behind the same interface (epics 11/12)

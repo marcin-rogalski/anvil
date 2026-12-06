@@ -7,6 +7,7 @@ import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
 import { EventBus } from './application/services/EventBus';
 import { ProjectionRunnerService } from './application/services/ProjectionRunnerService';
 import { StreamRegistry } from './application/services/StreamRegistry';
+import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
@@ -23,6 +24,7 @@ export function composedUsecases(driven: Driven): {
   recordEvent: RecordEventPort;
   eventBus: EventBus;
   streamRegistry: StreamRegistry;
+  triggerMatcher: TriggerMatcher;
   invokeCapability: InvokeCapabilityPort;
   saveFlow: SaveFlowPort;
   activateRevision: ActivateRevisionPort;
@@ -38,10 +40,12 @@ export function composedUsecases(driven: Driven): {
   });
   const eventBus = new EventBus(recordEvent);
   const streamRegistry = new StreamRegistry(eventBus, driven.eventLog);
+  const triggerMatcher = new TriggerMatcher({ store: driven.flowStore });
   return {
     recordEvent,
     eventBus,
     streamRegistry,
+    triggerMatcher,
     invokeCapability: new InvokeCapabilityUsecase({
       registry: driven.capabilityRegistry,
       bus: eventBus,

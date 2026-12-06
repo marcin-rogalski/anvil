@@ -1,4 +1,5 @@
 import type { BusFilter } from '../../domain/BusFilter';
+import { matchesFactTypePattern } from '../../domain/BusFilter';
 import type { BusMessage, SignalMessage } from '../../domain/BusMessage';
 import { BUS_HANDLER_ERROR, BUS_SUBSCRIBER_OVERRUN } from '../../domain/FactType';
 import { BUS_SOURCE } from '../../domain/SourceRegistry';
@@ -120,7 +121,7 @@ export class EventBus {
     if (filter.types !== undefined) {
       const matched =
         'fact' in message &&
-        filter.types.some((pattern) => this.#matchesType(pattern, message.fact.type));
+        filter.types.some((pattern) => matchesFactTypePattern(pattern, message.fact.type));
       if (!matched) {
         return false;
       }
@@ -136,12 +137,5 @@ export class EventBus {
       }
     }
     return true;
-  }
-
-  #matchesType(pattern: string, type: string): boolean {
-    if (pattern.endsWith('*')) {
-      return type.startsWith(pattern.slice(0, -1));
-    }
-    return pattern === type;
   }
 }
