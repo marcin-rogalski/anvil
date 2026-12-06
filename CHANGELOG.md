@@ -9,6 +9,16 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Schema→form renderer: `SchemaForm` walks any zod schema via
+  `z.toJSONSchema()` and emits design-system controls for every supported
+  shape — string, number, boolean, enum, url, date, nested group, array of
+  scalars — with labels and descriptions from the key and `.describe()`, zod
+  issues shown as field errors, secret fields masked, and a documented `ui:`
+  hint escape hatch (widget, order, width) carried on the schema via
+  `.meta()`. The single `useSchemaForm` hook holds the state: controlled
+  values, dirty tracking, re-validation on change, submit/cancel. The matrix
+  test proves one schema of every type renders the right control and
+  validates without per-schema UI code (epic 13).
 - Display and feedback components: Tag (a tone is the badge use), Card,
   List/ListItem, Table, Tabs, Spinner, ProgressBar, EmptyState, ErrorState,
   Tooltip and Dialog — a side-placed Dialog is the sheet — each tested for
