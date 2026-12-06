@@ -1,0 +1,27 @@
+/* Layer 3 of 3, component: bindings that compose semantic roles into
+   component styles. Only semantic tokens may appear here — a primitive name
+   breaks the mode switch (.scripts/check-token-boundary.mjs enforces it). */
+
+/* The accessibility floor: every interactive element gets a focus ring.
+   :where() keeps specificity at zero so components can refine it. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 2px;
+}
+
+/* Transitions touch colour only, never layout, and drop under
+   prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a, input, select, textarea) {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+}
+
+.anvil-placeholder {
+  padding: var(--anvil-space-2) var(--anvil-space-4);
+  color: var(--anvil-fg);
+  background: var(--anvil-bg);
+}

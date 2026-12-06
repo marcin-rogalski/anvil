@@ -1,24 +1,55 @@
 import { readFileSync } from 'node:fs';
 
-// WCAG 2.2 AA for normal text.
-const MIN_RATIO = 4.5;
+// WCAG 2.2 AA: text pairs need 4.5:1, non-text pairs (field borders, focus
+// indicators, accent identity) need 3:1.
+const TEXT_MIN = 4.5;
+const NONTEXT_MIN = 3;
 
-const file = 'packages/ui/src/tokens.css';
-const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// Every semantic pair a component puts text or meaning on. Adding a colour
+// role used for text or a component boundary means adding it here.
+const PAIRS = [
+  { name: 'text on window', fg: '--anvil-fg', bg: '--anvil-bg', min: TEXT_MIN },
+  { name: 'muted text on window', fg: '--anvil-fg-muted', bg: '--anvil-bg', min: TEXT_MIN },
+  { name: 'text on panel', fg: '--anvil-fg', bg: '--anvil-panel', min: TEXT_MIN },
+  { name: 'muted text on panel', fg: '--anvil-fg-muted', bg: '--anvil-panel', min: TEXT_MIN },
+  { name: 'text in field', fg: '--anvil-fg', bg: '--anvil-field', min: TEXT_MIN },
+  { name: 'muted text in field', fg: '--anvil-fg-muted', bg: '--anvil-field', min: TEXT_MIN },
+  { name: 'label on accent', fg: '--anvil-accent-fg', bg: '--anvil-accent', min: TEXT_MIN },
+  { name: 'danger text on window', fg: '--anvil-danger', bg: '--anvil-bg', min: TEXT_MIN },
+  { name: 'success text on window', fg: '--anvil-success', bg: '--anvil-bg', min: TEXT_MIN },
+  {
+    name: 'field border on window',
+    fg: '--anvil-border-strong',
+    bg: '--anvil-bg',
+    min: NONTEXT_MIN,
+  },
+  { name: 'focus ring on window', fg: '--anvil-focus', bg: '--anvil-bg', min: NONTEXT_MIN },
+  { name: 'accent on window', fg: '--anvil-accent', bg: '--anvil-bg', min: NONTEXT_MIN },
+];
+
+// Semantic roles hop to primitives, so the resolver sees both layers.
+const files = ['packages/ui/src/tokens/primitives.css', 'packages/ui/src/tokens/semantic.css'];
 
 const declarations = new Map();
-for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-  const key = selector.trim();
-  const props = declarations.get(key) ?? {};
-  for (const [, name, value] of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)) {
-    props[name] = value.trim();
+for (const file of files) {
+  const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const key = selector.trim();
+    const props = declarations.get(key) ?? {};
+    for (const [, name, value] of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)) {
+      props[name] = value.trim();
+    }
+    declarations.set(key, props);
   }
-  declarations.set(key, props);
 }
+
+const rootScope = [...declarations.keys()].find((key) => key.startsWith(':root'));
 
 const resolve = (name, scope, depth = 0) => {
   if (depth > 10) throw new Error(`too many var() hops resolving ${name}`);
-  const value = declarations.get(scope)?.[name] ?? declarations.get(':root')?.[name];
+  const value =
+    declarations.get(scope)?.[name] ??
+    (scope === rootScope ? undefined : declarations.get(rootScope)?.[name]);
   if (value === undefined) throw new Error(`unknown token ${name} in scope ${scope}`);
   const hop = value.match(/^var\((--[\w-]+)\)$/);
   return hop ? resolve(hop[1], scope, depth + 1) : value;
@@ -44,30 +75,54 @@ const contrastRatio = (fg, bg) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+const modeName = (scope) => {
+  const match = scope.match(/high-contrast|dark|light/);
+  return match ? match[0] : scope;
+};
+
 const modes = [...declarations.entries()].filter(
   ([, props]) => props['--anvil-fg'] && props['--anvil-bg'],
 );
 
 if (modes.length === 0) {
-  console.log('contrast: FAIL no semantic --anvil-fg/--anvil-bg pair found in tokens.css');
+  console.log('contrast: FAIL no semantic --anvil-fg/--anvil-bg pair found in semantic.css');
   process.exit(1);
 }
 
 let failed = 0;
-for (const [mode, props] of modes) {
-  const fg = toRgb(resolve('--anvil-fg', mode));
-  const bg = toRgb(resolve('--anvil-bg', mode));
-  if (!fg || !bg) {
-    console.log(`contrast: FAIL mode ${mode} has a non-hex fg or bg token`);
-    failed += 1;
-    continue;
+for (const [mode] of modes) {
+  for (const pair of PAIRS) {
+    let fgRaw;
+    let bgRaw;
+    try {
+      fgRaw = resolve(pair.fg, mode);
+      bgRaw = resolve(pair.bg, mode);
+    } catch (error) {
+      console.log(`contrast: FAIL ${modeName(mode)} ${pair.name}: ${error.message}`);
+      failed += 1;
+      continue;
+    }
+    const fg = toRgb(fgRaw);
+    const bg = toRgb(bgRaw);
+    if (!fg || !bg) {
+      console.log(
+        `contrast: FAIL ${modeName(mode)} ${pair.name}: non-hex token (${fgRaw} / ${bgRaw})`,
+      );
+      failed += 1;
+      continue;
+    }
+    const ratio = contrastRatio(fg, bg);
+    const pass = ratio >= pair.min;
+    if (!pass) failed += 1;
+    console.log(
+      `contrast: ${pass ? 'pass' : 'FAIL'} ${modeName(mode)} ${pair.name} = ${ratio.toFixed(2)}:1 (min ${pair.min}:1)`,
+    );
   }
-  const ratio = contrastRatio(fg, bg);
-  const pass = ratio >= MIN_RATIO;
-  if (!pass) failed += 1;
-  console.log(
-    `contrast: ${pass ? 'pass' : 'FAIL'} ${mode} fg ${props['--anvil-fg']} on ${props['--anvil-bg']} = ${ratio.toFixed(2)}:1 (min ${MIN_RATIO}:1)`,
-  );
 }
 
+console.log(
+  failed === 0
+    ? `contrast: pass — ${modes.length} modes × ${PAIRS.length} pairs`
+    : `contrast: FAIL — ${failed} pair(s) below threshold`,
+);
 process.exit(failed === 0 ? 0 : 1);

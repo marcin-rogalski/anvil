@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -35,6 +36,9 @@ export default defineConfig({
           root: 'packages/ui',
           environment: 'jsdom',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+          // Absolute: vitest resolves setupFiles against the project root,
+          // knip against this file — an absolute path satisfies both.
+          setupFiles: [fileURLToPath(new URL('./packages/ui/src/test-setup.ts', import.meta.url))],
         },
       },
       {

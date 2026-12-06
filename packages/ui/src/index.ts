@@ -1,3 +1,2 @@
 export { Placeholder } from './Placeholder';
-
-export const tokenLayers = ['primitives', 'semantic', 'component'] as const;
+export { ThemeProvider, type ThemeName } from './ThemeProvider/ThemeProvider';

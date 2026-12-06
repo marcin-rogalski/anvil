@@ -9,9 +9,6 @@
         ".scripts/*.mjs",
         "tests/e2e/awaiting-backend/playwright.config.ts"
       ]
-    },
-    "packages/ui": {
-      "ignoreDependencies": ["react", "@types/react"]
     }
   }
 }

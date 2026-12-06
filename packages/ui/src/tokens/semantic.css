@@ -1,0 +1,82 @@
+/* Layer 2 of 3, semantic: the named roles components consume — colour roles
+   per mode (dark is the :root default; light and high-contrast override) plus
+   the mode-independent scale roles. This is the only layer that may name
+   primitives. Every colour role is an opaque hex so the contrast gate can
+   compute every pair (.scripts/check-contrast.mjs). */
+
+:root,
+[data-theme="dark"] {
+  /* colour roles */
+  --anvil-bg: var(--anvil-gray-900);
+  --anvil-panel: var(--anvil-gray-850);
+  --anvil-field: var(--anvil-gray-950);
+  --anvil-fg: #f5f5f7;
+  --anvil-fg-muted: #98989d;
+  --anvil-border: var(--anvil-gray-700);
+  --anvil-border-strong: #6f6f76;
+  --anvil-accent: var(--anvil-blue-300);
+  --anvil-accent-fg: #0b0e14;
+  --anvil-danger: var(--anvil-red-300);
+  --anvil-success: var(--anvil-green-300);
+  --anvil-focus: #9cc2ff;
+  --anvil-backdrop: rgba(10, 10, 12, 0.55);
+
+  /* scale roles */
+  --anvil-space-1: 4px;
+  --anvil-space-2: 8px;
+  --anvil-space-3: 12px;
+  --anvil-space-4: 16px;
+  --anvil-space-5: 20px;
+  --anvil-space-6: 24px;
+  --anvil-space-7: 32px;
+  --anvil-radius-sm: 6px;
+  --anvil-radius-md: 10px;
+  --anvil-radius-lg: 14px;
+  --anvil-text-xs: 11px;
+  --anvil-text-sm: 12px;
+  --anvil-text-md: 13px;
+  --anvil-text-lg: 16px;
+  --anvil-text-xl: 20px;
+  --anvil-font-ui: -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
+  --anvil-font-mono: "SF Mono", ui-monospace, "Cascadia Mono", monospace;
+  --anvil-border-width: 1px;
+  --anvil-ring-width: 2px;
+  --anvil-control-height: 28px;
+}
+
+[data-theme="light"] {
+  --anvil-bg: var(--anvil-gray-50);
+  --anvil-panel: #ffffff;
+  --anvil-field: #ffffff;
+  --anvil-fg: #1d1d1f;
+  --anvil-fg-muted: #55555c;
+  --anvil-border: var(--anvil-gray-200);
+  --anvil-border-strong: #8a8a91;
+  --anvil-accent: var(--anvil-blue-700);
+  --anvil-accent-fg: #ffffff;
+  --anvil-danger: #c62f26;
+  --anvil-success: #1e7e34;
+  --anvil-focus: var(--anvil-blue-700);
+  --anvil-backdrop: rgba(20, 20, 24, 0.4);
+}
+
+/* High contrast: maximum contrast by design — pure black and white are the
+   point of the mode; the scales thicken so nothing depends on colour alone. */
+[data-theme="high-contrast"] {
+  --anvil-bg: #000000;
+  --anvil-panel: #0a0a0a;
+  --anvil-field: #000000;
+  --anvil-fg: #ffffff;
+  --anvil-fg-muted: #d6d6d6;
+  --anvil-border: #6e6e6e;
+  --anvil-border-strong: #ffffff;
+  --anvil-accent: #8ab4f8;
+  --anvil-accent-fg: #000000;
+  --anvil-danger: #ff7a70;
+  --anvil-success: #57e389;
+  --anvil-focus: #ffff00;
+  --anvil-backdrop: rgba(0, 0, 0, 0.7);
+  --anvil-border-width: 2px;
+  --anvil-ring-width: 3px;
+  --anvil-control-height: 32px;
+}

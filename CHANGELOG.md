@@ -9,6 +9,17 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Design system tokens in three layers — `primitives.css` (raw palette),
+  `semantic.css` (named roles per mode: dark as the `:root` default, light,
+  high-contrast), `component.css` (bindings) — with `tokens.css` as the entry
+  the shell imports. `ThemeProvider` switches modes via `data-theme`.
+  Components consume semantic roles only, enforced by
+  `.scripts/check-token-boundary.mjs` wired into `make lint` (epic 13).
+- Contrast gate extended to the real token set: every semantic pair components
+  put text or meaning on — text on window/panel/field, labels on accent,
+  danger and success text, field borders, focus rings, accent identity —
+  checked in all three modes against WCAG 2.2 AA (4.5:1 text, 3:1 non-text)
+  (epic 13).
 - Trigger docs: `docs/triggers.md` marks `cron`/`once` live — five- or six-field cron, the
   `tz` field and its DST semantics, the 5-minute missed grace, the overlap guard, the
   spent `once`, and the manual fire riding the same fact — and the epic-12 plan records its

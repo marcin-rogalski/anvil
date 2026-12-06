@@ -1,0 +1,34 @@
+/* Layer 1 of 3, primitives: the raw palette. Hex values only.
+   semantic.css is the only file that may name these tokens; everything a
+   component names lives in the semantic layer, so a mode switch can never
+   miss a raw value (.scripts/check-token-boundary.mjs enforces the rule). */
+:root {
+  --anvil-gray-50: #fafafa;
+  --anvil-gray-100: #f0f0f2;
+  --anvil-gray-200: #e4e4e8;
+  --anvil-gray-300: #d0d0d6;
+  --anvil-gray-400: #a8a8b0;
+  --anvil-gray-500: #7c7c85;
+  --anvil-gray-600: #5c5c64;
+  --anvil-gray-700: #3c3c42;
+  --anvil-gray-800: #2a2a2f;
+  --anvil-gray-850: #232327;
+  --anvil-gray-900: #1c1c1e;
+  --anvil-gray-950: #141416;
+
+  --anvil-blue-300: #7ab0ff;
+  --anvil-blue-400: #4a94f5;
+  --anvil-blue-500: #2e6fdb;
+  --anvil-blue-600: #1d4fa8;
+  --anvil-blue-700: #0b5fc7;
+
+  --anvil-red-300: #ff8a80;
+  --anvil-red-400: #f4574d;
+  --anvil-red-500: #d93a30;
+  --anvil-red-600: #b3261e;
+
+  --anvil-green-300: #6ee7a0;
+  --anvil-green-400: #34c759;
+  --anvil-green-500: #248a3d;
+  --anvil-green-600: #1e6b32;
+}
