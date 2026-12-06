@@ -1,4 +1,5 @@
 import type { PermissionToken } from '@anvil/sdk';
+import type { Blackboard } from '../../services/Blackboard';
 
 /**
  * The one door into a capability: resolve, validate, check permissions, run, validate.
@@ -13,6 +14,10 @@ export interface InvokeCapabilityInput {
   readonly input: unknown;
   readonly traceId: string;
   readonly grantedPermissions: readonly PermissionToken[];
+  /** The run's blackboard; without one the gate keeps it per invocation. */
+  readonly blackboard?: Blackboard | undefined;
+  /** Fires when the run is cancelled; without one the gate offers a signal that never fires. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export type InvokeRejectionReason = 'unknownCapability' | 'invalidInput' | 'missingPermission';

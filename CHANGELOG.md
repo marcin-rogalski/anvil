@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Capability gate injection: `InvokeCapabilityInput` accepts a run-scoped `Blackboard` and an
+  `AbortSignal`; without them the gate keeps its per-invocation blackboard and a signal that
+  never fires. `CallContext.signal` lets a long invocation observe run cancellation (epic 09).
 - Trigger matcher: `TriggerMatcher` answers "which active flows want this fact?" — event
   triggers match by type pattern or exact type plus an optional partial payload filter;
   several matches are returned because fan-out is by emission. The bus and the matcher now

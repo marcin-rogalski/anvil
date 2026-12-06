@@ -76,11 +76,12 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
   }
 
   #contextFor(capability: RegisteredCapability, input: InvokeCapabilityInput): CallContext {
-    const blackboard = new Blackboard();
+    const blackboard = input.blackboard ?? new Blackboard();
     const capabilityId = capability.descriptor.id;
     return {
       traceId: input.traceId,
       capabilityId,
+      signal: input.signal ?? new AbortController().signal,
       emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
       broadcast: (signal) => {
         this.#bus.broadcast({ topic: signal.topic, payload: signal.payload });

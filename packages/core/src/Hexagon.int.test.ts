@@ -8,6 +8,7 @@ import type { SignalMessage } from './domain/BusMessage';
 import { SYSTEM_PING } from './domain/FactType';
 import type { Fact } from './domain/Fact';
 import { SYSTEM_SOURCE } from './domain/SourceRegistry';
+import { Blackboard } from './application/services/Blackboard';
 import { composedDriven } from './composedDriven';
 import { composedUsecases } from './composedUsecases';
 import type { RecordEventInput } from './application/ports/usecases/RecordEventPort';
@@ -577,6 +578,92 @@ describe('the event-log hexagon', () => {
       });
       expect(streamRows).toHaveLength(2);
       expect(streamRows[1]?.payload).toMatchObject({ openedBy: 'test.streaming' });
+    });
+
+    it('shares one blackboard across invocations when the caller injects it', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.writeBlackboard',
+          description: 'Writes a key onto the call context blackboard.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: (_input, ctx): { ok: true } => {
+            ctx.set('written', 'by-run');
+            return { ok: true };
+          },
+        }),
+      );
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.readBlackboard',
+          description: 'Reads a key off the call context blackboard.',
+          input: z.object({ key: z.string() }),
+          output: z.object({ value: z.string() }),
+          run: (input, ctx) => {
+            const value = ctx.get(input.key);
+            return { value: typeof value === 'string' ? value : 'absent' };
+          },
+        }),
+      );
+      const blackboard = new Blackboard();
+      const write = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.writeBlackboard',
+        input: {},
+        traceId: 'trace-board',
+        grantedPermissions: [],
+        blackboard,
+      });
+      expect(write.status).toBe('invoked');
+      const read = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.readBlackboard',
+        input: { key: 'written' },
+        traceId: 'trace-board',
+        grantedPermissions: [],
+        blackboard,
+      });
+      expect(read).toEqual({ status: 'invoked', output: { value: 'by-run' } });
+
+      const isolated = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.readBlackboard',
+        input: { key: 'written' },
+        traceId: 'trace-board',
+        grantedPermissions: [],
+      });
+      expect(isolated).toEqual({ status: 'invoked', output: { value: 'absent' } });
+    });
+
+    it('exposes the injected abort signal and a never-firing default', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.signalState',
+          description: 'Reports whether its abort signal has fired.',
+          input: z.object({}),
+          output: z.object({ aborted: z.boolean() }),
+          run: (_input, ctx) => ({ aborted: ctx.signal.aborted }),
+        }),
+      );
+      const invokeSignal = (signal: AbortSignal | undefined) =>
+        usecases.invokeCapability.invokeCapability({
+          capabilityId: 'test.signalState',
+          input: {},
+          traceId: 'trace-signal',
+          grantedPermissions: [],
+          signal,
+        });
+      expect(await invokeSignal(undefined)).toEqual({
+        status: 'invoked',
+        output: { aborted: false },
+      });
+      const controller = new AbortController();
+      expect(await invokeSignal(controller.signal)).toEqual({
+        status: 'invoked',
+        output: { aborted: false },
+      });
+      controller.abort();
+      expect(await invokeSignal(controller.signal)).toEqual({
+        status: 'invoked',
+        output: { aborted: true },
+      });
     });
   });
 

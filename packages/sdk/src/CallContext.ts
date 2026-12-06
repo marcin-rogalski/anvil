@@ -8,6 +8,8 @@ import type { CapabilityStreams } from './CapabilityStreams';
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
   readonly capabilityId: string;
+  /** Fires when the enclosing run is cancelled; a long invocation observes it. */
+  readonly signal: AbortSignal;
   /** Registers a lazy value resolved at most once per run. */
   provide(key: string, factory: BlackboardFactory): void;
   /** Resolves the key once per run; every later caller shares the one value. */
