@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Critical approval notifications (epic 15): a `critical`-priority `approval.pending` fact —
+  exactly the `humanAlways` class — fires a system notification naming the proposing agent and
+  the proposal; the predicate is pure and tested, the Electron call stays a thin line in the
+  fact push path, and every other fact stays silent (epic 15).
 - The approvals view (epic 15): a first-party `extensions/approvals` extension contributes
   the Approvals screen — the pending queue (subject, origin, age, expiry) with approve and
   reject over `approvals.decide`, refreshed by every `approval.*` fact while it sits open.
