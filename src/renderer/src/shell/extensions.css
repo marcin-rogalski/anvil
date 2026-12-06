@@ -1,0 +1,73 @@
+/* The extensions and settings surface — semantic tokens only, like the rest of the
+   shell. Layout, not components: every control comes from @anvil/ui. */
+.extensions-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-4);
+  min-width: 0;
+}
+
+.extensions-heading {
+  margin: 0;
+  font-size: var(--anvil-text-lg);
+  font-weight: 600;
+}
+
+.extensions-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--anvil-space-3);
+  padding: var(--anvil-space-6) 0;
+}
+
+.extensions-action-error {
+  margin: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-danger);
+  border-radius: var(--anvil-radius-sm);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-sm);
+}
+
+.extensions-mono {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+}
+
+.extensions-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+}
+
+.extensions-reason {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.extensions-actions {
+  display: inline-flex;
+  gap: var(--anvil-space-2);
+}
+
+.extensions-empty {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+}
+
+.settings-form-error {
+  margin: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-danger);
+  border-radius: var(--anvil-radius-sm);
+  font-size: var(--anvil-text-sm);
+}

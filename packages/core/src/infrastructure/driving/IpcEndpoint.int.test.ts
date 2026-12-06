@@ -66,6 +66,7 @@ describe('IpcEndpoint', () => {
     usecases = composedUsecases(driven);
     endpoint = new IpcEndpoint({
       listFacts: usecases.listFacts,
+      listFlows: usecases.listFlows,
       discoverExtensions: usecases.discoverExtensions,
       approveExtension: usecases.approveExtension,
       revokeExtension: usecases.revokeExtension,
@@ -219,6 +220,26 @@ describe('IpcEndpoint', () => {
       values: { baseUrl: 'http://localhost:9999' },
     })) as IpcResponse<'extensions.settings.save'>;
     expect(saved).toEqual({ status: 'rejected', reason: 'notLoaded' });
+  });
+
+  it('round-trips flows.list: every head, described by its revision', async () => {
+    const saved = await usecases.saveFlow.saveFlow({
+      flow: {
+        id: 'demo.flow',
+        name: 'Demo flow',
+        trigger: { kind: 'manual' },
+        nodes: [],
+        edges: [],
+      },
+      author: 'human',
+      traceId: 'trace-flows',
+    });
+    expect(saved.status).toBe('saved');
+
+    const response = (await endpoint.handle('flows.list', {})) as IpcResponse<'flows.list'>;
+    expect(response.flows).toEqual([
+      { flowId: 'demo.flow', name: 'Demo flow', status: 'active', triggerKind: 'manual' },
+    ]);
   });
 
   it('refuses unknown channels and malformed requests', async () => {

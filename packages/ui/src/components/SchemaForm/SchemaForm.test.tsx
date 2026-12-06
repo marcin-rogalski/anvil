@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { SchemaForm } from './SchemaForm';
+import { SchemaForm, type JsonSchemaNode } from './SchemaForm';
 
 const matrixSchema = z.object({
   title: z.string().describe('The display title'),
@@ -124,5 +124,44 @@ describe('SchemaForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByLabelText('Title', { exact: false })).toHaveValue('Sensor bridge');
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+const settingsSchema: JsonSchemaNode = {
+  type: 'object',
+  required: ['baseUrl'],
+  properties: {
+    baseUrl: { type: 'string', format: 'uri', description: 'Where the bridge listens' },
+    mode: { type: 'string', enum: ['fast', 'calm'] },
+    timeoutMs: { type: 'number' },
+    verbose: { type: 'boolean' },
+  },
+};
+
+describe('SchemaForm in jsonSchema mode', () => {
+  it('renders the controls the serialised schema describes', () => {
+    render(
+      <SchemaForm
+        jsonSchema={settingsSchema}
+        initialValues={{ baseUrl: 'http://localhost:9999', mode: 'fast' }}
+      />,
+    );
+    expect(screen.getByLabelText('Base url', { exact: false })).toHaveAttribute('type', 'url');
+    expect(screen.getByText('Where the bridge listens')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mode', { exact: false })).toHaveDisplayValue('fast');
+    expect(screen.getByLabelText('Timeout ms', { exact: false })).toHaveAttribute('type', 'number');
+    expect(screen.getByRole('switch', { name: 'Verbose' })).toBeInTheDocument();
+  });
+
+  it('submits without client validation: the save usecase owns it', async () => {
+    const onSubmit = vi.fn();
+    render(<SchemaForm jsonSchema={settingsSchema} initialValues={{}} onSubmit={onSubmit} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({});
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
+
+  it('refuses to render without a schema from either source', () => {
+    expect(() => render(<SchemaForm />)).toThrow('either a zod schema or a jsonSchema');
   });
 });

@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Settings and extensions surface (epic 14): the shell's Settings button opens a real
+  surface — installed extensions with their status (active/approved/pending/invalid),
+  approve / re-approve / revoke actions, a per-extension settings form rendered by
+  `SchemaForm` from the schema that crossed the bridge serialised (the save usecase
+  owns validation and its reason is the error shown), and the flows list with head
+  statuses. `SchemaForm` gained a `jsonSchema` mode for exactly this, and a new
+  `flows.list` channel with `ListFlowsUsecase` feeds the list; e2e opens settings
+  through the real bridge (epic 14).
 - Log explorer and the shared facts view (epic 14): the validating IPC client moved
   into the sdk (`createIpcClient` + a registered singleton the renderer wires once at
   startup), and `useFacts(query)` in `@anvil/sdk/react` wraps query, keyset paging and

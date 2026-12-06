@@ -7,7 +7,7 @@ export { Input, type InputType } from './components/Input/Input';
 export { List, ListItem } from './components/List/List';
 export { NumberField } from './components/NumberField/NumberField';
 export { ProgressBar } from './components/Progress/ProgressBar';
-export { SchemaForm } from './components/SchemaForm/SchemaForm';
+export { SchemaForm, type JsonSchemaNode } from './components/SchemaForm/SchemaForm';
 export { useSchemaForm, type SchemaFormErrors } from './components/SchemaForm/useSchemaForm';
 export type { UiHint } from './components/SchemaForm/SchemaForm';
 export { Spinner } from './components/Progress/Spinner';

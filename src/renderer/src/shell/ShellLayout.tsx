@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState, ErrorState, Spinner } from '@anvil/ui';
+import { EmptyState, ErrorState, Spinner } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
+import { ExtensionsView } from './ExtensionsView';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
 import { viewDefinitionFor } from './viewRegistry';
@@ -14,6 +15,7 @@ export function ShellLayout() {
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [showingSettings, setShowingSettings] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -32,8 +34,13 @@ export function ShellLayout() {
 
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
-  const definition = selected === undefined ? undefined : viewDefinitionFor(selected.id);
+  const definition = showingSettings
+    ? undefined
+    : selected === undefined
+      ? undefined
+      : viewDefinitionFor(selected.id);
   const ViewComponent = definition?.component;
+  const isSelected = (entry: MenuEntry): boolean => !showingSettings && entry.id === selected?.id;
 
   return (
     <div className="shell">
@@ -43,11 +50,12 @@ export function ShellLayout() {
             <li key={entry.id}>
               <button
                 type="button"
-                className={
-                  entry.id === selected?.id ? 'shell-menu-item is-selected' : 'shell-menu-item'
-                }
-                aria-current={entry.id === selected?.id ? 'page' : undefined}
-                onClick={() => setSelectedId(entry.id)}
+                className={isSelected(entry) ? 'shell-menu-item is-selected' : 'shell-menu-item'}
+                aria-current={isSelected(entry) ? 'page' : undefined}
+                onClick={() => {
+                  setSelectedId(entry.id);
+                  setShowingSettings(false);
+                }}
               >
                 {entry.menuIcon === undefined ? null : (
                   <span className="shell-menu-icon" aria-hidden="true">
@@ -60,14 +68,21 @@ export function ShellLayout() {
           ))}
         </ul>
         <div className="shell-menu-bottom">
-          <Button variant="ghost" disabled>
-            Settings
-          </Button>
+          <button
+            type="button"
+            className={showingSettings ? 'shell-menu-item is-selected' : 'shell-menu-item'}
+            aria-current={showingSettings ? 'page' : undefined}
+            onClick={() => setShowingSettings((current) => !current)}
+          >
+            <span>Settings</span>
+          </button>
         </div>
       </nav>
       <main className="shell-content">
         <div className="shell-view">
-          {loadError !== undefined ? (
+          {showingSettings ? (
+            <ExtensionsView />
+          ) : loadError !== undefined ? (
             <ErrorState title="The shell could not load the view list" message={loadError} />
           ) : listing === undefined ? (
             <Spinner label="Loading views" />

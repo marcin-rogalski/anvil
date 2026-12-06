@@ -38,6 +38,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
 
   const endpoint = new IpcEndpoint({
     listFacts: usecases.listFacts,
+    listFlows: usecases.listFlows,
     discoverExtensions: usecases.discoverExtensions,
     approveExtension: usecases.approveExtension,
     revokeExtension: usecases.revokeExtension,

@@ -87,6 +87,23 @@ export const ipcChannels = {
       .object({ status: z.enum(['saved', 'rejected']), reason: z.string().optional() })
       .strict(),
   },
+  'flows.list': {
+    request: z.object({}).strict(),
+    response: z
+      .object({
+        flows: z.array(
+          z
+            .object({
+              flowId: z.string().min(1),
+              name: z.string().min(1),
+              status: z.enum(['active', 'proposed', 'inactive']),
+              triggerKind: z.string().min(1),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+  },
 } as const;
 
 /** Events the main process pushes to renderers; the payload schema validates both ends. */

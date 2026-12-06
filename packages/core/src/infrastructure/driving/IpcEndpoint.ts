@@ -9,6 +9,7 @@ import type { ApproveExtensionPort } from '../../application/ports/usecases/Appr
 import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
 import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPort';
+import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
 import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
 import type { Fact } from '../../domain/Fact';
@@ -41,6 +42,7 @@ const toFactDto = (fact: Fact): FactDto => ({
  * against the same contracts the client holds, over the same usecases MCP will translate. */
 export class IpcEndpoint {
   readonly #listFacts: ListFactsPort;
+  readonly #listFlows: ListFlowsPort;
   readonly #discoverExtensions: DiscoverExtensionsPort;
   readonly #approveExtension: ApproveExtensionPort;
   readonly #revokeExtension: RevokeExtensionPort;
@@ -51,6 +53,7 @@ export class IpcEndpoint {
 
   constructor(deps: {
     listFacts: ListFactsPort;
+    listFlows: ListFlowsPort;
     discoverExtensions: DiscoverExtensionsPort;
     approveExtension: ApproveExtensionPort;
     revokeExtension: RevokeExtensionPort;
@@ -60,6 +63,7 @@ export class IpcEndpoint {
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
+    this.#listFlows = deps.listFlows;
     this.#discoverExtensions = deps.discoverExtensions;
     this.#approveExtension = deps.approveExtension;
     this.#revokeExtension = deps.revokeExtension;
@@ -90,6 +94,17 @@ export class IpcEndpoint {
       }
       case 'extensions.list': {
         return { extensions: await this.#listExtensions() };
+      }
+      case 'flows.list': {
+        const result = await this.#listFlows.listFlows();
+        return {
+          flows: result.flows.map((flow) => ({
+            flowId: flow.flowId,
+            name: flow.name,
+            status: flow.status,
+            triggerKind: flow.triggerKind,
+          })),
+        };
       }
       case 'extensions.approve': {
         const input = request as IpcRequest<'extensions.approve'>;

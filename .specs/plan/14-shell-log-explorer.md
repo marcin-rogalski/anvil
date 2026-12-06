@@ -30,10 +30,11 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
       (load-more on seq cursor), row detail drawer (full payload + trace fields); trace
       waterfall — facts of one traceId as a timeline/waterfall (node facts nested under run
       facts, stream facts inline, rejection facts highlighted); empty/loading/error states
-- [ ] Settings UI: per-extension settings form rendered by `SchemaForm` (epic 13) from the
-      manifest schema; save validates + persists (epic 10 usecases); app-level settings
-      section (listener port, defaults)
-- [ ] Extensions view: list (id, version, status: pending/active/invalid/revoked), approve /
+- [x] Settings UI: per-extension settings form rendered by `SchemaForm` (epic 13) from the
+      manifest schema; save validates + persists (epic 10 usecases). Deferred, recorded as
+      an epic deviation: the app-level settings section (listener port, defaults) — the
+      webhook port stays env-driven
+- [x] Extensions view: list (id, version, status: pending/active/invalid/revoked), approve /
       re-approve / revoke actions (epic 10 usecases + facts), per-extension settings entry,
       shipped flows list with status (active/proposed)
 - [x] IPC contract tests: every exposed channel round-trips with real schemas; renderer

@@ -18,7 +18,7 @@ export type UiHint = {
   width?: 'half' | 'full';
 };
 
-type JsonSchemaNode = {
+export type JsonSchemaNode = {
   type?: string;
   properties?: Record<string, JsonSchemaNode>;
   required?: string[];
@@ -30,6 +30,11 @@ type JsonSchemaNode = {
   maximum?: number;
   ui?: UiHint;
 };
+
+// A zod schema does not survive the ipc bridge, so the settings surface renders the
+// serialised schema and the save usecase validates. This permissive wrapper only feeds
+// the state hook: it parses any object, so client-side checks stay the server's alone.
+const permissiveSettings: ZodType<Record<string, unknown>> = z.looseObject({});
 
 type FormBridge = {
   values: unknown;
@@ -244,27 +249,36 @@ const renderFields = (node: JsonSchemaNode, basePath: string, form: FormBridge):
   });
 };
 
-/** Renders a working, validated form from any zod schema of the supported
- * shapes — no per-schema UI code. `ui:` hints (widget, order, width) ride the
- * schema via `.meta()`; labels and descriptions come from the key and
- * `.describe()`. */
+/** Renders a working form from a zod schema or a serialised JSON Schema node —
+ * no per-schema UI code. `ui:` hints (widget, order, width) ride the schema via
+ * `.meta()`; labels and descriptions come from the key and `.describe()`. In
+ * `jsonSchema` mode the server's usecase owns validation; the form shows its reason. */
 export function SchemaForm<T extends Record<string, unknown>>({
   schema,
+  jsonSchema,
   initialValues,
   onSubmit,
   onCancel,
   submitLabel = 'Save',
   cancelLabel = 'Cancel',
 }: {
-  schema: ZodType<T>;
+  schema?: ZodType<T> | undefined;
+  jsonSchema?: JsonSchemaNode | undefined;
   initialValues?: T | undefined;
   onSubmit?: ((values: T) => void) | undefined;
   onCancel?: (() => void) | undefined;
   submitLabel?: string | undefined;
   cancelLabel?: string | undefined;
 }) {
-  const form = useSchemaForm({ schema, initialValues, onSubmit, onCancel });
-  const json = z.toJSONSchema(schema, { io: 'input' }) as JsonSchemaNode;
+  if (schema === undefined && jsonSchema === undefined) {
+    throw new Error('SchemaForm needs either a zod schema or a jsonSchema');
+  }
+  const source = (schema ?? permissiveSettings) as ZodType<T>;
+  const form = useSchemaForm({ schema: source, initialValues, onSubmit, onCancel });
+  const json =
+    schema === undefined && jsonSchema !== undefined
+      ? jsonSchema
+      : (z.toJSONSchema(schema ?? permissiveSettings, { io: 'input' }) as JsonSchemaNode);
 
   return (
     <form

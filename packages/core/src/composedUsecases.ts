@@ -7,6 +7,7 @@ import type { DiscoverExtensionsPort } from './application/ports/usecases/Discov
 import type { GetExtensionSettingsPort } from './application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { ListFactsPort } from './application/ports/usecases/ListFactsPort';
+import type { ListFlowsPort } from './application/ports/usecases/ListFlowsPort';
 import type { ListSchedulesPort } from './application/ports/usecases/ListSchedulesPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
 import type { RunScheduleNowPort } from './application/ports/usecases/RunScheduleNowPort';
@@ -30,6 +31,7 @@ import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsec
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
 import { ListFactsUsecase } from './application/usecases/ListFactsUsecase';
+import { ListFlowsUsecase } from './application/usecases/ListFlowsUsecase';
 import { ListSchedulesUsecase } from './application/usecases/ListSchedulesUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
 import { RunScheduleNowUsecase } from './application/usecases/RunScheduleNowUsecase';
@@ -54,6 +56,7 @@ export function composedUsecases(driven: Driven): {
   triggerMatcher: TriggerMatcher;
   invokeCapability: InvokeCapabilityPort;
   saveFlow: SaveFlowPort;
+  listFlows: ListFlowsPort;
   activateRevision: ActivateRevisionPort;
   revertToRevision: RevertToRevisionPort;
   deactivateFlow: DeactivateFlowPort;
@@ -92,6 +95,7 @@ export function composedUsecases(driven: Driven): {
     graph: flowGraph,
     bus: eventBus,
   });
+  const listFlows = new ListFlowsUsecase({ store: driven.flowStore });
   const deactivateFlow = new DeactivateFlowUsecase({
     store: driven.flowStore,
     bus: eventBus,
@@ -108,6 +112,7 @@ export function composedUsecases(driven: Driven): {
     triggerMatcher,
     invokeCapability,
     saveFlow,
+    listFlows,
     activateRevision: new ActivateRevisionUsecase({
       store: driven.flowStore,
       bus: eventBus,

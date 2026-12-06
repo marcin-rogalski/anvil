@@ -28,3 +28,28 @@ test('window opens with the shell', async () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('settings opens the extensions surface', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
+  const app = await electron.launch({
+    args: ['.'],
+    env: {
+      ...process.env,
+      ANVIL_DB_PATH: join(home, 'anvil.db'),
+      ANVIL_FIRST_PARTY_EXTENSIONS: join(home, 'extensions-first'),
+      ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
+      ANVIL_WEBHOOK_PORT: '0',
+    },
+  });
+  try {
+    const window = await app.firstWindow();
+    await window.getByRole('button', { name: 'Settings', exact: true }).click();
+    // The hermetic roots hold nothing, so the surface shows both empty states —
+    // proof the button works, the fetches cross the bridge and the view renders.
+    await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
+    await expect(window.getByText('No flows are saved yet.', { exact: true })).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
