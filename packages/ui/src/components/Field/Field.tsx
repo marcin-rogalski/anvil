@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** The ids a control wires to its description and error paragraphs. */
-export function getFieldIds(id: string) {
+function getFieldIds(id: string) {
   return { descriptionId: `${id}-description`, errorId: `${id}-error` };
 }
 

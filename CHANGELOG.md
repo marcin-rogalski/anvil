@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Gallery route: `#gallery` renders every component in every state — buttons, all
+  form controls with their error/disabled/loading variants, tag tones, cards,
+  lists, a facts table with tooltip ids, tabs, dialog and sheet, progress,
+  empty and error states — plus three sample zod schemas rendered as live
+  forms, with a light/dark/high-contrast switcher on top. The default route
+  keeps the scaffold and links to it (epic 13).
 - Schema→form renderer: `SchemaForm` walks any zod schema via
   `z.toJSONSchema()` and emits design-system controls for every supported
   shape — string, number, boolean, enum, url, date, nested group, array of

@@ -1,0 +1,77 @@
+/* Gallery layout only — every colour and scale here is a semantic token, so
+   the gallery switches modes with everything else. */
+.anvil-gallery {
+  box-sizing: border-box;
+  min-height: 100vh;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--anvil-space-5);
+  background: var(--anvil-bg);
+  color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui);
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-gallery-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--anvil-space-3);
+  margin-bottom: var(--anvil-space-5);
+}
+
+.anvil-gallery-header h1 {
+  margin: 0;
+  font-size: var(--anvil-text-xl);
+}
+
+.anvil-gallery-theme {
+  display: flex;
+  gap: var(--anvil-space-1);
+  margin-left: auto;
+}
+
+.anvil-gallery-section {
+  margin-bottom: var(--anvil-space-6);
+}
+
+.anvil-gallery-section > h2 {
+  margin: 0 0 var(--anvil-space-3);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.anvil-gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--anvil-space-3);
+  margin-bottom: var(--anvil-space-3);
+}
+
+.anvil-gallery-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  max-width: 480px;
+}
+
+.anvil-gallery-progress {
+  flex: 1;
+  max-width: 320px;
+}
+
+.anvil-gallery-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--anvil-space-4);
+  align-items: start;
+}
+
+.anvil-gallery-note {
+  margin: var(--anvil-space-2) 0 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+}
