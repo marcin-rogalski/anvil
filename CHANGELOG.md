@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Design-system docs synced: `docs/ui-shell.md` describes the three token files, the theme
+  mechanism, the component set, the contrast pairs and the token boundary rule; the `ui:`
+  hint convention is documented as the extension-author contract with a `.meta()` example.
+  The epic-13 plan records its deviations (scales in the semantic layer, opaque hex roles,
+  dark as the `:root` default, Dialog-as-sheet, Tag-as-badge, secret resolution deferred to
+  settings storage) and its tasks are checked (epic 13).
 - Gallery route: `#gallery` renders every component in every state — buttons, all
   form controls with their error/disabled/loading variants, tag tones, cards,
   lists, a facts table with tooltip ids, tabs, dialog and sheet, progress,
