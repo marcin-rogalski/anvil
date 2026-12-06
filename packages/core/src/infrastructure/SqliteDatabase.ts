@@ -37,6 +37,16 @@ const MIGRATIONS: readonly string[] = [
      revision_id TEXT NOT NULL,
      status TEXT NOT NULL
    );`,
+  `CREATE TABLE approvals (
+     extension_id TEXT PRIMARY KEY,
+     content_hash TEXT NOT NULL,
+     manifest_hash TEXT NOT NULL,
+     approved_at TEXT NOT NULL
+   );
+   CREATE TABLE settings (
+     extension_id TEXT PRIMARY KEY,
+     content TEXT NOT NULL
+   );`,
 ];
 
 export class SqliteDatabase {

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension stores: the `approvals` and `settings` tables join the single database
+  (ADR-0003), behind `ApprovalStorePort` — hash-pinned approval records, re-approval moves
+  the pin, revocation deletes — and `SettingsStorePort`, per-extension option values as
+  opaque JSON that the store never validates (epic 10).
 - Extension contract (sdk): `defineExtension` validates what an extension module
   default-exports — namespaced id, semver version, caret api range, known permission
   tokens, zod settings, capabilities from `defineCapability` — and

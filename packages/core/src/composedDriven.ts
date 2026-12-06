@@ -37,9 +37,11 @@ import {
   SourceRegistry,
 } from './domain/SourceRegistry';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
+import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
 import { SqliteFlowStore } from './infrastructure/driven/SqliteFlowStore';
 import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteProjectionCheckpointStore';
+import { SqliteSettingsStore } from './infrastructure/driven/SqliteSettingsStore';
 import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
 import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
@@ -92,6 +94,8 @@ export function composedDriven(dbPath: string) {
     eventLog: new SqliteEventLog(db),
     flowStore: new SqliteFlowStore(db),
     checkpoints: new SqliteProjectionCheckpointStore(db),
+    approvals: new SqliteApprovalStore(db),
+    settings: new SqliteSettingsStore(db),
     typeRegistry,
     sourceRegistry,
     capabilityRegistry,
