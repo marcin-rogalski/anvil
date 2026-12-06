@@ -1,4 +1,4 @@
-.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast clean
+.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast check-agents clean
 
 dev:
 	node .scripts/dev.mjs
@@ -35,6 +35,9 @@ knip:
 
 contrast:
 	node .scripts/check-contrast.mjs
+
+check-agents:
+	node .scripts/check-agents.mjs
 
 clean:
 	node .scripts/clean.mjs

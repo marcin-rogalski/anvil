@@ -2,3 +2,8 @@ pre-commit:
   commands:
     gates:
       run: node .scripts/pre-commit.mjs
+
+prepare-commit-msg:
+  commands:
+    doc-sync:
+      run: node .scripts/check-doc-sync.mjs

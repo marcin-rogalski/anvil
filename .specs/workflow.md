@@ -69,7 +69,8 @@ describes what the code no longer does is a bug, fixed in the same commit.
 ## Changelog rule
 
 Root `CHANGELOG.md` is the history: monthly sections, day-dated entries, one to three
-lines, epic and task reference, commit sha.
+lines, epic and task reference. The sha appears when an entry summarizes commits that
+already exist (a branch range); the commit being written never cites itself.
 
 - Earns an entry: behavior changes, new or changed gates, doc moves and deletions,
   decisions with a user-visible effect, epics merging.

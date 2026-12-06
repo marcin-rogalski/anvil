@@ -32,14 +32,20 @@ equivalent (`.specs/workflow.md`):
 1. `tsc -b` (strict) — workspace-wide, including e2e specs and configs.
 2. `biome lint .` — recommended rules; boundary enforcement deferred (ADR-0010).
 3. `biome format .` — the style in `biome.json`.
-4. `vitest run` — unit + contract tests; every port gets contract tests against its
+4. `check-agents` — no AGENTS.md carries rot-prone patterns (dates, versions, status
+   words, counts); the pattern list lives in `.scripts/check-agents.mjs`.
+5. `vitest run` — unit + contract tests; every port gets contract tests against its
    real adapters as it lands.
-5. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow,
+6. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow,
    cron→flow, approval round-trip arrive with their epics).
-6. `awaiting-backend` — specs in `tests/e2e/awaiting-backend/` must stay red; a spec
+7. `awaiting-backend` — specs in `tests/e2e/awaiting-backend/` must stay red; a spec
    that turns green or is empty fails the gate.
-7. `knip` — zero unused exports or files.
-8. Contrast check — every mode's semantic fg/bg pair, WCAG 2.2 AA.
+8. `knip` — zero unused exports or files.
+9. Contrast check — every mode's semantic fg/bg pair, WCAG 2.2 AA.
+
+One gate lives outside `make verify`: the doc-sync rule, enforced by the
+`prepare-commit-msg` hook (`.scripts/check-doc-sync.mjs`), because it needs the commit
+message, which verify never has.
 
 Two more gates come with their epics: **MCP parity** (driving ports vs exposed
 tools, `docs/mcp.md`) and **schema-parity** (every capability schema round-trips to

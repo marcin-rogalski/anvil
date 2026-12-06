@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- New gates: the AGENTS.md rot-check (`make check-agents`, wired into verify) and the
+  doc-sync rule enforced by the prepare-commit-msg hook; verify now runs nine gates
+  (epic 03).
 - Epic 02 merged: `make verify` runs eight gates (typecheck, lint, format, vitest
   projects, e2e, awaiting-backend, knip, contrast); lefthook pre-commit; CI is local
   until a remote exists (epic 02, 988f68c..36273ef).

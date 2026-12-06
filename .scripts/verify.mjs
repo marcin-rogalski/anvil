@@ -8,6 +8,7 @@ const gates = [
   { name: 'typecheck', command: 'pnpm', args: ['exec', 'tsc', '-b'] },
   { name: 'lint', command: 'pnpm', args: ['exec', 'biome', 'lint', '.'] },
   { name: 'format-check', command: 'pnpm', args: ['exec', 'biome', 'format', '.'] },
+  { name: 'check-agents', command: 'node', args: ['.scripts/check-agents.mjs'] },
   { name: 'test', command: 'pnpm', args: ['exec', 'vitest', 'run'] },
   { name: 'e2e', command: 'node', args: ['.scripts/e2e.mjs'] },
   { name: 'awaiting-backend', command: 'node', args: ['.scripts/check-awaiting-backend.mjs'] },
