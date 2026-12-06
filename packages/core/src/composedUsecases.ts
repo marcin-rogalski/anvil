@@ -1,10 +1,12 @@
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
+import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
 import { EventBus } from './application/services/EventBus';
 import { ProjectionRunnerService } from './application/services/ProjectionRunnerService';
 import { StreamRegistry } from './application/services/StreamRegistry';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
+import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
 import { SYSTEM_PING } from './domain/FactType';
 import { UnprocessedProjection } from './domain/UnprocessedProjection';
 import type { composedDriven } from './composedDriven';
@@ -16,6 +18,7 @@ export function composedUsecases(driven: Driven): {
   eventBus: EventBus;
   streamRegistry: StreamRegistry;
   invokeCapability: InvokeCapabilityPort;
+  saveFlow: SaveFlowPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
 } {
@@ -34,6 +37,11 @@ export function composedUsecases(driven: Driven): {
       registry: driven.capabilityRegistry,
       bus: eventBus,
       streams: streamRegistry,
+    }),
+    saveFlow: new SaveFlowUsecase({
+      store: driven.flowStore,
+      registry: driven.capabilityRegistry,
+      bus: eventBus,
     }),
     projectionRunner: new ProjectionRunnerService({
       eventLog: driven.eventLog,

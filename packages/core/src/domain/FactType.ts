@@ -94,6 +94,18 @@ export const CAPABILITY_FAILED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const FLOW_SAVED: FactTypeDescriptor = {
+  type: 'flow.saved',
+  description: 'A flow revision was written and became the flow head; the fact points at it.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_REJECTED: FactTypeDescriptor = {
+  type: 'flow.rejected',
+  description: 'A flow management action was refused before anything was written.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

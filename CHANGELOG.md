@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow save: `SaveFlowPort` + `SaveFlowUsecase` — validate the document (schema, node
+  capabilities against the registry, edge endpoints, binding paths, cron parse), append a
+  revision whose status follows the author (agent → `proposed`, human → `active`), move the
+  head unless the content is already there, and record `flow.saved` / `flow.rejected` under
+  the new `flow` source (epic 08).
 - Flow store: `FlowStorePort` + `SqliteFlowStore` — immutable content-addressed revisions
   (SHA-256 of canonical JSON with stable key order, so identical content hashes to one id)
   behind a mutable head pointer; `INSERT OR IGNORE` dedups a re-save, the first write of a

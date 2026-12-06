@@ -25,7 +25,7 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
       (proposed → active; approval-gated — hook point for epic 15, direct in v1 tests),
       `RevertToRevision` (writes old content as a **new** head; history never rewritten),
       `DeactivateFlow` (head marked inactive; triggers deregister — consumed by epics 11/12)
-- [ ] Validation at save: node capability ids exist in `CapabilityRegistryPort` (epic 07);
+- [x] Validation at save: node capability ids exist in `CapabilityRegistryPort` (epic 07);
       edge endpoints reference declared nodes; binding expressions well-formed; trigger
       schema per kind valid (http method+path shape, cron expression parses — via the
       scheduler library now, registry later)
@@ -47,3 +47,24 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
 - Re-saving identical content does not grow history.
 - Capability-id validation rejects flows referencing unknown capabilities (with a fact).
 - All store tests run against real SQLite.
+
+## Deviations
+
+- The trigger union discriminates on a `kind` field (`event` | `http` | `cron` | `once` |
+  `manual`); `docs/triggers.md` shows payload shapes without it. The union needs a literal
+  discriminator to be a zod discriminated union.
+- Cron validation at save is a structural 5-field parse (field count, ranges, lists,
+  steps); name fields (`JAN`, `MON`) and `?`/`L`/`W`/`#` are refused. Full cron semantics
+  and the scheduler library arrive with epic 12, which owns the scheduler.
+- The "ManageFlowUsecase family" is four driving ports and usecases — `SaveFlow`,
+  `ActivateRevision`, `RevertToRevision`, `DeactivateFlow` — one business operation each.
+  The read verbs (`ListFlows`, `GetRevision`, `ListRevisions`) are queries on
+  `FlowStorePort`: pure reads hold no rule, and a usecase wrapping one would be a
+  pass-through. Surfaces that need them get a read surface when they arrive (epic 09).
+- `flow.rejected` carries `{ flowId, reason }`, not `{ flowId, revisionId }`: a rejected
+  action writes no revision, so there is no revision id to point at. `flowId` is extracted
+  from the document when it is a string, `''` otherwise.
+- The head moves on every save that changes content. An agent save therefore parks the
+  head at a `proposed` revision — its trigger fires nothing until a human activates it —
+  and re-saving unchanged content is a no-op that cannot move the head, so a re-save
+  cannot flip an active head back to proposed.

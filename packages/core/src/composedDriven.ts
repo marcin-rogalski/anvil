@@ -4,6 +4,8 @@ import {
   CAPABILITY_FAILED,
   CAPABILITY_INVOKED,
   CAPABILITY_REJECTED,
+  FLOW_REJECTED,
+  FLOW_SAVED,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
@@ -18,6 +20,7 @@ import { FactTypeRegistry } from './domain/FactTypeRegistry';
 import {
   BUS_SOURCE,
   CAPABILITY_SOURCE,
+  FLOW_SOURCE,
   LOG_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
@@ -25,6 +28,7 @@ import {
 } from './domain/SourceRegistry';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
+import { SqliteFlowStore } from './infrastructure/driven/SqliteFlowStore';
 import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteProjectionCheckpointStore';
 import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
 import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
@@ -48,12 +52,15 @@ export function composedDriven(dbPath: string) {
     CAPABILITY_INVOKED,
     CAPABILITY_REJECTED,
     CAPABILITY_FAILED,
+    FLOW_SAVED,
+    FLOW_REJECTED,
   ]) {
     typeRegistry.register(descriptor);
   }
   const sourceRegistry = new SourceRegistry();
   sourceRegistry.register(BUS_SOURCE);
   sourceRegistry.register(CAPABILITY_SOURCE);
+  sourceRegistry.register(FLOW_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
@@ -63,6 +70,7 @@ export function composedDriven(dbPath: string) {
   return {
     db,
     eventLog: new SqliteEventLog(db),
+    flowStore: new SqliteFlowStore(db),
     checkpoints: new SqliteProjectionCheckpointStore(db),
     typeRegistry,
     sourceRegistry,

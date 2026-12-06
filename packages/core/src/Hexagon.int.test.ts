@@ -563,4 +563,119 @@ describe('the event-log hexagon', () => {
       expect(streamRows[1]?.payload).toMatchObject({ openedBy: 'test.streaming' });
     });
   });
+
+  describe('the flow store', () => {
+    const flowDoc = (overrides: Record<string, unknown> = {}) => ({
+      id: 'test.saved',
+      name: 'Saved flow',
+      trigger: { kind: 'manual' },
+      nodes: [
+        { id: 'echo', capability: 'system.echo' },
+        { id: 'chat', binding: '$input.modelRef' },
+      ],
+      edges: [{ from: { node: 'echo' }, to: { node: 'chat', input: 'modelRef' } }],
+      ...overrides,
+    });
+
+    const save = (flow: unknown, author: 'agent' | 'human' = 'human') =>
+      usecases.saveFlow.saveFlow({ flow, author, traceId: 'trace-flow' });
+
+    it('saves a human flow as an active head and records flow.saved', async () => {
+      const result = await save(flowDoc());
+      if (result.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${result.reason}"`);
+      }
+      expect(result.head).toEqual({
+        flowId: 'test.saved',
+        revisionId: result.revision.revisionId,
+        status: 'active',
+      });
+      const head = await driven.flowStore.findHead('test.saved');
+      expect(head?.revisionId).toBe(result.revision.revisionId);
+      const [saved] = await driven.eventLog.query({ types: ['flow.saved'] });
+      expect(saved?.source).toBe('flow');
+      expect(saved?.payload).toEqual({
+        flowId: 'test.saved',
+        revisionId: result.revision.revisionId,
+      });
+    });
+
+    it('lands an agent save as proposed and treats an identical re-save as a no-op', async () => {
+      const first = await save(flowDoc(), 'agent');
+      if (first.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${first.reason}"`);
+      }
+      expect(first.revision.status).toBe('proposed');
+      expect(first.revision.author).toBe('agent');
+      expect(first.head.status).toBe('proposed');
+
+      const again = await save(flowDoc(), 'agent');
+      expect(again.status).toBe('noop');
+      expect(await driven.flowStore.listRevisions('test.saved')).toHaveLength(1);
+      expect(await driven.eventLog.query({ types: ['flow.saved'] })).toHaveLength(1);
+    });
+
+    it('rejects a flow referencing an unknown capability with a fact', async () => {
+      const result = await save(flowDoc({ nodes: [{ id: 'ghost', capability: 'nope.missing' }] }));
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('nope.missing');
+      expect(await driven.flowStore.findHead('test.saved')).toBeUndefined();
+      const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
+      expect(rejected?.payload).toMatchObject({ flowId: 'test.saved' });
+    });
+
+    it('rejects a binding that is not a path', async () => {
+      const result = await save(
+        flowDoc({ nodes: [{ id: 'chat', binding: 'input.modelRef' }], edges: [] }),
+      );
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('malformed binding');
+    });
+
+    it('rejects an edge endpoint that is not a declared node', async () => {
+      const result = await save(
+        flowDoc({ edges: [{ from: { node: 'ghost' }, to: { node: 'chat', input: 'x' } }] }),
+      );
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('undeclared node "ghost"');
+    });
+
+    it('rejects a cron expression that does not parse and accepts one that does', async () => {
+      const bad = await save(flowDoc({ trigger: { kind: 'cron', cron: 'every five minutes' } }));
+      if (bad.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(bad.reason).toContain('invalid cron');
+
+      const good = await save(
+        flowDoc({ id: 'test.cron', trigger: { kind: 'cron', cron: '*/5 * * * *' } }),
+      );
+      if (good.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${good.reason}"`);
+      }
+      expect(good.head.status).toBe('active');
+    });
+
+    it('rejects a document that fails the flow schema', async () => {
+      const result = await save({
+        id: 'not-namespaced',
+        name: '',
+        trigger: { kind: 'smoke' },
+        nodes: [],
+        edges: [],
+      });
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('failed its schema');
+      const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
+      expect(rejected?.payload).toMatchObject({ flowId: 'not-namespaced' });
+    });
+  });
 });
