@@ -175,4 +175,82 @@ describe('StreamRegistry', () => {
       expect(registry.abortSignalFor('missing')).toBeUndefined();
     });
   });
+
+  describe('attach', () => {
+    it('replays the buffer, delivers a live chunk, and ends on the terminal', async () => {
+      const { registry } = setup();
+      const handle = await registry.openStream(meta());
+      handle.push('a');
+      handle.push('b');
+      const iterator = registry.attach(handle.streamId);
+
+      expect((await iterator.next()).value).toBe('a');
+      expect((await iterator.next()).value).toBe('b');
+      handle.push('c');
+      expect((await iterator.next()).value).toBe('c');
+      await handle.close({ kind: 'completed', text: 'abc' });
+      expect((await iterator.next()).done).toBe(true);
+    });
+
+    it('wakes a parked iterator when a chunk arrives', async () => {
+      const { registry } = setup();
+      const handle = await registry.openStream(meta());
+      const iterator = registry.attach(handle.streamId);
+      const parked = iterator.next();
+
+      handle.push('live');
+
+      expect((await parked).value).toBe('live');
+    });
+
+    it('replays the buffer and ends for a stream that is already terminal', async () => {
+      const { registry } = setup();
+      const handle = await registry.openStream(meta());
+      handle.push('a');
+      await handle.close({ kind: 'completed', text: 'a' });
+
+      const iterator = registry.attach(handle.streamId);
+
+      expect((await iterator.next()).value).toBe('a');
+      expect((await iterator.next()).done).toBe(true);
+    });
+
+    it('replays only chunks from the cursor', async () => {
+      const { registry } = setup();
+      const handle = await registry.openStream(meta());
+      handle.push('a');
+      handle.push('b');
+      handle.push('c');
+
+      const iterator = registry.attach(handle.streamId, { fromSeq: 2 });
+
+      expect((await iterator.next()).value).toBe('b');
+      expect((await iterator.next()).value).toBe('c');
+      await handle.close({ kind: 'completed', text: 'abc' });
+      expect((await iterator.next()).done).toBe(true);
+    });
+
+    it('delivers to two concurrent attachers and ends both on the terminal', async () => {
+      const { registry } = setup();
+      const handle = await registry.openStream(meta());
+      const first = registry.attach(handle.streamId);
+      const second = registry.attach(handle.streamId);
+      const firstPending = first.next();
+      const secondPending = second.next();
+
+      handle.push('x');
+
+      expect((await firstPending).value).toBe('x');
+      expect((await secondPending).value).toBe('x');
+      await handle.close({ kind: 'completed', text: 'x' });
+      expect((await first.next()).done).toBe(true);
+      expect((await second.next()).done).toBe(true);
+    });
+
+    it('throws when attaching to a stream that was never opened', async () => {
+      const { registry } = setup();
+      const iterator = registry.attach('missing');
+      await expect(iterator.next()).rejects.toThrow(/not open/);
+    });
+  });
 });

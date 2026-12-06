@@ -91,6 +91,39 @@ export class StreamRegistry {
     return this.#streams.get(streamId)?.controller.signal;
   }
 
+  async *attach(streamId: string, options?: { fromSeq?: number }) {
+    const state = this.#streams.get(streamId);
+    if (!state) {
+      throw new Error(`stream "${streamId}" is not open`);
+    }
+    const fromSeq = options?.fromSeq ?? 0;
+    const waiter: StreamWaiter = { queue: [], notify: undefined, done: false };
+    state.waiters.add(waiter);
+    try {
+      for (const entry of [...state.buffer]) {
+        if (entry.seq >= fromSeq) {
+          yield entry.chunk;
+        }
+      }
+      for (;;) {
+        const next = waiter.queue.shift();
+        if (next !== undefined) {
+          yield next;
+          continue;
+        }
+        if (waiter.done || state.terminal !== undefined) {
+          return;
+        }
+        await new Promise<void>((resolve) => {
+          waiter.notify = resolve;
+        });
+        waiter.notify = undefined;
+      }
+    } finally {
+      state.waiters.delete(waiter);
+    }
+  }
+
   #push(state: StreamState, chunk: StreamChunk): void {
     if (state.terminal !== undefined) {
       return;

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming attach: `StreamRegistry.attach(streamId, { fromSeq })` returns an async iterable
+  that replays the per-stream buffer from a cursor, then delivers live chunks, and ends when
+  the stream reaches a terminal — late attachers catch up, concurrent attachers all receive,
+  and a terminal closes every iterator without a hang (epic 06).
 - Streaming registry: a `StreamRegistry` that opens streams (recording `stream.started`),
   pushes chunks as signals with a bounded per-stream buffer (oldest evicted past the cap,
   counted in the terminal fact), enforces exactly one terminal per stream

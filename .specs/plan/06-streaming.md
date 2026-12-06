@@ -14,14 +14,20 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       (`completed` with final text/ref, `aborted` with partial, `failed` with error+reason)
       (`close` takes the terminal and is async; `StreamChunk` is a string; `openedAt` is
       stamped by the registry, not passed to `openStream`)
-- [ ] `StreamRegistry` (application/services): `openStream(meta)` → handle + emits
+- [x] `StreamRegistry` (application/services): `openStream(meta)` → handle + emits
       `stream.started` fact; `push` → signal on `stream:<id>` topic + bounded per-stream
       buffer (configurable cap; overrun → oldest-chunk eviction with a counter in the
       terminal fact, never unbounded memory); terminal emission closes the stream and
       detaches all iterators
-- [ ] `bus.attach(streamId, { fromSeq? })` → async iterable of chunks: replays buffer from
+      (`openStream` is async — it awaits `stream.started` so a failed append surfaces; the
+      buffer cap is a registry-level default, configurable per registry)
+- [x] `bus.attach(streamId, { fromSeq? })` → async iterable of chunks: replays buffer from
       `fromSeq` (late attacher catch-up), then live; completes when a terminal fact for the
       stream is observed; throws/ends cleanly if the stream is already terminal at attach time
+      (deviation: attach is a `StreamRegistry` method, not `bus.attach` — the bus stays a
+      generic fact/signal channel, and a `bus.attach` would only forward to the registry
+      across a bus↔registry construction cycle; it replays from `fromSeq` then live, ends on
+      the terminal, and attaching to a terminal stream replays then ends cleanly)
 - [x] Terminal facts as the single source of stream end-state: `stream.completed` /
       `stream.aborted` / `stream.failed` — exactly one per stream (enforced: second terminal
       attempt is a no-op + `stream.doubleTerminal` rejection fact)
