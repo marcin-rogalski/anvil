@@ -24,16 +24,34 @@ flows, query the log, and drive the app exactly as a human does.
 ## The approval gate
 
 MCP callers include agents, and agent-authored change is treated the way Monday's principle
-treated agent-authored extensions: **proposed, not executed.**
+treated agent-authored extensions: **proposed, not executed.** The gate ships; the MCP
+server that hands external agents this door arrives with epic 16. Until then the v1 agent
+surface is `.scripts/test-agent.ts` — a script walking the app's database through the same
+usecases the MCP server will expose, with no side door beside them.
 
-- Sensitive operations declare `approval: required` in their port/contract metadata.
-- An MCP call to such an operation does not execute; it appends a `approval.pending` fact
-  and returns a pending reference. A human approves or rejects in the UI; the decision is a
-  fact; approved work then proceeds.
+- **Operation classes are configuration, never prompts.** A class map — `free` (reads and
+  queries), `gated` (writes an agent may propose), `humanAlways` (destructive or
+  irreversible) — lives in the approval config file (`ANVIL_APPROVAL_CONFIG`, default
+  `<userData>/approval-config.json`) beside the proposal TTL (`approvalTtlMinutes`,
+  default 60). The map is the single source for "what needs a human": changing the boundary
+  is a config edit, never a code edit. An operation the map does not name fails closed to
+  `gated`, and a change to the map itself is gated.
+- **Routing is by class and origin.** A free operation executes; any human-originated
+  operation executes; a `gated` or `humanAlways` operation from an agent becomes a pending
+  proposal — the caller receives a pending reference and nothing executes. A `humanAlways`
+  proposal is recorded at `critical` priority, the one shape that also fires a system
+  notification.
+- **Decisions are facts under one traceId.** Approve executes the frozen snapshot — a
+  revision activation, a settings save, an extension revoke, a class-map write; reject
+  executes nothing; proposal, decision and outcome share one traceId, so the whole
+  waterfall renders in the trace view. A pending request is refused once expired or already
+  decided — the server re-checks on decide, so a stale approval can never fire later even
+  if a surface still shows it.
+- **The human door is the Approvals view** (`extensions/approvals`): the pending queue —
+  subject, origin, age, expiry — with approve and reject, and for flow proposals a
+  structured diff against the document the engine runs today.
 - Agent-authored flows arrive as `proposed` revisions and cannot fire until activated
   (`docs/flows.md`).
-- The asymmetry is configurable per operation class (reads free, writes gated, destructive
-  always human) — boundaries live in configuration, not in prompts.
 
 ## What MCP exposes (v1 surface)
 

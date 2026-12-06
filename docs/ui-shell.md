@@ -182,13 +182,16 @@ live forms, with a light/dark/high-contrast switcher — the visual-assessment s
 default route keeps the scaffold and links to it.
 
 Calm by default: few notifications, few badges; the log explorer and waterfall carry the
-"what is happening" burden instead of popups.
+"what is happening" burden instead of popups. The one exception is the gate: a `critical`
+pending approval fires a system notification (`docs/mcp.md`) — the only shape loud enough
+to warrant one.
 
 ## Views — shipped, shell-provided, planned
 
 | View            | Status                                             | Role                                                                                                                  |
 | --------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `log-explorer`  | shipped — `extensions/log-explorer`                | fact browser: filters, from/to, paging; trace waterfall renderer                                                      |
+| `approvals`     | shipped — `extensions/approvals`                   | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject            |
 | `extensions`    | shell-provided surface, not an extension view      | approve/pin, enable/disable, configure                                                                                |
 | `settings`      | shell-provided surface; app-level section deferred | app-level settings                                                                                                    |
 | `chat`          | planned                                            | conversation surface; emits `chat.prompt`, attaches to reply streams                                                  |

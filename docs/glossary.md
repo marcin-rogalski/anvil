@@ -40,16 +40,18 @@ mold pins _identifiers_ — the full mold and its review checklist: `docs/naming
 
 ## Boundary nouns
 
-| Term                | Definition                                                                                                                                                                                                | Doc          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| **Driving adapter** | Anything that gets things into the system: `WebhookEndpoint`, `FactConsumer`, `ScheduleConsumer`, `IpcEndpoint`, `McpEndpoint`. Triggers are driving adapters                                             | architecture |
-| **Driven adapter**  | Anything the core calls out to: `SqliteEventLog`, `SqliteFlowStore`, `ExtensionLoader`, `NodeCronScheduler`, `HttpListener`                                                                               | architecture |
-| **Manifest**        | An extension's declared contract: id, api version, capabilities, views, shipped flows. The whole extension taxonomy is the manifest                                                                       | capabilities |
-| **Port**            | A typed interface declared in the application layer; a driven adapter implements it. The only way infrastructure is reached                                                                               | architecture |
-| **SDK**             | `packages/sdk` — the only surface extensions may import: `defineExtension`, `defineCapability`, blackboard types, fact/signal helpers, stream handles. Message-passing shaped and versioned (`api: "^1"`) | capabilities |
-| **MCP parity**      | The rule that every driving port has an MCP surface by default; UI and MCP are two translators over the same usecases                                                                                     | mcp          |
-| **Approval gate**   | The boundary for sensitive or agent-originated operations: calls produce `approval.pending` facts instead of executing; humans approve; decisions are facts                                               | mcp          |
-| **Proposed**        | Status of an agent-authored flow revision: registered nowhere, fires nothing, waits for human activation                                                                                                  | flows        |
+| Term                   | Definition                                                                                                                                                                                                | Doc          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **Driving adapter**    | Anything that gets things into the system: `WebhookEndpoint`, `FactConsumer`, `ScheduleConsumer`, `IpcEndpoint`, `McpEndpoint`. Triggers are driving adapters                                             | architecture |
+| **Driven adapter**     | Anything the core calls out to: `SqliteEventLog`, `SqliteFlowStore`, `ExtensionLoader`, `NodeCronScheduler`, `HttpListener`                                                                               | architecture |
+| **Manifest**           | An extension's declared contract: id, api version, capabilities, views, shipped flows. The whole extension taxonomy is the manifest                                                                       | capabilities |
+| **Port**               | A typed interface declared in the application layer; a driven adapter implements it. The only way infrastructure is reached                                                                               | architecture |
+| **SDK**                | `packages/sdk` — the only surface extensions may import: `defineExtension`, `defineCapability`, blackboard types, fact/signal helpers, stream handles. Message-passing shaped and versioned (`api: "^1"`) | capabilities |
+| **MCP parity**         | The rule that every driving port has an MCP surface by default; UI and MCP are two translators over the same usecases                                                                                     | mcp          |
+| **Approval gate**      | The boundary for sensitive or agent-originated operations: calls produce `approval.pending` facts instead of executing; humans approve; decisions are facts                                               | mcp          |
+| **Proposed**           | Status of an agent-authored flow revision: registered nowhere, fires nothing, waits for human activation                                                                                                  | flows        |
+| **Operation class**    | The gate's verdict on one operation: `free` executes, `gated` an agent may propose, `humanAlways` is destructive — the config map is the single source for what needs a human                             | mcp          |
+| **Critical interrupt** | A `critical` fact the interrupt policy names cancels the live runs the policy admits; the interrupt is free but always logged as `flow.run.cancelled`                                                     | flows        |
 
 ## Usage notes
 

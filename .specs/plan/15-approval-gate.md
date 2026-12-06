@@ -28,7 +28,7 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
       fact records who/what proposed and who decided
 - [x] Expiry: pending approvals carry a TTL (configurable); expiry appends `approval.expired`
       and the proposal becomes inert (a stale approval can never fire later)
-- [ ] UI surface (shell, epic 14): pending-approvals list (subject, origin, age, diff view
+- [x] UI surface (shell, epic 14): pending-approvals list (subject, origin, age, diff view
       for flow proposals — render the revision diff from the two flow documents), approve /
       reject actions, decision trail visible in the trace waterfall; tray/system notification
       for `critical`-class pending items (mechanical, per the principles)
@@ -39,10 +39,10 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
       revisions carry origin metadata; the gate treats them as proposals by default —
       v1 wires the mechanism with a test agent surface (script), MCP wires in for real at
       epic 16
-- [ ] Tests: gated op → pending fact + no execution → approve → execution + decision facts;
+- [x] Tests: gated op → pending fact + no execution → approve → execution + decision facts;
       reject → inert; expiry → inert; proposed-flow activation requires decision; class map
       changes gated; critical interrupt cancels a run and logs
-- [ ] Docs: approval semantics recorded in `docs/mcp.md` + a short section in
+- [x] Docs: approval semantics recorded in `docs/mcp.md` + a short section in
       `docs/flows.md`; the class map documented as the single source for "what needs a human"
 
 ## Acceptance
@@ -53,3 +53,15 @@ usecase operations, and the `critical` interrupt path into runs. Doc: `docs/mcp.
 - An expired approval can never execute, even if the UI still shows it stale (server-side
   re-check on decide).
 - The class map is configuration; changing behavior never requires a code edit or prompt.
+
+## Deviations
+
+- The approval DTO carries no operation class: criticality rides on the `approval.pending`
+  fact's priority, which the notification path reads there, and the Approvals list shows
+  subject, origin and age — no per-row critical tone.
+- `flows.list` gained `activeRevisionId`: an agent's save has already moved the head to the
+  proposal, so the diff view's "before" document is the newest active revision behind it,
+  and the listing names it.
+- Expiry is lazy: `approval.expired` is appended when a stale request is next read or
+  decided, and decide re-checks server-side — no timer, and an expired approval can never
+  execute.

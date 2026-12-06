@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- The approval journeys and their docs (epic 15): the e2e walks the acceptance path end to
+  end — an agent proposes an activation through the v1 agent surface, a human sees the
+  proposal in the Approvals view, reads the revision diff, decides; approve executes and the
+  decision and activation land in the log as facts, reject leaves the head parked and the
+  proposal inert. `docs/mcp.md` records the shipped gate semantics — the class map as the
+  single source for "what needs a human" — and `docs/flows.md`, the glossary and the views
+  table sync with it (epic 15).
 - Critical approval notifications (epic 15): a `critical`-priority `approval.pending` fact —
   exactly the `humanAlways` class — fires a system notification naming the proposing agent and
   the proposal; the predicate is pure and tested, the Electron call stays a thin line in the

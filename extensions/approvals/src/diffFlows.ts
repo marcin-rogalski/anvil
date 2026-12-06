@@ -9,7 +9,7 @@ interface NodeChange {
 /** The structured difference between two flow documents: what activating the proposal adds,
  * removes and changes against the document the engine runs today. */
 export interface FlowDiff {
-  /** True when there was no active document to compare against: the flow is new. */
+  /** True when no active document exists to compare against: the flow is new. */
   readonly isNew: boolean;
   readonly name: { readonly before: string | undefined; readonly after: string };
   readonly isNameChanged: boolean;

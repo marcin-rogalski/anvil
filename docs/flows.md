@@ -108,9 +108,11 @@ Flows are configuration, but they are versioned like commits (ADR-0004):
   addressing means the old shape already has its revision, so history is never destroyed.
   The head takes the target revision's status: reverting to a `proposed` shape parks the
   flow until that shape is activated.
-- **Status**: revisions are `active` or `proposed`. Flows authored by an agent (via MCP)
-  arrive as `proposed` and require human approval to become `active` — Monday's "everything
-  the agent creates starts disabled", applied to workflows. A `proposed` revision's trigger
-  is not registered; it cannot fire. Deactivation marks the head `inactive`.
+- **Status**: revisions are `active` or `proposed`. Flows authored by an agent arrive as
+  `proposed` and the head moves to them — Monday's "everything the agent creates starts
+  disabled", applied to workflows. A `proposed` revision's trigger is not registered; it
+  cannot fire. Activating one routes through the approval gate (`docs/mcp.md`): an agent
+  origin becomes a pending proposal a human decides in the Approvals view, which renders the
+  revision diff; a human origin executes. Deactivation marks the head `inactive`.
 - The `FlowStorePort` keeps git as a drop-in backend if distribution or branching ever
   matters; nothing in v1 needs it.
