@@ -1,0 +1,28 @@
+# Changelog
+
+What changed and exactly when. Monthly sections, day-dated entries: one to three lines,
+epic and task reference, commit sha. Entries older than three months, or a month section
+that outgrows its block, are compacted by `skills/compact-changelog`; git keeps the
+detail, this file keeps the digest.
+
+## 2026-12
+
+### 2026-12-06
+
+- Epic 02 merged: `make verify` runs eight gates (typecheck, lint, format, vitest
+  projects, e2e, awaiting-backend, knip, contrast); lefthook pre-commit; CI is local
+  until a remote exists (epic 02, 988f68c..36273ef).
+- Audit fix: epic 01 acceptance path corrected to the repo root shell (epic 02,
+  36273ef).
+
+### 2026-12-05
+
+- Epic 02: make facade and verify orchestrator; Biome lints and formats on TS 7 with
+  boundary enforcement deferred to ADR-0010; test tiers reduced to colocated unit,
+  adapter integration and tests/e2e (epic 02, b1b27b9..6f7b6ed).
+- Testing policy: tests ship with code, honest coverage only, no coverage theater
+  (1f8dd29).
+- Desktop shell moved from apps/desktop to the repo root src/ (ADR-0009) (b6aab00).
+- Workflow rule: the Makefile and .scripts/ are the action surface (7b63d0a).
+- Epic 01: pnpm monorepo, strict TS with project references, Electron window with the
+  placeholder view (22bafb1).

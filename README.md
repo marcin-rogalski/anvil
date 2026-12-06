@@ -4,7 +4,7 @@ A local, extensible desktop core. Anvil is not an app with features — it is th
 other things are built on: an append-only event log, a flow engine that orchestrates typed
 capabilities, and an extension system in which everything above the core is a plugin.
 
-Stack: Electron + React + TypeScript. Status: concept phase — design documented here, no code yet.
+Stack: Electron + React + TypeScript. What changed lately and when: [CHANGELOG.md](CHANGELOG.md).
 
 ## The idea
 
