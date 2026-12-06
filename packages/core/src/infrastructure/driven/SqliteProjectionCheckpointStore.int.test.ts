@@ -5,6 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SqliteDatabase } from '../SqliteDatabase';
 import { SqliteProjectionCheckpointStore } from './SqliteProjectionCheckpointStore';
 
+const readVersions = (db: SqliteDatabase): number[] =>
+  (
+    db.connection.prepare('SELECT version FROM schema_migrations ORDER BY version;').all() as {
+      version: number;
+    }[]
+  ).map((row) => row.version);
+
 describe('SqliteProjectionCheckpointStore', () => {
   let directory: string;
   let db: SqliteDatabase;
@@ -49,12 +56,12 @@ describe('SqliteProjectionCheckpointStore', () => {
   });
 
   it('reopens the database without re-applying migrations', () => {
+    const versionsBefore = readVersions(db);
     db.close();
     const reopened = new SqliteDatabase(join(directory, 'checkpoints.db'));
-    const rows = reopened.connection
-      .prepare('SELECT version FROM schema_migrations ORDER BY version;')
-      .all() as { version: number }[];
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
+    // Equality across the reopen is the claim: re-applying would duplicate the rows.
+    expect(readVersions(reopened)).toEqual(versionsBefore);
+    expect(versionsBefore.length).toBeGreaterThan(0);
     reopened.close();
     db = new SqliteDatabase(join(directory, 'checkpoints.db'));
     store = new SqliteProjectionCheckpointStore(db);

@@ -39,6 +39,14 @@ class FakeFlowStore implements FlowStorePort {
   async listRevisions(_flowId: string): Promise<FlowRevision[]> {
     throw new Error('unused');
   }
+
+  async markRevisionSpent(_revisionId: string): Promise<void> {
+    throw new Error('unused');
+  }
+
+  async isRevisionSpent(_revisionId: string): Promise<boolean> {
+    throw new Error('unused');
+  }
 }
 
 const fact = (type: string, payload: unknown = {}): Fact => ({

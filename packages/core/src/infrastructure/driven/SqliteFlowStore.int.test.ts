@@ -155,6 +155,32 @@ describe('SqliteFlowStore', () => {
     expect(headMs).toBeLessThan(50);
   });
 
+  it('marks a revision spent and reports it spent afterwards', async () => {
+    const revision = await store.appendRevision({
+      flow: testFlow({ id: 'test.spent' }),
+      status: 'active',
+      author: 'human',
+    });
+    expect(await store.isRevisionSpent(revision.revisionId)).toBe(false);
+    await store.markRevisionSpent(revision.revisionId);
+    expect(await store.isRevisionSpent(revision.revisionId)).toBe(true);
+  });
+
+  it('survives a revision being marked spent twice', async () => {
+    const revision = await store.appendRevision({
+      flow: testFlow({ id: 'test.spent-twice' }),
+      status: 'active',
+      author: 'human',
+    });
+    await store.markRevisionSpent(revision.revisionId);
+    await store.markRevisionSpent(revision.revisionId);
+    expect(await store.isRevisionSpent(revision.revisionId)).toBe(true);
+  });
+
+  it('reports an unknown revision as not spent', async () => {
+    expect(await store.isRevisionSpent('f'.repeat(64))).toBe(false);
+  });
+
   it('returns a flow history oldest first', async () => {
     const first = await store.appendRevision({
       flow: testFlow({ id: 'test.history', name: 'First' }),

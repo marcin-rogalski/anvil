@@ -1,6 +1,10 @@
 import type { Flow } from '@anvil/sdk';
 
-/** The flow store: immutable content-addressed revisions behind a mutable head pointer. */
+/**
+ * The flow store: immutable content-addressed revisions behind a mutable head pointer,
+ * plus the spent marker a fired `once` trigger leaves on its revision — a spent `once`
+ * never re-fires after reboot.
+ */
 export interface FlowStorePort {
   appendRevision(input: AppendFlowRevisionInput): Promise<FlowRevision>;
   setHead(input: SetFlowHeadInput): Promise<FlowHead>;
@@ -8,6 +12,8 @@ export interface FlowStorePort {
   listHeads(filter?: FlowHeadFilter): Promise<FlowHead[]>;
   getRevision(revisionId: string): Promise<FlowRevision | undefined>;
   listRevisions(flowId: string): Promise<FlowRevision[]>;
+  markRevisionSpent(revisionId: string): Promise<void>;
+  isRevisionSpent(revisionId: string): Promise<boolean>;
 }
 
 export interface AppendFlowRevisionInput {

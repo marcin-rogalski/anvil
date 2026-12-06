@@ -104,6 +104,22 @@ export class SqliteFlowStore implements FlowStorePort {
     return rows.map((row) => this.#toRevision(row));
   }
 
+  async markRevisionSpent(revisionId: string): Promise<void> {
+    this.#db.connection
+      .prepare(
+        `INSERT INTO spent_revisions (revision_id, spent_at) VALUES (?, ?)
+         ON CONFLICT (revision_id) DO NOTHING;`,
+      )
+      .run(revisionId, new Date().toISOString());
+  }
+
+  async isRevisionSpent(revisionId: string): Promise<boolean> {
+    const row = this.#db.connection
+      .prepare('SELECT revision_id FROM spent_revisions WHERE revision_id = ?;')
+      .get(revisionId) as { revision_id: string } | undefined;
+    return row !== undefined;
+  }
+
   // Stable key order at every depth: the same document written with keys in any order
   // must hash to the same revision id, or dedup and history both break.
   #canonicalJson(value: unknown): string {

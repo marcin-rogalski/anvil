@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Spent marker: the flow store gains `markRevisionSpent` / `isRevisionSpent` over a new
+  `spent_revisions` table — a fired `once` trigger leaves its revision marked spent, so it
+  never re-fires after reboot (epic 12).
 - Schedule triggers (`cron`, `once`) carry an optional `tz` field — an IANA timezone the
   schedule is evaluated in; without it the system timezone applies (epic 12).
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names

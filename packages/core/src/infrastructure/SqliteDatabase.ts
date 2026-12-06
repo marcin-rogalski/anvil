@@ -47,6 +47,10 @@ const MIGRATIONS: readonly string[] = [
      extension_id TEXT PRIMARY KEY,
      content TEXT NOT NULL
    );`,
+  `CREATE TABLE spent_revisions (
+     revision_id TEXT PRIMARY KEY,
+     spent_at TEXT NOT NULL
+   );`,
 ];
 
 export class SqliteDatabase {
