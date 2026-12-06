@@ -24,6 +24,9 @@ import {
   NODE_FAILED,
   NODE_FINISHED,
   NODE_STARTED,
+  SCHEDULE_FIRED,
+  SCHEDULE_MISSED,
+  SCHEDULE_SKIPPED_OVERLAP,
   STREAM_ABORTED,
   STREAM_COMPLETED,
   STREAM_DOUBLE_TERMINAL,
@@ -41,6 +44,7 @@ import {
   EXTENSION_SOURCE,
   FLOW_SOURCE,
   LOG_SOURCE,
+  SCHEDULER_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
   WEBHOOK_SOURCE,
@@ -96,6 +100,9 @@ export function composedDriven(dbPath: string) {
     TRIGGER_MATCHED,
     TRIGGER_REJECTED,
     WEBHOOK_ROUTE_COLLISION,
+    SCHEDULE_FIRED,
+    SCHEDULE_MISSED,
+    SCHEDULE_SKIPPED_OVERLAP,
   ]) {
     typeRegistry.register(descriptor);
   }
@@ -105,6 +112,7 @@ export function composedDriven(dbPath: string) {
   sourceRegistry.register(EXTENSION_SOURCE);
   sourceRegistry.register(FLOW_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
+  sourceRegistry.register(SCHEDULER_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
   sourceRegistry.register(WEBHOOK_SOURCE);

@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Schedule fact vocabulary: the `scheduler` source and `schedule.fired` / `schedule.missed` /
+  `schedule.skippedOverlap` fact types join the registries — the scheduler appends facts like
+  any emitter (ADR-0006) (epic 12).
+- Save-time trigger rules: a cron expression may carry five fields (minute granularity) or six
+  (second first), a schedule trigger may name an IANA timezone, and a `once` instant must
+  parse — each refusal lands as `flow.rejected` before anything is written (epic 12).
 - Spent marker: the flow store gains `markRevisionSpent` / `isRevisionSpent` over a new
   `spent_revisions` table — a fired `once` trigger leaves its revision marked spent, so it
   never re-fires after reboot (epic 12).

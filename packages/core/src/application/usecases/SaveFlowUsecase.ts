@@ -8,6 +8,7 @@ import type { EventBus } from '../services/EventBus';
 import type { FlowGraphService } from '../services/FlowGraphService';
 
 const CRON_FIELD_BOUNDS: readonly (readonly [number, number])[] = [
+  [0, 59], // second (six-field expressions only)
   [0, 59], // minute
   [0, 23], // hour
   [1, 31], // day of month
@@ -79,12 +80,19 @@ export class SaveFlowUsecase implements SaveFlowPort {
 
   // The trigger's own rules the schema cannot express; the graph belongs to FlowGraphService.
   #triggerProblem(flow: Flow): string | undefined {
-    if (flow.trigger.kind !== 'cron') {
-      return undefined;
+    const trigger = flow.trigger;
+    if (trigger.kind === 'cron') {
+      const problem = this.#cronProblem(trigger.cron);
+      if (problem) {
+        return `trigger has an invalid cron expression "${trigger.cron}": ${problem}`;
+      }
+      return this.#tzProblem(trigger.tz);
     }
-    const problem = this.#cronProblem(flow.trigger.cron);
-    if (problem) {
-      return `trigger has an invalid cron expression "${flow.trigger.cron}": ${problem}`;
+    if (trigger.kind === 'once') {
+      if (Number.isNaN(Date.parse(trigger.once))) {
+        return `trigger has an unparseable instant "${trigger.once}"`;
+      }
+      return this.#tzProblem(trigger.tz);
     }
     return undefined;
   }
@@ -111,14 +119,29 @@ export class SaveFlowUsecase implements SaveFlowPort {
 
   #cronProblem(expression: string): string | undefined {
     const fields = expression.trim().split(/\s+/);
-    if (fields.length !== 5) {
-      return `expected 5 fields (minute hour day-of-month month day-of-week), got ${fields.length}`;
+    if (fields.length !== 5 && fields.length !== 6) {
+      return (
+        `expected 5 fields (minute hour day-of-month month day-of-week) ` +
+        `or 6 (second first), got ${fields.length}`
+      );
     }
     for (const [index, field] of fields.entries()) {
       const bounds = CRON_FIELD_BOUNDS[index] ?? [0, 59];
       if (!this.#cronFieldIsValid(field, bounds[0], bounds[1])) {
         return `field ${index + 1} ("${field}") is out of range`;
       }
+    }
+    return undefined;
+  }
+
+  #tzProblem(tz: string | undefined): string | undefined {
+    if (tz === undefined) {
+      return undefined;
+    }
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    } catch {
+      return `trigger names an unknown timezone "${tz}"`;
     }
     return undefined;
   }

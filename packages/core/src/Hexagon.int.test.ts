@@ -804,6 +804,48 @@ describe('the event-log hexagon', () => {
       expect(good.head.status).toBe('active');
     });
 
+    it('accepts a six-field cron expression with the second first', async () => {
+      const good = await save(
+        flowDoc({ id: 'test.cron6', trigger: { kind: 'cron', cron: '*/30 * * * * *' } }),
+      );
+      if (good.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${good.reason}"`);
+      }
+      expect(good.head.status).toBe('active');
+    });
+
+    it('accepts a timezone on a schedule trigger and rejects an unknown one', async () => {
+      const good = await save(
+        flowDoc({
+          id: 'test.cron-tz',
+          trigger: { kind: 'cron', cron: '30 2 * * *', tz: 'Europe/Warsaw' },
+        }),
+      );
+      if (good.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${good.reason}"`);
+      }
+      const bad = await save(
+        flowDoc({
+          id: 'test.cron-badtz',
+          trigger: { kind: 'cron', cron: '30 2 * * *', tz: 'Mars/Olympus' },
+        }),
+      );
+      if (bad.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(bad.reason).toContain('unknown timezone');
+    });
+
+    it('rejects an unparseable once instant', async () => {
+      const result = await save(
+        flowDoc({ id: 'test.once-bad', trigger: { kind: 'once', once: 'not a moment' } }),
+      );
+      if (result.status !== 'rejected') {
+        throw new Error('expected the save to be rejected');
+      }
+      expect(result.reason).toContain('unparseable instant');
+    });
+
     it('rejects a document that fails the flow schema', async () => {
       const result = await save({
         id: 'not-namespaced',

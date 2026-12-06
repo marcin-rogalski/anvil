@@ -3,6 +3,7 @@ export const CAPABILITY_SOURCE = 'capability';
 export const EXTENSION_SOURCE = 'extension';
 export const FLOW_SOURCE = 'flow';
 export const LOG_SOURCE = 'log';
+export const SCHEDULER_SOURCE = 'scheduler';
 export const STREAM_SOURCE = 'stream';
 export const SYSTEM_SOURCE = 'system';
 export const WEBHOOK_SOURCE = 'webhook';

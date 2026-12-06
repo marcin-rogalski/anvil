@@ -217,6 +217,27 @@ export const WEBHOOK_ROUTE_COLLISION: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const SCHEDULE_FIRED: FactTypeDescriptor = {
+  type: 'schedule.fired',
+  description:
+    'A registered schedule came due; the fact names the schedule, flow, revision and time.',
+  defaultPriority: 'normal',
+};
+
+export const SCHEDULE_MISSED: FactTypeDescriptor = {
+  type: 'schedule.missed',
+  description:
+    'A once schedule was past its grace at fire time; the decision is recorded, never silently skipped.',
+  defaultPriority: 'normal',
+};
+
+export const SCHEDULE_SKIPPED_OVERLAP: FactTypeDescriptor = {
+  type: 'schedule.skippedOverlap',
+  description:
+    "A schedule came due while the flow's previous run was still active; the fire was skipped.",
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }
