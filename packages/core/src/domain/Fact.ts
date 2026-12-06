@@ -7,8 +7,8 @@ export interface Fact {
   readonly type: string;
   readonly source: string;
   readonly traceId: string;
-  readonly spanId?: string;
-  readonly parentSpanId?: string;
-  readonly priority?: FactPriority;
+  readonly spanId?: string | undefined;
+  readonly parentSpanId?: string | undefined;
+  readonly priority?: FactPriority | undefined;
   readonly payload: unknown;
 }

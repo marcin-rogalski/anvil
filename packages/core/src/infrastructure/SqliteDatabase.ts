@@ -1,0 +1,56 @@
+import Database from 'better-sqlite3';
+
+// Forward-only: a migration is applied once and never edited after.
+const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE facts (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     id TEXT NOT NULL UNIQUE,
+     time TEXT NOT NULL,
+     type TEXT NOT NULL,
+     source TEXT NOT NULL,
+     trace_id TEXT NOT NULL,
+     span_id TEXT,
+     parent_span_id TEXT,
+     priority TEXT,
+     payload TEXT NOT NULL
+   );
+   CREATE INDEX facts_time_idx ON facts (time);
+   CREATE INDEX facts_type_idx ON facts (type);
+   CREATE INDEX facts_source_idx ON facts (source);
+   CREATE INDEX facts_trace_idx ON facts (trace_id);`,
+];
+
+export class SqliteDatabase {
+  readonly #connection: Database.Database;
+
+  constructor(path: string) {
+    this.#connection = new Database(path);
+    this.#connection.exec('PRAGMA journal_mode = WAL;');
+    this.#migrate();
+  }
+
+  get connection(): Database.Database {
+    return this.#connection;
+  }
+
+  close(): void {
+    this.#connection.close();
+  }
+
+  #migrate(): void {
+    this.#connection.exec(
+      'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY);',
+    );
+    const row = this.#connection
+      .prepare('SELECT MAX(version) AS version FROM schema_migrations')
+      .get() as { version: number | null };
+    const applied = row.version ?? 0;
+    for (const [index, sql] of MIGRATIONS.entries()) {
+      if (index < applied) continue;
+      this.#connection.exec(sql);
+      this.#connection
+        .prepare('INSERT INTO schema_migrations (version) VALUES (?);')
+        .run(index + 1);
+    }
+  }
+}

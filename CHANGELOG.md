@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event log storage: SqliteEventLog with forward-only migrations, ULID ids and keyset
+  queries, proven by contract tests against real SQLite (epic 04).
 - Event log domain: the Fact shape, the type and source registries, and loud duplicate
   registration (epic 04).
 - `HANDOFF.md` removed; its durable owner-work rules now live in `.specs/workflow.md`
