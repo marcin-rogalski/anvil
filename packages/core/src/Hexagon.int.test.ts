@@ -360,6 +360,20 @@ describe('the event-log hexagon', () => {
       expect(invoked?.payload).toMatchObject({ capabilityId: 'system.echo' });
     });
 
+    it('invokes the time reference capability with a schema-validated string output', async () => {
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'system.now',
+        input: {},
+        traceId: 'trace-now',
+        grantedPermissions: [],
+      });
+
+      expect(result.status).toBe('invoked');
+      expect(result.status === 'invoked' && result.output).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+      );
+    });
+
     it('rejects invalid input as a fact, not past the gate', async () => {
       const result = await usecases.invokeCapability.invokeCapability({
         capabilityId: 'system.echo',
