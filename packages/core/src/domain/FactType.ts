@@ -106,6 +106,24 @@ export const FLOW_REJECTED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const FLOW_ACTIVATED: FactTypeDescriptor = {
+  type: 'flow.activated',
+  description: 'A revision became the active flow head; the approval decision itself is a fact.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_REVERTED: FactTypeDescriptor = {
+  type: 'flow.reverted',
+  description: 'The flow head moved back to an older revision; history was not rewritten.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_DEACTIVATED: FactTypeDescriptor = {
+  type: 'flow.deactivated',
+  description: 'A flow head was marked inactive; its trigger stops firing.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

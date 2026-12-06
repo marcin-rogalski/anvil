@@ -4,7 +4,10 @@ import {
   CAPABILITY_FAILED,
   CAPABILITY_INVOKED,
   CAPABILITY_REJECTED,
+  FLOW_ACTIVATED,
+  FLOW_DEACTIVATED,
   FLOW_REJECTED,
+  FLOW_REVERTED,
   FLOW_SAVED,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
@@ -54,6 +57,9 @@ export function composedDriven(dbPath: string) {
     CAPABILITY_FAILED,
     FLOW_SAVED,
     FLOW_REJECTED,
+    FLOW_ACTIVATED,
+    FLOW_REVERTED,
+    FLOW_DEACTIVATED,
   ]) {
     typeRegistry.register(descriptor);
   }

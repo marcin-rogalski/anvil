@@ -677,5 +677,137 @@ describe('the event-log hexagon', () => {
       const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
       expect(rejected?.payload).toMatchObject({ flowId: 'not-namespaced' });
     });
+
+    it('activates a proposed revision into the active head', async () => {
+      const saved = await save(flowDoc(), 'agent');
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.activateRevision.activateRevision({
+        revisionId: saved.revision.revisionId,
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'activated') {
+        throw new Error(`expected activation, got "${result.reason}"`);
+      }
+      expect(result.head.status).toBe('active');
+      const head = await driven.flowStore.findHead('test.saved');
+      expect(head?.status).toBe('active');
+      const [activated] = await driven.eventLog.query({ types: ['flow.activated'] });
+      expect(activated?.payload).toEqual({
+        flowId: 'test.saved',
+        revisionId: saved.revision.revisionId,
+      });
+    });
+
+    it('rejects activating a revision that does not exist', async () => {
+      const result = await usecases.activateRevision.activateRevision({
+        revisionId: 'a'.repeat(64),
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'rejected') {
+        throw new Error('expected activation to be rejected');
+      }
+      expect(result.reason).toBe('unknownRevision');
+      const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
+      expect(rejected?.payload).toMatchObject({
+        flowId: '',
+        revisionId: 'a'.repeat(64),
+        reason: 'unknownRevision',
+      });
+    });
+
+    it('reverts the head to an older revision without touching history', async () => {
+      const first = await save(flowDoc({ name: 'First shape' }));
+      if (first.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${first.reason}"`);
+      }
+      const second = await save(flowDoc({ name: 'Second shape' }));
+      if (second.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${second.reason}"`);
+      }
+      const result = await usecases.revertToRevision.revertToRevision({
+        revisionId: first.revision.revisionId,
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'reverted') {
+        throw new Error(`expected the revert to succeed, got "${result.reason}"`);
+      }
+      expect(result.head.revisionId).toBe(first.revision.revisionId);
+      expect(result.head.status).toBe('active');
+      expect(await driven.flowStore.listRevisions('test.saved')).toHaveLength(2);
+      const [reverted] = await driven.eventLog.query({ types: ['flow.reverted'] });
+      expect(reverted?.payload).toEqual({
+        flowId: 'test.saved',
+        revisionId: first.revision.revisionId,
+      });
+    });
+
+    it('parks the head at proposed when reverting to a proposed revision', async () => {
+      const first = await save(flowDoc({ name: 'First shape' }), 'agent');
+      if (first.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${first.reason}"`);
+      }
+      const second = await save(flowDoc({ name: 'Second shape' }));
+      if (second.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${second.reason}"`);
+      }
+      const result = await usecases.revertToRevision.revertToRevision({
+        revisionId: first.revision.revisionId,
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'reverted') {
+        throw new Error(`expected the revert to succeed, got "${result.reason}"`);
+      }
+      expect(result.head.status).toBe('proposed');
+    });
+
+    it('deactivates the head and records the revision it pointed at', async () => {
+      const saved = await save(flowDoc());
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const result = await usecases.deactivateFlow.deactivateFlow({
+        flowId: 'test.saved',
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'deactivated') {
+        throw new Error(`expected deactivation, got "${result.reason}"`);
+      }
+      expect(result.head.status).toBe('inactive');
+      const head = await driven.flowStore.findHead('test.saved');
+      expect(head?.status).toBe('inactive');
+      const [deactivated] = await driven.eventLog.query({ types: ['flow.deactivated'] });
+      expect(deactivated?.payload).toEqual({
+        flowId: 'test.saved',
+        revisionId: saved.revision.revisionId,
+      });
+    });
+
+    it('rejects deactivating a flow with no head', async () => {
+      const result = await usecases.deactivateFlow.deactivateFlow({
+        flowId: 'test.ghost',
+        traceId: 'trace-flow',
+      });
+      if (result.status !== 'rejected') {
+        throw new Error('expected deactivation to be rejected');
+      }
+      expect(result.reason).toBe('unknownFlow');
+      const [rejected] = await driven.eventLog.query({ types: ['flow.rejected'] });
+      expect(rejected?.payload).toMatchObject({ flowId: 'test.ghost', reason: 'unknownFlow' });
+    });
+
+    it('keeps a proposed head out of the active list trigger matching reads', async () => {
+      const proposed = await save(flowDoc({ id: 'test.proposed' }), 'agent');
+      if (proposed.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${proposed.reason}"`);
+      }
+      const live = await save(flowDoc({ id: 'test.live' }));
+      if (live.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${live.reason}"`);
+      }
+      const activeHeads = await driven.flowStore.listHeads({ status: 'active' });
+      expect(activeHeads.map((head) => head.flowId)).toEqual(['test.live']);
+    });
   });
 });

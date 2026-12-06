@@ -19,7 +19,7 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
       (revisionId, flowId, content, status, author, createdAt — append-only, no UPDATE of
       content), `flows` head pointer table (flowId → current revisionId, status); migrations
       forward-only
-- [ ] `ManageFlowUsecase` family: `SaveFlow` (writes revision; if content unchanged → no-op
+- [x] `ManageFlowUsecase` family: `SaveFlow` (writes revision; if content unchanged → no-op
       returning the existing head; agent-authored saves land as `proposed`), `ListFlows`
       (head + status filter), `GetRevision` / `ListRevisions` (history), `ActivateRevision`
       (proposed → active; approval-gated — hook point for epic 15, direct in v1 tests),
@@ -29,11 +29,11 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
       edge endpoints reference declared nodes; binding expressions well-formed; trigger
       schema per kind valid (http method+path shape, cron expression parses — via the
       scheduler library now, registry later)
-- [ ] Facts: every management action appends (`flow.saved`, `flow.activated`,
+- [x] Facts: every management action appends (`flow.saved`, `flow.activated`,
       `flow.reverted`, `flow.deactivated`, `flow.rejected`) with `{ flowId, revisionId }` —
       the log records configuration history as events; run pointers (epic 09) follow the
       same shape
-- [ ] Contract tests: save→head resolution; dedup (same content, new save, no new revision);
+- [x] Contract tests: save→head resolution; dedup (same content, new save, no new revision);
       revert creates new head with old content; proposed revisions invisible to trigger
       matching (unit-level: status filter); revision immutability (no update path exists —
       port surface proves it)

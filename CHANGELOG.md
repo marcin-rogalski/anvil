@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow lifecycle: `ActivateRevisionPort`, `RevertToRevisionPort`, `DeactivateFlowPort` and
+  their usecases — activation moves the head to a revision and marks it active (the approval
+  decision itself is a fact), revert points the head back at an existing revision so history
+  is never rewritten and the head takes the target's status, deactivation marks the head
+  inactive so epic 11/12 can deregister its trigger; unknown targets record `flow.rejected`
+  (epic 08).
 - Flow save: `SaveFlowPort` + `SaveFlowUsecase` — validate the document (schema, node
   capabilities against the registry, edge endpoints, binding paths, cron parse), append a
   revision whose status follows the author (agent → `proposed`, human → `active`), move the
