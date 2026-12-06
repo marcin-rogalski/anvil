@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming crash honesty: `StreamRegistry.incompleteStreams()` pages the log for
+  `stream.started` facts with no terminal fact and reports them incomplete — no cleanup
+  writes; the absence is the record (epic 06).
 - Streaming attach: `StreamRegistry.attach(streamId, { fromSeq })` returns an async iterable
   that replays the per-stream buffer from a cursor, then delivers live chunks, and ends when
   the stream reaches a terminal — late attachers catch up, concurrent attachers all receive,

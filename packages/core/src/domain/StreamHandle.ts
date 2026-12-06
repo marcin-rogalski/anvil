@@ -16,3 +16,11 @@ export interface StreamHandle {
   push(chunk: StreamChunk): void;
   close(outcome: StreamTerminal): Promise<void>;
 }
+
+export interface IncompleteStream {
+  readonly streamId: string;
+  readonly traceId: string;
+  readonly kind: string;
+  readonly openedBy: string;
+  readonly openedAt: string;
+}

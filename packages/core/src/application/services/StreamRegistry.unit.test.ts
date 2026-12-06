@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BusMessage } from '../../domain/BusMessage';
+import type { Fact } from '../../domain/Fact';
+import type { EventLogPort, EventQuery, NewFact } from '../ports/adapters/EventLogPort';
 import type {
   RecordEventInput,
   RecordEventPort,
@@ -30,8 +32,49 @@ class FakeRecordEvent implements RecordEventPort {
   }
 }
 
+class FakeEventLog implements EventLogPort {
+  readonly facts: Fact[] = [];
+  #seq = 0;
+
+  async append(fact: NewFact): Promise<Fact> {
+    this.#seq += 1;
+    const stored: Fact = {
+      id: `fact-${this.#seq}`,
+      seq: this.#seq,
+      time: fact.time,
+      type: fact.type,
+      source: fact.source,
+      traceId: fact.traceId,
+      payload: fact.payload,
+    };
+    this.facts.push(stored);
+    return stored;
+  }
+
+  async query(query: EventQuery): Promise<Fact[]> {
+    const types = query.types === undefined ? undefined : new Set(query.types);
+    return this.facts
+      .filter((fact) => types === undefined || types.has(fact.type))
+      .filter((fact) => query.after === undefined || fact.seq > query.after)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, query.limit ?? this.facts.length);
+  }
+}
+
 function callOf(calls: RecordEventInput[], type: string): RecordEventInput | undefined {
   return calls.find((call) => call.type === type);
+}
+
+function streamFact(seq: number, type: string, payload: Record<string, unknown>): Fact {
+  return {
+    id: `fact-${seq}`,
+    seq,
+    time: '2026-12-06T00:00:00.000Z',
+    type,
+    source: 'stream',
+    traceId: 'trace-1',
+    payload,
+  };
 }
 
 function meta(traceId = 'trace-1') {
@@ -40,9 +83,10 @@ function meta(traceId = 'trace-1') {
 
 function setup(bufferCap?: number) {
   const recordEvent = new FakeRecordEvent();
+  const eventLog = new FakeEventLog();
   const bus = new EventBus(recordEvent);
-  const registry = new StreamRegistry(bus, bufferCap);
-  return { recordEvent, bus, registry };
+  const registry = new StreamRegistry(bus, eventLog, bufferCap);
+  return { recordEvent, eventLog, bus, registry };
 }
 
 function collectSignals(bus: EventBus, streamId: string): unknown[] {
@@ -173,6 +217,91 @@ describe('StreamRegistry', () => {
     it('exposes no signal for an unknown stream', () => {
       const { registry } = setup();
       expect(registry.abortSignalFor('missing')).toBeUndefined();
+    });
+  });
+
+  describe('incompleteStreams', () => {
+    it('returns a started stream that has no terminal fact', async () => {
+      const { eventLog, registry } = setup();
+      eventLog.facts.push(
+        streamFact(1, 'stream.started', {
+          streamId: 's1',
+          kind: 'reply',
+          openedBy: 'provider.chat',
+          openedAt: '2026-12-06T00:00:00.000Z',
+        }),
+        streamFact(2, 'stream.started', {
+          streamId: 's2',
+          kind: 'reply',
+          openedBy: 'provider.chat',
+          openedAt: '2026-12-06T00:00:01.000Z',
+        }),
+        streamFact(3, 'stream.completed', { streamId: 's2' }),
+      );
+
+      expect(await registry.incompleteStreams()).toEqual([
+        {
+          streamId: 's1',
+          traceId: 'trace-1',
+          kind: 'reply',
+          openedBy: 'provider.chat',
+          openedAt: '2026-12-06T00:00:00.000Z',
+        },
+      ]);
+    });
+
+    it('returns nothing when every stream reached a terminal', async () => {
+      const { eventLog, registry } = setup();
+      eventLog.facts.push(
+        streamFact(1, 'stream.started', {
+          streamId: 's1',
+          kind: 'reply',
+          openedBy: 'provider.chat',
+          openedAt: '2026-12-06T00:00:00.000Z',
+        }),
+        streamFact(2, 'stream.aborted', { streamId: 's1' }),
+      );
+
+      expect(await registry.incompleteStreams()).toEqual([]);
+    });
+
+    it('returns nothing for an empty log', async () => {
+      const { registry } = setup();
+      expect(await registry.incompleteStreams()).toEqual([]);
+    });
+
+    it('pages past the first query window', async () => {
+      const { eventLog, registry } = setup();
+      for (let seq = 1; seq <= 600; seq += 1) {
+        eventLog.facts.push(
+          streamFact(seq, 'stream.started', {
+            streamId: `s${seq}`,
+            kind: 'reply',
+            openedBy: 'provider.chat',
+            openedAt: '2026-12-06T00:00:00.000Z',
+          }),
+        );
+        if (seq < 600) {
+          eventLog.facts.push(streamFact(seq + 1000, 'stream.completed', { streamId: `s${seq}` }));
+        }
+      }
+
+      expect(await registry.incompleteStreams()).toEqual([
+        {
+          streamId: 's600',
+          traceId: 'trace-1',
+          kind: 'reply',
+          openedBy: 'provider.chat',
+          openedAt: '2026-12-06T00:00:00.000Z',
+        },
+      ]);
+    });
+
+    it('skips stream facts whose payload carries no stream id', async () => {
+      const { eventLog, registry } = setup();
+      eventLog.facts.push(streamFact(1, 'stream.started', { kind: 'reply' }));
+
+      expect(await registry.incompleteStreams()).toEqual([]);
     });
   });
 

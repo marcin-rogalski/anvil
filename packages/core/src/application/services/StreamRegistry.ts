@@ -1,3 +1,4 @@
+import type { Fact } from '../../domain/Fact';
 import {
   STREAM_ABORTED,
   STREAM_COMPLETED,
@@ -7,11 +8,13 @@ import {
 } from '../../domain/FactType';
 import { STREAM_SOURCE } from '../../domain/SourceRegistry';
 import type {
+  IncompleteStream,
   StreamChunk,
   StreamHandle,
   StreamMeta,
   StreamTerminal,
 } from '../../domain/StreamHandle';
+import type { EventLogPort } from '../ports/adapters/EventLogPort';
 import type { EventBus } from './EventBus';
 
 interface BufferedChunk {
@@ -42,11 +45,17 @@ export class StreamRegistry {
   static readonly defaultBufferCap = 256;
 
   readonly #bus: EventBus;
+  readonly #eventLog: EventLogPort;
   readonly #bufferCap: number;
   readonly #streams = new Map<string, StreamState>();
 
-  constructor(bus: EventBus, bufferCap: number = StreamRegistry.defaultBufferCap) {
+  constructor(
+    bus: EventBus,
+    eventLog: EventLogPort,
+    bufferCap: number = StreamRegistry.defaultBufferCap,
+  ) {
     this.#bus = bus;
+    this.#eventLog = eventLog;
     this.#bufferCap = bufferCap;
   }
 
@@ -89,6 +98,49 @@ export class StreamRegistry {
 
   abortSignalFor(streamId: string): AbortSignal | undefined {
     return this.#streams.get(streamId)?.controller.signal;
+  }
+
+  // The log is the truth about dead streams: a started fact with no terminal fact is a run
+  // that died. No cleanup writes — the absence is the record.
+  async incompleteStreams(): Promise<IncompleteStream[]> {
+    const started = new Map<string, IncompleteStream>();
+    const terminated = new Set<string>();
+    let after = 0;
+    for (;;) {
+      const page = await this.#eventLog.query({
+        types: [
+          STREAM_STARTED.type,
+          STREAM_COMPLETED.type,
+          STREAM_ABORTED.type,
+          STREAM_FAILED.type,
+        ],
+        after,
+        limit: 500,
+      });
+      if (page.length === 0) {
+        break;
+      }
+      for (const fact of page) {
+        const streamId = this.#streamIdOf(fact);
+        if (streamId === undefined) {
+          continue;
+        }
+        if (fact.type === STREAM_STARTED.type) {
+          const incomplete = this.#toIncompleteStream(fact);
+          if (incomplete) {
+            started.set(streamId, incomplete);
+          }
+        } else {
+          terminated.add(streamId);
+        }
+      }
+      const last = page[page.length - 1];
+      if (!last) {
+        break;
+      }
+      after = last.seq;
+    }
+    return [...started.values()].filter((stream) => !terminated.has(stream.streamId));
   }
 
   async *attach(streamId: string, options?: { fromSeq?: number }) {
@@ -213,5 +265,34 @@ export class StreamRegistry {
       error: outcome.error,
       reason: outcome.reason,
     };
+  }
+
+  #streamIdOf(fact: Fact): string | undefined {
+    const streamId = this.#payloadRecord(fact.payload)?.streamId;
+    return typeof streamId === 'string' ? streamId : undefined;
+  }
+
+  #toIncompleteStream(fact: Fact): IncompleteStream | undefined {
+    const record = this.#payloadRecord(fact.payload);
+    if (!record) {
+      return undefined;
+    }
+    const { streamId, kind, openedBy, openedAt } = record;
+    if (
+      typeof streamId !== 'string' ||
+      typeof kind !== 'string' ||
+      typeof openedBy !== 'string' ||
+      typeof openedAt !== 'string'
+    ) {
+      return undefined;
+    }
+    return { streamId, traceId: fact.traceId, kind, openedBy, openedAt };
+  }
+
+  #payloadRecord(payload: unknown): Record<string, unknown> | undefined {
+    if (typeof payload !== 'object' || payload === null) {
+      return undefined;
+    }
+    return payload as Record<string, unknown>;
   }
 }

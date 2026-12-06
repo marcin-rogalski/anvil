@@ -38,9 +38,11 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       observe cancellation (contract documented for epic 09's run cancellation)
       (`cancelStream` aborts the producer's `AbortController` and records aborted with the
       buffered partial; `abortSignalFor` exposes the signal)
-- [ ] Crash honesty: on boot, streams with `stream.started` and no terminal fact within the
+- [x] Crash honesty: on boot, streams with `stream.started` and no terminal fact within the
       same process lifetime are marked incomplete — query helper `incompleteStreams()` used
       by the waterfall (no cleanup writes; the log tells the truth)
+      (`incompleteStreams()` pages the log by keyset cursor and reports started-without-terminal
+      streams; the waterfall that consumes it arrives with the log-explorer view)
 - [ ] Contract tests: open→push×N→complete yields exactly 2–4 facts + N signals; attach
       mid-stream replays buffer then live; two concurrent attachers on one stream; terminal
       closes all iterators (no hang); double-terminal rejected; buffer overrun evicts and
