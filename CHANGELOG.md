@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow run facts: the `FlowRun` domain type and the seven execution fact types —
+  `flow.run.started` / `completed` / `failed` / `cancelled` and `node.started` /
+  `finished` / `failed` — registered at composition, so a run's whole timeline can render as
+  a waterfall from one traceId (epic 09).
 - Flow docs and scale: `docs/flows.md` versioning now matches the implementation (a re-save
   is a no-op, revert points the head at an existing revision, the head is the flow's current
   shape), `docs/triggers.md` shows the `kind` discriminator the union carries, and a 1k-

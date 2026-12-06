@@ -10,7 +10,7 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
 
 ## Tasks
 
-- [ ] Domain: `FlowRun` (runId, traceId, flowId, revisionId, status, startedAt), node-run
+- [x] Domain: `FlowRun` (runId, traceId, flowId, revisionId, status, startedAt), node-run
       facts (`node.started`, `node.finished`, `node.failed` with capability id + timing),
       terminal facts (`flow.run.completed` / `failed` / `cancelled`)
 - [ ] `TriggerMatcher` (application/services): given an incoming message (fact or manual

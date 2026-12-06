@@ -124,6 +124,48 @@ export const FLOW_DEACTIVATED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const FLOW_RUN_STARTED: FactTypeDescriptor = {
+  type: 'flow.run.started',
+  description: 'A run of a flow revision began; the fact carries the run pointer.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_RUN_COMPLETED: FactTypeDescriptor = {
+  type: 'flow.run.completed',
+  description: 'A run reached its last node; the trace is complete.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_RUN_FAILED: FactTypeDescriptor = {
+  type: 'flow.run.failed',
+  description: 'A node failed the run; the fact names the node and the error.',
+  defaultPriority: 'normal',
+};
+
+export const FLOW_RUN_CANCELLED: FactTypeDescriptor = {
+  type: 'flow.run.cancelled',
+  description: 'A run was cancelled; the fact carries the reason and the last completed node.',
+  defaultPriority: 'normal',
+};
+
+export const NODE_STARTED: FactTypeDescriptor = {
+  type: 'node.started',
+  description: 'A node began its capability invocation; the capability id is known by now.',
+  defaultPriority: 'normal',
+};
+
+export const NODE_FINISHED: FactTypeDescriptor = {
+  type: 'node.finished',
+  description: 'A node finished its capability invocation; the fact pairs with node.started.',
+  defaultPriority: 'normal',
+};
+
+export const NODE_FAILED: FactTypeDescriptor = {
+  type: 'node.failed',
+  description: 'A node invocation failed; the fact names the node, the capability and the error.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

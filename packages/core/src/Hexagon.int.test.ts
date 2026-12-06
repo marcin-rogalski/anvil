@@ -69,6 +69,22 @@ describe('the event-log hexagon', () => {
     expect(paged.map((fact) => fact.id)).toEqual([second.id]);
   });
 
+  it('records every flow-run fact type under one trace', async () => {
+    const types = [
+      'flow.run.started',
+      'flow.run.completed',
+      'flow.run.failed',
+      'flow.run.cancelled',
+      'node.started',
+      'node.finished',
+      'node.failed',
+    ];
+    for (const type of types) {
+      await record({ type, source: 'flow', traceId: 'trace-run', payload: {} });
+    }
+    expect(await driven.eventLog.query({ traceId: 'trace-run' })).toHaveLength(7);
+  });
+
   it('refuses unknown types and sources as queryable rejection facts', async () => {
     const byType = await usecases.recordEvent.recordEvent({
       type: 'chat.unknown',
