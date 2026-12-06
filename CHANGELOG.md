@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Audit fix: a hexagon test proves the api-mismatch refusal lands as an
+  `extension.loadRejected` fact — the approval stands, the capability never registers
+  (epic 10).
 - Extension settings: `GetExtensionSettingsUsecase` / `SaveExtensionSettingsUsecase` —
   values are validated against the module's zod schema on every read and every write; a
   stale or hand-edited row is refused loudly, an invalid save writes nothing, and an

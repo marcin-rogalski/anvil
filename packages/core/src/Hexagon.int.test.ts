@@ -1525,11 +1525,12 @@ describe('the event-log hexagon', () => {
       capabilityIds: string[],
       permissions?: string[],
       flows?: unknown[],
+      api = '^1',
     ): string =>
       JSON.stringify({
         id,
         version: '1.0.0',
-        api: '^1',
+        api,
         ...(permissions === undefined ? {} : { permissions }),
         contributions: {
           capabilities: capabilityIds,
@@ -1588,12 +1589,13 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       capabilityId: string,
       permissions?: string[],
       flows?: unknown[],
+      api?: string,
     ): string {
       mkdirSync(root, { recursive: true });
       const directory = mkdtempSync(join(root, `${id.replaceAll('.', '-')}-`));
       writeFileSync(
         join(directory, 'anvil.extension.json'),
-        manifestOf(id, [capabilityId], permissions, flows),
+        manifestOf(id, [capabilityId], permissions, flows, api),
       );
       writeFileSync(join(directory, 'index.js'), moduleOf(id, capabilityId, permissions));
       return directory;
@@ -1754,6 +1756,38 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         extensionId: 'demo.broken',
         reason: 'manifestInvalid',
       });
+    });
+
+    it('refuses a load whose api major does not match the sdk contract', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(
+        root,
+        'demo.oldapi',
+        'demo.oldapi.echo',
+        undefined,
+        undefined,
+        '^2',
+      );
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.oldapi',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'refused') {
+        throw new Error('expected the load to be refused');
+      }
+      expect(approved.load.reason).toBe('apiMismatch');
+      expect(driven.capabilityRegistry.get('demo.oldapi.echo')).toBeUndefined();
+
+      const facts = await driven.eventLog.query({
+        types: ['extension.approved', 'extension.loadRejected'],
+      });
+      expect(facts.map((fact) => fact.type)).toEqual([
+        'extension.approved',
+        'extension.loadRejected',
+      ]);
+      expect(facts[1]?.payload).toEqual({ extensionId: 'demo.oldapi', reason: 'apiMismatch' });
     });
 
     it('revoking unloads the capabilities and removes the approval', async () => {
@@ -1973,7 +2007,8 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
           join(userDirectory, 'index.js'),
           moduleOf('demo.watch', 'demo.watch.echo').replace('demo: ', 'tampered: '),
         );
-        await until(() => driven.capabilityRegistry.get('demo.watch.echo') === undefined);
+        // FSEvents delivery can lag seconds behind while the suite runs in parallel workers.
+        await until(() => driven.capabilityRegistry.get('demo.watch.echo') === undefined, 10000);
         expect(await driven.extensionFolder.getLoaded('demo.watch')).toBeUndefined();
         const found = await usecases.discoverExtensions.discoverExtensions({
           roots: [root],

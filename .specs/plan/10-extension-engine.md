@@ -24,7 +24,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
       bytes** (`import(data:` URL / module-runner over buffer), never re-reads by path
       (Monday D3 closed); a test mutates the file between hash and import attempts and
       proves the loaded module is the hashed one
-- [ ] API version negotiation: extension `api: "^1"` vs sdk contract version — mismatch
+- [x] API version negotiation: extension `api: "^1"` vs sdk contract version — mismatch
       refuses the load with `extension.loadRejected` fact (Monday's unversioned-wire lesson)
 - [x] Capability registration: loaded extension's capabilities register into
       `CapabilityRegistryPort` with the extension's **granted permissions** as the caller
