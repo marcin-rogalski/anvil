@@ -38,7 +38,7 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
       return { reason: 'unreadable' };
     }
     return {
-      manifestText: bytes.manifest.toString('utf8'),
+      manifest: this.#parseManifest(bytes.manifest),
       manifestHash: this.#hash(bytes.manifest),
       contentHash: this.#hash(bytes.module),
     };

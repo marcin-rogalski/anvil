@@ -12,10 +12,10 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - [x] Manifest schema (zod, sdk): `id`, `version`, `api: "^N"`, `permissions[]`,
       `settings` schema, contributions — `capabilities` (module exports), `views` (deferred
       to epic 14 — parsed and stored now), `flows` (documents), declared fact types
-- [ ] Discovery: scan `extensions/` (first-party, shipped) and the user extensions dir
+- [x] Discovery: scan `extensions/` (first-party, shipped) and the user extensions dir
       (`~/.anvil/extensions/<id>/`); parse manifests; invalid manifest → extension in
       `invalid` state with a fact, never a crash
-- [ ] Approval registry (`SqliteApprovalStore` or JSON — decision in tasks): stores
+- [x] Approval registry (`SqliteApprovalStore` or JSON — decision in tasks): stores
       `{ extensionId, contentHash, approvedAt, manifestHash }` **outside** the extension
       folder (Monday's layout mistake); **fail-closed**: no registry ⇒ nothing loads
       (Monday D4 inverted); `ApproveExtension` / `RevokeExtension` usecases appending
@@ -68,3 +68,10 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - The loader also requires the module's capability ids to equal the manifest's
   `contributions.capabilities`: the declarative half must not under- or over-state what the
   module provides (a mismatch is a refused load).
+- Discovery takes its roots as input; the first-party `extensions/` and the user dir
+  (`~/.anvil/extensions/<id>/`) are the shell's to supply — the wiring lands with the UI
+  (epic 14).
+- Discovery records `extension.invalid` on every scan; a folder that stays invalid is
+  recorded again (the log shows the scans, not state transitions).
+- Revoking an extension that was never approved is silent, mirroring the approval store;
+  the fact still records the revocation.

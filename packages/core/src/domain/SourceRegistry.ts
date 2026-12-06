@@ -1,5 +1,6 @@
 export const BUS_SOURCE = 'bus';
 export const CAPABILITY_SOURCE = 'capability';
+export const EXTENSION_SOURCE = 'extension';
 export const FLOW_SOURCE = 'flow';
 export const LOG_SOURCE = 'log';
 export const STREAM_SOURCE = 'stream';

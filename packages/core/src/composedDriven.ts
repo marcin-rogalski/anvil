@@ -4,6 +4,11 @@ import {
   CAPABILITY_FAILED,
   CAPABILITY_INVOKED,
   CAPABILITY_REJECTED,
+  EXTENSION_APPROVED,
+  EXTENSION_INVALID,
+  EXTENSION_LOADED,
+  EXTENSION_LOAD_REJECTED,
+  EXTENSION_REVOKED,
   FLOW_ACTIVATED,
   FLOW_DEACTIVATED,
   FLOW_REJECTED,
@@ -30,12 +35,14 @@ import { FactTypeRegistry } from './domain/FactTypeRegistry';
 import {
   BUS_SOURCE,
   CAPABILITY_SOURCE,
+  EXTENSION_SOURCE,
   FLOW_SOURCE,
   LOG_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
+import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
@@ -77,12 +84,18 @@ export function composedDriven(dbPath: string) {
     NODE_STARTED,
     NODE_FINISHED,
     NODE_FAILED,
+    EXTENSION_APPROVED,
+    EXTENSION_REVOKED,
+    EXTENSION_LOADED,
+    EXTENSION_LOAD_REJECTED,
+    EXTENSION_INVALID,
   ]) {
     typeRegistry.register(descriptor);
   }
   const sourceRegistry = new SourceRegistry();
   sourceRegistry.register(BUS_SOURCE);
   sourceRegistry.register(CAPABILITY_SOURCE);
+  sourceRegistry.register(EXTENSION_SOURCE);
   sourceRegistry.register(FLOW_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
@@ -92,6 +105,10 @@ export function composedDriven(dbPath: string) {
   capabilityRegistry.register(SYSTEM_NOW);
   const approvals = new SqliteApprovalStore(db);
   const extensionFolder = new FilesystemExtensionFolder({ approvals, capabilityRegistry });
+  const extensionDirectory = new FilesystemExtensionDirectory({
+    folder: extensionFolder,
+    approvals,
+  });
   return {
     db,
     eventLog: new SqliteEventLog(db),
@@ -100,6 +117,7 @@ export function composedDriven(dbPath: string) {
     approvals,
     settings: new SqliteSettingsStore(db),
     extensionFolder,
+    extensionDirectory,
     typeRegistry,
     sourceRegistry,
     capabilityRegistry,

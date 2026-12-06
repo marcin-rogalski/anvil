@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension approval and discovery: `DiscoverExtensionsUsecase`, `ApproveExtensionUsecase`
+  and `RevokeExtensionUsecase` — discovery scans roots and reports each folder invalid,
+  pending or approved (approved only while the pinned hashes match the bytes on disk),
+  recording `extension.invalid` for a broken drop instead of crashing the scan; approval
+  pins the exact bytes (`extension.approved`) and then loads them (`extension.loaded` /
+  `extension.loadRejected`), the approval standing even when the load is refused; revoke
+  unloads, unpins and records `extension.revoked`. The `extension` source and the five
+  fact types join the registries, and `FolderRead` now carries the parsed manifest, so
+  manifest parsing lives once, in the folder adapter (epic 10).
 - Extension loader: `ExtensionFolderPort` + `FilesystemExtensionFolder` — reads an
   extension folder's exact bytes once, hash-checks them against the approval registry,
   negotiates the sdk api major, and imports the buffered module through a data-URL with

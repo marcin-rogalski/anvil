@@ -99,7 +99,7 @@ describe('FilesystemExtensionFolder', () => {
     if ('reason' in read) {
       throw new Error(read.reason);
     }
-    expect(read.manifestText).toContain('"demo.extension"');
+    expect(read.manifest?.id).toBe('demo.extension');
     expect(read.manifestHash).toMatch(/^[0-9a-f]{64}$/);
     expect(read.contentHash).toMatch(/^[0-9a-f]{64}$/);
   });

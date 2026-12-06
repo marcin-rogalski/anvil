@@ -166,6 +166,37 @@ export const NODE_FAILED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const EXTENSION_APPROVED: FactTypeDescriptor = {
+  type: 'extension.approved',
+  description: "An extension's exact bytes were hash-pinned as approved to load.",
+  defaultPriority: 'normal',
+};
+
+export const EXTENSION_REVOKED: FactTypeDescriptor = {
+  type: 'extension.revoked',
+  description: "An extension's approval was removed; loaded capabilities left the registry.",
+  defaultPriority: 'normal',
+};
+
+export const EXTENSION_LOADED: FactTypeDescriptor = {
+  type: 'extension.loaded',
+  description: 'An approved extension loaded; the fact names the capabilities it registered.',
+  defaultPriority: 'normal',
+};
+
+export const EXTENSION_LOAD_REJECTED: FactTypeDescriptor = {
+  type: 'extension.loadRejected',
+  description: 'An extension load was refused; the fact names the reason.',
+  defaultPriority: 'normal',
+};
+
+export const EXTENSION_INVALID: FactTypeDescriptor = {
+  type: 'extension.invalid',
+  description:
+    'Discovery found a folder whose manifest does not parse or whose files are unreadable; the extension stays inert.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

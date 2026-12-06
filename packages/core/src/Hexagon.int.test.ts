@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineCapability } from '@anvil/sdk';
@@ -1515,6 +1515,237 @@ describe('the event-log hexagon', () => {
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
+    });
+  });
+
+  describe('the extension engine', () => {
+    const manifestOf = (id: string, capabilityIds: string[], permissions?: string[]): string =>
+      JSON.stringify({
+        id,
+        version: '1.0.0',
+        api: '^1',
+        ...(permissions === undefined ? {} : { permissions }),
+        contributions: { capabilities: capabilityIds },
+      });
+
+    const moduleOf = (id: string, capabilityId: string, permissions?: string[]): string =>
+      `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const capability = defineCapability({
+  id: '${capabilityId}',
+  description: 'A demo capability.',
+  input: z.object({ text: z.string() }),
+  output: z.object({ text: z.string() }),
+${permissions === undefined ? '' : `  permissions: [${permissions.map((token) => `'${token}'`).join(', ')}],\n`}  run: (input) => ({ text: 'demo: ' + input.text }),
+});
+
+export default defineExtension({
+  id: '${id}',
+  version: '1.0.0',
+  api: '^1',
+  capabilities: [capability],
+});
+`;
+
+    function dropExtension(
+      root: string,
+      id: string,
+      capabilityId: string,
+      permissions?: string[],
+    ): string {
+      mkdirSync(root, { recursive: true });
+      const directory = mkdtempSync(join(root, `${id.replaceAll('.', '-')}-`));
+      writeFileSync(
+        join(directory, 'anvil.extension.json'),
+        manifestOf(id, [capabilityId], permissions),
+      );
+      writeFileSync(join(directory, 'index.js'), moduleOf(id, capabilityId, permissions));
+      return directory;
+    }
+
+    it('stays pending until approved, then registers and invokes', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.pending', 'demo.pending.echo');
+
+      const pending = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(pending).toEqual([
+        { extensionId: 'demo.pending', directory: userDirectory, status: 'pending' },
+      ]);
+      expect(driven.capabilityRegistry.get('demo.pending.echo')).toBeUndefined();
+
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.pending',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      expect(driven.capabilityRegistry.get('demo.pending.echo')).toBeDefined();
+      const afterApproval = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(afterApproval.map((extension) => extension.status)).toEqual(['approved']);
+      const facts = await driven.eventLog.query({
+        types: ['extension.approved', 'extension.loaded'],
+      });
+      expect(facts.map((fact) => fact.type)).toEqual(['extension.approved', 'extension.loaded']);
+
+      const invoked = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'demo.pending.echo',
+        input: { text: 'hello' },
+        traceId: 'trace-ext',
+        grantedPermissions: [],
+      });
+      expect(invoked).toEqual({ status: 'invoked', output: { text: 'demo: hello' } });
+    });
+
+    it('rejects an invocation whose permission the caller did not grant', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.guarded', 'demo.guarded.write', ['log.emit']);
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.guarded',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const refused = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'demo.guarded.write',
+        input: { text: 'hello' },
+        traceId: 'trace-ext',
+        grantedPermissions: [],
+      });
+      expect(refused).toEqual({ status: 'rejected', reason: 'missingPermission' });
+
+      const allowed = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'demo.guarded.write',
+        input: { text: 'hello' },
+        traceId: 'trace-ext',
+        grantedPermissions: ['log.emit'],
+      });
+      expect(allowed.status).toBe('invoked');
+      expect(await driven.eventLog.query({ types: ['capability.rejected'] })).toHaveLength(1);
+    });
+
+    it('returns an extension to pending when any byte changes', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.alter', 'demo.alter.echo');
+      await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.alter',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      writeFileSync(
+        join(userDirectory, 'index.js'),
+        moduleOf('demo.alter', 'demo.alter.echo').replace('demo: ', 'tampered: '),
+      );
+
+      const afterModule = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(afterModule.map((extension) => extension.status)).toEqual(['pending']);
+
+      await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.alter',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      writeFileSync(
+        join(userDirectory, 'anvil.extension.json'),
+        manifestOf('demo.alter', ['demo.alter.echo']).replace('"1.0.0"', '"1.0.1"'),
+      );
+
+      const afterManifest = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(afterManifest.map((extension) => extension.status)).toEqual(['pending']);
+    });
+
+    it('loads nothing while the approval registry is empty', async () => {
+      const root = join(directory, 'user-extensions');
+      dropExtension(root, 'demo.one', 'demo.one.echo');
+      dropExtension(root, 'demo.two', 'demo.two.echo');
+
+      const found = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(found.map((extension) => extension.extensionId)).toEqual(['demo.one', 'demo.two']);
+      expect(found.every((extension) => extension.status === 'pending')).toBe(true);
+      expect(await driven.extensionFolder.getLoaded('demo.one')).toBeUndefined();
+      expect(await driven.extensionFolder.getLoaded('demo.two')).toBeUndefined();
+      expect(driven.capabilityRegistry.get('demo.one.echo')).toBeUndefined();
+      expect(driven.capabilityRegistry.get('demo.two.echo')).toBeUndefined();
+    });
+
+    it('reports an invalid manifest with a fact and keeps scanning', async () => {
+      const root = join(directory, 'user-extensions');
+      const broken = join(root, 'demo.broken');
+      mkdirSync(broken, { recursive: true });
+      writeFileSync(join(broken, 'anvil.extension.json'), '{ not json');
+      writeFileSync(join(broken, 'index.js'), moduleOf('demo.broken', 'demo.broken.echo'));
+      const good = dropExtension(root, 'demo.good', 'demo.good.echo');
+
+      const found = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(found).toEqual([
+        {
+          extensionId: 'demo.broken',
+          directory: broken,
+          status: 'invalid',
+          invalidReason: 'manifestInvalid',
+        },
+        { extensionId: 'demo.good', directory: good, status: 'pending' },
+      ]);
+      const invalid = await driven.eventLog.query({ types: ['extension.invalid'] });
+      expect(invalid).toHaveLength(1);
+      expect(invalid[0]?.payload).toEqual({
+        extensionId: 'demo.broken',
+        reason: 'manifestInvalid',
+      });
+    });
+
+    it('revoking unloads the capabilities and removes the approval', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.gone', 'demo.gone.echo');
+      await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.gone',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      expect(driven.capabilityRegistry.get('demo.gone.echo')).toBeDefined();
+
+      const revoked = await usecases.revokeExtension.revokeExtension({
+        extensionId: 'demo.gone',
+        traceId: 'trace-ext',
+      });
+      expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
+      expect(driven.capabilityRegistry.get('demo.gone.echo')).toBeUndefined();
+      expect(await driven.extensionFolder.getLoaded('demo.gone')).toBeUndefined();
+
+      const found = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(found.map((extension) => extension.status)).toEqual(['pending']);
+
+      const second = await usecases.revokeExtension.revokeExtension({
+        extensionId: 'demo.gone',
+        traceId: 'trace-ext',
+      });
+      expect(second).toEqual({ status: 'revoked', wasLoaded: false });
+      expect(await driven.eventLog.query({ types: ['extension.revoked'] })).toHaveLength(2);
     });
   });
 });

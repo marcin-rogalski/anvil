@@ -1,9 +1,12 @@
 import type { ActivateRevisionPort } from './application/ports/usecases/ActivateRevisionPort';
+import type { ApproveExtensionPort } from './application/ports/usecases/ApproveExtensionPort';
 import type { CancelRunPort } from './application/ports/usecases/CancelRunPort';
 import type { DeactivateFlowPort } from './application/ports/usecases/DeactivateFlowPort';
+import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
+import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExtensionPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
 import type { StartFlowRunPort } from './application/ports/usecases/StartFlowRunPort';
 import { EventBus } from './application/services/EventBus';
@@ -13,11 +16,14 @@ import { RunRegistry } from './application/services/RunRegistry';
 import { StreamRegistry } from './application/services/StreamRegistry';
 import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
+import { ApproveExtensionUsecase } from './application/usecases/ApproveExtensionUsecase';
 import { CancelRunUsecase } from './application/usecases/CancelRunUsecase';
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
+import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
 import { RevertToRevisionUsecase } from './application/usecases/RevertToRevisionUsecase';
+import { RevokeExtensionUsecase } from './application/usecases/RevokeExtensionUsecase';
 import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
 import { StartFlowRunUsecase } from './application/usecases/StartFlowRunUsecase';
 import { SYSTEM_PING } from './domain/FactType';
@@ -38,6 +44,9 @@ export function composedUsecases(driven: Driven): {
   deactivateFlow: DeactivateFlowPort;
   startFlowRun: StartFlowRunPort;
   cancelRun: CancelRunPort;
+  discoverExtensions: DiscoverExtensionsPort;
+  approveExtension: ApproveExtensionPort;
+  revokeExtension: RevokeExtensionPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
 } {
@@ -87,6 +96,20 @@ export function composedUsecases(driven: Driven): {
       invokeCapability,
     }),
     cancelRun: new CancelRunUsecase({ runs: runRegistry }),
+    discoverExtensions: new DiscoverExtensionsUsecase({
+      directory: driven.extensionDirectory,
+      bus: eventBus,
+    }),
+    approveExtension: new ApproveExtensionUsecase({
+      folder: driven.extensionFolder,
+      approvals: driven.approvals,
+      bus: eventBus,
+    }),
+    revokeExtension: new RevokeExtensionUsecase({
+      folder: driven.extensionFolder,
+      approvals: driven.approvals,
+      bus: eventBus,
+    }),
     projectionRunner: new ProjectionRunnerService({
       eventLog: driven.eventLog,
       checkpoints: driven.checkpoints,

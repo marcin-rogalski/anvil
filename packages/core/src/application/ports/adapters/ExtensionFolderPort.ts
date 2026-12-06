@@ -1,4 +1,4 @@
-import type { ExtensionDefinition } from '@anvil/sdk';
+import type { ExtensionDefinition, ExtensionManifest } from '@anvil/sdk';
 
 /**
  * An extension's folder as the application sees it: the exact bytes an approval pins,
@@ -18,7 +18,8 @@ export interface ExtensionFolderInput {
 }
 
 export interface FolderRead {
-  readonly manifestText: string;
+  // Undefined when the manifest does not parse; the hashes still pin the bytes.
+  readonly manifest: ExtensionManifest | undefined;
   readonly manifestHash: string;
   readonly contentHash: string;
 }
