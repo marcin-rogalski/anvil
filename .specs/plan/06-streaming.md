@@ -61,7 +61,10 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
       (`packages/sdk` gains a `CapabilityStreams` surface — `openStream`/`attach`, the
       `StreamProducer` handle and the completed/failed `StreamOutcome`; the runtime supplies
       trace and opener, exactly as `CapabilityBus` does)
-- [ ] Docs: verify `docs/streaming.md` matches; log-math claim (≤4 rows) proven by a test
+- [x] Docs: verify `docs/streaming.md` matches; log-math claim (≤4 rows) proven by a test
+      (`docs/streaming.md` and `docs/architecture.md` now show the implemented shape —
+      async `openStream`, registry-recorded facts, `ctx.attach`, `cancelStream`-driven
+      cancellation; the ≤4-rows claim is enforced by the hexagon test)
 
 ## Acceptance
 

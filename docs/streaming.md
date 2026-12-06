@@ -8,22 +8,23 @@ signal-only chunks. The decision, with the alternatives it beat, is ADR-0005.
 
 ```ts
 // producer (a capability, e.g. provider.chat):
-const stream = ctx.openStream({ trace, kind: "reply" })  // → { streamId, push, close }
-ctx.emit({ type: "stream.started", streamId, … })        // FACT — logged
+const stream = await ctx.openStream({ kind: 'reply' }); // → { streamId, push, close }
+// the registry records stream.started — the producer never emits it
 
-stream.push(chunk)                                       // SIGNAL — stream:<id> topic only
+stream.push(chunk); // SIGNAL — stream:<id> topic only
 // … thousands of chunks …
 
-ctx.emit({ type: "stream.completed", streamId, text })   // FACT — logged
-// terminal variants: stream.aborted (cancel), stream.failed (error + reason)
+await stream.close({ kind: 'completed', text }); // FACT — the registry records the terminal
+// the producer's other exit is stream.failed (error + reason);
+// stream.aborted belongs to cancellation — the registry records it
 ```
 
 ```ts
 // consumer (the chat view, a monitor, a logger — as many as want it):
-for await (const chunk of bus.attach(streamId)) render(chunk);
+for await (const chunk of ctx.attach(streamId)) render(chunk);
 ```
 
-`bus.attach(streamId)` returns a real async iterable. The consumer _writes_ an iterator;
+`ctx.attach(streamId)` returns a real async iterable. The consumer _writes_ an iterator;
 it never _receives_ one in a payload — facts are JSON rows, an iterator is a live object
 that cannot be logged, cannot be shared by multiple readers, and cannot outlive its producer
 safely. The registry provides what a raw iterator could not:
@@ -36,13 +37,18 @@ safely. The registry provides what a raw iterator could not:
 - **Crash honesty.** A run that dies leaves `stream.started` with no terminal fact; the
   waterfall shows an incomplete run. No cleanup job, no lying log.
 
+The capability-facing surface is typed in `@anvil/sdk` as `CapabilityStreams`; the runtime
+wiring lands with the extension engine. `attach` is a `StreamRegistry` method, not a bus
+one — the bus stays a generic fact/signal channel.
+
 ## The log math
 
 `stream.started` + one terminal fact = **≤ 4 log rows per reply, regardless of token
 count.** Chunks are signals on a `stream:<id>` topic: zero log rows, zero global-bus noise —
 only attached subscribers receive them. This is the fact/signal line
 (`docs/event-log.md`) doing its job: the log keeps truth (the final text, the outcome),
-the bus keeps motion (the chunks).
+the bus keeps motion (the chunks). The claim is enforced by a test, not by hope: the
+hexagon test pushes 4 000 chunks and finds exactly two stream rows in the log.
 
 If durability of chunks is ever needed (resume a partial reply after a crash), it is a
 retention decision added later without touching this shape — the terminal fact can carry a
@@ -50,9 +56,10 @@ reference, exactly like large payloads do.
 
 ## Cancellation
 
-Stop propagates engine → capability → stream: the run's `AbortSignal` reaches the producing
-capability, `push` halts, the capability emits `stream.aborted` with the partial text, and
-every attached iterable closes. The view renders what arrived. A `critical`-priority
+Stop propagates engine → stream directly: cancelling a run calls the registry's
+`cancelStream(streamId, reason)`, which aborts the producer's `AbortSignal` — the capability
+observes it and stops pushing — records `stream.aborted` with the partial text that arrived,
+and closes every attached iterable. The view renders what arrived. A `critical`-priority
 interrupt uses the same path (see `docs/triggers.md` and the flow cancellation rules).
 
 ## Why not the alternatives

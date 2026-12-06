@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming docs: `docs/streaming.md` and `docs/architecture.md` now match the
+  implementation — async `openStream`, registry-recorded start/terminal facts, `ctx.attach`
+  instead of `bus.attach`, and `cancelStream`-driven cancellation; the ≤4-rows claim cites
+  the hexagon test that enforces it (epic 06).
 - Streaming SDK: `packages/sdk` types the capability stream surface — `openStream` /
   `attach`, the `StreamProducer` handle and its completed/failed `StreamOutcome`; types
   only until the extension engine lands in epic 07 (epic 06).

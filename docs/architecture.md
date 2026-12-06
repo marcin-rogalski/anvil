@@ -105,8 +105,9 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
 3. Nodes execute in order: `session.info` → `context.build` → `provider.chat`. The
    `provider.chat` node is **dynamically bound**: its capability id is resolved at runtime
    from `modelRef` via the registry.
-4. `provider.chat` opens a stream (`stream.started` fact), pushes chunks as signals on
-   `stream:<id>`, and the chat view renders them via `bus.attach(streamId)`.
+4. `provider.chat` opens a stream (the registry records the `stream.started` fact), pushes
+   chunks as signals on `stream:<id>`, and the chat view renders them via
+   `ctx.attach(streamId)`.
 5. On completion the capability returns the final text to the engine and appends
    `reply.completed`; run facts close the trace. The log holds ≤ 4 rows for the whole
    exchange regardless of token count.
