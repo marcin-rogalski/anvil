@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Flow docs and scale: `docs/flows.md` versioning now matches the implementation (a re-save
+  is a no-op, revert points the head at an existing revision, the head is the flow's current
+  shape), `docs/triggers.md` shows the `kind` discriminator the union carries, and a 1k-
+  revision test keeps history query and head resolution bounded (epic 08).
 - Flow lifecycle: `ActivateRevisionPort`, `RevertToRevisionPort`, `DeactivateFlowPort` and
   their usecases — activation moves the head to a revision and marks it active (the approval
   decision itself is a fact), revert points the head back at an existing revision so history

@@ -37,8 +37,8 @@ execution yet — that is epic 09. Doc: `docs/flows.md`. ADR: 0004.
       revert creates new head with old content; proposed revisions invisible to trigger
       matching (unit-level: status filter); revision immutability (no update path exists —
       port surface proves it)
-- [ ] Performance test: 1k revisions of one flow — history query and head resolution bounded
-- [ ] Docs: confirm `docs/flows.md` versioning section matches; ADR only on deviation
+- [x] Performance test: 1k revisions of one flow — history query and head resolution bounded
+- [x] Docs: confirm `docs/flows.md` versioning section matches; ADR only on deviation
 
 ## Acceptance
 

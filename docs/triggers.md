@@ -9,12 +9,14 @@ inbound adapters plus the UI/MCP surface. Every adapter does the identical thing
 
 ## The four trigger kinds
 
-| Trigger         | Declared on the flow                                       | Fed by                                      |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------- |
-| `event`         | `{ type: "sensor.temp.threshold", filter? }`               | bus — `FactConsumer` matches appended facts |
-| `http`          | `{ method, path, query?, headers?, body? }`                | HTTP listener — `WebhookEndpoint`           |
-| `cron` / `once` | `{ cron: "*/5 * * * *" }` / `{ once: "2026-12-06T09:00" }` | scheduler — `ScheduleConsumer`              |
-| `manual`        | `{}`                                                       | invoked directly from UI or MCP             |
+| Trigger         | Declared on the flow                                                                   | Fed by                                      |
+| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `event`         | `{ kind: "event", type: "sensor.temp.threshold", filter? }`                            | bus — `FactConsumer` matches appended facts |
+| `http`          | `{ kind: "http", method, path, query?, headers?, body? }`                              | HTTP listener — `WebhookEndpoint`           |
+| `cron` / `once` | `{ kind: "cron", cron: "*/5 * * * *" }` / `{ kind: "once", once: "2026-12-06T09:00" }` | scheduler — `ScheduleConsumer`              |
+| `manual`        | `{ kind: "manual" }`                                                                   | invoked directly from UI or MCP             |
+
+The union discriminates on `kind`, the one field every declaration carries.
 
 Each kind differs only in _how the payload arrives_; validation, run start, tracing, and
 cancellation are shared. A schedule is just another **source**: the scheduler appends

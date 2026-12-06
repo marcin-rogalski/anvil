@@ -18,9 +18,10 @@ interface Flow {
 
 interface FlowNode {
   id: string;
-  capability: string; // capability id, e.g. "context.build"
+  capability?: string; // fixed capability id, e.g. "context.build"
   binding?: string; // dynamic binding: capability id resolved from this
   // expression over incoming data (e.g. "$input.modelRef")
+  // exactly one of capability | binding per node
   params?: Record<string, unknown>; // validated against the capability's input schema
   provides?: string[]; // blackboard keys this node provides
   consumes?: string[]; // blackboard keys this node reads
@@ -77,17 +78,23 @@ approval gate as the extension itself.
 
 Flows are configuration, but they are versioned like commits (ADR-0004):
 
-- Every save writes an **immutable revision**: the full flow JSON, its id being the
-  SHA-256 of the canonical content. Stored behind `FlowStorePort`
+- Every save that changes content writes an **immutable revision**: the full flow JSON, its
+  id being the SHA-256 of the canonical content. A re-save of identical content is a no-op —
+  the revision already exists and the head does not move. Stored behind `FlowStorePort`
   (`SqliteFlowStore` adapter) — append-only, never rewritten.
-- The log carries **pointers only**: `flow.run.started { flowId, revisionId }`. Flow bodies
-  never enter the log, so log size is untouched by flow history, and any past run resolves
-  to the exact shape that ran. Reproduction and revert are both satisfied by the same
-  mechanism.
-- **Revert** writes the old shape _as a new head revision_; history is never destroyed.
+- The log carries **pointers only**: every management action (`flow.saved`, `flow.activated`,
+  `flow.reverted`, `flow.deactivated`) and every run (`flow.run.started { flowId,
+  revisionId }`) records the revision pointer. Flow bodies never enter the log, so log size
+  is untouched by flow history, and any past run resolves to the exact shape that ran.
+  Reproduction and revert are both satisfied by the same mechanism.
+- The **head** (`flowId → revisionId, status`) is the flow's current shape; a save that
+  changes content moves it. **Revert** points it back at an older revision — content-
+  addressing means the old shape already has its revision, so history is never destroyed.
+  The head takes the target revision's status: reverting to a `proposed` shape parks the
+  flow until that shape is activated.
 - **Status**: revisions are `active` or `proposed`. Flows authored by an agent (via MCP)
   arrive as `proposed` and require human approval to become `active` — Monday's "everything
   the agent creates starts disabled", applied to workflows. A `proposed` revision's trigger
-  is not registered; it cannot fire.
+  is not registered; it cannot fire. Deactivation marks the head `inactive`.
 - The `FlowStorePort` keeps git as a drop-in backend if distribution or branching ever
   matters; nothing in v1 needs it.

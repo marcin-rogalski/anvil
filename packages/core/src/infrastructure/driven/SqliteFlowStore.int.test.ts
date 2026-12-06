@@ -126,6 +126,35 @@ describe('SqliteFlowStore', () => {
     expect(await store.getRevision('f'.repeat(64))).toBeUndefined();
   });
 
+  it('keeps history query and head resolution bounded at 1k revisions', async () => {
+    let lastRevisionId = '';
+    for (let index = 0; index < 1000; index += 1) {
+      const revision = await store.appendRevision({
+        flow: testFlow({ id: 'test.thousand', name: `Shape ${index}` }),
+        status: 'active',
+        author: 'human',
+      });
+      lastRevisionId = revision.revisionId;
+    }
+    await store.setHead({
+      flowId: 'test.thousand',
+      revisionId: lastRevisionId,
+      status: 'active',
+    });
+
+    const historyStartedAt = Date.now();
+    const history = await store.listRevisions('test.thousand');
+    const historyMs = Date.now() - historyStartedAt;
+    const headStartedAt = Date.now();
+    const head = await store.findHead('test.thousand');
+    const headMs = Date.now() - headStartedAt;
+
+    expect(history).toHaveLength(1000);
+    expect(head?.revisionId).toBe(lastRevisionId);
+    expect(historyMs).toBeLessThan(500);
+    expect(headMs).toBeLessThan(50);
+  });
+
   it('returns a flow history oldest first', async () => {
     const first = await store.appendRevision({
       flow: testFlow({ id: 'test.history', name: 'First' }),
