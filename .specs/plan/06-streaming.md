@@ -22,12 +22,16 @@ volume. Doc: `docs/streaming.md`. ADR: 0005.
 - [ ] `bus.attach(streamId, { fromSeq? })` → async iterable of chunks: replays buffer from
       `fromSeq` (late attacher catch-up), then live; completes when a terminal fact for the
       stream is observed; throws/ends cleanly if the stream is already terminal at attach time
-- [ ] Terminal facts as the single source of stream end-state: `stream.completed` /
+- [x] Terminal facts as the single source of stream end-state: `stream.completed` /
       `stream.aborted` / `stream.failed` — exactly one per stream (enforced: second terminal
       attempt is a no-op + `stream.doubleTerminal` rejection fact)
-- [ ] Cancellation path: `cancelStream(streamId, reason)` → emits `stream.aborted` with
+      (the terminal is marked synchronously before the fact is emitted, so a racing second
+      terminal is refused; the rejection fact records what was attempted vs the first kind)
+- [x] Cancellation path: `cancelStream(streamId, reason)` → emits `stream.aborted` with
       partial content; registry exposes the producer's `AbortSignal` so capabilities can
       observe cancellation (contract documented for epic 09's run cancellation)
+      (`cancelStream` aborts the producer's `AbortController` and records aborted with the
+      buffered partial; `abortSignalFor` exposes the signal)
 - [ ] Crash honesty: on boot, streams with `stream.started` and no terminal fact within the
       same process lifetime are marked incomplete — query helper `incompleteStreams()` used
       by the waterfall (no cleanup writes; the log tells the truth)

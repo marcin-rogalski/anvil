@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Streaming registry: a `StreamRegistry` that opens streams (recording `stream.started`),
+  pushes chunks as signals with a bounded per-stream buffer (oldest evicted past the cap,
+  counted in the terminal fact), enforces exactly one terminal per stream
+  (`stream.doubleTerminal` on a second attempt), and cancels via `cancelStream` (aborted with
+  the buffered partial, producer `AbortSignal` aborted) (epic 06).
 - Streaming domain: the stream handle, chunk, terminal and meta types, plus the
   stream.started / completed / aborted / failed / doubleTerminal fact types and the `stream`
   source (epic 06).
