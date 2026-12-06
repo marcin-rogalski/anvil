@@ -25,3 +25,192 @@
   color: var(--anvil-fg);
   background: var(--anvil-bg);
 }
+
+/* form fields */
+.anvil-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+}
+
+.anvil-field-label {
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-sm);
+  font-weight: 500;
+}
+
+.anvil-field-required {
+  color: var(--anvil-danger);
+}
+
+.anvil-field-description {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+}
+
+.anvil-field-error {
+  margin: 0;
+  color: var(--anvil-danger);
+  font-size: var(--anvil-text-xs);
+}
+
+.anvil-input,
+.anvil-textarea,
+.anvil-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--anvil-control-height);
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: var(--anvil-border-width) solid var(--anvil-border-strong);
+  border-radius: var(--anvil-radius-sm);
+  background: var(--anvil-field);
+  color: var(--anvil-fg);
+  font: inherit;
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-textarea {
+  resize: vertical;
+}
+
+.anvil-input::placeholder,
+.anvil-textarea::placeholder {
+  color: var(--anvil-fg-muted);
+}
+
+.anvil-input:disabled,
+.anvil-textarea:disabled,
+.anvil-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.anvil-field[data-invalid] .anvil-input,
+.anvil-field[data-invalid] .anvil-textarea,
+.anvil-field[data-invalid] .anvil-select {
+  border-color: var(--anvil-danger);
+}
+
+/* button */
+.anvil-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--anvil-space-1);
+  min-height: var(--anvil-control-height);
+  padding: 0 var(--anvil-space-3);
+  border: var(--anvil-border-width) solid transparent;
+  border-radius: var(--anvil-radius-sm);
+  font: inherit;
+  font-size: var(--anvil-text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.anvil-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.anvil-button[data-variant="primary"] {
+  background: var(--anvil-accent);
+  color: var(--anvil-accent-fg);
+}
+
+.anvil-button[data-variant="secondary"] {
+  border-color: var(--anvil-border-strong);
+  background: transparent;
+  color: var(--anvil-fg);
+}
+
+.anvil-button[data-variant="ghost"] {
+  background: transparent;
+  color: var(--anvil-fg);
+}
+
+.anvil-button[data-variant="danger"] {
+  border-color: var(--anvil-danger);
+  background: transparent;
+  color: var(--anvil-danger);
+}
+
+.anvil-button[data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--anvil-accent) 85%, var(--anvil-accent-fg));
+}
+
+.anvil-button[data-variant="secondary"]:hover:not(:disabled),
+.anvil-button[data-variant="ghost"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+}
+
+.anvil-button[data-variant="danger"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+}
+
+.anvil-button[data-loading]::after {
+  content: "";
+  width: var(--anvil-text-md);
+  height: var(--anvil-text-md);
+  border: var(--anvil-ring-width) solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: anvil-spin 0.8s linear infinite;
+}
+
+@keyframes anvil-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anvil-button[data-loading]::after {
+    animation: none;
+  }
+}
+
+/* toggle */
+.anvil-toggle {
+  box-sizing: border-box;
+  position: relative;
+  width: var(--anvil-toggle-width);
+  height: var(--anvil-toggle-height);
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--anvil-fg) 16%, transparent);
+  cursor: pointer;
+}
+
+.anvil-toggle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: var(--anvil-space-1);
+  width: calc(var(--anvil-toggle-height) - 2 * var(--anvil-space-1));
+  height: calc(var(--anvil-toggle-height) - 2 * var(--anvil-space-1));
+  border-radius: 50%;
+  background: var(--anvil-thumb);
+  transform: translateY(-50%);
+}
+
+.anvil-toggle[aria-checked="true"] {
+  background: var(--anvil-accent);
+}
+
+.anvil-toggle[aria-checked="true"]::before {
+  left: calc(var(--anvil-toggle-width) - var(--anvil-toggle-height) + var(--anvil-space-1));
+}
+
+.anvil-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* High contrast: the thumb must not dissolve into the track. */
+[data-theme="high-contrast"] .anvil-toggle {
+  background: color-mix(in srgb, var(--anvil-fg) 35%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-fg);
+}

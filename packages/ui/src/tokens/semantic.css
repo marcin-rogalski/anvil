@@ -42,6 +42,9 @@
   --anvil-border-width: 1px;
   --anvil-ring-width: 2px;
   --anvil-control-height: 28px;
+  --anvil-thumb: #ffffff;
+  --anvil-toggle-width: 40px;
+  --anvil-toggle-height: 22px;
 }
 
 [data-theme="light"] {
@@ -79,4 +82,6 @@
   --anvil-border-width: 2px;
   --anvil-ring-width: 3px;
   --anvil-control-height: 32px;
+  --anvil-toggle-width: 48px;
+  --anvil-toggle-height: 28px;
 }

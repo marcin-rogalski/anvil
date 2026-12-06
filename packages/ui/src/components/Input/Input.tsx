@@ -1,0 +1,48 @@
+import { useId } from 'react';
+import { Field, getDescribedBy } from '../Field/Field';
+
+export type InputType = 'text' | 'password' | 'url' | 'date' | 'email' | 'search';
+
+export function Input({
+  label,
+  description,
+  error,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+  disabled = false,
+  required = false,
+  id: providedId,
+}: {
+  label?: string | undefined;
+  description?: string | undefined;
+  error?: string | undefined;
+  value: string;
+  onChange: (value: string) => void;
+  type?: InputType | undefined;
+  placeholder?: string | undefined;
+  disabled?: boolean | undefined;
+  required?: boolean | undefined;
+  id?: string | undefined;
+}) {
+  const generated = useId();
+  const id = providedId ?? generated;
+  return (
+    <Field id={id} label={label} description={description} error={error} required={required}>
+      <input
+        id={id}
+        className="anvil-input"
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        required={required}
+        aria-required={required || undefined}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={getDescribedBy(id, description, error)}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </Field>
+  );
+}

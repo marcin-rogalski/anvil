@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Form controls: Button (primary/secondary/ghost/danger, with disabled and
+  loading states), Input, Textarea, Select, NumberField and Toggle — each in
+  its own folder over a shared Field frame that binds label, description and
+  announced error to the control, each with jsdom tests covering its states
+  (epic 13).
 - Design system tokens in three layers — `primitives.css` (raw palette),
   `semantic.css` (named roles per mode: dark as the `:root` default, light,
   high-contrast), `component.css` (bindings) — with `tokens.css` as the entry
