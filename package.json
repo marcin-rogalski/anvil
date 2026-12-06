@@ -12,6 +12,8 @@
     "verify": "make verify"
   },
   "dependencies": {
+    "@anvil/core": "workspace:*",
+    "@anvil/sdk": "workspace:*",
     "@anvil/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -1,7 +1,50 @@
-import { app, BrowserWindow } from 'electron';
+import { join } from 'node:path';
+import { app, BrowserWindow, ipcMain } from 'electron';
+import { ipcChannels } from '@anvil/sdk';
+import type { FactDto } from '@anvil/sdk';
+import { startShell } from './shell';
+import type { RunningShell } from './shell';
+
+const windows = new Set<BrowserWindow>();
+
+const pushFact = (fact: FactDto): void => {
+  for (const window of windows) {
+    if (!window.isDestroyed()) {
+      window.webContents.send('anvil:event', { event: 'facts.appended', payload: { fact } });
+    }
+  }
+};
+
+function resolveWebhookPort(): number | undefined {
+  const raw = process.env.ANVIL_WEBHOOK_PORT;
+  if (raw === undefined) return undefined;
+  const port = Number.parseInt(raw, 10);
+  if (!Number.isInteger(port) || port < 0) {
+    throw new Error(`ANVIL_WEBHOOK_PORT is not a port: "${raw}"`);
+  }
+  return port;
+}
+
+function resolvePaths(): {
+  dbPath: string;
+  firstPartyRoot: string;
+  externalRoot: string;
+  webhookPort: number | undefined;
+} {
+  return {
+    dbPath: process.env.ANVIL_DB_PATH ?? join(app.getPath('userData'), 'anvil.db'),
+    firstPartyRoot:
+      process.env.ANVIL_FIRST_PARTY_EXTENSIONS ?? join(app.getAppPath(), 'extensions'),
+    externalRoot:
+      process.env.ANVIL_EXTERNAL_EXTENSIONS ?? join(app.getPath('userData'), 'extensions'),
+    webhookPort: resolveWebhookPort(),
+  };
+}
 
 const createWindow = (): void => {
   const window = new BrowserWindow({ width: 1024, height: 768 });
+  windows.add(window);
+  window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   if (devServerUrl) {
     void window.loadURL(devServerUrl);
@@ -10,8 +53,32 @@ const createWindow = (): void => {
   }
 };
 
-void app.whenReady().then(createWindow);
+let shell: RunningShell | undefined;
+let quitting = false;
+
+app.on('will-quit', (event) => {
+  if (quitting) return;
+  quitting = true;
+  event.preventDefault();
+  void shell?.stop().finally(() => app.exit(0));
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+void app.whenReady().then(async () => {
+  try {
+    shell = await startShell({ ...resolvePaths(), onFact: pushFact });
+  } catch (error) {
+    console.error('shell: startup failed:', error);
+    app.exit(1);
+    return;
+  }
+  // Registered before the first window exists, so a renderer that loads immediately
+  // never invokes a channel main has not taken yet.
+  for (const channel of Object.keys(ipcChannels)) {
+    ipcMain.handle(channel, (_event, request) => shell?.handle(channel, request));
+  }
+  createWindow();
 });

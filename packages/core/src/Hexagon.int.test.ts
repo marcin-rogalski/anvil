@@ -2102,7 +2102,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
           moduleOf('demo.watch', 'demo.watch.echo').replace('demo: ', 'tampered: '),
         );
         // FSEvents delivery can lag seconds behind while the suite runs in parallel workers.
-        await until(() => driven.capabilityRegistry.get('demo.watch.echo') === undefined, 10000);
+        await until(() => driven.capabilityRegistry.get('demo.watch.echo') === undefined, 25000);
         expect(await driven.extensionFolder.getLoaded('demo.watch')).toBeUndefined();
         const found = await usecases.discoverExtensions.discoverExtensions({
           roots: [root],
@@ -2124,7 +2124,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       } finally {
         consumer.stop();
       }
-    }, 15000);
+    }, 30000);
 
     it('saves and reads settings validated against the module schema', async () => {
       const root = join(directory, 'user-extensions');

@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { sep } from 'node:path';
+import { factSchema } from '@anvil/sdk';
+import type { FactDto } from '@anvil/sdk';
+import {
+  composedDriven,
+  composedDriving,
+  composedUsecases,
+  ExtensionChangeConsumer,
+  IpcEndpoint,
+} from '@anvil/core';
+
+export interface StartShellInput {
+  readonly dbPath: string;
+  /** Shipped with the app; approved at startup without a human. */
+  readonly firstPartyRoot: string;
+  /** Dropped in by the user; every approval here is a human decision. */
+  readonly externalRoot: string;
+  readonly webhookPort?: number | undefined;
+  /** Every recorded fact, in wire form, the moment it lands — the renderer's live tail. */
+  readonly onFact: (fact: FactDto) => void;
+}
+
+export interface RunningShell {
+  handle(channel: string, request: unknown): Promise<unknown>;
+  stop(): Promise<void>;
+}
+
+export async function startShell(input: StartShellInput): Promise<RunningShell> {
+  mkdirSync(input.firstPartyRoot, { recursive: true });
+  mkdirSync(input.externalRoot, { recursive: true });
+
+  const driven = composedDriven(input.dbPath);
+  const usecases = composedUsecases(driven);
+  const driving = composedDriving(usecases, driven, { webhookPort: input.webhookPort });
+  const roots = [input.firstPartyRoot, input.externalRoot];
+
+  const endpoint = new IpcEndpoint({
+    listFacts: usecases.listFacts,
+    discoverExtensions: usecases.discoverExtensions,
+    approveExtension: usecases.approveExtension,
+    revokeExtension: usecases.revokeExtension,
+    getExtensionSettings: usecases.getExtensionSettings,
+    saveExtensionSettings: usecases.saveExtensionSettings,
+    extensionFolder: driven.extensionFolder,
+    config: {
+      firstPartyRoots: [input.firstPartyRoot],
+      externalRoots: [input.externalRoot],
+    },
+  });
+
+  // Subscribed before the startup pass so the facts the pass itself records reach the
+  // renderer like any other.
+  const unsubscribe = usecases.eventBus.subscribe({}, (message) => {
+    if ('fact' in message) input.onFact(factSchema.parse(message.fact));
+  });
+
+  await loadInstalledExtensions(driven, usecases, input.firstPartyRoot, roots);
+
+  await driving.webhook.start();
+  await driving.scheduleConsumer.start();
+  const watcher = new ExtensionChangeConsumer({
+    revalidate: usecases.revalidateExtension,
+    roots,
+  });
+
+  return {
+    handle: (channel, request) => endpoint.handle(channel, request),
+    stop: async () => {
+      unsubscribe();
+      watcher.stop();
+      await driving.webhook.stop();
+      await driving.scheduleConsumer.stop();
+      driven.db.close();
+    },
+  };
+}
+
+// Shipped first-party extensions approve themselves at startup — they are part of the
+// product; an external folder waits for a human (epic 10's rule).
+async function loadInstalledExtensions(
+  driven: ReturnType<typeof composedDriven>,
+  usecases: ReturnType<typeof composedUsecases>,
+  firstPartyRoot: string,
+  roots: readonly string[],
+): Promise<void> {
+  const discovered = await usecases.discoverExtensions.discoverExtensions({
+    roots: [...roots],
+    traceId: randomUUID(),
+  });
+  for (const entry of discovered) {
+    if (entry.status === 'pending') {
+      if (!isUnder(firstPartyRoot, entry.directory)) continue;
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: entry.extensionId,
+        directory: entry.directory,
+        traceId: randomUUID(),
+        origin: 'first-party',
+      });
+      if (approved.status === 'rejected') {
+        console.error(
+          `shell: first-party extension refused: ${entry.extensionId}: ${approved.reason}`,
+        );
+      }
+      continue;
+    }
+    if (entry.status !== 'approved') continue;
+    if ((await driven.extensionFolder.getLoaded(entry.extensionId)) !== undefined) continue;
+    // load re-verifies the approval's hashes; a refusal means the folder changed
+    // underneath it, and discovery will keep showing that until a human re-approves.
+    const loaded = await driven.extensionFolder.load({
+      extensionId: entry.extensionId,
+      directory: entry.directory,
+    });
+    if (loaded.status === 'refused') {
+      console.error(`shell: approved extension not loaded: ${entry.extensionId}: ${loaded.reason}`);
+    }
+  }
+}
+
+function isUnder(root: string, directory: string): boolean {
+  return directory === root || directory.startsWith(`${root}${sep}`);
+}

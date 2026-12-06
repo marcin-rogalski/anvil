@@ -10,7 +10,7 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
 
 ## Tasks
 
-- [ ] `IpcEndpoint` (infrastructure/driving): preload bridge exposing usecase ports to the
+- [x] `IpcEndpoint` (infrastructure/driving): preload bridge exposing usecase ports to the
       renderer — typed channel contracts (zod on both sides, generated from the same schemas
       as MCP tools later); renderer imports **no** core internals (boundaries lint)
 - [ ] Shell layout (renderer): left menu (view entries with order from registration),
@@ -36,7 +36,7 @@ usable by a human without a terminal. Doc: `docs/ui-shell.md`.
 - [ ] Extensions view: list (id, version, status: pending/active/invalid/revoked), approve /
       re-approve / revoke actions (epic 10 usecases + facts), per-extension settings entry,
       shipped flows list with status (active/proposed)
-- [ ] IPC contract tests: every exposed channel round-trips with real schemas; renderer
+- [x] IPC contract tests: every exposed channel round-trips with real schemas; renderer
       bundle contains no core imports (build-time check)
 - [ ] E2E journeys (Playwright): shell renders menu from registered views; log explorer
       browses a seeded fact log and pages; waterfall renders a seeded run trace; extension

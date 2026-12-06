@@ -185,6 +185,12 @@ importers:
 
   .:
     dependencies:
+      '@anvil/core':
+        specifier: workspace:*
+        version: link:packages/core
+      '@anvil/sdk':
+        specifier: workspace:*
+        version: link:packages/sdk
       '@anvil/ui':
         specifier: workspace:*
         version: link:packages/ui

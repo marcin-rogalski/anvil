@@ -1,8 +1,27 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, _electron as electron } from '@playwright/test';
 
 test('window opens and the placeholder is visible', async () => {
-  const app = await electron.launch({ args: ['.'] });
-  const window = await app.firstWindow();
-  await expect(window.getByText('Anvil scaffold', { exact: true })).toBeVisible();
-  await app.close();
+  // Hermetic by construction: a temp database and temp extension roots, so the run
+  // never touches the developer's real userData and survives whatever is installed.
+  const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
+  const app = await electron.launch({
+    args: ['.'],
+    env: {
+      ...process.env,
+      ANVIL_DB_PATH: join(home, 'anvil.db'),
+      ANVIL_FIRST_PARTY_EXTENSIONS: join(home, 'extensions-first'),
+      ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
+      ANVIL_WEBHOOK_PORT: '0',
+    },
+  });
+  try {
+    const window = await app.firstWindow();
+    await expect(window.getByText('Anvil scaffold', { exact: true })).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });

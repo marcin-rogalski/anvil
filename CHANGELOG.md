@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- The shell runs the real core (epic 14): main composes it at startup — a
+  userData database (`ANVIL_DB_PATH` overrides), first-party extensions
+  auto-approved, approved ones loaded, webhook, scheduler and folder watcher
+  started — and serves every IPC channel; preload is a thin transport under a
+  contract-validated renderer client, and a renderer-boundary gate fails any
+  core, electron or node import in renderer or preload. E2e launches
+  hermetically: temp database and roots, ephemeral webhook port.
 - SQLite driver swapped (epic 14): `SqliteDatabase` now runs on Node's built-in `node:sqlite`
   instead of better-sqlite3 — Electron's Node ships `node:sqlite` natively, while
   better-sqlite3 is a native module needing a per-Electron rebuild (ADR-0003's warned-about
