@@ -51,6 +51,22 @@ describe('triggerSchema', () => {
     expect(triggerSchema.safeParse({ kind: 'websocket' }).success).toBe(false);
   });
 
+  it('parses a cron or once trigger carrying a timezone', () => {
+    const triggers = [
+      { kind: 'cron', cron: '30 2 * * *', tz: 'Europe/Warsaw' },
+      { kind: 'once', once: '2026-12-06T09:00', tz: 'Europe/Warsaw' },
+    ] satisfies Trigger[];
+    for (const trigger of triggers) {
+      expect(triggerSchema.parse(trigger)).toEqual(trigger);
+    }
+  });
+
+  it('rejects an empty timezone on a schedule trigger', () => {
+    expect(triggerSchema.safeParse({ kind: 'cron', cron: '*/5 * * * *', tz: '' }).success).toBe(
+      false,
+    );
+  });
+
   it('rejects an http path that does not start with a slash', () => {
     const trigger = { kind: 'http', method: 'GET', path: 'hooks/turn' };
     expect(triggerSchema.safeParse(trigger).success).toBe(false);

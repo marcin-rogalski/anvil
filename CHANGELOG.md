@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Schedule triggers (`cron`, `once`) carry an optional `tz` field — an IANA timezone the
+  schedule is evaluated in; without it the system timezone applies (epic 12).
 - The `http` trigger now declares `query`, `headers` and `body` field shapes — field names
   mapped to primitive types — so a flow document stays data and the edge derives the zod
   schemas at validation time (epic 11).

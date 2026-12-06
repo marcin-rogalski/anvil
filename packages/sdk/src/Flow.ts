@@ -22,8 +22,8 @@ export const triggerSchema = z.discriminatedUnion('kind', [
     headers: httpFieldDeclarations.optional(),
     body: httpFieldDeclarations.optional(),
   }),
-  z.object({ kind: z.literal('cron'), cron: z.string().min(1) }),
-  z.object({ kind: z.literal('once'), once: z.string().min(1) }),
+  z.object({ kind: z.literal('cron'), cron: z.string().min(1), tz: z.string().min(1).optional() }),
+  z.object({ kind: z.literal('once'), once: z.string().min(1), tz: z.string().min(1).optional() }),
   z.object({ kind: z.literal('manual') }),
 ]);
 
