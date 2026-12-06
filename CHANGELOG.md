@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event bus: an `EventBus` service that emits facts (recorded through the gate, then dispatched
+  inline to matching subscribers) and broadcasts signals (dispatched only, never logged), with
+  typed subscriptions, handler isolation that records `bus.handlerError`, and a backpressure
+  guard that detaches overrun subscribers with `bus.subscriberOverrun` (epic 05).
 - Event bus domain: the bus message types (`FactMessage`, `SignalMessage`), the subscription
   filter, and the `bus.handlerError` / `bus.subscriberOverrun` fact types the bus records its
   own failures through the write gate (epic 05).

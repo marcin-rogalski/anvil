@@ -11,20 +11,23 @@ fact reaches subscribers in the same operation. Doc: `docs/event-log.md` (facts 
 - [x] Domain: bus message types — `FactMessage` (a persisted fact + dispatch metadata) and
       `SignalMessage` (ephemeral, topic + payload); subscription filter type (type patterns
       incl. `prefix.*`, optional source/trace filters, priority pass-through)
-- [ ] `EventBus` service (application/services): `emit(fact)` → append via
+- [x] `EventBus` service (application/services): `emit(fact)` → append via
       `RecordEventUsecase` → dispatch to matching subscribers; `broadcast(signal)` → dispatch
       only; rejected facts (from the record usecase) still dispatch their rejection fact
-- [ ] Subscription API: `subscribe(filter, handler)` → unsubscribe handle; handlers isolated
+- [x] Subscription API: `subscribe(filter, handler)` → unsubscribe handle; handlers isolated
       — one throwing handler never breaks delivery to others (error captured, `bus.handlerError`
       fact emitted, delivery continues)
-- [ ] Delivery semantics: synchronous within the emitting operation for facts (order = seq
+- [x] Delivery semantics: synchronous within the emitting operation for facts (order = seq
       order per subscriber); async-safe for handlers that return promises (bus does not await;
       it tracks and surfaces late errors) — documented decision, tested
 - [ ] Topic namespaces: reserved topic forms — `stream:<id>` (owned by epic 06, bus provides
       the topic mechanism), `trace:<id>` (all facts/signals of one trace, for attach-style
       consumers)
-- [ ] Backpressure guard: per-subscriber queue bound; an overrun subscriber is detached with
+- [x] Backpressure guard: per-subscriber queue bound; an overrun subscriber is detached with
       a `bus.subscriberOverrun` fact and logged (never silently dropped, never blocks emitter)
+      (deviation: the bound counts in-flight async handler calls per subscriber — a synchronous
+      handler can never overrun, an async one that falls behind is detached before it can load
+      the emitter)
 - [ ] Wire bus into `RecordEventUsecase` path: recording a fact = append + dispatch atomically
       per subscriber (append failure ⇒ no dispatch; dispatch is post-commit)
 - [ ] Contract tests: emit→subscribe round-trip for facts and signals; filter matrix;
