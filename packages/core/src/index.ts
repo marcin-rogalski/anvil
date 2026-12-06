@@ -9,3 +9,4 @@ export * from './infrastructure/dtos';
 export * from './composedDriving';
 export * from './composedUsecases';
 export * from './composedDriven';
+export * from './DrivingPorts';

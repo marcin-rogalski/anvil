@@ -17,6 +17,7 @@
     "@anvil/log-explorer": "workspace:*",
     "@anvil/sdk": "workspace:*",
     "@anvil/ui": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"

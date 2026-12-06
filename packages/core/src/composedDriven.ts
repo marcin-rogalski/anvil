@@ -51,6 +51,7 @@ import {
   EXTENSION_SOURCE,
   FLOW_SOURCE,
   LOG_SOURCE,
+  MCP_SOURCE,
   SCHEDULER_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
@@ -131,6 +132,7 @@ export function composedDriven(
   sourceRegistry.register(EXTENSION_SOURCE);
   sourceRegistry.register(FLOW_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
+  sourceRegistry.register(MCP_SOURCE);
   sourceRegistry.register(SCHEDULER_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);

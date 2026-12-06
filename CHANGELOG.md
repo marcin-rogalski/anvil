@@ -7,6 +7,20 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-07
+
+- The MCP tool surface (epic 16): `McpEndpoint`, built on `@modelcontextprotocol/sdk`,
+  exposes the v1 tools — capabilities, flows, log, events, extensions, schedules, approvals —
+  over the same usecases the IPC endpoint rides, with the caller's origin stamped into every
+  fact and proposal and emitted facts recorded under the new `mcp` source. Tool schemas derive
+  from the port and channel contracts, never hand-written; the in-process mount serves the
+  app's own models the identical surface over a linked transport pair, no network involved.
+- The parity gate (epic 16, ADR-0007): a new `DRIVING_PORTS` registry is walked against the
+  tool catalog — a port missing from both the tools and the reviewed `MCP_PARITY_ALLOWLIST`
+  fails the build, and so does an allowlist entry whose port has since gained a tool, so the
+  list cannot rot into a dump. A drift test fails when the composed surface grows a key the
+  registry does not know (epic 16).
+
 ### 2026-12-06
 
 - The approval journeys and their docs (epic 15): the e2e walks the acceptance path end to

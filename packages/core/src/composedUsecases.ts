@@ -58,6 +58,7 @@ type Driven = ReturnType<typeof composedDriven>;
 export function composedUsecases(driven: Driven): {
   recordEvent: RecordEventPort;
   listFacts: ListFactsPort;
+  approvalGate: ApprovalGateService;
   eventBus: EventBus;
   streamRegistry: StreamRegistry;
   triggerMatcher: TriggerMatcher;
@@ -151,6 +152,7 @@ export function composedUsecases(driven: Driven): {
   return {
     recordEvent,
     listFacts: new ListFactsUsecase({ eventLog: driven.eventLog }),
+    approvalGate,
     eventBus,
     streamRegistry,
     triggerMatcher,
