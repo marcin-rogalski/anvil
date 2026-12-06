@@ -33,6 +33,7 @@ mold pins _identifiers_ — the full mold and its review checklist: `docs/naming
 | **Type registry** | The declared set of fact types (description + default priority + optional payload schema). Unknown types are rejected — with a rejection fact        | event-log |
 | **Rejection**     | The fact appended when a write fails validation (unknown type/source, bad payload, unpermitted effect). Nothing is dropped silently                  | event-log |
 | **Projection**    | A pure fold over facts deriving state (inbox, active model, waterfall). One registered definition per concept; advanced incrementally from `lastSeq` | event-log |
+| **Checkpoint**    | A projection's remembered position: `(name, lastSeq, state)` in `projection_checkpoints`; written once per fold pass                                 | event-log |
 | **Revision**      | An immutable, content-addressed (SHA-256) version of a flow document. Append-only; rollback writes a new head; status `active` or `proposed`         | flows     |
 | **Stream**        | A registry entry keyed by `streamId`: start fact, chunk signals, one terminal fact (completed/aborted/failed), buffered for late attachers           | streaming |
 | **Settings**      | Per-extension option values, validated against the extension's zod schema on every read; rendered by the schema→form engine                          | ui-shell  |

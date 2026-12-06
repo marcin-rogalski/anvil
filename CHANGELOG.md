@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Event log composition: registries seeded at boot and the graph wired in
+  `composedDriven`/`composedUsecases`; an end-to-end hexagon test proves rejections,
+  projection advance and rebuild, and 10k-fact query p95 under 50 ms (epic 04).
 - Event log projections: derived state is a pure fold over facts, checkpointed per projection
   in `projection_checkpoints`, advanced incrementally or rebuilt from zero (epic 04).
 - Event log write gate: RecordEventUsecase validates type, source and payload, and records

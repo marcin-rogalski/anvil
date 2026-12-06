@@ -20,7 +20,7 @@ priority for Anvil's storage is reproduction, revert capability, and bounded log
   fields, priority, payload).
 - `flow_revisions` — content-addressed immutable flow versions (ADR-0004).
 - `settings`, `approvals` — per-extension option values and hash-pin records.
-- `projection_checkpoints` — `lastSeq` per projection for incremental folds.
+- `projection_checkpoints` — `lastSeq` and derived state per projection for incremental folds.
 
 All access goes through driven adapters behind ports (`EventLogPort`, `FlowStorePort`, …);
 no table is reachable from application code directly. Extensions get no database access at

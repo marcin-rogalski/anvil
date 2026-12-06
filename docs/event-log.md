@@ -23,7 +23,9 @@ interface Fact {
 ```
 
 `seq` exists because timestamps alone are ambiguous (same-millisecond writes, clock skew).
-Queries page on `seq`; `time` is for humans and from/to filters.
+Queries page on `seq`; `time` is for humans and from/to filters. The store assigns both
+identities — the adapter generates the ULID, SQLite's rowid supplies `seq` — callers never
+choose one.
 
 ## Facts vs signals
 
@@ -91,6 +93,15 @@ fold over facts, rebuilt or advanced incrementally from a remembered `lastSeq`:
 Projections are registered definitions, one per concept — Monday's audit found three to four
 diverging thread projections; Anvil allows one definition per projection and the log explorer
 renders them.
+
+The mechanism ships with the first definition, `unprocessed`: it collects facts of the
+addressed types into `pending` until a handling fact — any fact whose payload carries a
+string `handledFactId` — removes the entry. Each projection remembers `(name, lastSeq,
+state)` in `projection_checkpoints`; `ProjectionRunnerService.advance` pages the log from
+the remembered seq and folds forward, `rebuild` resets and folds from zero. The checkpoint
+is written once per pass: a crash mid-pass leaves the old position and the next run redoes
+the pass, because the fold is deterministic. Stored state that does not match the
+projection's shape fails loudly rather than silently resetting.
 
 ## Guarantees
 

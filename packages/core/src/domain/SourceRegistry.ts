@@ -1,4 +1,5 @@
 export const LOG_SOURCE = 'log';
+export const SYSTEM_SOURCE = 'system';
 
 export class SourceRegistrationError extends Error {
   constructor(message: string) {
