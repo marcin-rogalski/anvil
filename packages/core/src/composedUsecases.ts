@@ -6,6 +6,7 @@ import type { DeactivateFlowPort } from './application/ports/usecases/Deactivate
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { RecordEventPort } from './application/ports/usecases/RecordEventPort';
+import type { RevalidateExtensionPort } from './application/ports/usecases/RevalidateExtensionPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExtensionPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
@@ -24,6 +25,7 @@ import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsec
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
+import { RevalidateExtensionUsecase } from './application/usecases/RevalidateExtensionUsecase';
 import { RevertToRevisionUsecase } from './application/usecases/RevertToRevisionUsecase';
 import { RevokeExtensionUsecase } from './application/usecases/RevokeExtensionUsecase';
 import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
@@ -49,6 +51,7 @@ export function composedUsecases(driven: Driven): {
   discoverExtensions: DiscoverExtensionsPort;
   approveExtension: ApproveExtensionPort;
   deactivateExtension: DeactivateExtensionPort;
+  revalidateExtension: RevalidateExtensionPort;
   revokeExtension: RevokeExtensionPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
@@ -116,6 +119,11 @@ export function composedUsecases(driven: Driven): {
       saveFlow,
     }),
     deactivateExtension,
+    revalidateExtension: new RevalidateExtensionUsecase({
+      folder: driven.extensionFolder,
+      approvals: driven.approvals,
+      deactivate: deactivateExtension,
+    }),
     revokeExtension: new RevokeExtensionUsecase({
       deactivate: deactivateExtension,
       approvals: driven.approvals,

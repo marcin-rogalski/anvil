@@ -134,6 +134,10 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
     return this.#loaded.get(extensionId);
   }
 
+  async listLoaded(): Promise<LoadedExtension[]> {
+    return [...this.#loaded.values()];
+  }
+
   async #readFolder(directory: string): Promise<{ manifest: Buffer; module: Buffer } | undefined> {
     try {
       const [manifestBytes, moduleBytes] = await Promise.all([

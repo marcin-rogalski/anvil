@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Extension lifecycle: `RevalidateExtensionUsecase` re-checks a loaded extension against
+  its approval after a folder change — diverged bytes, or a broken folder, deactivate it
+  and it awaits re-approval as `pending`. `ExtensionChangeConsumer` is the dev watch: a
+  debounced recursive `fs.watch` per root that fires the revalidation; it watches the
+  realpath but maps event paths back onto the caller's root, so directories match what the
+  loader stored. A changed file unloads the extension, and re-approval reloads it (epic 10).
 - Shipped-flow install and deactivation: approval carries the folder's `origin` — a
   first-party extension's shipped flows install as `active` heads, an external one's as
   `proposed` (inert until epic 15 gates activation), and the `flow.saved` fact carries the

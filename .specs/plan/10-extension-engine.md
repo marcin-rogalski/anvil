@@ -30,7 +30,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
       `CapabilityRegistryPort` with the extension's **granted permissions** as the caller
       identity; `InvokeCapabilityUsecase` (epic 07) enforces them — unpermitted effect
       → `capability.rejected` fact
-- [ ] Lifecycle: file change (dev watch, debounced) → hash mismatch → unload + status
+- [x] Lifecycle: file change (dev watch, debounced) → hash mismatch → unload + status
       `pending` (re-approval required); `DeactivateExtension` → unload + deregister
       capabilities/flows/triggers; reactivation revalidates everything
 - [x] Shipped flows: extension `flows` install as revisions via `ManageFlowUsecase` —
@@ -39,7 +39,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
 - [ ] Settings storage: per-extension values validated against the manifest schema on every
       read (stale/hand-edited values fail loudly); `GetExtensionSettings` /
       `SaveExtensionSettings` usecases (UI lands epic 14)
-- [ ] `ExtensionLoader` contract tested with real files in temp dirs (no mocks): approve →
+- [x] `ExtensionLoader` contract tested with real files in temp dirs (no mocks): approve →
       load → invoke → mutate file → pending → re-approve → reload
 - [ ] Docs: `docs/capabilities.md` lifecycle section — mark implemented; ADR if the storage
       choice for approvals deviates from ADR-0003's single-store decision (it shouldn't)
@@ -85,3 +85,7 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
   gates what a capability may declare (the loader refuses more), and the gate checks the
   caller's explicit grants — a flow grants nothing in v1, so a permissioned capability
   refuses flow invocation with `capability.rejected`; flow-level grants are a future epic.
+- The change watcher watches the roots it is given, not every loaded directory: an
+  extension approved from outside a watched root stays loaded until something else
+  revalidates it. It watches the realpath (symlinked temp dirs break FSEvents) but maps
+  event paths back onto the caller's root, so directories match what the loader stored.

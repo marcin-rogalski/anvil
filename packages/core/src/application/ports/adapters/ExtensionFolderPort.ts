@@ -10,6 +10,7 @@ export interface ExtensionFolderPort {
   /** True when the extension was loaded and is now unloaded. */
   unload(extensionId: string): Promise<boolean>;
   getLoaded(extensionId: string): Promise<LoadedExtension | undefined>;
+  listLoaded(): Promise<LoadedExtension[]>;
 }
 
 export interface ExtensionFolderInput {

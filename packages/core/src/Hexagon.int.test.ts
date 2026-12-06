@@ -13,6 +13,7 @@ import { Blackboard } from './application/services/Blackboard';
 import { composedDriven } from './composedDriven';
 import { composedDriving } from './composedDriving';
 import { composedUsecases } from './composedUsecases';
+import { ExtensionChangeConsumer } from './infrastructure/driving/ExtensionChangeConsumer';
 import type { RecordEventInput } from './application/ports/usecases/RecordEventPort';
 import type { UnprocessedState } from './domain/UnprocessedProjection';
 
@@ -1563,6 +1564,19 @@ export default defineExtension({
 });
 `;
 
+    async function until(
+      predicate: () => boolean | Promise<boolean>,
+      timeoutMs = 3000,
+    ): Promise<void> {
+      const deadline = Date.now() + timeoutMs;
+      while (!(await predicate())) {
+        if (Date.now() > deadline) {
+          throw new Error('timed out waiting for the condition');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+
     function dropExtension(
       root: string,
       id: string,
@@ -1884,6 +1898,98 @@ export default defineExtension({
       expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
       expect(driven.capabilityRegistry.get('demo.trustgone.echo')).toBeUndefined();
       expect((await driven.flowStore.findHead('ext.trustgone.flow'))?.status).toBe('inactive');
+    });
+
+    it('revalidating unloads only when the bytes diverged from the approval', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.recheck', 'demo.recheck.echo');
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.recheck',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const unchanged = await usecases.revalidateExtension.revalidateExtension({
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      expect(unchanged).toEqual({ status: 'revalidated', unloaded: false });
+      expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeDefined();
+
+      writeFileSync(
+        join(userDirectory, 'index.js'),
+        moduleOf('demo.recheck', 'demo.recheck.echo').replace('demo: ', 'tampered: '),
+      );
+      const diverged = await usecases.revalidateExtension.revalidateExtension({
+        directory: userDirectory,
+        traceId: 'trace-ext',
+      });
+      expect(diverged).toEqual({ status: 'revalidated', unloaded: true });
+      expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeUndefined();
+
+      const unknown = await usecases.revalidateExtension.revalidateExtension({
+        directory: join(root, 'nowhere'),
+        traceId: 'trace-ext',
+      });
+      expect(unknown).toEqual({ status: 'revalidated', unloaded: false });
+    });
+
+    it('a changed file unloads the loaded extension through the watcher', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.watch', 'demo.watch.echo');
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.watch',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      const consumer = new ExtensionChangeConsumer({
+        roots: [root],
+        revalidate: usecases.revalidateExtension,
+        debounceMs: 20,
+      });
+      try {
+        const invoked = await usecases.invokeCapability.invokeCapability({
+          capabilityId: 'demo.watch.echo',
+          input: { text: 'hello' },
+          traceId: 'trace-ext',
+          grantedPermissions: [],
+        });
+        expect(invoked.status).toBe('invoked');
+
+        writeFileSync(
+          join(userDirectory, 'index.js'),
+          moduleOf('demo.watch', 'demo.watch.echo').replace('demo: ', 'tampered: '),
+        );
+        await until(() => driven.capabilityRegistry.get('demo.watch.echo') === undefined);
+        expect(await driven.extensionFolder.getLoaded('demo.watch')).toBeUndefined();
+        const found = await usecases.discoverExtensions.discoverExtensions({
+          roots: [root],
+          traceId: 'trace-ext',
+        });
+        expect(found.map((extension) => extension.status)).toEqual(['pending']);
+
+        const reapproved = await usecases.approveExtension.approveExtension({
+          extensionId: 'demo.watch',
+          directory: userDirectory,
+          traceId: 'trace-ext',
+          origin: 'external',
+        });
+        if (reapproved.status !== 'approved') {
+          throw new Error('expected the re-approval to stand');
+        }
+        expect(reapproved.load.status).toBe('loaded');
+        expect(driven.capabilityRegistry.get('demo.watch.echo')).toBeDefined();
+      } finally {
+        consumer.stop();
+      }
     });
   });
 });
