@@ -1,6 +1,9 @@
 import {
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
+  CAPABILITY_FAILED,
+  CAPABILITY_INVOKED,
+  CAPABILITY_REJECTED,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
@@ -14,13 +17,17 @@ import {
 import { FactTypeRegistry } from './domain/FactTypeRegistry';
 import {
   BUS_SOURCE,
+  CAPABILITY_SOURCE,
   LOG_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
+import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
 import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteProjectionCheckpointStore';
+import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
+import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
 
 export function composedDriven(dbPath: string) {
@@ -38,19 +45,27 @@ export function composedDriven(dbPath: string) {
     STREAM_ABORTED,
     STREAM_FAILED,
     STREAM_DOUBLE_TERMINAL,
+    CAPABILITY_INVOKED,
+    CAPABILITY_REJECTED,
+    CAPABILITY_FAILED,
   ]) {
     typeRegistry.register(descriptor);
   }
   const sourceRegistry = new SourceRegistry();
   sourceRegistry.register(BUS_SOURCE);
+  sourceRegistry.register(CAPABILITY_SOURCE);
   sourceRegistry.register(LOG_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
+  const capabilityRegistry = new InMemoryCapabilityRegistry();
+  capabilityRegistry.register(SYSTEM_ECHO);
+  capabilityRegistry.register(SYSTEM_NOW);
   return {
     db,
     eventLog: new SqliteEventLog(db),
     checkpoints: new SqliteProjectionCheckpointStore(db),
     typeRegistry,
     sourceRegistry,
+    capabilityRegistry,
   };
 }

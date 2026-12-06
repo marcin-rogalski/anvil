@@ -75,6 +75,25 @@ export const STREAM_DOUBLE_TERMINAL: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const CAPABILITY_INVOKED: FactTypeDescriptor = {
+  type: 'capability.invoked',
+  description:
+    'A capability ran to completion; the fact records which one, under the caller trace.',
+  defaultPriority: 'normal',
+};
+
+export const CAPABILITY_REJECTED: FactTypeDescriptor = {
+  type: 'capability.rejected',
+  description: 'An invocation was refused at the gate before the capability ran.',
+  defaultPriority: 'normal',
+};
+
+export const CAPABILITY_FAILED: FactTypeDescriptor = {
+  type: 'capability.failed',
+  description: 'A capability ran but failed — its run threw or its output broke its schema.',
+  defaultPriority: 'normal',
+};
+
 export function isNamespacedFactType(type: string): boolean {
   return /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(type);
 }

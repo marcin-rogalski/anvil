@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
+  CAPABILITY_FAILED,
+  CAPABILITY_INVOKED,
+  CAPABILITY_REJECTED,
   LOG_PAYLOAD_REJECTED,
   LOG_SOURCE_REJECTED,
   LOG_TYPE_REJECTED,
@@ -40,6 +43,9 @@ describe('fact type namespace rule', () => {
       STREAM_ABORTED,
       STREAM_FAILED,
       STREAM_DOUBLE_TERMINAL,
+      CAPABILITY_INVOKED,
+      CAPABILITY_REJECTED,
+      CAPABILITY_FAILED,
     ]) {
       expect(isNamespacedFactType(descriptor.type)).toBe(true);
     }

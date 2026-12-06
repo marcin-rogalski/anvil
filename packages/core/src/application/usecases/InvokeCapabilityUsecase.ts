@@ -1,0 +1,162 @@
+import type {
+  CallContext,
+  CallLogger,
+  EmitFactInput,
+  EmitFactResult,
+  PermissionToken,
+  RegisteredCapability,
+} from '@anvil/sdk';
+import { CAPABILITY_FAILED, CAPABILITY_INVOKED, CAPABILITY_REJECTED } from '../../domain/FactType';
+import { CAPABILITY_SOURCE } from '../../domain/SourceRegistry';
+import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
+import type {
+  InvokeCapabilityInput,
+  InvokeCapabilityPort,
+  InvokeCapabilityResult,
+  InvokeRejectionReason,
+} from '../ports/usecases/InvokeCapabilityPort';
+import { Blackboard } from '../services/Blackboard';
+import type { EventBus } from '../services/EventBus';
+import type { StreamRegistry } from '../services/StreamRegistry';
+
+export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
+  readonly #registry: CapabilityRegistryPort;
+  readonly #bus: EventBus;
+  readonly #streams: StreamRegistry;
+
+  constructor(deps: {
+    registry: CapabilityRegistryPort;
+    bus: EventBus;
+    streams: StreamRegistry;
+  }) {
+    this.#registry = deps.registry;
+    this.#bus = deps.bus;
+    this.#streams = deps.streams;
+  }
+
+  async invokeCapability(input: InvokeCapabilityInput): Promise<InvokeCapabilityResult> {
+    const capability = this.#registry.get(input.capabilityId);
+    if (!capability) {
+      return this.#reject(input, input.capabilityId, 'unknownCapability');
+    }
+    const parsedInput = capability.descriptor.inputSchema.safeParse(input.input);
+    if (!parsedInput.success) {
+      return this.#reject(input, capability.descriptor.id, 'invalidInput');
+    }
+    for (const permission of capability.descriptor.permissions) {
+      if (!input.grantedPermissions.includes(permission)) {
+        return this.#reject(input, capability.descriptor.id, 'missingPermission', permission);
+      }
+    }
+
+    const ctx = this.#contextFor(capability, input);
+    let output: unknown;
+    try {
+      output = await capability.run(parsedInput.data, ctx);
+    } catch (error) {
+      return this.#fail(input, capability.descriptor.id, error, 'run');
+    }
+    const parsedOutput = capability.descriptor.outputSchema.safeParse(output);
+    if (!parsedOutput.success) {
+      return this.#fail(
+        input,
+        capability.descriptor.id,
+        new Error('output failed its schema'),
+        'output',
+      );
+    }
+
+    await this.#bus.emit({
+      type: CAPABILITY_INVOKED.type,
+      source: CAPABILITY_SOURCE,
+      traceId: input.traceId,
+      payload: { capabilityId: capability.descriptor.id },
+    });
+    return { status: 'invoked', output: parsedOutput.data };
+  }
+
+  #contextFor(capability: RegisteredCapability, input: InvokeCapabilityInput): CallContext {
+    const blackboard = new Blackboard();
+    const capabilityId = capability.descriptor.id;
+    return {
+      traceId: input.traceId,
+      capabilityId,
+      emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
+      broadcast: (signal) => {
+        this.#bus.broadcast({ topic: signal.topic, payload: signal.payload });
+      },
+      openStream: (streamInput) =>
+        this.#streams.openStream({
+          traceId: input.traceId,
+          kind: streamInput.kind,
+          openedBy: capabilityId,
+        }),
+      attach: (streamId, options) => this.#streams.attach(streamId, options),
+      provide: (key, factory) => blackboard.provide(key, factory),
+      use: (key) => blackboard.use(key),
+      set: (key, value) => blackboard.set(key, value),
+      get: (key) => blackboard.get(key),
+      logger: this.#loggerFor(capabilityId, input.traceId),
+    };
+  }
+
+  async #emitCapabilityFact(fact: EmitFactInput, traceId: string): Promise<EmitFactResult> {
+    const result = await this.#bus.emit({
+      type: fact.type,
+      source: CAPABILITY_SOURCE,
+      traceId,
+      payload: fact.payload,
+      priority: fact.priority,
+    });
+    if (result.status === 'recorded') {
+      return { status: 'recorded', factId: result.fact.id, seq: result.fact.seq };
+    }
+    return { status: 'rejected', reason: result.reason };
+  }
+
+  async #reject(
+    input: InvokeCapabilityInput,
+    capabilityId: string,
+    reason: InvokeRejectionReason,
+    permission?: PermissionToken,
+  ): Promise<InvokeCapabilityResult> {
+    await this.#bus.emit({
+      type: CAPABILITY_REJECTED.type,
+      source: CAPABILITY_SOURCE,
+      traceId: input.traceId,
+      payload: permission ? { capabilityId, reason, permission } : { capabilityId, reason },
+    });
+    return { status: 'rejected', reason };
+  }
+
+  async #fail(
+    input: InvokeCapabilityInput,
+    capabilityId: string,
+    error: unknown,
+    stage: 'run' | 'output',
+  ): Promise<InvokeCapabilityResult> {
+    const message = error instanceof Error ? error.message : String(error);
+    await this.#bus.emit({
+      type: CAPABILITY_FAILED.type,
+      source: CAPABILITY_SOURCE,
+      traceId: input.traceId,
+      payload: { capabilityId, error: message, stage },
+    });
+    return { status: 'failed', error: message };
+  }
+
+  #loggerFor(capabilityId: string, traceId: string): CallLogger {
+    const prefix = `[${capabilityId} ${traceId}]`;
+    return {
+      info: (message: string, fields?: Record<string, unknown>) => {
+        console.info(prefix, message, fields ?? {});
+      },
+      warn: (message: string, fields?: Record<string, unknown>) => {
+        console.warn(prefix, message, fields ?? {});
+      },
+      error: (message: string, fields?: Record<string, unknown>) => {
+        console.error(prefix, message, fields ?? {});
+      },
+    };
+  }
+}

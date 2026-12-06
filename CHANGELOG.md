@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Capability gate: `InvokeCapabilityPort` + `InvokeCapabilityUsecase` — resolve, validate
+  input, check declared permissions against the caller's grants, run with the full
+  `CallContext` (blackboard, bus, streams, logger), validate output; every outcome records
+  as `capability.invoked` / `capability.rejected` / `capability.failed` under the caller's
+  trace, and `system.echo` / `system.now` register at composition as reference capabilities
+  (epic 07).
 - Blackboard: the run's data object as an application service — `provide`/`use` resolve a
   key once per run (the in-flight promise is the cache unit, so racing consumers share one
   factory call), `set`/`get` hold ephemeral state, and a failed resolution is dropped so a

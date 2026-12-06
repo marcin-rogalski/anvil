@@ -1,3 +1,5 @@
 export * from './InMemoryCapabilityRegistry';
 export * from './SqliteEventLog';
+export * from './SystemEcho';
+export * from './SystemNow';
 export * from './SqliteProjectionCheckpointStore';

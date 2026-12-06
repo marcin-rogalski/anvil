@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { defineCapability } from '@anvil/sdk';
+import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SignalMessage } from './domain/BusMessage';
 import { SYSTEM_PING } from './domain/FactType';
@@ -339,6 +341,212 @@ describe('the event-log hexagon', () => {
         partial: 'hello world',
         reason: 'user stopped',
       });
+    });
+  });
+
+  describe('the capability gate', () => {
+    it('invokes a registered capability and records the fact under the caller trace', async () => {
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'system.echo',
+        input: { text: 'hi' },
+        traceId: 'trace-echo',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'invoked', output: { echoed: 'hi' } });
+      const [invoked] = await driven.eventLog.query({ types: ['capability.invoked'] });
+      expect(invoked?.traceId).toBe('trace-echo');
+      expect(invoked?.source).toBe('capability');
+      expect(invoked?.payload).toMatchObject({ capabilityId: 'system.echo' });
+    });
+
+    it('rejects invalid input as a fact, not past the gate', async () => {
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'system.echo',
+        input: { text: 42 },
+        traceId: 'trace-bad',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'rejected', reason: 'invalidInput' });
+      const [rejected] = await driven.eventLog.query({ types: ['capability.rejected'] });
+      expect(rejected?.payload).toMatchObject({
+        capabilityId: 'system.echo',
+        reason: 'invalidInput',
+      });
+      expect(await driven.eventLog.query({ types: ['capability.invoked'] })).toHaveLength(0);
+    });
+
+    it('rejects an unknown capability as a fact', async () => {
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'system.missing',
+        input: {},
+        traceId: 'trace-missing',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'rejected', reason: 'unknownCapability' });
+      const [rejected] = await driven.eventLog.query({ types: ['capability.rejected'] });
+      expect(rejected?.payload).toMatchObject({
+        capabilityId: 'system.missing',
+        reason: 'unknownCapability',
+      });
+    });
+
+    it('checks declared permissions against the granted ones', async () => {
+      const guarded = defineCapability({
+        id: 'test.guarded',
+        description: 'Declares net.local.',
+        input: z.object({}),
+        output: z.object({ ok: z.boolean() }),
+        permissions: ['net.local'],
+        run: () => ({ ok: true }),
+      });
+      driven.capabilityRegistry.register(guarded);
+
+      const refused = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.guarded',
+        input: {},
+        traceId: 'trace-guard',
+        grantedPermissions: [],
+      });
+      expect(refused).toEqual({ status: 'rejected', reason: 'missingPermission' });
+      const [rejected] = await driven.eventLog.query({ types: ['capability.rejected'] });
+      expect(rejected?.payload).toMatchObject({
+        capabilityId: 'test.guarded',
+        reason: 'missingPermission',
+        permission: 'net.local',
+      });
+
+      const allowed = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.guarded',
+        input: {},
+        traceId: 'trace-guard',
+        grantedPermissions: ['net.local'],
+      });
+      expect(allowed).toEqual({ status: 'invoked', output: { ok: true } });
+    });
+
+    it('fails a capability whose run throws, recording the fact', async () => {
+      const throwing = defineCapability({
+        id: 'test.throwing',
+        description: 'Throws on every call.',
+        input: z.object({}),
+        output: z.object({ ok: z.boolean() }),
+        run: () => {
+          throw new Error('boom');
+        },
+      });
+      driven.capabilityRegistry.register(throwing);
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.throwing',
+        input: {},
+        traceId: 'trace-throw',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'failed', error: 'boom' });
+      const [failed] = await driven.eventLog.query({ types: ['capability.failed'] });
+      expect(failed?.payload).toMatchObject({
+        capabilityId: 'test.throwing',
+        error: 'boom',
+        stage: 'run',
+      });
+    });
+
+    it('fails a capability whose output breaks its schema', async () => {
+      const lying = defineCapability({
+        id: 'test.lying',
+        description: 'Returns the wrong shape.',
+        input: z.object({}),
+        output: z.object({ ok: z.boolean() }),
+        // The lie is the point: the schema catches at runtime what TypeScript cannot.
+        run: (() => ({ ok: 'yes' })) as unknown as () => { ok: boolean },
+      });
+      driven.capabilityRegistry.register(lying);
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.lying',
+        input: {},
+        traceId: 'trace-lie',
+        grantedPermissions: [],
+      });
+
+      expect(result.status).toBe('failed');
+      const [failed] = await driven.eventLog.query({ types: ['capability.failed'] });
+      expect(failed?.payload).toMatchObject({ capabilityId: 'test.lying', stage: 'output' });
+    });
+
+    it('shares one blackboard factory call across consumers in a run', async () => {
+      const counting = defineCapability({
+        id: 'test.counting',
+        description: 'Provides a key and uses it twice.',
+        input: z.object({}),
+        output: z.object({ calls: z.number(), value: z.string() }),
+        run: async (_input, ctx) => {
+          let calls = 0;
+          ctx.provide('session', () => {
+            calls += 1;
+            return 's';
+          });
+          const first = await ctx.use('session');
+          const second = await ctx.use('session');
+          return { calls, value: `${String(first)}${String(second)}` };
+        },
+      });
+      driven.capabilityRegistry.register(counting);
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.counting',
+        input: {},
+        traceId: 'trace-count',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'invoked', output: { calls: 1, value: 'ss' } });
+    });
+
+    it('wires the bus and the stream registry into the call context', async () => {
+      const streaming = defineCapability({
+        id: 'test.streaming',
+        description: 'Emits a fact and streams chunks through the context.',
+        input: z.object({}),
+        output: z.object({ received: z.number() }),
+        run: async (_input, ctx) => {
+          const emitted = await ctx.emit({ type: 'system.ping', payload: { via: 'ctx' } });
+          if (emitted.status !== 'recorded') {
+            throw new Error(`emit was refused: ${emitted.reason}`);
+          }
+          const stream = await ctx.openStream({ kind: 'reply' });
+          stream.push('a');
+          stream.push('b');
+          await stream.close({ kind: 'completed', text: 'ab' });
+          let received = 0;
+          for await (const chunk of ctx.attach(stream.streamId)) {
+            received += chunk.length;
+          }
+          return { received };
+        },
+      });
+      driven.capabilityRegistry.register(streaming);
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.streaming',
+        input: {},
+        traceId: 'trace-stream-ctx',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'invoked', output: { received: 2 } });
+      const [ping] = await driven.eventLog.query({ types: ['system.ping'] });
+      expect(ping?.source).toBe('capability');
+      expect(ping?.traceId).toBe('trace-stream-ctx');
+      const streamRows = await driven.eventLog.query({
+        types: ['stream.started', 'stream.completed'],
+      });
+      expect(streamRows).toHaveLength(2);
+      expect(streamRows[1]?.payload).toMatchObject({ openedBy: 'test.streaming' });
     });
   });
 });

@@ -149,7 +149,7 @@ export class StreamRegistry {
     return [...started.values()].filter((stream) => !terminated.has(stream.streamId));
   }
 
-  async *attach(streamId: string, options?: { fromSeq?: number }) {
+  async *attach(streamId: string, options?: { fromSeq?: number | undefined }) {
     const state = this.#streams.get(streamId);
     if (!state) {
       throw new Error(`stream "${streamId}" is not open`);

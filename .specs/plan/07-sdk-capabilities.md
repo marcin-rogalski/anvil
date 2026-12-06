@@ -26,25 +26,40 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
       epic 10 re-registers from files
       (list filters by permission; a tag filter has no descriptor field to filter on yet —
       the filter shape waits for a consumer that needs one)
-- [ ] `InvokeCapabilityUsecase` (driving port + implementation): resolve by id → validate
+- [x] `InvokeCapabilityUsecase` (driving port + implementation): resolve by id → validate
       input against schema → check declared permissions against the caller's granted
       permissions (v1: caller = internal context; external gate lands with epic 10) → invoke
       `run(input, ctx)` → validate output → return typed result; every failure path appends
       a fact (`capability.invoked`, `capability.rejected`, `capability.failed`) under the
       caller's trace
-- [ ] Blackboard (application/services): `ctx.provide(key, factory)` (lazy, cacheable,
+      (input validates before the permission check, in the plan's order; the result is
+      invoked / rejected / failed; v1 grants arrive on the input from the caller — epic 10's
+      external gate changes where grants come from, not the mechanism)
+- [x] Blackboard (application/services): `ctx.provide(key, factory)` (lazy, cacheable,
       per-run scope + declared wider scopes), `ctx.use(key)` (resolve-once, shared),
       `ctx.set/get` for ephemeral state; provides/consumes declaration types (validated by
       the flow engine in epic 09); `ctx.emit` / `ctx.broadcast` wired to the bus (epic 05);
       `ctx.openStream` / `ctx.attach` wired to the registry (epic 06)
-- [ ] `CallContext` type in sdk: what `run(input, ctx)` receives — trace fields, blackboard,
+      (the usecase assembles the per-run blackboard and the full ctx: emit/broadcast to the
+      bus under the capability source, openStream/attach to the stream registry; wider scopes
+      — session, TTL — have no consumer in this epic and wait for epic 09; provides/consumes
+      are declared in the sdk contract and validated by the flow engine when it lands)
+- [x] `CallContext` type in sdk: what `run(input, ctx)` receives — trace fields, blackboard,
       bus helpers, stream helpers, `logger`; documented as the only surface a capability sees
-- [ ] Two reference capabilities (built-in, registered at composition): `system.echo`
+      (typed in `packages/sdk` with the defineCapability contract; the runtime assembles it
+      per invocation)
+- [x] Two reference capabilities (built-in, registered at composition): `system.echo`
       (proves invoke + validation + facts) and `system.now` (proves output validation);
       used by later epics' tests as real (not mocked) dependencies
-- [ ] Contract tests: invoke round-trip; invalid input rejected + fact; invalid output
+      (`SYSTEM_ECHO` and `SYSTEM_NOW` register in `composedDriven`; the hexagon tests invoke
+      them as real dependencies)
+- [x] Contract tests: invoke round-trip; invalid input rejected + fact; invalid output
       rejected + fact; unpermitted effect rejected + fact; blackboard lazy-resolution counted
       (factory runs once per scope); provide/consume declaration shapes
+      (hexagon: round-trip + invoked fact; invalid input, unknown id and missing permission
+      rejected as facts; a throwing run and a broken output failed with the stage in the
+      fact; one factory call shared through the ctx; the bus and stream wiring proven through
+      a real invocation)
 - [ ] SDK packaging: `@anvil/sdk` exports only the public surface (knip-clean); version
       field for the `api: "^1"` contract (negotiation lands in epic 10)
 - [ ] Docs: `docs/capabilities.md` — mark what is code-level now vs file-level in epic 10;
