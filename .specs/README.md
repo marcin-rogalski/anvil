@@ -5,6 +5,7 @@ files, one of them is wrong and the review fixes it in the same commit.
 
 | Location              | Kind                                                      | Tense and rule                                                                |
 | --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `README.md`           | Project face: concept, principles, index of docs          | Present tense; concept level — architecture detail lives in `docs/`           |
 | `docs/`               | System description: how Anvil works                       | Present tense; a doc that describes what is not built yet is a bug            |
 | `.specs/adr/`         | Decisions: why, with the alternatives that lost           | Past tense; immutable once accepted — a changed decision is a new ADR         |
 | `.specs/plan/`        | Work: what and in what order                              | The checkboxes are the board; an epic is done when its acceptance holds       |
