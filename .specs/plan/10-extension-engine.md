@@ -26,14 +26,14 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
       proves the loaded module is the hashed one
 - [ ] API version negotiation: extension `api: "^1"` vs sdk contract version — mismatch
       refuses the load with `extension.loadRejected` fact (Monday's unversioned-wire lesson)
-- [ ] Capability registration: loaded extension's capabilities register into
+- [x] Capability registration: loaded extension's capabilities register into
       `CapabilityRegistryPort` with the extension's **granted permissions** as the caller
       identity; `InvokeCapabilityUsecase` (epic 07) enforces them — unpermitted effect
       → `capability.rejected` fact
 - [ ] Lifecycle: file change (dev watch, debounced) → hash mismatch → unload + status
       `pending` (re-approval required); `DeactivateExtension` → unload + deregister
       capabilities/flows/triggers; reactivation revalidates everything
-- [ ] Shipped flows: extension `flows` install as revisions via `ManageFlowUsecase` —
+- [x] Shipped flows: extension `flows` install as revisions via `ManageFlowUsecase` —
       first-party extensions ship `active`, user/agent-sourced ship `proposed` (epic 15
       gates activation); flow facts carry the extension id as author source
 - [ ] Settings storage: per-extension values validated against the manifest schema on every
@@ -75,3 +75,13 @@ disable), shipped-flow registration, and dev hot reload. Doc: `docs/capabilities
   recorded again (the log shows the scans, not state transitions).
 - Revoking an extension that was never approved is silent, mirroring the approval store;
   the fact still records the revocation.
+- User-origin flows carry author `agent`: revision status follows author (`agent` →
+  `proposed`), and the plan's user/agent class maps onto the store's existing `FlowAuthor`
+  union; the origin itself rides in the `flow.saved` payload as `extensionId`.
+- A shipped-flow install refusal surfaces as the `flow.rejected` fact from
+  `SaveFlowUsecase`; the approval result reports the approval and the load, not the
+  installs.
+- Extension capabilities carry no implicit permissions at invocation: the manifest's grant
+  gates what a capability may declare (the loader refuses more), and the gate checks the
+  caller's explicit grants — a flow grants nothing in v1, so a permissioned capability
+  refuses flow invocation with `capability.rejected`; flow-level grants are a future epic.

@@ -1,4 +1,4 @@
-import type { ExtensionDefinition, ExtensionManifest } from '@anvil/sdk';
+import type { ExtensionDefinition, ExtensionManifest, Flow } from '@anvil/sdk';
 
 /**
  * An extension's folder as the application sees it: the exact bytes an approval pins,
@@ -36,4 +36,6 @@ export interface LoadedExtension {
   readonly extensionId: string;
   readonly directory: string;
   readonly definition: ExtensionDefinition;
+  // The manifest's shipped flows; deactivation takes them offline with the extension.
+  readonly flows: readonly Flow[];
 }

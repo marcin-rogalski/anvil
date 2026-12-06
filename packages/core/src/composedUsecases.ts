@@ -1,6 +1,7 @@
 import type { ActivateRevisionPort } from './application/ports/usecases/ActivateRevisionPort';
 import type { ApproveExtensionPort } from './application/ports/usecases/ApproveExtensionPort';
 import type { CancelRunPort } from './application/ports/usecases/CancelRunPort';
+import type { DeactivateExtensionPort } from './application/ports/usecases/DeactivateExtensionPort';
 import type { DeactivateFlowPort } from './application/ports/usecases/DeactivateFlowPort';
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
@@ -18,6 +19,7 @@ import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
 import { ApproveExtensionUsecase } from './application/usecases/ApproveExtensionUsecase';
 import { CancelRunUsecase } from './application/usecases/CancelRunUsecase';
+import { DeactivateExtensionUsecase } from './application/usecases/DeactivateExtensionUsecase';
 import { DeactivateFlowUsecase } from './application/usecases/DeactivateFlowUsecase';
 import { DiscoverExtensionsUsecase } from './application/usecases/DiscoverExtensionsUsecase';
 import { InvokeCapabilityUsecase } from './application/usecases/InvokeCapabilityUsecase';
@@ -46,6 +48,7 @@ export function composedUsecases(driven: Driven): {
   cancelRun: CancelRunPort;
   discoverExtensions: DiscoverExtensionsPort;
   approveExtension: ApproveExtensionPort;
+  deactivateExtension: DeactivateExtensionPort;
   revokeExtension: RevokeExtensionPort;
   projectionRunner: ProjectionRunnerService;
   unprocessed: UnprocessedProjection;
@@ -65,17 +68,26 @@ export function composedUsecases(driven: Driven): {
   });
   const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
   const runRegistry = new RunRegistry();
+  const saveFlow = new SaveFlowUsecase({
+    store: driven.flowStore,
+    graph: flowGraph,
+    bus: eventBus,
+  });
+  const deactivateFlow = new DeactivateFlowUsecase({
+    store: driven.flowStore,
+    bus: eventBus,
+  });
+  const deactivateExtension = new DeactivateExtensionUsecase({
+    folder: driven.extensionFolder,
+    deactivateFlow,
+  });
   return {
     recordEvent,
     eventBus,
     streamRegistry,
     triggerMatcher,
     invokeCapability,
-    saveFlow: new SaveFlowUsecase({
-      store: driven.flowStore,
-      graph: flowGraph,
-      bus: eventBus,
-    }),
+    saveFlow,
     activateRevision: new ActivateRevisionUsecase({
       store: driven.flowStore,
       bus: eventBus,
@@ -84,10 +96,7 @@ export function composedUsecases(driven: Driven): {
       store: driven.flowStore,
       bus: eventBus,
     }),
-    deactivateFlow: new DeactivateFlowUsecase({
-      store: driven.flowStore,
-      bus: eventBus,
-    }),
+    deactivateFlow,
     startFlowRun: new StartFlowRunUsecase({
       store: driven.flowStore,
       graph: flowGraph,
@@ -104,9 +113,11 @@ export function composedUsecases(driven: Driven): {
       folder: driven.extensionFolder,
       approvals: driven.approvals,
       bus: eventBus,
+      saveFlow,
     }),
+    deactivateExtension,
     revokeExtension: new RevokeExtensionUsecase({
-      folder: driven.extensionFolder,
+      deactivate: deactivateExtension,
       approvals: driven.approvals,
       bus: eventBus,
     }),

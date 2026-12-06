@@ -1,3 +1,4 @@
+import type { Flow } from '@anvil/sdk';
 import {
   EXTENSION_APPROVED,
   EXTENSION_LOADED,
@@ -6,6 +7,8 @@ import {
 import { EXTENSION_SOURCE } from '../../domain/SourceRegistry';
 import type { ApprovalStorePort } from '../ports/adapters/ApprovalStorePort';
 import type { ExtensionFolderPort } from '../ports/adapters/ExtensionFolderPort';
+import type { FlowAuthor } from '../ports/adapters/FlowStorePort';
+import type { SaveFlowPort } from '../ports/usecases/SaveFlowPort';
 import type {
   ApproveExtensionInput,
   ApproveExtensionPort,
@@ -17,15 +20,18 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
   readonly #folder: ExtensionFolderPort;
   readonly #approvals: ApprovalStorePort;
   readonly #bus: EventBus;
+  readonly #saveFlow: SaveFlowPort;
 
   constructor(deps: {
     folder: ExtensionFolderPort;
     approvals: ApprovalStorePort;
     bus: EventBus;
+    saveFlow: SaveFlowPort;
   }) {
     this.#folder = deps.folder;
     this.#approvals = deps.approvals;
     this.#bus = deps.bus;
+    this.#saveFlow = deps.saveFlow;
   }
 
   async approveExtension(input: ApproveExtensionInput): Promise<ApproveExtensionResult> {
@@ -39,7 +45,8 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
     if (read.manifest === undefined) {
       return { status: 'rejected', reason: 'manifestInvalid' };
     }
-    if (read.manifest.id !== input.extensionId) {
+    const manifest = read.manifest;
+    if (manifest.id !== input.extensionId) {
       return { status: 'rejected', reason: 'idMismatch' };
     }
     const approvedAt = new Date().toISOString();
@@ -74,6 +81,7 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
           capabilities: load.definition.capabilities.map((capability) => capability.descriptor.id),
         },
       });
+      await this.#installFlows(manifest.contributions.flows ?? [], input);
     } else {
       await this.#bus.emit({
         type: EXTENSION_LOAD_REJECTED.type,
@@ -83,5 +91,17 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
       });
     }
     return { status: 'approved', load };
+  }
+
+  async #installFlows(flows: readonly Flow[], input: ApproveExtensionInput): Promise<void> {
+    const author: FlowAuthor = input.origin === 'first-party' ? 'human' : 'agent';
+    for (const flow of flows) {
+      await this.#saveFlow.saveFlow({
+        flow,
+        author,
+        traceId: input.traceId,
+        extensionId: input.extensionId,
+      });
+    }
   }
 }

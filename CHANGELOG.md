@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Shipped-flow install and deactivation: approval carries the folder's `origin` — a
+  first-party extension's shipped flows install as `active` heads, an external one's as
+  `proposed` (inert until epic 15 gates activation), and the `flow.saved` fact carries the
+  installing extension's id. `DeactivateExtensionUsecase` takes an extension offline —
+  capabilities leave the registry, shipped flows go `inactive`, the approval stands — and
+  revoke routes through it, so a revoked extension no longer leaves flows firing at
+  deregistered capabilities (epic 10).
 - Extension approval and discovery: `DiscoverExtensionsUsecase`, `ApproveExtensionUsecase`
   and `RevokeExtensionUsecase` — discovery scans roots and reports each folder invalid,
   pending or approved (approved only while the pinned hashes match the bytes on disk),

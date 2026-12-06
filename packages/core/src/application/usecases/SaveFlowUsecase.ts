@@ -58,11 +58,18 @@ export class SaveFlowUsecase implements SaveFlowPort {
       revisionId: revision.revisionId,
       status: revision.status,
     });
+    const payload: Record<string, unknown> = {
+      flowId: flow.id,
+      revisionId: revision.revisionId,
+    };
+    if (input.extensionId !== undefined) {
+      payload.extensionId = input.extensionId;
+    }
     await this.#bus.emit({
       type: FLOW_SAVED.type,
       source: FLOW_SOURCE,
       traceId: input.traceId,
-      payload: { flowId: flow.id, revisionId: revision.revisionId },
+      payload,
     });
     return { status: 'saved', revision, head };
   }

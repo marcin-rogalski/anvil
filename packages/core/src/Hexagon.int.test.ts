@@ -1519,14 +1519,30 @@ describe('the event-log hexagon', () => {
   });
 
   describe('the extension engine', () => {
-    const manifestOf = (id: string, capabilityIds: string[], permissions?: string[]): string =>
+    const manifestOf = (
+      id: string,
+      capabilityIds: string[],
+      permissions?: string[],
+      flows?: unknown[],
+    ): string =>
       JSON.stringify({
         id,
         version: '1.0.0',
         api: '^1',
         ...(permissions === undefined ? {} : { permissions }),
-        contributions: { capabilities: capabilityIds },
+        contributions: {
+          capabilities: capabilityIds,
+          ...(flows === undefined ? {} : { flows }),
+        },
       });
+
+    const flowDoc = (id: string, capabilityId: string): unknown => ({
+      id,
+      name: 'Extension flow',
+      trigger: { kind: 'manual' },
+      nodes: [{ id: 'echo', capability: capabilityId, params: { text: 'hello' } }],
+      edges: [],
+    });
 
     const moduleOf = (id: string, capabilityId: string, permissions?: string[]): string =>
       `import { defineCapability, defineExtension, z } from '@anvil/sdk';
@@ -1552,12 +1568,13 @@ export default defineExtension({
       id: string,
       capabilityId: string,
       permissions?: string[],
+      flows?: unknown[],
     ): string {
       mkdirSync(root, { recursive: true });
       const directory = mkdtempSync(join(root, `${id.replaceAll('.', '-')}-`));
       writeFileSync(
         join(directory, 'anvil.extension.json'),
-        manifestOf(id, [capabilityId], permissions),
+        manifestOf(id, [capabilityId], permissions, flows),
       );
       writeFileSync(join(directory, 'index.js'), moduleOf(id, capabilityId, permissions));
       return directory;
@@ -1580,6 +1597,7 @@ export default defineExtension({
         extensionId: 'demo.pending',
         directory: userDirectory,
         traceId: 'trace-ext',
+        origin: 'external',
       });
       if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
         throw new Error('expected the approval to load');
@@ -1611,6 +1629,7 @@ export default defineExtension({
         extensionId: 'demo.guarded',
         directory: userDirectory,
         traceId: 'trace-ext',
+        origin: 'external',
       });
       if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
         throw new Error('expected the approval to load');
@@ -1641,6 +1660,7 @@ export default defineExtension({
         extensionId: 'demo.alter',
         directory: userDirectory,
         traceId: 'trace-ext',
+        origin: 'external',
       });
       writeFileSync(
         join(userDirectory, 'index.js'),
@@ -1657,6 +1677,7 @@ export default defineExtension({
         extensionId: 'demo.alter',
         directory: userDirectory,
         traceId: 'trace-ext',
+        origin: 'external',
       });
       writeFileSync(
         join(userDirectory, 'anvil.extension.json'),
@@ -1723,6 +1744,7 @@ export default defineExtension({
         extensionId: 'demo.gone',
         directory: userDirectory,
         traceId: 'trace-ext',
+        origin: 'external',
       });
       expect(driven.capabilityRegistry.get('demo.gone.echo')).toBeDefined();
 
@@ -1746,6 +1768,122 @@ export default defineExtension({
       });
       expect(second).toEqual({ status: 'revoked', wasLoaded: false });
       expect(await driven.eventLog.query({ types: ['extension.revoked'] })).toHaveLength(2);
+    });
+
+    it('installs shipped flows active for first-party and proposed for external', async () => {
+      const root = join(directory, 'user-extensions');
+      const firstParty = dropExtension(root, 'demo.firstparty', 'demo.firstparty.echo', undefined, [
+        flowDoc('ext.firstparty.flow', 'demo.firstparty.echo'),
+      ]);
+      const external = dropExtension(root, 'demo.external', 'demo.external.echo', undefined, [
+        flowDoc('ext.external.flow', 'demo.external.echo'),
+      ]);
+
+      const approvedFirst = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.firstparty',
+        directory: firstParty,
+        traceId: 'trace-ext',
+        origin: 'first-party',
+      });
+      if (approvedFirst.status !== 'approved' || approvedFirst.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      const approvedExternal = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.external',
+        directory: external,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approvedExternal.status !== 'approved' || approvedExternal.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      expect((await driven.flowStore.findHead('ext.firstparty.flow'))?.status).toBe('active');
+      expect((await driven.flowStore.findHead('ext.external.flow'))?.status).toBe('proposed');
+
+      const run = await usecases.startFlowRun.startFlowRun({ flowId: 'ext.firstparty.flow' });
+      expect(run.status).toBe('completed');
+      const refused = await usecases.startFlowRun.startFlowRun({ flowId: 'ext.external.flow' });
+      expect(refused).toEqual({ status: 'rejected', reason: 'flowNotActive' });
+
+      const saved = await driven.eventLog.query({ types: ['flow.saved'] });
+      expect(saved.map((fact) => fact.payload)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            flowId: 'ext.firstparty.flow',
+            extensionId: 'demo.firstparty',
+          }),
+          expect.objectContaining({
+            flowId: 'ext.external.flow',
+            extensionId: 'demo.external',
+          }),
+        ]),
+      );
+    });
+
+    it('deactivating takes capabilities and shipped flows offline, keeping the approval', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(root, 'demo.offline', 'demo.offline.echo', undefined, [
+        flowDoc('ext.offline.flow', 'demo.offline.echo'),
+      ]);
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.offline',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'first-party',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      expect((await driven.flowStore.findHead('ext.offline.flow'))?.status).toBe('active');
+
+      const result = await usecases.deactivateExtension.deactivateExtension({
+        extensionId: 'demo.offline',
+        traceId: 'trace-ext',
+      });
+      expect(result).toEqual({ status: 'deactivated', wasLoaded: true });
+      expect(driven.capabilityRegistry.get('demo.offline.echo')).toBeUndefined();
+      expect((await driven.flowStore.findHead('ext.offline.flow'))?.status).toBe('inactive');
+
+      const found = await usecases.discoverExtensions.discoverExtensions({
+        roots: [root],
+        traceId: 'trace-ext',
+      });
+      expect(found.map((extension) => extension.status)).toEqual(['approved']);
+
+      const unknown = await usecases.deactivateExtension.deactivateExtension({
+        extensionId: 'demo.never',
+        traceId: 'trace-ext',
+      });
+      expect(unknown).toEqual({ status: 'deactivated', wasLoaded: false });
+    });
+
+    it('revoking deactivates the flows the extension shipped', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(
+        root,
+        'demo.trustgone',
+        'demo.trustgone.echo',
+        undefined,
+        [flowDoc('ext.trustgone.flow', 'demo.trustgone.echo')],
+      );
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.trustgone',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'first-party',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const revoked = await usecases.revokeExtension.revokeExtension({
+        extensionId: 'demo.trustgone',
+        traceId: 'trace-ext',
+      });
+      expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
+      expect(driven.capabilityRegistry.get('demo.trustgone.echo')).toBeUndefined();
+      expect((await driven.flowStore.findHead('ext.trustgone.flow'))?.status).toBe('inactive');
     });
   });
 });

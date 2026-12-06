@@ -12,6 +12,8 @@ export interface ApproveExtensionInput {
   readonly extensionId: string;
   readonly directory: string;
   readonly traceId: string;
+  /** Where the folder came from: shipped with anvil, or dropped in from outside. */
+  readonly origin: 'first-party' | 'external';
 }
 
 export type ApproveExtensionResult =

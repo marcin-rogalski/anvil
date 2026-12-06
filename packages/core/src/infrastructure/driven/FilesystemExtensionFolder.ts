@@ -113,6 +113,7 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
       extensionId: input.extensionId,
       directory: input.directory,
       definition,
+      flows: manifest.contributions.flows ?? [],
     });
     return { status: 'loaded', definition };
   }
