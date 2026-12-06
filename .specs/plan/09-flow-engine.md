@@ -50,7 +50,7 @@ no new infrastructure: **manual** and **event**. Webhooks and schedules plug in 
       flows); dynamic binding (two capabilities behind one `$input.modelRef` node);
       blackboard sharing across nodes; validation failure before any node runs; cancellation
       mid-run with facts; retry policy; 1k-node-chain performance smoke (bounded memory)
-- [ ] Waterfall query: `getTrace(traceId)` (epic 04) renders a complete run timeline —
+- [ ] Waterfall query: `query({traceId})` (epic 04) renders a complete run timeline —
       integration test asserts every run fact lands under one traceId
 - [ ] Docs: `docs/flows.md` + `docs/triggers.md` — mark event/manual as live, http/cron as
       pending epics 11/12
