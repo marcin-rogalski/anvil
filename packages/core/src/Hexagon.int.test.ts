@@ -2460,4 +2460,206 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
     });
   });
+
+  describe('the schedule surface', () => {
+    let driving: ReturnType<typeof composedDriving> | undefined;
+
+    const saveScheduleFlow = async (flow: unknown, author: 'agent' | 'human' = 'human') => {
+      const saved = await usecases.saveFlow.saveFlow({ flow, author, traceId: 'trace-schedule' });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      return saved;
+    };
+
+    const scheduleFlow = (id: string, trigger: Record<string, unknown>) => ({
+      id,
+      name: 'Schedule flow',
+      trigger,
+      nodes: [{ id: 'echo', capability: 'system.echo', params: { text: 'hello' } }],
+      edges: [],
+    });
+
+    const startScheduleConsumer = async (config: { scheduleMissedGraceMs?: number } = {}) => {
+      const composed = composedDriving(usecases, driven, config);
+      await composed.scheduleConsumer.start();
+      driving = composed;
+      return composed;
+    };
+
+    const untilFact = async (type: string): Promise<Fact[]> => {
+      for (let attempt = 0; attempt < 150; attempt += 1) {
+        const found = await driven.eventLog.query({ types: [type] });
+        if (found.length > 0) {
+          return found;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return driven.eventLog.query({ types: [type] });
+    };
+
+    const firedFor = async (flowId: string): Promise<Fact[]> => {
+      const facts = await driven.eventLog.query({ types: ['schedule.fired'] });
+      return facts.filter((fact) => (fact.payload as { flowId?: string }).flowId === flowId);
+    };
+
+    afterEach(() => {
+      driving?.scheduleConsumer.stop();
+      driving = undefined;
+    });
+
+    it('fires a cron flow unattended and lands its runs as facts', async () => {
+      await saveScheduleFlow(
+        scheduleFlow('sched.cron', { kind: 'cron', cron: '* * * * * *', tz: 'UTC' }),
+      );
+      await startScheduleConsumer();
+      const fired = await untilFact('schedule.fired');
+      expect(fired[0]?.source).toBe('scheduler');
+      expect(fired[0]?.payload).toMatchObject({ scheduleId: 'sched.cron', flowId: 'sched.cron' });
+      const started = await untilFact('flow.run.started');
+      expect(started[0]?.payload).toMatchObject({ flowId: 'sched.cron' });
+    }, 15000);
+
+    it('fires a once flow exactly once across a reboot', async () => {
+      const at = new Date(Date.now() + 1500).toISOString();
+      await saveScheduleFlow(scheduleFlow('sched.once', { kind: 'once', once: at }));
+      await startScheduleConsumer();
+      await untilFact('schedule.fired');
+      expect(await firedFor('sched.once')).toHaveLength(1);
+      const head = await driven.flowStore.findHead('sched.once');
+      expect(await driven.flowStore.isRevisionSpent(head?.revisionId ?? '')).toBe(true);
+      // A reboot builds a fresh graph over the same database: the spent once must not
+      // re-register, so nothing fires again.
+      driving?.scheduleConsumer.stop();
+      const rebooted = composedDriving(composedUsecases(driven), driven);
+      driving = rebooted;
+      await rebooted.scheduleConsumer.start();
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect(await firedFor('sched.once')).toHaveLength(1);
+    }, 15000);
+
+    it('stops firing a flow once it is deactivated', async () => {
+      await saveScheduleFlow(
+        scheduleFlow('sched.off', { kind: 'cron', cron: '* * * * * *', tz: 'UTC' }),
+      );
+      await startScheduleConsumer();
+      await untilFact('schedule.fired');
+      const before = (await firedFor('sched.off')).length;
+      await usecases.deactivateFlow.deactivateFlow({ flowId: 'sched.off', traceId: 'trace-off' });
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect((await firedFor('sched.off')).length).toBe(before);
+    }, 15000);
+
+    it('records a once past its grace as missed and starts no run', async () => {
+      const past = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      await saveScheduleFlow(scheduleFlow('sched.missed', { kind: 'once', once: past }));
+      await startScheduleConsumer({ scheduleMissedGraceMs: 60_000 });
+      const missed = await untilFact('schedule.missed');
+      expect(missed[0]?.source).toBe('scheduler');
+      expect(missed[0]?.payload).toMatchObject({
+        scheduleId: 'sched.missed',
+        flowId: 'sched.missed',
+      });
+      const head = await driven.flowStore.findHead('sched.missed');
+      expect(await driven.flowStore.isRevisionSpent(head?.revisionId ?? '')).toBe(true);
+      expect(await driven.eventLog.query({ types: ['flow.run.started'] })).toHaveLength(0);
+      expect(await firedFor('sched.missed')).toHaveLength(0);
+    }, 15000);
+
+    it('skips a fire whose previous run is still active', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.slow',
+          description: 'Sleeps long enough for an overlap to be observed.',
+          input: z.object({}),
+          output: z.object({ ok: z.boolean() }),
+          run: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            return { ok: true };
+          },
+        }),
+      );
+      await saveScheduleFlow({
+        id: 'sched.overlap',
+        name: 'Overlap flow',
+        trigger: { kind: 'cron', cron: '* * * * * *', tz: 'UTC' },
+        nodes: [{ id: 'slow', capability: 'test.slow' }],
+        edges: [],
+      });
+      await startScheduleConsumer();
+      await untilFact('schedule.fired');
+      const skipped = await untilFact('schedule.skippedOverlap');
+      expect(skipped[0]?.payload).toMatchObject({ flowId: 'sched.overlap' });
+    }, 15000);
+
+    it('lists the active schedules with their spent state', async () => {
+      await saveScheduleFlow(
+        scheduleFlow('sched.listed', { kind: 'cron', cron: '0 0 1 1 *', tz: 'UTC' }),
+      );
+      await saveScheduleFlow(
+        scheduleFlow('sched.listed-once', {
+          kind: 'once',
+          once: new Date(Date.now() + 60_000).toISOString(),
+        }),
+      );
+      await saveScheduleFlow(scheduleFlow('sched.listed-manual', { kind: 'manual' }));
+      const spentOnce = await driven.flowStore.findHead('sched.listed-once');
+      await driven.flowStore.markRevisionSpent(spentOnce?.revisionId ?? '');
+      const summaries = await usecases.listSchedules.listSchedules();
+      expect(summaries).toHaveLength(2);
+      expect(summaries).toContainEqual(
+        expect.objectContaining({
+          flowId: 'sched.listed',
+          kind: 'cron',
+          expression: '0 0 1 1 *',
+          tz: 'UTC',
+          spent: false,
+        }),
+      );
+      expect(summaries).toContainEqual(
+        expect.objectContaining({ flowId: 'sched.listed-once', kind: 'once', spent: true }),
+      );
+    });
+
+    it('fires a schedule by hand through the same fact path', async () => {
+      await saveScheduleFlow(
+        scheduleFlow('sched.hand', { kind: 'cron', cron: '0 0 1 1 *', tz: 'UTC' }),
+      );
+      await startScheduleConsumer();
+      const fired = await usecases.runScheduleNow.runScheduleNow({
+        flowId: 'sched.hand',
+        traceId: 'trace-hand',
+      });
+      expect(fired.status).toBe('fired');
+      const facts = await untilFact('schedule.fired');
+      expect(facts[0]?.traceId).toBe('trace-hand');
+      expect(facts[0]?.payload).toMatchObject({
+        scheduleId: 'sched.hand',
+        flowId: 'sched.hand',
+      });
+      const started = await untilFact('flow.run.started');
+      expect(started[0]?.payload).toMatchObject({ flowId: 'sched.hand' });
+    }, 15000);
+
+    it('refuses to fire a flow that holds no live schedule', async () => {
+      await saveScheduleFlow(scheduleFlow('sched.refused', { kind: 'manual' }));
+      const noSchedule = await usecases.runScheduleNow.runScheduleNow({
+        flowId: 'sched.refused',
+      });
+      expect(noSchedule).toMatchObject({ status: 'rejected', reason: 'noSchedule' });
+      const unknown = await usecases.runScheduleNow.runScheduleNow({ flowId: 'sched.nope' });
+      expect(unknown).toMatchObject({ status: 'rejected', reason: 'unknownFlow' });
+      const spent = await saveScheduleFlow(
+        scheduleFlow('sched.refused-once', {
+          kind: 'once',
+          once: new Date(Date.now() + 60_000).toISOString(),
+        }),
+      );
+      await driven.flowStore.markRevisionSpent(spent.revision.revisionId);
+      const spentResult = await usecases.runScheduleNow.runScheduleNow({
+        flowId: 'sched.refused-once',
+      });
+      expect(spentResult).toMatchObject({ status: 'rejected', reason: 'spent' });
+    });
+  });
 });

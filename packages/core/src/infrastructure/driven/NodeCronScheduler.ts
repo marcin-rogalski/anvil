@@ -14,6 +14,7 @@ interface WallClock {
 }
 
 interface CronRegistration {
+  readonly spec: ScheduleSpecDto;
   readonly kind: 'cron';
   readonly fields: readonly string[];
   readonly tz: string | undefined;
@@ -21,6 +22,7 @@ interface CronRegistration {
 }
 
 interface OnceRegistration {
+  readonly spec: ScheduleSpecDto;
   readonly kind: 'once';
   readonly instantMs: number;
   dispatched: boolean;
@@ -60,8 +62,15 @@ export class NodeCronScheduler {
   }
 
   register(scheduleId: string, spec: ScheduleSpecDto): void {
+    const existing = this.#registrations.get(scheduleId);
+    // Re-registering an unchanged spec keeps its fire state: a lifecycle fact must not
+    // let a schedule that already fired this minute fire a second time.
+    if (existing !== undefined && this.#sameSpec(existing.spec, spec)) {
+      return;
+    }
     if (spec.kind === 'cron') {
       this.#registrations.set(scheduleId, {
+        spec,
         kind: 'cron',
         fields: spec.cron.trim().split(/\s+/),
         tz: spec.tz,
@@ -70,10 +79,21 @@ export class NodeCronScheduler {
       return;
     }
     this.#registrations.set(scheduleId, {
+      spec,
       kind: 'once',
       instantMs: this.#onceInstantMs(spec.once, spec.tz),
       dispatched: false,
     });
+  }
+
+  #sameSpec(a: ScheduleSpecDto, b: ScheduleSpecDto): boolean {
+    if (a.kind !== b.kind || a.tz !== b.tz) {
+      return false;
+    }
+    if (a.kind === 'cron') {
+      return b.kind === 'cron' && a.cron === b.cron;
+    }
+    return b.kind === 'once' && a.once === b.once;
   }
 
   unregister(scheduleId: string): void {

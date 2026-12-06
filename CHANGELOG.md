@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- `ScheduleConsumer`: the schedule-side trigger — registrations re-sync from active heads
+  on every flow lifecycle fact, dues become `schedule.fired` facts, and the fire path is
+  fact → consumer → run, identical in shape to the event trigger. A fired `once` marks its
+  revision spent and deregisters itself; a once past a 5-minute grace (configurable) is
+  recorded as `schedule.missed` instead of firing late; a fire whose previous run is still
+  active is recorded as `schedule.skippedOverlap` rather than double-starting (epic 12).
 - Schedule management: `ListSchedulesUsecase` derives the active registrations from the
   flow store (active heads with a cron or once trigger, once ones annotated spent), and
   `RunScheduleNowUsecase` fires one manually through the same `schedule.fired` fact a tick
