@@ -243,6 +243,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@anvil/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0

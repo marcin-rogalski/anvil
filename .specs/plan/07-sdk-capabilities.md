@@ -21,9 +21,11 @@ arrive in epic 10. Doc: `docs/capabilities.md`. ADRs: 0002, 0008.
       all consume
       (`run` is typed by `z.infer` over the declared schemas; the descriptor is the shared
       shape — the registry starts consuming it next)
-- [ ] `CapabilityRegistryPort` + `InMemoryCapabilityRegistry` (driven): register (duplicate
+- [x] `CapabilityRegistryPort` + `InMemoryCapabilityRegistry` (driven): register (duplicate
       id fails), get, list (filtered by permission/tag); registration is process-lifetime —
       epic 10 re-registers from files
+      (list filters by permission; a tag filter has no descriptor field to filter on yet —
+      the filter shape waits for a consumer that needs one)
 - [ ] `InvokeCapabilityUsecase` (driving port + implementation): resolve by id → validate
       input against schema → check declared permissions against the caller's granted
       permissions (v1: caller = internal context; external gate lands with epic 10) → invoke

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-06
 
+- Capability registry: `CapabilityRegistryPort` and the `InMemoryCapabilityRegistry` driven
+  adapter — register refuses a duplicate id, `get` resolves by id, `list` filters by declared
+  permission; core now imports the capability contract from `@anvil/sdk` (epic 07).
 - Capability contract: `packages/sdk` gains the `defineCapability` runtime — define-time
   refusal of a malformed id, non-zod schemas, unknown permission tokens and a missing run —
   plus the `CapabilityDescriptor`, `RegisteredCapability` and `CallContext` types and the
