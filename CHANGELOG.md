@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The packaged app (epic 19): electron-builder wraps the built app plus the shipped
+  extensions into `Anvil.app` and a `.dmg`, with an anvil icon generated from a source PNG.
+  The package step bundles the sdk as plain JS where the extension loader's import hook
+  resolves it — Node refuses to type-strip TypeScript under `node_modules`. The shell creates
+  the first-party root only when missing and watches only what can change, so the read-only
+  asar no longer breaks startup; publish stays off because v1 ships by manual reinstall.
 - The chat journeys run end to end (epic 18): four e2e specs against the built app — select a
   model and stream a reply, stop a turn and keep the partial, post a webhook note into the log,
   and switch the model to switch the next turn's bound capability. The oMLX provider answers a

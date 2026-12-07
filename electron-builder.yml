@@ -1,0 +1,32 @@
+# The packaged artifact: electron-vite writes out/ (main, preload, renderer, with
+# @anvil/core and @anvil/sdk bundled in), electron-builder wraps it plus the shipped
+# extensions. Workspace packages export TypeScript, so the sdk must ship its sources:
+# extension modules import it through the loader's hooks at runtime.
+appId: dev.anvil.desktop
+productName: Anvil
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - extensions/**
+  - "!**/*.test.*"
+  - "!**/*.map"
+  # The sdk ships as the JS bundle the package step built: Node will not type-strip the
+  # TypeScript source once it sits under node_modules.
+  - "!out/sdk-runtime/**"
+  - "!node_modules/@anvil/sdk/**"
+extraFiles:
+  - from: out/sdk-runtime
+    to: node_modules/@anvil/sdk
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  artifactName: Anvil-${version}-${arch}.${ext}
+npmRebuild: false
+# v1 ships by manual reinstall; there is no auto-update machinery, so no publish config
+# and no update info files.
+publish: null

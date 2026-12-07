@@ -94,7 +94,13 @@ app.on('window-all-closed', () => {
 
 void app.whenReady().then(async () => {
   try {
-    shell = await startShell({ ...resolvePaths(), onEvent: pushEvent });
+    const paths = resolvePaths();
+    shell = await startShell({
+      ...paths,
+      // The asar cannot change, so a packaged shell watches only what a user can drop into.
+      watchRoots: app.isPackaged ? [paths.externalRoot] : undefined,
+      onEvent: pushEvent,
+    });
   } catch (error) {
     console.error('shell: startup failed:', error);
     app.exit(1);

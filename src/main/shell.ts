@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import { factSchema } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
@@ -18,6 +18,9 @@ export interface StartShellInput {
   readonly firstPartyRoot: string;
   /** Dropped in by the user; every approval here is a human decision. */
   readonly externalRoot: string;
+  /** Roots the change watcher watches; the packaged asar is immutable, so a packaged
+   *  shell watches only the external root. Defaults to both roots. */
+  readonly watchRoots?: readonly string[] | undefined;
   /** The approval gate's config file; missing or invalid falls back to the defaults. */
   readonly approvalConfigPath?: string | undefined;
   /** The interrupt policy file; missing or invalid interrupts nothing. */
@@ -35,7 +38,11 @@ export interface RunningShell {
 }
 
 export async function startShell(input: StartShellInput): Promise<RunningShell> {
-  mkdirSync(input.firstPartyRoot, { recursive: true });
+  // The packaged first-party root lives inside the asar and is read-only; create it only
+  // when a checkout is missing it.
+  if (!existsSync(input.firstPartyRoot)) {
+    mkdirSync(input.firstPartyRoot, { recursive: true });
+  }
   mkdirSync(input.externalRoot, { recursive: true });
 
   const driven = composedDriven(input.dbPath, input.approvalConfigPath, input.interruptPolicyPath);
@@ -94,7 +101,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   await driving.scheduleConsumer.start();
   const watcher = new ExtensionChangeConsumer({
     revalidate: usecases.revalidateExtension,
-    roots,
+    roots: input.watchRoots ?? roots,
   });
 
   return {

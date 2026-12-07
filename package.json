@@ -1,5 +1,6 @@
 {
   "name": "anvil",
+  "productName": "Anvil",
   "private": true,
   "version": "0.0.0",
   "packageManager": "pnpm@12.26.0",
@@ -9,7 +10,9 @@
     "dev": "make dev",
     "test": "make test",
     "typecheck": "make typecheck",
-    "verify": "make verify"
+    "verify": "make verify",
+    "build:app": "electron-vite build && node .scripts/build-sdk-runtime.mjs && electron-builder --mac",
+    "build:app:dir": "electron-vite build && node .scripts/build-sdk-runtime.mjs && electron-builder --mac --dir"
   },
   "dependencies": {
     "@anvil/approvals": "workspace:*",
@@ -33,7 +36,9 @@
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "electron": "45.6.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "6.0.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "knip": "^6.51.1",
     "lefthook": "^2.3.1",
