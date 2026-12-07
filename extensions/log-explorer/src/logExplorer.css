@@ -34,7 +34,27 @@
   font-size: var(--anvil-text-sm);
 }
 
+/* Long mono tokens carry no break points; the cap ellipsizes them and the title
+   carries the whole value, so the table never stretches the sheet sideways. */
+.log-type-cell {
+  display: block;
+  max-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-time-cell {
+  display: flex;
+  flex-direction: column;
+}
+
 .log-trace-link {
+  max-width: 8ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
   padding: 0;
   background: transparent;
   border: none;

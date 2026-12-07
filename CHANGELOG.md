@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The sheet never narrows below its 440px floor, and every inspector view fits at it: log
+  timestamps stack date over time, long type and trace tokens ellipsize with the full value
+  in the title, and drawer tables run dense cells that no long token can stretch
+  (floating-sheet epic).
 - The inspector sheet resizes by dragging its inner edge or stepping it with the keyboard,
   stopping short of the full frame; the wide mode that covered it is gone (floating-sheet epic).
 - While the inspector sheet is open, the content, the sidebar and the footer blur and dim

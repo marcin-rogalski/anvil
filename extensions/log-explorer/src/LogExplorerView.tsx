@@ -61,14 +61,27 @@ export function LogExplorerView() {
 
   const columns = [
     { header: 'Seq', render: (fact: FactDto) => fact.seq, align: 'right' as const },
-    { header: 'Time', render: (fact: FactDto) => <span className="log-mono">{fact.time}</span> },
+    {
+      header: 'Time',
+      render: (fact: FactDto) => {
+        const [date, time] = fact.time.split('T');
+        return (
+          <span className="log-time-cell log-mono" title={fact.time}>
+            <span>{date}</span>
+            {time !== undefined ? <span>{time}</span> : null}
+          </span>
+        );
+      },
+    },
     {
       header: 'Type',
       render: (fact: FactDto) =>
         fact.priority === 'critical' ? (
           <Tag tone="danger">{fact.type}</Tag>
         ) : (
-          <span className="log-mono">{fact.type}</span>
+          <span className="log-type-cell log-mono" title={fact.type}>
+            {fact.type}
+          </span>
         ),
     },
     { header: 'Source', render: (fact: FactDto) => fact.source },
@@ -78,6 +91,7 @@ export function LogExplorerView() {
         <button
           type="button"
           className="log-trace-link"
+          title={fact.traceId}
           onClick={(event) => {
             event.stopPropagation();
             setFilters((current) => ({ ...current, traceId: fact.traceId }));

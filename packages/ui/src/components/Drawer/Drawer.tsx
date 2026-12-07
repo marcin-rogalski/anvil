@@ -9,9 +9,10 @@ import {
 import { IconButton } from '../IconButton/IconButton';
 
 // The sheet stops short of the whole frame: a drag never covers more than three
-// quarters of the body, and never less than the width its content needs.
+// quarters of the body. The floor matches the --anvil-drawer-width token, so the
+// sheet never starts narrower than it can be dragged to.
 const MAX_WIDTH_RATIO = 0.75;
-const MIN_WIDTH_PX = 360;
+const MIN_WIDTH_PX = 440;
 const KEYBOARD_STEP_PX = 32;
 
 const clampWidth = (width: number, min: number, max: number): number =>

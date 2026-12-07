@@ -98,8 +98,8 @@ describe('Drawer', () => {
     const separator = screen.getByRole('separator');
     separator.focus();
     await userEvent.keyboard('{ArrowLeft}');
-    expect(separator).toHaveAttribute('aria-valuenow', '392');
+    expect(separator).toHaveAttribute('aria-valuenow', '472');
     await userEvent.keyboard('{ArrowRight}');
-    expect(separator).toHaveAttribute('aria-valuenow', '360');
+    expect(separator).toHaveAttribute('aria-valuenow', '440');
   });
 });

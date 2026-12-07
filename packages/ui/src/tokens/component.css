@@ -1198,6 +1198,18 @@
   background: var(--anvil-raised);
 }
 
+/* Drawer tables are dense: tighter side padding keeps the columns inside the sheet,
+   and anywhere-wrap lowers the min-content floor so no long token stretches it. */
+.anvil-drawer .anvil-table th,
+.anvil-drawer .anvil-table td {
+  padding-left: var(--anvil-space-2);
+  padding-right: var(--anvil-space-2);
+}
+
+.anvil-drawer .anvil-table td {
+  overflow-wrap: anywhere;
+}
+
 /* settings: page, group, row and a choice group */
 .anvil-settings-page {
   max-width: 640px;

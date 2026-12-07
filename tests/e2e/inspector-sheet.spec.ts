@@ -84,6 +84,37 @@ test('the sheet resizes by dragging its inner edge, and stops short of the whole
   }
 });
 
+test('no inspector view scrolls horizontally at the minimum width', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      await openInspectorView(window, 'Log explorer');
+      const sheet = window.getByRole('complementary', { name: 'Inspector', exact: true });
+      await sheet.getByRole('separator', { name: 'Resize the inspector', exact: true }).focus();
+      for (let press = 0; press < 6; press += 1) {
+        await window.keyboard.press('ArrowRight');
+      }
+      const floor = await sheet.boundingBox();
+      expect(floor !== null && Math.round(floor.width) === 440).toBe(true);
+
+      for (const view of ['Log explorer', 'Approvals', 'Flow designer']) {
+        await openInspectorView(window, view);
+        const overflow = await window.evaluate(() => {
+          const body = document.querySelector('.anvil-drawer-body');
+          return body === null ? -1 : body.scrollWidth - body.clientWidth;
+        });
+        expect(overflow, `${view} scrolls horizontally at the floor`).toBeLessThanOrEqual(0);
+      }
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});
+
 test('the frame blurs and dims while the sheet is open', async () => {
   const home = makeHome();
   try {

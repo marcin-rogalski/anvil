@@ -95,7 +95,8 @@ The app window frame is fixed by the shell, not by extensions:
   shadow, lists the views whose contribution says `region: inspector` and ends with the
   shell's read-only extension registry; while it is open the content, the sidebar and the
   footer blur and dim behind it; it resizes by dragging its inner edge,
-  stopping short of the full frame; the keyboard steps it in 32px. Its tabs take one Tab stop: arrows, Home and End move between them,
+  stopping short of the full frame and never narrower than its 440px floor, so no view
+  scrolls sideways inside it; the keyboard steps it in 32px. Its tabs take one Tab stop: arrows, Home and End move between them,
   and the panel below is named by the tab it shows. The app menu moves DevTools to `⌥⌘J`,
   because Electron's default menu claims `⌥⌘I`.
 - **Approval prompt** — while an approval is pending, the header shows a shield with its
