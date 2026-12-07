@@ -9,7 +9,7 @@ test('a webhook posts a note into the thread and the log shows the fact', async 
   const app = await launchAnvil(home, String(port));
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
 
@@ -21,7 +21,7 @@ test('a webhook posts a note into the thread and the log shows the fact', async 
     expect(response.status).toBe(202);
 
     // The note is a fact in the log, and its payload survives into the details.
-    await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
     await window.getByLabel('Type', { exact: true }).fill('sensor.note');
     const row = window.getByRole('row', { name: /sensor\.note/ });
     await expect(row).toBeVisible({ timeout: 10000 });

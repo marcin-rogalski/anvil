@@ -23,12 +23,12 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
   const app = await launchAnvil(home, '0');
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedOmlxSettings(join(home, 'anvil.db'), stub.baseUrl);
 
-    await window.getByRole('button', { name: 'Chat', exact: true }).click();
+    await window.getByRole('tab', { name: 'Chat', exact: true }).click();
     await window.getByLabel('Model', { exact: true }).selectOption({ label: 'stub-full' });
     await window.getByPlaceholder('Write a message…').fill('hello stub');
     await window.getByRole('button', { name: 'Send', exact: true }).click();
@@ -57,7 +57,7 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
     // One turn is one waterfall: the prompt opens it and the run fills it.
     const dbPath = join(home, 'anvil.db');
     const trace = turnTraceOf(dbPath, 'hello stub');
-    await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
     await window.getByLabel('Trace', { exact: true }).fill(trace);
     const waterfall = window.locator('.anvil-trace-waterfall');
     await expect(waterfall).toBeVisible({ timeout: 10000 });

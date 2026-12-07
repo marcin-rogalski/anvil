@@ -141,11 +141,11 @@ test('switching the model switches the bound capability of the next turn', async
   const app = await launchAnvil(home, '0', firstParty);
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
 
-    await window.getByRole('button', { name: 'Chat', exact: true }).click();
+    await window.getByRole('tab', { name: 'Chat', exact: true }).click();
     const turn = async (model: string, text: string, reply: string): Promise<void> => {
       await window.getByLabel('Model', { exact: true }).selectOption({ label: model });
       await window.getByPlaceholder('Write a message…').fill(text);
@@ -167,7 +167,7 @@ test('switching the model switches the bound capability of the next turn', async
           factField(fact.payload, 'nodeId') === 'provider',
       );
       expect(factField(providerNode?.payload, 'capabilityId')).toBe(expected);
-      await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+      await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
       // The whole turn is one waterfall: the trace filter switches the log to it.
       await window.getByLabel('Trace', { exact: true }).fill(trace);
       await expect(window.locator('.anvil-trace-waterfall')).toBeVisible({ timeout: 10000 });

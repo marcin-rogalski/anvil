@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import '@anvil/ui/tokens.css';
+import './app.css';
 import { App } from './App';
 import { registerIpcBridge } from './ipc';
 

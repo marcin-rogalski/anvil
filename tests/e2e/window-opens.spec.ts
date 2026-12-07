@@ -19,8 +19,8 @@ test('window opens with the shell', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
-    // No extension is installed under the hermetic roots, so the menu is empty and
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();
+    // No extension is installed under the hermetic roots, so the strip holds no surface tab and
     // the content region shows its empty state.
     await expect(window.getByText('No views registered', { exact: true })).toBeVisible();
   } finally {
@@ -43,9 +43,9 @@ test('settings opens the extensions surface', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
     // The hermetic roots hold nothing, so the surface shows both empty states —
-    // proof the button works, the fetches cross the bridge and the view renders.
+    // proof the gear works, the fetches cross the bridge and the view renders.
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
     await expect(window.getByText('No flows are saved yet.', { exact: true })).toBeVisible();
   } finally {

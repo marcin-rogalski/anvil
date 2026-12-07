@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The shell is the surface frame (epic 20): the header is the macOS title bar, views are tabs
+  in the centred pill with the Settings gear last (`⌘1`–`⌘9`, `⌘,`), and the active view fills
+  the sidebar, content and footer slots together; the flat left menu is gone.
 - The design system carries the surface-shell mock (epic 20): `@anvil/ui` gains the chrome,
   raised, selected, segment and attention roles, frame measures and a mono stack Chromium
   resolves, plus the frame's components (SurfaceTabs, Drawer, Notice, Sidebar, Message and

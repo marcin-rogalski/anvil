@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { EmptyState, ErrorState, Spinner } from '@anvil/ui';
+import { EmptyState, ErrorState, SETTINGS_TAB_ID, Spinner, SurfaceTabs } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
 import { ExtensionsView } from './ExtensionsView';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
+import { findSurfaceIdFromShortcut } from './surfaceShortcut';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
 import './shell.css';
 
 type Listing = IpcResponse<'extensions.list'>['extensions'];
+
+// Main opens the window with the hiddenInset title bar on macOS only.
+const titleBar = globalThis.navigator?.userAgent.includes('Macintosh') ? 'inset' : undefined;
 
 export interface ShellLayoutProps {
   readonly settings: boolean;
@@ -38,80 +42,88 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
 
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
-  const definition = settings
-    ? undefined
-    : selected === undefined
-      ? undefined
-      : viewDefinitionFor(selected.id);
+  const definition =
+    settings || selected === undefined ? undefined : viewDefinitionFor(selected.id);
+  const activeTabId = settings ? SETTINGS_TAB_ID : (selected?.id ?? '');
+  const Sidebar = definition?.sidebar;
   const ViewComponent = definition?.component;
-  const isSelected = (entry: MenuEntry): boolean => !settings && entry.id === selected?.id;
+
+  const selectSurface = (id: string): void => {
+    if (id === SETTINGS_TAB_ID) {
+      onNavigate('settings');
+      return;
+    }
+    setSelectedId(id);
+    onNavigate('');
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const id = findSurfaceIdFromShortcut(event, entries);
+      if (id === undefined) return;
+      event.preventDefault();
+      selectSurface(id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   return (
-    <div className="shell">
-      <nav className="shell-menu" aria-label="Views">
-        <ul className="shell-menu-list">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <button
-                type="button"
-                className={isSelected(entry) ? 'shell-menu-item is-selected' : 'shell-menu-item'}
-                aria-current={isSelected(entry) ? 'page' : undefined}
-                onClick={() => {
-                  setSelectedId(entry.id);
-                  onNavigate('');
-                }}
-              >
-                {entry.menuIcon === undefined ? null : (
-                  <span className="shell-menu-icon" aria-hidden="true">
-                    {entry.menuIcon}
-                  </span>
-                )}
-                <span>{entry.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="shell-menu-bottom">
-          <button
-            type="button"
-            className={settings ? 'shell-menu-item is-selected' : 'shell-menu-item'}
-            aria-current={settings ? 'page' : undefined}
-            onClick={() => onNavigate(settings ? '' : 'settings')}
-          >
-            <span>Settings</span>
-          </button>
-        </div>
-      </nav>
-      <main className="shell-content">
-        <div className="shell-view">
-          {settings ? (
-            <ExtensionsView />
-          ) : loadError !== undefined ? (
-            <ErrorState title="The shell could not load the view list" message={loadError} />
-          ) : listing === undefined ? (
-            <Spinner label="Loading views" />
-          ) : selected === undefined || ViewComponent === undefined ? (
-            selected === undefined ? (
+    <div className="shell" data-title-bar={titleBar}>
+      <header className="shell-header">
+        <p className="shell-title">
+          <strong>Anvil</strong>
+          <span>{settings ? 'Settings' : selected?.title}</span>
+        </p>
+      </header>
+      <div className="shell-strip">
+        <SurfaceTabs
+          tabs={entries.map((entry) => ({ id: entry.id, label: entry.title }))}
+          value={activeTabId}
+          onChange={selectSurface}
+        />
+      </div>
+      <div className="shell-body" data-sidebar={Sidebar === undefined ? 'none' : undefined}>
+        {Sidebar === undefined || selected === undefined ? null : (
+          <aside className="shell-sidebar" aria-label={`${selected.title} sidebar`}>
+            <ViewErrorBoundary viewId={`${selected.id}.sidebar`}>
+              <Sidebar />
+            </ViewErrorBoundary>
+          </aside>
+        )}
+        <main
+          className="shell-content"
+          role="tabpanel"
+          aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
+        >
+          <div className="shell-view">
+            {settings ? (
+              <ExtensionsView />
+            ) : loadError !== undefined ? (
+              <ErrorState title="The shell could not load the view list" message={loadError} />
+            ) : listing === undefined ? (
+              <Spinner label="Loading views" />
+            ) : selected === undefined ? (
               <EmptyState
                 title="No views registered"
-                hint="Approved extensions contribute their views to this menu."
+                hint="Approved extensions contribute their views as tabs."
               />
-            ) : (
+            ) : ViewComponent === undefined ? (
               <ErrorState
                 title="This view is not available"
                 message="Only bundled first-party views can render; an external extension's view needs the runtime loader."
               />
-            )
-          ) : (
-            <ViewErrorBoundary viewId={selected.id}>
-              <ViewComponent />
-            </ViewErrorBoundary>
-          )}
-        </div>
-        {definition?.footer === undefined ? null : (
-          <footer className="shell-footer">{definition.footer}</footer>
-        )}
-      </main>
+            ) : (
+              <ViewErrorBoundary viewId={selected.id}>
+                <ViewComponent />
+              </ViewErrorBoundary>
+            )}
+          </div>
+        </main>
+      </div>
+      <footer className="shell-footer">
+        <div className="shell-footer-surface">{definition?.footer}</div>
+      </footer>
     </div>
   );
 }

@@ -1,0 +1,5 @@
+/* The window paints chrome edge to edge; the frame owns every inset. */
+body {
+  margin: 0;
+  background: var(--anvil-chrome);
+}

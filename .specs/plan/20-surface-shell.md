@@ -16,9 +16,9 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
 - [x] design system: the mock's new token roles (chrome, raised, selected, segment,
       attention, frame measures, a mono stack Chromium resolves) and its translation-map
       components land in `@anvil/ui`; the contrast gate covers every pair the mock checks
-- [ ] shell frame: header, tab strip (horizontal, scrolls on overflow, Settings gear pinned at
+- [x] shell frame: header, tab strip (horizontal, scrolls on overflow, Settings gear pinned at
       the end), sidebar slot, content slot, footer slot; the flat sidebar is replaced
-- [ ] surface mounting: the shell mounts the active surface's sidebar, content and footer
+- [x] surface mounting: the shell mounts the active surface's sidebar, content and footer
       chips; switching tabs swaps sidebar and content together; a surface with no sidebar
       renders no gutter
 - [ ] inspector drawer: off by default, toggled by a deliberate affordance (toolbar button and

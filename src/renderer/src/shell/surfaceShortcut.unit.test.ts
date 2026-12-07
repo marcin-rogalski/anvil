@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { findSurfaceIdFromShortcut } from './surfaceShortcut';
+
+const surfaces = [{ id: 'chat' }, { id: 'sensor-notes' }];
+const command = (key: string) => ({
+  key,
+  metaKey: true,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+});
+
+describe('findSurfaceIdFromShortcut', () => {
+  it('maps ⌘ and a digit to the surface at that position', () => {
+    expect(findSurfaceIdFromShortcut(command('1'), surfaces)).toBe('chat');
+    expect(findSurfaceIdFromShortcut(command('2'), surfaces)).toBe('sensor-notes');
+  });
+
+  it('maps ⌘, to settings', () => {
+    expect(findSurfaceIdFromShortcut(command(','), surfaces)).toBe('settings');
+  });
+
+  it('ignores a digit past the last surface, zero, and anything beyond nine', () => {
+    expect(findSurfaceIdFromShortcut(command('3'), surfaces)).toBeUndefined();
+    expect(findSurfaceIdFromShortcut(command('0'), surfaces)).toBeUndefined();
+    expect(findSurfaceIdFromShortcut(command('i'), surfaces)).toBeUndefined();
+  });
+
+  it('leaves a digit without ⌘, or with another modifier, to the focused control', () => {
+    expect(
+      findSurfaceIdFromShortcut({ ...command('1'), metaKey: false }, surfaces),
+    ).toBeUndefined();
+    expect(findSurfaceIdFromShortcut({ ...command('1'), altKey: true }, surfaces)).toBeUndefined();
+    expect(
+      findSurfaceIdFromShortcut({ ...command('1'), shiftKey: true }, surfaces),
+    ).toBeUndefined();
+  });
+});

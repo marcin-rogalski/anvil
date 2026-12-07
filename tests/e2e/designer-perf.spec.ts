@@ -46,13 +46,13 @@ test('the canvas renders and pans a 200-node flow', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Flow designer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Flow designer', exact: true })).toBeVisible({
       timeout: 15000,
     });
     // The app owns the schema: seed once the shell has started.
     seedProposedFlow(join(home, 'anvil.db'), 'rev-perf-smoke', smokeFlow());
 
-    await window.getByRole('button', { name: 'Flow designer', exact: true }).click();
+    await window.getByRole('tab', { name: 'Flow designer', exact: true }).click();
     await window.getByRole('button', { name: /Perf smoke/ }).click();
 
     // The render budget: every node of the chain appears within ten seconds of opening.

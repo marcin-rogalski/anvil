@@ -6,35 +6,41 @@ same usecases (over IPC) that MCP exposes.
 
 ## The shell contract
 
-The app window layout is fixed by the shell, not by extensions:
+The app window frame is fixed by the shell, not by extensions:
 
 ```
-┌────────┬──────────────────────────────────────────┐
-│        │                                          │
-│  left  │            view content                  │
-│  menu  │        (registered React view)           │
-│        │                                          │
-│        ├──────────────────────────────────────────┤
-│        │  footer (view-defined, optional)         │
-├────────┼──────────────────────────────────────────┤
-│ ⚙      │                                          │
-│ settings│                                         │
-└────────┴──────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│ ● ● ●  Anvil  Chat                      header = title bar │
+│            ( Chat │ Notes │ Flows │ ⚙ )   surface tabs     │
+├──────────┬─────────────────────────────────────────────────┤
+│ sidebar  │                                                 │
+│ (surface │            content (surface)                    │
+│ optional)│                                                 │
+├──────────┴─────────────────────────────────────────────────┤
+│ footer: the surface's chips on the left                    │
+└────────────────────────────────────────────────────────────┘
 ```
 
-- **Left menu** — one entry per view an approved extension's manifest contributes; ordering
-  is the contribution's `order`.
-- **Settings button** — bottom of the menu; opens the shell-provided settings surface: the
-  extensions list with approve / re-approve / revoke, per-extension settings forms, and the
-  flows list (below).
-- **View content** — the selected view's React component, rendered in the main region.
-- **Footer** — views may define footer content (status lines, contextual actions); absent
-  footer, the region collapses.
+- **Header** — the window's title bar. On macOS the window opens with the `hiddenInset`
+  title bar, so the traffic lights sit over the header; header and strip drag the window,
+  their controls do not.
+- **Surface tabs** — one segmented pill, centred under the header, one tab per view an
+  approved extension's manifest contributes, ordered by the contribution's `order`. The strip
+  scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
+- **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
+  open the shell-provided settings surface: the extensions list with approve / re-approve /
+  revoke, per-extension settings forms, and the flows list (below).
+- **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
+  the content takes the full width.
+- **Content** — the active view's React component, in the raised work surface. Switching
+  tabs swaps the sidebar and the content together.
+- **Footer** — status chips, not navigation: the active view's `footer` on the left.
 
-**Implemented** (epic 14): the layout, the menu built from contributions, the settings
-surface, the footer region and the IPC data path all ship, and the e2e journeys walk them.
+**Implemented** (epics 14 and 20): the frame, the tabs built from contributions, the settings
+surface, the sidebar and footer slots and the IPC data path all ship, and the e2e journeys walk
+them.
 A view is two artifacts — the manifest contribution, the declarative half discovery and the
-menu read, and the `defineView` component the renderer bundles from the extension's `./view`
+tab strip read, and the `defineView` component the renderer bundles from the extension's `./view`
 export. The author contract in full: [View API](#view-api) below. A view's data access goes
 through the IPC surface → the same usecases MCP exposes; there is no back door into the log
 or the registry, and `.scripts/check-renderer-boundary.mjs` fails a renderer bundle that
@@ -46,7 +52,7 @@ The manifest declares; the module renders. Both halves are validated: a contribu
 id has no bundled component renders an ErrorState, never a crash, and a loader that finds a
 mismatch between the two refuses it.
 
-The manifest contribution — what the menu is built from:
+The manifest contribution — what the tab strip is built from:
 
 ```json
 {

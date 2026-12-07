@@ -1,0 +1,21 @@
+import { SETTINGS_TAB_ID } from '@anvil/ui';
+
+export type ShortcutKey = Pick<
+  KeyboardEvent,
+  'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
+>;
+
+const SURFACE_SHORTCUT_LIMIT = 9;
+
+export function findSurfaceIdFromShortcut(
+  event: ShortcutKey,
+  surfaces: readonly { readonly id: string }[],
+): string | undefined {
+  if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return undefined;
+  if (event.key === ',') return SETTINGS_TAB_ID;
+  const position = Number(event.key);
+  if (!Number.isInteger(position) || position < 1 || position > SURFACE_SHORTCUT_LIMIT) {
+    return undefined;
+  }
+  return surfaces[position - 1]?.id;
+}

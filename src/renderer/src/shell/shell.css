@@ -1,14 +1,16 @@
-/* The shell frame — every colour and scale here is a semantic token, so the shell
-   switches modes with everything else. Hover mixes the foreground, as component.css does. */
+/* The shell frame: chrome around one surface. Every colour and measure is a semantic token,
+   so the frame switches modes with everything else. */
 .shell {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 220px 1fr;
-  min-height: 100vh;
-  background: var(--anvil-bg);
+  grid-template-rows: var(--anvil-header-height) auto minmax(0, 1fr) var(--anvil-footer-height);
+  height: 100vh;
+  overflow: hidden;
+  background: var(--anvil-chrome);
   color: var(--anvil-fg);
   font-family: var(--anvil-font-ui);
   font-size: var(--anvil-text-md);
+  line-height: 1.45;
 }
 
 .shell *,
@@ -17,66 +19,83 @@
   box-sizing: border-box;
 }
 
-.shell-menu {
-  display: flex;
-  flex-direction: column;
-  padding: var(--anvil-space-4) var(--anvil-space-3);
-  background: var(--anvil-panel);
-  border-right: var(--anvil-border-width) solid var(--anvil-border);
+/* The header and strip are the window's title bar: they drag the window, their controls do not. */
+.shell-header,
+.shell-strip {
+  -webkit-app-region: drag;
+  user-select: none;
 }
 
-.shell-menu-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.shell-header button,
+.shell-strip [role="tablist"] {
+  -webkit-app-region: no-drag;
 }
 
-.shell-menu-item {
+.shell-header {
   display: flex;
   align-items: center;
+  gap: var(--anvil-space-3);
+  padding: 0 var(--anvil-space-2) 0 var(--anvil-space-4);
+}
+
+/* macOS draws the traffic lights over the inset title bar; 80px clears them. */
+.shell[data-title-bar="inset"] .shell-header {
+  padding-left: 80px;
+}
+
+.shell-title {
+  display: flex;
+  align-items: baseline;
   gap: var(--anvil-space-2);
-  width: 100%;
-  padding: var(--anvil-space-2) var(--anvil-space-3);
-  background: transparent;
-  color: var(--anvil-fg);
-  border: none;
-  border-radius: var(--anvil-radius-sm);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 120ms ease;
+  min-width: 0;
+  margin: 0;
 }
 
-.shell-menu-item:hover {
-  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+.shell-title strong {
+  font-weight: 600;
 }
 
-.shell-menu-item.is-selected {
-  background: color-mix(in srgb, var(--anvil-accent) 16%, transparent);
-  color: var(--anvil-fg);
+.shell-title span {
+  overflow: hidden;
+  color: var(--anvil-fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.shell-menu-item:focus-visible {
-  outline: var(--anvil-ring-width) solid var(--anvil-focus);
-  outline-offset: var(--anvil-ring-width);
+.shell-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--anvil-space-1) var(--anvil-space-4) var(--anvil-space-3);
 }
 
-.shell-menu-icon {
-  font-size: var(--anvil-text-lg);
+.shell-body {
+  display: grid;
+  grid-template-columns: var(--anvil-sidebar-width) minmax(0, 1fr);
+  min-height: 0;
+  padding: 0 var(--anvil-space-2) 0 0;
 }
 
-.shell-menu-bottom {
-  margin-top: auto;
-  padding-top: var(--anvil-space-4);
+.shell-body[data-sidebar="none"] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: var(--anvil-space-2);
+}
+
+.shell-sidebar {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--anvil-space-2) var(--anvil-space-3) var(--anvil-space-3);
 }
 
 .shell-content {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-bg);
 }
 
 .shell-view {
@@ -101,14 +120,18 @@
 }
 
 .shell-footer {
-  padding: var(--anvil-space-3) var(--anvil-space-5);
-  background: var(--anvil-panel);
-  border-top: var(--anvil-border-width) solid var(--anvil-border);
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-4);
+  min-width: 0;
+  padding: 0 var(--anvil-space-4);
   color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .shell-menu-item {
-    transition: none;
-  }
+.shell-footer-surface {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-4);
+  min-width: 0;
 }

@@ -53,7 +53,7 @@ test('a dropped-in extension is approved through the UI and becomes active', asy
   });
   try {
     const window = await app.firstWindow();
-    await window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
 
     // The drop happens while the surface is open: Refresh is how a human notices it.

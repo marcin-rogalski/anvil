@@ -71,11 +71,11 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
   const app = await launch(home);
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Flow designer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Flow designer', exact: true })).toBeVisible({
       timeout: 15000,
     });
 
-    await window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
     await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     const row = window.getByRole('row', { name: /demo\.extension/ });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
@@ -83,7 +83,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // The journey starts from nothing: a new draft, named and given an event trigger.
-    await window.getByRole('button', { name: 'Flow designer', exact: true }).click();
+    await window.getByRole('tab', { name: 'Flow designer', exact: true }).click();
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
     await window.getByLabel('Name', { exact: true }).fill('Journey flow');
 

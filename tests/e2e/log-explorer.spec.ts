@@ -21,9 +21,9 @@ test('the log explorer shows real facts from the live log', async () => {
   });
   try {
     const window = await app.firstWindow();
-    const menuEntry = window.getByRole('button', { name: 'Log explorer', exact: true });
-    await expect(menuEntry).toBeVisible();
-    await menuEntry.click();
+    const logExplorerTab = window.getByRole('tab', { name: 'Log explorer', exact: true });
+    await expect(logExplorerTab).toBeVisible();
+    await logExplorerTab.click();
     // A fresh log is never empty: every first-party extension approves at startup, and
     // each approval is a fact the explorer's first job is to show.
     await expect(window.getByText('extension.approved', { exact: true }).first()).toBeVisible();

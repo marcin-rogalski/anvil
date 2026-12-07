@@ -20,12 +20,12 @@ test('stopping a turn keeps the partial reply and records the abort', async () =
   const app = await launchAnvil(home, '0');
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('button', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedOmlxSettings(join(home, 'anvil.db'), stub.baseUrl);
 
-    await window.getByRole('button', { name: 'Chat', exact: true }).click();
+    await window.getByRole('tab', { name: 'Chat', exact: true }).click();
     await window.getByLabel('Model', { exact: true }).selectOption({ label: 'stub-lean' });
     await window.getByPlaceholder('Write a message…').fill('stop me');
     await window.getByRole('button', { name: 'Send', exact: true }).click();

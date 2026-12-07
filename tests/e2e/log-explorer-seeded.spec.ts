@@ -14,7 +14,7 @@ interface SeededApp {
   home: string;
 }
 
-// The first-party root is the repository's extensions/, so the menu carries the log
+// The first-party root is the repository's extensions/, so the strip carries the log
 // explorer; the log itself is seeded straight into the database the app migrated.
 const launchSeeded = async (facts: readonly SeedFact[]): Promise<SeededApp> => {
   const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
@@ -31,9 +31,9 @@ const launchSeeded = async (facts: readonly SeedFact[]): Promise<SeededApp> => {
   });
   try {
     const window = await app.firstWindow();
-    // The menu entry exists only once startShell finished, so seeding here cannot
+    // The tab exists only once startShell finished, so seeding here cannot
     // race the startup writes that created the schema.
-    await expect(window.getByRole('button', { name: 'Log explorer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Log explorer', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedFacts(dbPath, facts);
@@ -103,7 +103,7 @@ test('the log explorer pages a seeded log', async () => {
     // The view auto-mounted at startup and fetched before the seed landed; a direct
     // seed bypasses the bus a live tail would have used, so reload to fetch fresh.
     await window.reload();
-    await expect(window.getByRole('button', { name: 'Log explorer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Log explorer', exact: true })).toBeVisible({
       timeout: 15000,
     });
     const rows = window.getByRole('row');
@@ -123,7 +123,7 @@ test('the waterfall renders a seeded run trace', async () => {
   const seeded = await launchSeeded(traceFacts);
   try {
     const window = await seeded.app.firstWindow();
-    await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
     await window.getByRole('textbox', { name: 'Trace', exact: true }).fill('seeded-trace');
     const traceRows = window.locator('.anvil-trace-row');
     await expect(traceRows).toHaveCount(4, { timeout: 10000 });

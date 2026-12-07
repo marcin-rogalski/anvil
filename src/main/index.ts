@@ -68,6 +68,10 @@ const createWindow = (settings: boolean): void => {
   const window = new BrowserWindow({
     width: 1024,
     height: 768,
+    minWidth: 720,
+    minHeight: 480,
+    // The renderer's header is the title bar; macOS keeps its traffic lights over it.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),
       // electron-vite emits the preload as ESM, which a sandboxed preload cannot load;

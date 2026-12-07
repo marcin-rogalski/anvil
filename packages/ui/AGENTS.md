@@ -11,7 +11,7 @@ the shell imports once. `ThemeProvider` switches modes by setting
 - Components style with semantic tokens only (`--anvil-*` roles); a component
   that names a primitive (`--anvil-gray-900`) breaks the mode switch. The rule
   is enforced by `.scripts/check-token-boundary.mjs`, wired into `make lint`.
-- The shell layout contract — left menu, content region, optional footer — is
+- The shell frame contract — header, surface tabs, sidebar, content and footer slots — is
   `docs/ui-shell.md`; a view is a React contribution by that contract.
 - New color pairs must satisfy WCAG 2.2 AA in every mode: `make contrast`.
   Adding a role that carries text or a component boundary means adding its
