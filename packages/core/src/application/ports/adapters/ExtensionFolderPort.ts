@@ -1,4 +1,9 @@
-import type { ExtensionDefinition, ExtensionManifest, Flow } from '@anvil/sdk';
+import type {
+  ExtensionDefinition,
+  ExtensionManifest,
+  FactTypeContribution,
+  Flow,
+} from '@anvil/sdk';
 
 /**
  * An extension's folder as the application sees it: the exact bytes an approval pins,
@@ -39,4 +44,6 @@ export interface LoadedExtension {
   readonly definition: ExtensionDefinition;
   // The manifest's shipped flows; deactivation takes them offline with the extension.
   readonly flows: readonly Flow[];
+  // The manifest's declared fact types; unload takes them out of the registry with it.
+  readonly factTypes: readonly FactTypeContribution[];
 }

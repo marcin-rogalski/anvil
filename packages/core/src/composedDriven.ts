@@ -141,7 +141,11 @@ export function composedDriven(
   capabilityRegistry.register(SYSTEM_ECHO);
   capabilityRegistry.register(SYSTEM_NOW);
   const approvals = new SqliteApprovalStore(db);
-  const extensionFolder = new FilesystemExtensionFolder({ approvals, capabilityRegistry });
+  const extensionFolder = new FilesystemExtensionFolder({
+    approvals,
+    capabilityRegistry,
+    factTypeRegistry: typeRegistry,
+  });
   const extensionDirectory = new FilesystemExtensionDirectory({
     folder: extensionFolder,
     approvals,

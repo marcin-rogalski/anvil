@@ -6,6 +6,7 @@ import { defineExtension, extensionManifestSchema, SDK_API_CONTRACT } from '@anv
 import type { ExtensionDefinition, ExtensionDefinitionInput, ExtensionManifest } from '@anvil/sdk';
 import type { ApprovalStorePort } from '../../application/ports/adapters/ApprovalStorePort';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
+import type { FactTypeRegistry } from '../../domain/FactTypeRegistry';
 import type {
   ExtensionFolderInput,
   ExtensionFolderPort,
@@ -22,14 +23,17 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
 
   readonly #approvals: ApprovalStorePort;
   readonly #capabilityRegistry: CapabilityRegistryPort;
+  readonly #factTypeRegistry: FactTypeRegistry;
   readonly #loaded = new Map<string, LoadedExtension>();
 
   constructor(deps: {
     approvals: ApprovalStorePort;
     capabilityRegistry: CapabilityRegistryPort;
+    factTypeRegistry: FactTypeRegistry;
   }) {
     this.#approvals = deps.approvals;
     this.#capabilityRegistry = deps.capabilityRegistry;
+    this.#factTypeRegistry = deps.factTypeRegistry;
   }
 
   async read(input: ExtensionFolderInput): Promise<FolderRead | FolderReadRefusal> {
@@ -112,19 +116,35 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
         }
       }
     }
+    const declaredFactTypes = manifest.contributions.factTypes ?? [];
     for (const capability of definition.capabilities) {
       if (this.#capabilityRegistry.get(capability.descriptor.id) !== undefined) {
         return { status: 'refused', reason: 'duplicateCapability' };
       }
     }
+    // Every refusal is checked before anything registers, so a refused load leaves the
+    // registry exactly as it was.
+    for (const contribution of declaredFactTypes) {
+      if (this.#factTypeRegistry.get(contribution.type) !== undefined) {
+        return { status: 'refused', reason: 'duplicateFactType' };
+      }
+    }
     for (const capability of definition.capabilities) {
       this.#capabilityRegistry.register(capability);
+    }
+    for (const contribution of declaredFactTypes) {
+      this.#factTypeRegistry.register({
+        type: contribution.type,
+        description: contribution.description,
+        defaultPriority: contribution.defaultPriority ?? 'normal',
+      });
     }
     this.#loaded.set(input.extensionId, {
       extensionId: input.extensionId,
       directory: input.directory,
       definition,
       flows: manifest.contributions.flows ?? [],
+      factTypes: declaredFactTypes,
     });
     return { status: 'loaded', definition };
   }
@@ -136,6 +156,9 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
     }
     for (const capability of loaded.definition.capabilities) {
       this.#capabilityRegistry.unregister(capability.descriptor.id);
+    }
+    for (const contribution of loaded.factTypes) {
+      this.#factTypeRegistry.unregister(contribution.type);
     }
     this.#loaded.delete(extensionId);
     return true;

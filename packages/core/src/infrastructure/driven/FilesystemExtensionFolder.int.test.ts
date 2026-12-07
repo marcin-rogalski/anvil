@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ApprovalStorePort } from '../../application/ports/adapters/ApprovalStorePort';
+import { FactTypeRegistry } from '../../domain/FactTypeRegistry';
 import { SqliteDatabase } from '../SqliteDatabase';
 import { FilesystemExtensionFolder } from './FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './InMemoryCapabilityRegistry';
@@ -65,6 +66,7 @@ describe('FilesystemExtensionFolder', () => {
   let db: SqliteDatabase;
   let approvals: SqliteApprovalStore;
   let registry: InMemoryCapabilityRegistry;
+  let factTypes: FactTypeRegistry;
   let folder: FilesystemExtensionFolder;
 
   beforeEach(() => {
@@ -72,7 +74,12 @@ describe('FilesystemExtensionFolder', () => {
     db = new SqliteDatabase(join(base, 'test.db'));
     approvals = new SqliteApprovalStore(db);
     registry = new InMemoryCapabilityRegistry();
-    folder = new FilesystemExtensionFolder({ approvals, capabilityRegistry: registry });
+    factTypes = new FactTypeRegistry();
+    folder = new FilesystemExtensionFolder({
+      approvals,
+      capabilityRegistry: registry,
+      factTypeRegistry: factTypes,
+    });
   });
 
   afterEach(() => {
@@ -173,6 +180,7 @@ describe('FilesystemExtensionFolder', () => {
     const mutatingFolder = new FilesystemExtensionFolder({
       approvals: mutatingApprovals,
       capabilityRegistry: registry,
+      factTypeRegistry: factTypes,
     });
 
     const result = await mutatingFolder.load({ extensionId: 'demo.extension', directory });
@@ -316,6 +324,54 @@ describe('FilesystemExtensionFolder', () => {
     expect(registry.get('demo.echo')).toBeUndefined();
     expect(await folder.getLoaded('demo.extension')).toBeUndefined();
     expect(await folder.unload('demo.extension')).toBe(false);
+  });
+
+  it('registers the manifest fact types on load and removes them on unload', async () => {
+    const directory = caseDirectory('fact-types');
+    writeExtension(
+      directory,
+      manifestText({
+        contributions: {
+          capabilities: ['demo.echo'],
+          factTypes: [{ type: 'demo.answered', description: 'A demo answer was recorded.' }],
+        },
+      }),
+      moduleText(),
+    );
+    await approve('demo.extension', directory);
+
+    const result = await folder.load({ extensionId: 'demo.extension', directory });
+    expect(result.status).toBe('loaded');
+    expect(factTypes.get('demo.answered')).toEqual({
+      type: 'demo.answered',
+      description: 'A demo answer was recorded.',
+      defaultPriority: 'normal',
+    });
+
+    expect(await folder.unload('demo.extension')).toBe(true);
+    expect(factTypes.get('demo.answered')).toBeUndefined();
+  });
+
+  it('refuses a manifest declaring a taken fact type and registers nothing', async () => {
+    const directory = caseDirectory('fact-type-taken');
+    factTypes.register({ type: 'demo.answered', description: 'Taken.', defaultPriority: 'normal' });
+    writeExtension(
+      directory,
+      manifestText({
+        contributions: {
+          capabilities: ['demo.echo'],
+          factTypes: [{ type: 'demo.answered', description: 'A demo answer was recorded.' }],
+        },
+      }),
+      moduleText(),
+    );
+    await approve('demo.extension', directory);
+
+    const result = await folder.load({ extensionId: 'demo.extension', directory });
+
+    expect(result).toEqual({ status: 'refused', reason: 'duplicateFactType' });
+    expect(registry.get('demo.echo')).toBeUndefined();
+    expect(await folder.getLoaded('demo.extension')).toBeUndefined();
   });
 
   it('refuses to load the same extension twice', async () => {

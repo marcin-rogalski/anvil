@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Extensions declare their own fact types (epic 18): `contributions.factTypes` in a
+  manifest now register into the type registry on load and leave it on unload, so an
+  extension's facts pass the log's registration check. Before, the manifest accepted the
+  declaration and nothing consumed it — every extension's fact types were rejected as
+  unknown. A type another extension already declared refuses the load before anything
+  registers.
 - The Flow designer opens in the built app (epic 17): its extension folder now ships the
   runtime module discovery requires. Without it the folder classified invalid, the menu
   never listed the designer, and the view stayed unreachable outside development.

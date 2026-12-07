@@ -24,4 +24,9 @@ export class FactTypeRegistry {
   get(type: string): FactTypeDescriptor | undefined {
     return this.#descriptors.get(type);
   }
+
+  /** Unknown types pass silently: unload unregisters what the extension declared, once. */
+  unregister(type: string): void {
+    this.#descriptors.delete(type);
+  }
 }

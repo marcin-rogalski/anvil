@@ -62,6 +62,15 @@ export function defineExtension(definition: ExtensionDefinitionInput): Extension
   return { id, version, api, permissions, settings, capabilities };
 }
 
+const factTypeContributionSchema = z.object({
+  type: z.string().regex(NAMESPACED_ID_PATTERN),
+  description: z.string().min(1),
+  defaultPriority: z.enum(['critical', 'normal', 'low']).optional(),
+});
+
+/** A fact type an extension declares in its manifest; the runtime registers it on load. */
+export type FactTypeContribution = z.infer<typeof factTypeContributionSchema>;
+
 /**
  * The manifest JSON a discovery pass parses before any code loads: the declarative half
  * of an extension. The module behind it carries the code (capabilities, settings schema).
@@ -75,15 +84,7 @@ export const extensionManifestSchema = z.object({
     capabilities: z.array(z.string().min(1)),
     views: z.array(viewContributionSchema).optional(),
     flows: z.array(flowSchema).optional(),
-    factTypes: z
-      .array(
-        z.object({
-          type: z.string().regex(NAMESPACED_ID_PATTERN),
-          description: z.string().min(1),
-          defaultPriority: z.enum(['critical', 'normal', 'low']).optional(),
-        }),
-      )
-      .optional(),
+    factTypes: z.array(factTypeContributionSchema).optional(),
   }),
 });
 

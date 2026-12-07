@@ -69,10 +69,13 @@ Lifecycle — implemented — carrying Monday's security lessons in corrected fo
    demanding more permission than the manifest granted is refused too.
 4. **Run** — capabilities register into the registry; shipped flows install as revisions —
    first-party `active`, external `proposed` (epic 15 gates activation); view contributions
-   become menu entries the shell renders (`docs/ui-shell.md`).
-5. **Change** — any file change invalidates the hash → the extension unloads (capabilities
-   and shipped flows) and returns to `pending` until re-approved. The dev watcher (a
-   debounced `fs.watch` over the roots) fires the same revalidation.
+   become menu entries the shell renders (`docs/ui-shell.md`); manifest
+   `contributions.factTypes` register into the type registry, so the log accepts facts of
+   those types. A fact type another extension already declared refuses the load
+   (`duplicateFactType`) before anything registers.
+5. **Change** — any file change invalidates the hash → the extension unloads (capabilities,
+   declared fact types and shipped flows) and returns to `pending` until re-approved. The
+   dev watcher (a debounced `fs.watch` over the roots) fires the same revalidation.
 
 Settings values are validated against the module's zod schema on every read and every
 write; a stale or hand-edited row is refused loudly, an invalid save writes nothing.
