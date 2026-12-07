@@ -2,17 +2,31 @@ import { useState } from 'react';
 import {
   Button,
   Card,
+  ChoiceGroup,
   Dialog,
+  Drawer,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
   List,
   ListItem,
+  Message,
+  MessageEvent,
+  Notice,
   NumberField,
   ProgressBar,
   SchemaForm,
   Select,
+  SettingsGroup,
+  SettingsRow,
+  SidebarItem,
+  SidebarSection,
+  Skeleton,
   Spinner,
+  StatusChip,
+  SurfaceHeader,
+  SurfaceTabs,
   Table,
   Tabs,
   Tag,
@@ -83,6 +97,11 @@ export function GalleryRoute() {
   const [model, setModel] = useState('balanced');
   const [timeoutMs, setTimeoutMs] = useState<number | undefined>(30000);
   const [search, setSearch] = useState('');
+  const [surface, setSurface] = useState('chat');
+  const [thread, setThread] = useState('digest');
+  const [drawerWide, setDrawerWide] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState('log');
+  const [density, setDensity] = useState('comfortable');
 
   return (
     <ThemeProvider theme={theme}>
@@ -120,7 +139,38 @@ export function GalleryRoute() {
             <Button variant="danger">Danger</Button>
             <Button disabled>Disabled</Button>
             <Button loading>Saving</Button>
+            <Button size="sm" variant="ghost">
+              Later
+            </Button>
+            <Button size="sm" variant="primary">
+              Decide
+            </Button>
           </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Icon buttons</h2>
+          <div className="anvil-gallery-row">
+            <IconButton icon="inspector" label="Inspector" shortcut="⌥⌘I" />
+            <IconButton icon="inspector" label="Inspector open" pressed />
+            <IconButton icon="shield" label="Approvals" badge={2} />
+            <IconButton icon="copy" label="Copy" disabled />
+            <IconButton icon="search" label="Search" />
+          </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Surface tabs</h2>
+          <SurfaceTabs
+            tabs={[
+              { id: 'chat', label: 'Chat', icon: 'chat' },
+              { id: 'sensor-notes', label: 'Sensor notes', icon: 'webhook' },
+              { id: 'blocks', label: 'Blocks', icon: 'blocks' },
+            ]}
+            value={surface}
+            onChange={setSurface}
+          />
+          <p className="anvil-gallery-note">Selected: {surface}</p>
         </section>
 
         <section className="anvil-gallery-section">
@@ -169,7 +219,142 @@ export function GalleryRoute() {
             <Tag tone="accent">running</Tag>
             <Tag tone="success">done</Tag>
             <Tag tone="danger">failed</Tag>
+            <Tag tone="attention">waiting</Tag>
           </div>
+          <div className="anvil-gallery-row">
+            <StatusChip tone="success">MCP ready</StatusChip>
+            <StatusChip tone="accent">Streaming</StatusChip>
+            <StatusChip tone="attention">1 approval waiting</StatusChip>
+            <StatusChip tone="danger" icon="alert">
+              Listener stopped
+            </StatusChip>
+            <StatusChip>Idle</StatusChip>
+          </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Sidebar & surface header</h2>
+          <div className="anvil-gallery-surface">
+            <nav className="anvil-gallery-sidebar" aria-label="Chat threads">
+              <SidebarSection
+                title="Threads"
+                action={<IconButton icon="plus" label="New thread" shortcut="⌘N" />}
+              >
+                <SidebarItem
+                  label="Morning digest"
+                  meta="07:44"
+                  current={thread === 'digest'}
+                  onSelect={() => setThread('digest')}
+                />
+                <SidebarItem
+                  label="Release notes for v0.2 and the migration guide"
+                  meta="Mon"
+                  current={thread === 'release'}
+                  onSelect={() => setThread('release')}
+                />
+              </SidebarSection>
+            </nav>
+            <div className="anvil-gallery-surface-content">
+              <SurfaceHeader
+                title="Morning digest"
+                subtitle="Qwen3 30B, local"
+                actions={<IconButton icon="copy" label="Copy the thread" />}
+              />
+              <Message
+                speaker="user"
+                author="You"
+                time="07:40"
+                text="Summarise what happened overnight."
+              />
+              <MessageEvent source="Webhook note" text="deploy finished" meta="07:42" />
+              <Message
+                speaker="assistant"
+                author="Qwen3 30B"
+                time="Now"
+                text={'Two deploys finished overnight.\n\nThe sensor bridge restarted once'}
+                streaming
+              />
+              <div className="anvil-gallery-col">
+                <Skeleton width="72%" />
+                <Skeleton width="48%" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Notice & drawer</h2>
+          <Notice
+            title="An agent is waiting for your decision"
+            body="claude-code wants to save and activate the flow “Morning digest”."
+            actions={
+              <>
+                <Button size="sm" variant="ghost">
+                  Later
+                </Button>
+                <Button size="sm" variant="primary">
+                  Decide
+                </Button>
+              </>
+            }
+          />
+          <div className="anvil-gallery-drawer">
+            <Drawer
+              open
+              title="Inspector"
+              onClose={() => {}}
+              wide={drawerWide}
+              onWideChange={setDrawerWide}
+              tabs={
+                <Tabs
+                  ariaLabel="Inspector views"
+                  tabs={[
+                    { id: 'log', label: 'Log' },
+                    { id: 'approvals', label: 'Approvals' },
+                    { id: 'flows', label: 'Flows' },
+                  ]}
+                  value={inspectorTab}
+                  onChange={setInspectorTab}
+                />
+              }
+            >
+              <Table
+                ariaLabel="Recent facts in the drawer"
+                columns={factColumns}
+                rows={factRows}
+                rowKey={(row) => row.id}
+              />
+            </Drawer>
+          </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Settings</h2>
+          <SettingsGroup title="Local model">
+            <SettingsRow
+              label="Endpoint"
+              help="Where the OpenAI-compatible server listens."
+              control={<Button size="sm">Test connection</Button>}
+            />
+            <SettingsRow
+              label="Stream replies"
+              control={
+                <Toggle ariaLabel="Stream replies" checked={streaming} onChange={setStreaming} />
+              }
+            />
+          </SettingsGroup>
+          <SettingsGroup title="Density">
+            <ChoiceGroup
+              legend="Density"
+              name="density"
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: 'comfortable', label: 'Comfortable', help: 'More room between rows.' },
+                { value: 'compact', label: 'Compact', help: 'More rows on one screen.' },
+              ]}
+            />
+          </SettingsGroup>
         </section>
 
         <section className="anvil-gallery-section">

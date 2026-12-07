@@ -1,16 +1,33 @@
-export { Button, type ButtonVariant } from './components/Button/Button';
+export { Badge } from './components/Badge/Badge';
+export { Button, type ButtonSize, type ButtonVariant } from './components/Button/Button';
 export { Card } from './components/Card/Card';
+export { type Choice, ChoiceGroup } from './components/ChoiceGroup/ChoiceGroup';
 export { Dialog } from './components/Dialog/Dialog';
+export { Drawer } from './components/Drawer/Drawer';
 export { EmptyState } from './components/EmptyState/EmptyState';
 export { ErrorState } from './components/ErrorState/ErrorState';
+export { Icon, type IconName } from './components/Icon/Icon';
+export { IconButton } from './components/IconButton/IconButton';
 export { Input, type InputType } from './components/Input/Input';
 export { List, ListItem } from './components/List/List';
+export { Message, MessageEvent, type MessageSpeaker } from './components/Message/Message';
+export { Notice } from './components/Notice/Notice';
 export { NumberField } from './components/NumberField/NumberField';
 export { ProgressBar } from './components/Progress/ProgressBar';
 export { SchemaForm, type JsonSchemaNode } from './components/SchemaForm/SchemaForm';
 export { useSchemaForm, type SchemaFormErrors } from './components/SchemaForm/useSchemaForm';
 export type { UiHint } from './components/SchemaForm/SchemaForm';
+export { SettingsGroup, SettingsRow } from './components/Settings/Settings';
+export { SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
+export { Skeleton } from './components/Skeleton/Skeleton';
 export { Spinner } from './components/Progress/Spinner';
+export { StatusChip, type StatusTone } from './components/StatusChip/StatusChip';
+export { SurfaceHeader } from './components/SurfaceHeader/SurfaceHeader';
+export {
+  SETTINGS_TAB_ID,
+  type SurfaceTab,
+  SurfaceTabs,
+} from './components/SurfaceTabs/SurfaceTabs';
 export { Select, type SelectOption } from './components/Select/Select';
 export { Table, type TableColumn } from './components/Table/Table';
 export { TraceWaterfall } from './components/TraceWaterfall/TraceWaterfall';

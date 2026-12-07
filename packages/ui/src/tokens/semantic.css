@@ -20,6 +20,18 @@
   --anvil-success: var(--anvil-green-300);
   --anvil-focus: #9cc2ff;
   --anvil-backdrop: rgba(10, 10, 12, 0.55);
+  --anvil-chrome: var(--anvil-gray-950);
+  --anvil-raised: var(--anvil-gray-800);
+  --anvil-selected: #232a36;
+  --anvil-segment-track: var(--anvil-gray-850);
+  --anvil-segment-track-border: var(--anvil-gray-800);
+  --anvil-segment-thumb: var(--anvil-gray-700);
+  --anvil-segment-thumb-border: #6f6f76;
+  --anvil-segment-thumb-fg: #f5f5f7;
+  --anvil-attention: var(--anvil-amber-300);
+  --anvil-attention-fg: #1f1600;
+  /* Dark elevation is a lighter surface, not a shadow. */
+  --anvil-shadow-raised: none;
 
   /* scale roles */
   --anvil-space-1: 4px;
@@ -29,22 +41,31 @@
   --anvil-space-5: 20px;
   --anvil-space-6: 24px;
   --anvil-space-7: 32px;
+  --anvil-space-8: 48px;
   --anvil-radius-sm: 6px;
   --anvil-radius-md: 10px;
   --anvil-radius-lg: 14px;
+  --anvil-radius-pill: 999px;
   --anvil-text-xs: 11px;
   --anvil-text-sm: 12px;
   --anvil-text-md: 13px;
+  --anvil-text-prose: 14px;
   --anvil-text-lg: 16px;
   --anvil-text-xl: 20px;
   --anvil-font-ui: -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
-  --anvil-font-mono: "SF Mono", ui-monospace, "Cascadia Mono", monospace;
+  /* Chromium resolves neither SF Mono nor ui-monospace on macOS; Menlo keeps it off Courier. */
+  --anvil-font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   --anvil-border-width: 1px;
   --anvil-ring-width: 2px;
   --anvil-control-height: 28px;
   --anvil-thumb: #ffffff;
   --anvil-toggle-width: 40px;
   --anvil-toggle-height: 22px;
+  --anvil-header-height: 40px;
+  --anvil-tab-height: 28px;
+  --anvil-sidebar-width: 232px;
+  --anvil-footer-height: 28px;
+  --anvil-drawer-width: 440px;
 }
 
 [data-theme="light"] {
@@ -61,6 +82,17 @@
   --anvil-success: #1e7e34;
   --anvil-focus: var(--anvil-blue-700);
   --anvil-backdrop: rgba(20, 20, 24, 0.4);
+  --anvil-chrome: var(--anvil-gray-100);
+  --anvil-raised: #ffffff;
+  --anvil-selected: #d5dfed;
+  --anvil-segment-track: var(--anvil-gray-200);
+  --anvil-segment-track-border: var(--anvil-gray-300);
+  --anvil-segment-thumb: #ffffff;
+  --anvil-segment-thumb-border: #75757c;
+  --anvil-segment-thumb-fg: #1d1d1f;
+  --anvil-attention: var(--anvil-amber-700);
+  --anvil-attention-fg: #ffffff;
+  --anvil-shadow-raised: 0 1px 2px rgba(20, 20, 24, 0.06), 0 8px 24px rgba(20, 20, 24, 0.1);
 }
 
 /* High contrast: maximum contrast by design — pure black and white are the
@@ -84,4 +116,16 @@
   --anvil-control-height: 32px;
   --anvil-toggle-width: 48px;
   --anvil-toggle-height: 28px;
+  --anvil-tab-height: 32px;
+  --anvil-chrome: #000000;
+  --anvil-raised: #0a0a0a;
+  --anvil-selected: #262626;
+  --anvil-segment-track: #000000;
+  --anvil-segment-track-border: #ffffff;
+  --anvil-segment-thumb: #ffffff;
+  --anvil-segment-thumb-border: #ffffff;
+  --anvil-segment-thumb-fg: #000000;
+  --anvil-attention: #ffd84d;
+  --anvil-attention-fg: #000000;
+  --anvil-shadow-raised: none;
 }

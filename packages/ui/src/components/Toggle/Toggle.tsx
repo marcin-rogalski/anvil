@@ -3,6 +3,7 @@ import { Field, getDescribedBy } from '../Field/Field';
 
 export function Toggle({
   label,
+  ariaLabel,
   description,
   error,
   checked,
@@ -11,6 +12,7 @@ export function Toggle({
   id: providedId,
 }: {
   label?: string | undefined;
+  ariaLabel?: string | undefined;
   description?: string | undefined;
   error?: string | undefined;
   checked: boolean;
@@ -27,6 +29,7 @@ export function Toggle({
         id={id}
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel}
         className="anvil-toggle"
         disabled={disabled}
         aria-describedby={getDescribedBy(id, description, error)}

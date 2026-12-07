@@ -18,6 +18,17 @@ describe('Button', () => {
     expect(button).toHaveAttribute('type', 'button');
   });
 
+  it('marks only the compact size on the element', () => {
+    render(
+      <>
+        <Button size="sm">Later</Button>
+        <Button>Decide</Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Later' })).toHaveAttribute('data-size', 'sm');
+    expect(screen.getByRole('button', { name: 'Decide' })).not.toHaveAttribute('data-size');
+  });
+
   it('does not fire when disabled', async () => {
     const onClick = vi.fn();
     render(

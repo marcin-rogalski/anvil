@@ -13,7 +13,7 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
       view registration carry them
 - [x] design mock accepted: `.specs/design/surface-shell-mock.html` shows every slot, state
       and component this epic builds, in all three themes, with its open questions answered
-- [ ] design system: the mock's new token roles (chrome, raised, selected, segment,
+- [x] design system: the mock's new token roles (chrome, raised, selected, segment,
       attention, frame measures, a mono stack Chromium resolves) and its translation-map
       components land in `@anvil/ui`; the contrast gate covers every pair the mock checks
 - [ ] shell frame: header, tab strip (horizontal, scrolls on overflow, Settings gear pinned at

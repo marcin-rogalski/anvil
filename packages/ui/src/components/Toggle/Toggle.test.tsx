@@ -15,6 +15,12 @@ describe('Toggle', () => {
     expect(screen.getByRole('switch', { name: 'Enable' })).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('takes its name from ariaLabel when a settings row shows the label', () => {
+    render(<Toggle ariaLabel="Stream replies" checked onChange={() => {}} />);
+    expect(screen.getByRole('switch', { name: 'Stream replies' })).toBeInTheDocument();
+    expect(screen.queryByText('Stream replies')).toBeNull();
+  });
+
   it('toggles through onChange', async () => {
     const onChange = vi.fn();
     render(<Toggle label="Enable" checked={false} onChange={onChange} />);

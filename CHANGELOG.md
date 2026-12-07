@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The design system carries the surface-shell mock (epic 20): `@anvil/ui` gains the chrome,
+  raised, selected, segment and attention roles, frame measures and a mono stack Chromium
+  resolves, plus the frame's components (SurfaceTabs, Drawer, Notice, Sidebar, Message and
+  more), all in the gallery; the contrast gate checks 30 pairs per mode.
 - The surface-shell design is accepted (epic 20): `.specs/design/` holds the direction
   ("Tempered Quiet"), its plate and the mock every later task builds to. It fixes the new
   token roles, a centred tab pill, icon names for menu icons, the header as the title bar,

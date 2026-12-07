@@ -149,7 +149,7 @@ optional; a schema with none of them is a complete form.
 | Layer      | File                    | Holds                                                       |
 | ---------- | ----------------------- | ----------------------------------------------------------- |
 | primitives | `tokens/primitives.css` | The raw palette only — colour scales, nothing else          |
-| semantic   | `tokens/semantic.css`   | Color roles per mode, plus the mode-independent scales      |
+| semantic   | `tokens/semantic.css`   | Color roles per mode, scales and frame measures             |
 | component  | `tokens/component.css`  | Bindings: control frames, focus ring, hover/selected states |
 
 Spacing, typography and radii scales live in the semantic layer: they are design roles, not
@@ -166,16 +166,26 @@ the no-pure-black rule), 2px borders, a 3px focus ring, taller controls and a ye
 colour — checked by the contrast gate like every other mode.
 
 **Components**, each in its own folder with jsdom tests covering the states a design system
-is judged by: Button (primary/secondary/ghost/danger; disabled and loading), Input,
-Textarea, Select, NumberField, Toggle, Tag (a tone is the badge use), Card, List/ListItem,
-Table, Tabs, Dialog (a side-placed Dialog is the sheet), Tooltip, Spinner, ProgressBar,
-EmptyState, ErrorState, and the shared Field frame that binds label, description and
-announced error to a control.
+is judged by: Button (primary/secondary/ghost/danger; disabled and loading; a compact `sm`
+size), Input, Textarea, Select, NumberField, Toggle, Tag (a tone is the badge use; the
+`attention` tone marks only a pending decision), Card, List/ListItem, Table, Tabs, Dialog (a
+side-placed Dialog is the sheet), Tooltip, Spinner, ProgressBar, Skeleton, EmptyState,
+ErrorState, and the shared Field frame that binds label, description and announced error to
+a control.
+
+The frame's parts are components too, so an extension's surface and the shell draw from one
+set: Icon (a fixed set of named system icons), IconButton (named by `aria-label`, with an
+optional shortcut, pressed state and count Badge), SurfaceTabs (the segmented pill with the
+Settings gear as its last segment), SidebarSection/SidebarItem, SurfaceHeader, StatusChip
+(a footer chip: a dot or an icon and words, never a control), Message/MessageEvent,
+Notice (a polite, non-blocking prompt), Drawer (a titled panel that closes on Escape and can
+widen), SettingsGroup/SettingsRow and ChoiceGroup.
 
 **Contrast gate.** `.scripts/check-contrast.mjs` checks every semantic pair components put
-text or meaning on — text and muted text on window/panel/field, labels on accent, danger
-and success text at 4.5:1; field borders, the focus ring and accent identity at 3:1 (WCAG
-2.2 AA) — in all three modes. All semantic colour roles are opaque hex so every pair is
+text or meaning on — text and muted text on window, panel, field, chrome, raised and
+selected surfaces, tab labels on the segmented pill, labels on accent and attention, danger
+and success text at 4.5:1; field borders, the selected tab's edge, the focus ring and status
+dots at 3:1 (WCAG 2.2 AA) — in all three modes. All semantic colour roles are opaque hex so every pair is
 computable; translucent fills are not used yet.
 
 **Gallery.** `#gallery` renders every component in every state plus three sample schemas as

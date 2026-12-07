@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { Drawer } from './Drawer';
+
+describe('Drawer', () => {
+  it('renders nothing while closed', () => {
+    render(
+      <Drawer open={false} title="Inspector" onClose={() => {}}>
+        Body
+      </Drawer>,
+    );
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('is a landmark named by its title, closed by its button', async () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open title="Inspector" onClose={onClose}>
+        Body
+      </Drawer>,
+    );
+    expect(screen.getByRole('complementary', { name: 'Inspector' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close the inspector' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes on Escape from inside it', async () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open title="Inspector" onClose={onClose}>
+        <button type="button">Inside</button>
+      </Drawer>,
+    );
+    screen.getByRole('button', { name: 'Inside' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('offers widening only when the caller handles it, and reports the toggle', async () => {
+    const onWideChange = vi.fn();
+    const { rerender } = render(
+      <Drawer open title="Inspector" onClose={() => {}}>
+        Body
+      </Drawer>,
+    );
+    expect(screen.queryByRole('button', { name: 'Widen the inspector' })).toBeNull();
+    rerender(
+      <Drawer open title="Inspector" onClose={() => {}} wide={false} onWideChange={onWideChange}>
+        Body
+      </Drawer>,
+    );
+    const widen = screen.getByRole('button', { name: 'Widen the inspector' });
+    expect(widen).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(widen);
+    expect(onWideChange).toHaveBeenCalledWith(true);
+  });
+});

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type TagTone = 'neutral' | 'accent' | 'success' | 'danger';
+export type TagTone = 'neutral' | 'accent' | 'success' | 'danger' | 'attention';
 
 export function Tag({
   tone = 'neutral',
