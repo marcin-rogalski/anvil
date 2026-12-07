@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Where app preferences live (epic 22, ADR-0014, proposed): the core owns one typed store,
+  each save records an `app.preferences.changed` fact that every process applies, and the
+  port and the approval expiry change without a restart.
 - Epic 21 audit fixes: chat reads every page of its log, so threads and messages past the
   first hundred facts show and a new thread appears live; `useFacts` keeps a fact pushed
   while a page is in flight. Tabs leave modifier chords to the app, a thread from seven

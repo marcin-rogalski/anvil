@@ -8,7 +8,7 @@ keeps across restarts, plus footer chips that show the listener and MCP state.
 
 ## Tasks
 
-- [ ] ADR: where app preferences live, which process applies each one, and how a change
+- [x] ADR: where app preferences live, which process applies each one, and how a change
       reaches a running app without a restart
 - [ ] settings frame: Settings shows the mock's section sidebar; the route carries the
       section, so the tray's Settings entry and `⌘,` land on a section
