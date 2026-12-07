@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- An e2e walk covers the frame (epic 20): the app lands on Chat with no gutter, the strip
+  holds no engine view, `⌘,` and `⌘1` swap the content, and `⌥⌘I` opens the drawer that
+  holds the engine. The sidebar swap stays unit-tested: no shipped surface declares one.
 - A pending approval prompts in the window (epic 20): the header shows a shield with the
   count, the footer a "waiting for approval" chip, and a Notice over any surface opens a
   dialog that approves or rejects the request. Portalled dialogs now take the app's type.
