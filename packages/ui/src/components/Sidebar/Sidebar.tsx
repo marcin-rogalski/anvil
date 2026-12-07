@@ -22,6 +22,10 @@ export function SidebarSection({
   );
 }
 
+export function SidebarDivider() {
+  return <li className="anvil-sidebar-divider" aria-hidden="true" />;
+}
+
 export function SidebarItem({
   label,
   meta,

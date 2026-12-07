@@ -916,6 +916,12 @@
   list-style: none;
 }
 
+.anvil-sidebar-divider {
+  height: var(--anvil-border-width);
+  margin: var(--anvil-space-2) 0;
+  background: var(--anvil-border);
+}
+
 .anvil-sidebar-item {
   box-sizing: border-box;
   display: flex;

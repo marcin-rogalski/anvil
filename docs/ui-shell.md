@@ -32,8 +32,8 @@ The app window frame is fixed by the shell, not by extensions:
   scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
 - **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
   open the shell-provided settings surface on General. Its sidebar lists the app's sections —
-  General, Appearance, Listener and MCP, Extensions — then the sections approved extensions
-  contribute, in the order their authors set. The route carries the
+  General, Appearance, Listener and MCP, Extensions — then, past a divider, the sections
+  approved extensions contribute, in the order their authors set. The route carries the
   section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
   General. Extensions lists each extension (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each

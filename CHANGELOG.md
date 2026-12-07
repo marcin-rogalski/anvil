@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The settings sidebar divides the app's sections from the contributed ones with a hairline
+  (settings-and-extensions epic).
 - Extensions contribute settings sections: `contributions.settings` in the manifest lists
   them in the settings sidebar of approved extensions, and the shell renders the bundled
   component or the generic schema form (settings-and-extensions epic).

@@ -25,7 +25,7 @@ export {
   SettingsPage,
   SettingsRow,
 } from './components/Settings/Settings';
-export { SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
+export { SidebarDivider, SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
 export { Skeleton } from './components/Skeleton/Skeleton';
 export { Spinner } from './components/Progress/Spinner';
 export { StatusChip, type StatusTone } from './components/StatusChip/StatusChip';

@@ -42,6 +42,8 @@ const listing = {
   ],
 };
 
+let listingOverride: unknown;
+
 const pendingApproval = {
   id: 'approval-1',
   subject: { kind: 'flowRevision', flowId: 'morning-digest', revisionId: 'rev-1' },
@@ -68,13 +70,14 @@ beforeEach(() => {
   openOnSurfaceId = null;
   localStorage.clear();
   factHandlers = [];
+  listingOverride = undefined;
   setIpcClient({
     invoke: async (channel: string) => {
       if (channel === 'approvals.list') return { approvals };
       if (channel === 'system.status') return systemStatus;
       if (channel === 'preferences.get')
         return { preferences: { showApprovalPrompt, openOnSurfaceId } };
-      return listing;
+      return listingOverride ?? listing;
     },
     on: (_event: string, handler: (payload: unknown) => void) => {
       factHandlers.push(handler);
@@ -139,6 +142,26 @@ describe('ShellLayout', () => {
     expect(items[3]?.getAttribute('aria-current')).toBe('true');
     await act(async () => (items[1] as HTMLButtonElement).click());
     expect(onNavigate).toHaveBeenLastCalledWith('settings/appearance');
+  });
+
+  it('divides the app sections from the contributed ones in the sidebar', async () => {
+    listingOverride = {
+      extensions: [
+        {
+          ...listing.extensions[0],
+          settings: [{ id: 'demo.chat.settings', title: 'Chat settings', order: 1 }],
+        },
+      ],
+    };
+    await act(async () => {
+      root.render(<ShellLayout settingsSectionId="general" onNavigate={vi.fn()} />);
+    });
+    const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
+    const children = [...(sidebar?.querySelectorAll('.anvil-sidebar-list > *') ?? [])];
+    const dividerIndex = children.findIndex((node) =>
+      node.classList.contains('anvil-sidebar-divider'),
+    );
+    expect(dividerIndex).toBe(4);
   });
 
   it('lands a section nothing holds on the first app section', async () => {

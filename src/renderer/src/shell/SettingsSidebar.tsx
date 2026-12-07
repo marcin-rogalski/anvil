@@ -1,4 +1,4 @@
-import { SidebarItem, SidebarSection } from '@anvil/ui';
+import { SidebarDivider, SidebarItem, SidebarSection } from '@anvil/ui';
 import type { SettingsEntry } from './settingsEntries';
 import { SETTINGS_SECTIONS, toSettingsRoute } from './settingsSections';
 
@@ -20,6 +20,7 @@ export function SettingsSidebar({ sectionId, entries, onNavigate }: SettingsSide
           onSelect={() => onNavigate(toSettingsRoute(section.id))}
         />
       ))}
+      {entries.length === 0 ? null : <SidebarDivider />}
       {entries.map((entry) => (
         <SidebarItem
           key={entry.id}

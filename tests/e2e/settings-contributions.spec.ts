@@ -23,6 +23,8 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       'Context',
       'Model provider',
     ]);
+    // One divider separates the app sections from the contributed ones.
+    await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
 
     // The approvals extension's own settings render under its contributed section.
     await openSettingsSection(window, 'Approvals');

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { IconButton } from '../IconButton/IconButton';
-import { SidebarItem, SidebarSection } from './Sidebar';
+import { SidebarDivider, SidebarItem, SidebarSection } from './Sidebar';
 
 describe('SidebarSection and SidebarItem', () => {
   it('names the section by its title, not by its action', () => {
@@ -29,6 +29,19 @@ describe('SidebarSection and SidebarItem', () => {
     expect(screen.getByRole('button', { name: 'Release notes' })).not.toHaveAttribute(
       'aria-current',
     );
+  });
+
+  it('draws the divider as an unlabelled line between groups', () => {
+    const { container } = render(
+      <SidebarSection title="Settings">
+        <SidebarItem label="General" onSelect={() => {}} />
+        <SidebarDivider />
+        <SidebarItem label="Approvals" onSelect={() => {}} />
+      </SidebarSection>,
+    );
+    const divider = container.querySelector('.anvil-sidebar-divider');
+    expect(divider).toBeInTheDocument();
+    expect(divider).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('selects through onSelect', async () => {
