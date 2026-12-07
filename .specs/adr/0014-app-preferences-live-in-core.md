@@ -1,7 +1,7 @@
 # 14. App preferences live in core and announce each change as a fact
 
 - Date: 2026-12-07
-- Status: Proposed
+- Status: Accepted
 
 ## Context
 

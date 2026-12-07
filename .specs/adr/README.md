@@ -44,4 +44,4 @@ new ADR that supersedes the old one and says why.
 | 0011 | Shell frame: tabs, per-surface slots, inspector drawer          | Accepted |
 | 0012 | A view names a system icon, not its own glyph                   | Accepted |
 | 0013 | The manifest is the one source of a view's label and placement  | Proposed |
-| 0014 | App preferences live in core and announce each change as a fact | Proposed |
+| 0014 | App preferences live in core and announce each change as a fact | Accepted |
