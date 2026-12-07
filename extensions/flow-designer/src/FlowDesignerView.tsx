@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { XYPosition } from '@xyflow/react';
-import { Button, EmptyState, ErrorState, Input, Select, Spinner, Tag } from '@anvil/ui';
+import { Button, Dialog, EmptyState, ErrorState, Input, Select, Spinner, Tag } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
-import type { Flow, FlowEdge, FlowNode, IpcResponse } from '@anvil/sdk';
+import type { Flow, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { filterFlows } from './canvasLayout';
 import type { FlowStatusFilter } from './canvasLayout';
 import {
@@ -19,6 +19,8 @@ import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowPalette } from './FlowPalette';
 import { NodeInspector } from './NodeInspector';
+import { TriggerEditor } from './TriggerEditor';
+import { triggerSummary } from './triggerEditing';
 import './flowDesigner.css';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
@@ -49,6 +51,7 @@ export function FlowDesignerView() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
+  const [triggerEditing, setTriggerEditing] = useState(false);
   // Placements the canvas should honour: a drop's position, until a drag or the derived
   // layout takes over. Ephemeral by design — the document carries no positions.
   const [positions, setPositions] = useState<Readonly<Record<string, XYPosition>>>({});
@@ -112,6 +115,7 @@ export function FlowDesignerView() {
   const open = (summary: FlowSummary): void => {
     setPositions({});
     setSelectedNodeId(undefined);
+    setTriggerEditing(false);
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
@@ -187,6 +191,11 @@ export function FlowDesignerView() {
       next = removeEdge(next, edge);
     }
     setOpened({ ...opened, flow: next });
+  };
+
+  const handlePatchTrigger = (trigger: Trigger): void => {
+    if (opened?.flow === undefined || !canEdit) return;
+    setOpened({ ...opened, flow: { ...opened.flow, trigger } });
   };
 
   const selectedNode =
@@ -285,6 +294,17 @@ export function FlowDesignerView() {
                   document as proposed; it fires only once a human activates it.
                 </p>
               ) : null}
+              <div className="designer-trigger-bar">
+                <Tag tone="neutral">{opened.flow.trigger.kind}</Tag>
+                <span className="designer-trigger-summary">
+                  {triggerSummary(opened.flow.trigger)}
+                </span>
+                {canEdit ? (
+                  <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                    Edit trigger
+                  </Button>
+                ) : null}
+              </div>
               <FlowCanvas
                 key={opened.revisionId}
                 flow={opened.flow}
@@ -312,6 +332,16 @@ export function FlowDesignerView() {
           />
         ) : null}
       </div>
+      <Dialog
+        open={triggerEditing}
+        onClose={() => setTriggerEditing(false)}
+        title="Trigger"
+        placement="side"
+      >
+        {opened?.flow === undefined ? null : (
+          <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
+        )}
+      </Dialog>
     </section>
   );
 }

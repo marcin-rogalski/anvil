@@ -14,6 +14,7 @@ export function Select({
   disabled = false,
   required = false,
   id: providedId,
+  ariaLabel,
 }: {
   label?: string | undefined;
   description?: string | undefined;
@@ -25,6 +26,7 @@ export function Select({
   disabled?: boolean | undefined;
   required?: boolean | undefined;
   id?: string | undefined;
+  ariaLabel?: string | undefined;
 }) {
   const generated = useId();
   const id = providedId ?? generated;
@@ -42,6 +44,7 @@ export function Select({
         aria-required={required || undefined}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={getDescribedBy(id, description, error)}
+        aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.value)}
       >
         {placeholder === undefined ? null : (

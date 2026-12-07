@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer edits triggers (epic 17): a trigger bar above the canvas shows the head's
+  trigger, and Edit opens a per-kind editor — event type with a JSON filter, http method,
+  path and query/header/body field rows, cron expression with a plain-words preview and
+  time zone, once instant picker, manual with nothing to configure. Edits land in the
+  working document live; the save gate stays the authority on validity. The cron preview
+  describes only the shapes people actually write and stays silent rather than guess at
+  anything else, because the scheduler has no forward evaluation to ask for next fires.
+  `Input` and `Select` gained an `ariaLabel` for controls that sit in rows without a
+  visible label.
 - The designer's edges are typed (epic 17): a connection is validated by the same
   `findEdgeTypeProblem` comparison the engine runs at save and at run start, so a refusal
   drawn on the canvas and a failure at runtime cannot drift apart — the refusal shows the

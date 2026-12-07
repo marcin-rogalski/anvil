@@ -21,6 +21,7 @@ export function Input({
   disabled = false,
   required = false,
   id: providedId,
+  ariaLabel,
 }: {
   label?: string | undefined;
   description?: string | undefined;
@@ -32,6 +33,7 @@ export function Input({
   disabled?: boolean | undefined;
   required?: boolean | undefined;
   id?: string | undefined;
+  ariaLabel?: string | undefined;
 }) {
   const generated = useId();
   const id = providedId ?? generated;
@@ -48,6 +50,7 @@ export function Input({
         aria-required={required || undefined}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={getDescribedBy(id, description, error)}
+        aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.value)}
       />
     </Field>
