@@ -10,13 +10,16 @@ The app window frame is fixed by the shell, not by extensions:
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ ● ● ●  Anvil  Chat                      header = title bar │
-│            ( Chat │ Notes │ Flows │ ⚙ )   surface tabs     │
-├──────────┬─────────────────────────────────────────────────┤
-│ sidebar  │                                                 │
-│ (surface │            content (surface)                    │
-│ optional)│                                                 │
-├──────────┴─────────────────────────────────────────────────┤
+│ ● ● ●  Anvil  Chat        [approvals] [inspector]  header  │
+│              ( Chat │ Notes │ ⚙ )       surface tabs       │
+├──────────┬─────────────────────────────┬───────────────────┤
+│ sidebar  │                             │ inspector drawer  │
+│ (surface │      content (surface)      │ (off by default:  │
+│ optional)│                             │ log, approvals,   │
+│          │  ┌─────────────────────┐    │ flows, registry)  │
+│          │  │ approval prompt     │    │                   │
+│          │  └─────────────────────┘    │                   │
+├──────────┴─────────────────────────────┴───────────────────┤
 │ footer: surface chips left, system chips right             │
 └────────────────────────────────────────────────────────────┘
 ```
@@ -48,8 +51,10 @@ The app window frame is fixed by the shell, not by extensions:
   in the inspector's Approvals view.
 
 **Implemented** (epics 14 and 20): the frame, the tabs built from contributions, the settings
-surface, the sidebar and footer slots and the IPC data path all ship, and the e2e journeys walk
-them.
+surface, the sidebar and footer slots, the inspector drawer, the approval prompt and the IPC
+data path all ship; `tests/e2e/frame-walk.spec.ts` walks the frame and
+`tests/e2e/approvals.spec.ts` the prompt. No shipped surface declares a sidebar yet, so the
+sidebar swap is covered by the shell's unit tests only.
 A view is two artifacts — the manifest contribution, the declarative half discovery and the
 tab strip read, and the `defineView` component the renderer bundles from the extension's `./view`
 export. The author contract in full: [View API](#view-api) below. A view's data access goes
@@ -223,15 +228,15 @@ system notification (`docs/mcp.md`).
 
 ## Views — shipped, shell-provided, planned
 
-| View            | Status                                             | Role                                                                                                                                                        |
-| --------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log-explorer`  | shipped — `extensions/log-explorer`                | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                            |
-| `approvals`     | shipped — `extensions/approvals`                   | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject                                                  |
-| `extensions`    | shell-provided surface, not an extension view      | approve/pin, enable/disable, configure                                                                                                                      |
-| `settings`      | shell-provided surface; app-level section deferred | app-level settings                                                                                                                                          |
-| `chat`          | planned                                            | conversation surface; emits `chat.prompt`, attaches to reply streams                                                                                        |
-| `flow-designer` | shipped — `extensions/flow-designer`               | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall |
-| `schedules`     | planned                                            | manage cron/once triggers and their flows                                                                                                                   |
+| View            | Status                                                                       | Role                                                                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                               | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
+| `approvals`     | shipped — `extensions/approvals`; inspector                                  | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
+| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry | approve/pin, enable/disable, configure                                                                                                                                          |
+| `settings`      | shell-provided surface; app-level section deferred                           | app-level settings                                                                                                                                                              |
+| `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface; emits `chat.prompt`, attaches to reply streams                                                                                                            |
+| `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                 | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
+| `schedules`     | planned                                                                      | manage cron/once triggers and their flows                                                                                                                                       |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions

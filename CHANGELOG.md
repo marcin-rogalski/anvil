@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The shell docs describe the frame (epic 20): `docs/ui-shell.md` draws the inspector and the
+  approval prompt and marks each view's region; the glossary gains surface and inspector; the
+  add-view recipe asks for a region and an icon.
 - An e2e walk covers the frame (epic 20): the app lands on Chat with no gutter, the strip
   holds no engine view, `⌘,` and `⌘1` swap the content, and `⌥⌘I` opens the drawer that
   holds the engine. The sidebar swap stays unit-tested: no shipped surface declares one.

@@ -32,7 +32,7 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
 - [x] tests: unit for the surface contract and slot mounting, e2e walking the frame (tab
       switch swaps sidebar+content, gear opens settings, drawer holds the engine, approval
       prompt appears); contrast gate if tokens move
-- [ ] docs: `docs/ui-shell.md` rewritten for the frame; glossary gains "surface" and
+- [x] docs: `docs/ui-shell.md` rewritten for the frame; glossary gains "surface" and
       "inspector"
 
 ## Acceptance
