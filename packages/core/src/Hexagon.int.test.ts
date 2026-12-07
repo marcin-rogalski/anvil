@@ -1134,6 +1134,38 @@ describe('the event-log hexagon', () => {
       expect(types.filter((type) => type === 'capability.invoked')).toHaveLength(3);
     });
 
+    it('keeps a triggered run under the trigger trace so one turn is one waterfall', async () => {
+      const saved = await save({
+        id: 'engine.triggered',
+        name: 'Triggered',
+        trigger: { kind: 'event', type: SYSTEM_PING.type },
+        nodes: [{ id: 'now', capability: 'system.now' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const trigger = await record({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-triggered',
+        payload: {},
+      });
+      const result = await usecases.startFlowRun.startFlowRun({
+        flowId: 'engine.triggered',
+        fact: trigger,
+      });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const types = (await driven.eventLog.query({ traceId: trigger.traceId })).map(
+        (fact) => fact.type,
+      );
+      expect(types[0]).toBe(SYSTEM_PING.type);
+      expect(types).toContain('flow.run.started');
+      expect(types.at(-1)).toBe('flow.run.completed');
+    });
+
     it('runs a branching graph in declaration order', async () => {
       const saved = await save({
         id: 'engine.branching',
@@ -1253,7 +1285,7 @@ describe('the event-log hexagon', () => {
           time: new Date().toISOString(),
           type: 'app.request',
           source: 'system',
-          traceId: 'trace-caller',
+          traceId: 'trace-caller-two',
           payload: { modelRef: 'test.model.two' },
         },
       });

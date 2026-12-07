@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- A run now carries its trigger fact's trace (epic 18): the waterfall of one trace shows the
+  whole turn — the prompt and every node it drove — instead of splitting them across two
+  traces. Runs started without a trigger (manual, MCP, IPC) still get a fresh trace.
 - The webhook intake proof (epic 18): `anvil.sensors` contributes `sensor.record` and the
   `sensor.note` flow — a POST to `/hooks/sensor-note` has its body validated at the edge,
   and the flow's node lands the note as a fact in the thread the sender named. The chat's

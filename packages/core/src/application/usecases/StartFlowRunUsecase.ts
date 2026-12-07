@@ -95,7 +95,8 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
     const flow = revision.content;
     const identity: RunIdentity = {
       runId: randomUUID(),
-      traceId: randomUUID(),
+      // The run belongs to its trigger's trace: one turn is one waterfall.
+      traceId: input.fact?.traceId ?? randomUUID(),
       flowId: flow.id,
       revisionId: revision.revisionId,
       startedAt: new Date().toISOString(),
