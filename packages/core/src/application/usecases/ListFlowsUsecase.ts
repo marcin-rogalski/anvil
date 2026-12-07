@@ -22,6 +22,7 @@ export class ListFlowsUsecase implements ListFlowsPort {
         name: revision.content.name,
         status: head.status,
         triggerKind: revision.content.trigger.kind,
+        headRevisionId: head.revisionId,
         activeRevisionId: await this.#activeRevisionIdOf(head),
       });
     }

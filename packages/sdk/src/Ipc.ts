@@ -145,6 +145,7 @@ export const ipcChannels = {
               name: z.string().min(1),
               status: z.enum(['active', 'proposed', 'inactive']),
               triggerKind: z.string().min(1),
+              headRevisionId: z.string().min(1),
               activeRevisionId: z.string().min(1).optional(),
             })
             .strict(),

@@ -1,0 +1,148 @@
+/* The flow designer surface — semantic tokens only, like the rest of the shell. The
+   canvas belongs to @xyflow/react; everything around it is the design system's. */
+.designer-view {
+  display: flex;
+  gap: var(--anvil-space-4);
+  height: 100%;
+  min-width: 0;
+}
+
+.designer-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  width: 300px;
+  flex-shrink: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.designer-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anvil-space-3);
+}
+
+.designer-heading {
+  margin: 0;
+  font-size: var(--anvil-text-lg);
+  font-weight: 600;
+}
+
+.designer-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+}
+
+.designer-flow-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.designer-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  width: 100%;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: transparent;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  color: var(--anvil-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.designer-flow:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 5%, transparent);
+}
+
+.designer-flow.is-open {
+  border-color: var(--anvil-accent);
+}
+
+.designer-flow:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 2px;
+}
+
+.designer-flow-name {
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.designer-flow-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  flex-wrap: wrap;
+}
+
+.designer-flow-trigger {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+}
+
+.designer-mono {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-xs);
+  color: var(--anvil-fg-muted);
+}
+
+.designer-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.designer-canvas-frame {
+  flex: 1;
+  min-height: 0;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  overflow: hidden;
+}
+
+.designer-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  margin: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: color-mix(in srgb, var(--anvil-accent) 10%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-accent);
+  border-radius: var(--anvil-radius-sm);
+  font-size: var(--anvil-text-sm);
+}
+
+.designer-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: var(--anvil-panel);
+  border: var(--anvil-border-width) solid var(--anvil-border-strong);
+  border-radius: var(--anvil-radius-md);
+  min-width: 140px;
+}
+
+.designer-step-label {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+  font-weight: 600;
+}
+
+.designer-step-detail {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  font-family: var(--anvil-font-mono);
+}

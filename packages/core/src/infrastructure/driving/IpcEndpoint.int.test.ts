@@ -304,6 +304,7 @@ describe('IpcEndpoint', () => {
         name: 'Demo flow',
         status: 'active',
         triggerKind: 'manual',
+        headRevisionId: saved.revision.revisionId,
         activeRevisionId: saved.revision.revisionId,
       },
     ]);

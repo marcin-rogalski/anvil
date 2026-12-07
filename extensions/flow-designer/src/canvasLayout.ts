@@ -1,0 +1,110 @@
+import type { Flow } from '@anvil/sdk';
+
+export type FlowStatusFilter = 'all' | 'active' | 'proposed' | 'inactive';
+
+export interface FlowListItem {
+  readonly flowId: string;
+  readonly name: string;
+  readonly status: 'active' | 'proposed' | 'inactive';
+  readonly triggerKind: string;
+}
+
+interface CanvasNode {
+  readonly id: string;
+  readonly position: { x: number; y: number };
+  readonly data: { label: string; detail: string };
+}
+
+interface CanvasEdge {
+  readonly id: string;
+  readonly source: string;
+  readonly target: string;
+  readonly label: string;
+}
+
+export interface CanvasGraph {
+  readonly nodes: readonly CanvasNode[];
+  readonly edges: readonly CanvasEdge[];
+}
+
+const COLUMN_WIDTH = 280;
+const ROW_HEIGHT = 140;
+
+export function filterFlows<T extends FlowListItem>(
+  flows: readonly T[],
+  filter: { search: string; status: FlowStatusFilter },
+): T[] {
+  const needle = filter.search.trim().toLowerCase();
+  return flows.filter((flow) => {
+    if (filter.status !== 'all' && flow.status !== filter.status) return false;
+    if (needle.length === 0) return true;
+    return flow.name.toLowerCase().includes(needle) || flow.flowId.toLowerCase().includes(needle);
+  });
+}
+
+// Flow documents carry no positions: the layout derives from the graph's shape, so the
+// same document always opens the same way and reopening a flow never moves a node.
+export function toCanvasGraph(flow: Flow): CanvasGraph {
+  const depths = layoutDepths(flow);
+  const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
+  const columns = new Map<number, string[]>();
+  for (const node of nodesById.values()) {
+    const depth = depths.get(node.id) ?? 0;
+    const column = columns.get(depth);
+    if (column === undefined) {
+      columns.set(depth, [node.id]);
+    } else {
+      column.push(node.id);
+    }
+  }
+  const nodes: CanvasNode[] = [];
+  for (const depth of [...columns.keys()].sort((left, right) => left - right)) {
+    const column = [...(columns.get(depth) ?? [])].sort((left, right) => left.localeCompare(right));
+    column.forEach((nodeId, row) => {
+      const node = nodesById.get(nodeId);
+      nodes.push({
+        id: nodeId,
+        position: { x: depth * COLUMN_WIDTH, y: row * ROW_HEIGHT },
+        data: { label: nodeId, detail: node?.capability ?? node?.binding ?? 'step' },
+      });
+    });
+  }
+  const edges: CanvasEdge[] = flow.edges
+    .filter((edge) => nodesById.has(edge.from.node) && nodesById.has(edge.to.node))
+    .map((edge) => ({
+      id: `${edge.from.node}__${edge.from.output ?? ''}__${edge.to.node}.${edge.to.input}`,
+      source: edge.from.node,
+      target: edge.to.node,
+      label: edge.from.output ?? edge.to.input,
+    }));
+  return { nodes, edges };
+}
+
+// Longest-path depth over unique edges: a node sits one column right of its deepest
+// predecessor. A cycle never drains, so its nodes keep depth 0 — the save gate refuses
+// cycles; the designer still has to draw a broken document without hanging.
+function layoutDepths(flow: Flow): Map<string, number> {
+  const ids = [...new Set(flow.nodes.map((node) => node.id))];
+  const outgoing = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
+  const inDegree = new Map<string, number>(ids.map((id) => [id, 0]));
+  const depths = new Map<string, number>(ids.map((id) => [id, 0]));
+  for (const edge of flow.edges) {
+    const targets = outgoing.get(edge.from.node);
+    if (targets === undefined || !outgoing.has(edge.to.node)) continue;
+    if (targets.has(edge.to.node)) continue;
+    targets.add(edge.to.node);
+    inDegree.set(edge.to.node, (inDegree.get(edge.to.node) ?? 0) + 1);
+  }
+  const queue = ids.filter((id) => (inDegree.get(id) ?? 0) === 0);
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === undefined) break;
+    for (const next of outgoing.get(current) ?? []) {
+      depths.set(next, Math.max(depths.get(next) ?? 0, (depths.get(current) ?? 0) + 1));
+      const left = (inDegree.get(next) ?? 0) - 1;
+      inDegree.set(next, left);
+      if (left === 0) queue.push(next);
+    }
+  }
+  return depths;
+}

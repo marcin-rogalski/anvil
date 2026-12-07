@@ -90,6 +90,7 @@ describe('ListFlowsUsecase', () => {
         name: 'Demo flow',
         status: 'active',
         triggerKind: 'manual',
+        headRevisionId: 'rev-1',
         activeRevisionId: 'rev-1',
       },
       {
@@ -97,6 +98,7 @@ describe('ListFlowsUsecase', () => {
         name: 'Agent flow',
         status: 'proposed',
         triggerKind: 'event',
+        headRevisionId: 'rev-2',
         activeRevisionId: undefined,
       },
     ]);

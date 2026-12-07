@@ -1,0 +1,21 @@
+{
+  "name": "@anvil/flow-designer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./view": {
+      "types": "./src/view.tsx",
+      "default": "./src/view.tsx"
+    }
+  },
+  "dependencies": {
+    "@anvil/sdk": "workspace:*",
+    "@anvil/ui": "workspace:*",
+    "@xyflow/react": "13.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "react": "19.3.1"
+  }
+}

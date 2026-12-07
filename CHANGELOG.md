@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The flow designer opens (epic 17): a first-party view lists every flow — head status,
+  search, status filter — and draws the head document's graph on an `@xyflow/react`
+  canvas, nodes laid out left to right by dependency depth because flow documents carry
+  no positions and the same document must open the same way. `flows.list` gained
+  `headRevisionId`: the listing named the active revision (the diff's "before") but not
+  the head's own, so a proposed flow's document was unreachable from the renderer.
 - The flow designer's foundation (epic 17): one shared edge-type comparison —
   `findEdgeTypeProblem` in the sdk — is the type check at design time, at save and at run
   start, so a designer refusal and a runtime failure cannot drift apart; a binding node's

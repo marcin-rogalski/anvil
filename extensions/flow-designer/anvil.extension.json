@@ -1,0 +1,16 @@
+{
+  "id": "flow.designer",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [],
+    "views": [
+      {
+        "id": "flow.designer.canvas",
+        "title": "Flow designer",
+        "order": 3,
+        "menuIcon": "🎨"
+      }
+    ]
+  }
+}

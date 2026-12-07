@@ -129,6 +129,7 @@ export class IpcEndpoint {
             name: flow.name,
             status: flow.status,
             triggerKind: flow.triggerKind,
+            headRevisionId: flow.headRevisionId,
             activeRevisionId: flow.activeRevisionId,
           })),
         };

@@ -104,7 +104,7 @@ export function buildMcpTools(): McpToolDefinition[] {
     {
       name: 'flows.list',
       description:
-        'List every flow: head status (active, proposed, inactive), trigger kind, and activeRevisionId — the revision the engine runs today.',
+        "List every flow: head status (active, proposed, inactive), trigger kind, headRevisionId — the head's own revision — and activeRevisionId, the revision the engine runs today.",
       port: 'listFlows',
       inputSchema: ipcChannels['flows.list'].request,
       execute: async (_args, context) => {
@@ -115,6 +115,7 @@ export function buildMcpTools(): McpToolDefinition[] {
             name: flow.name,
             status: flow.status,
             triggerKind: flow.triggerKind,
+            headRevisionId: flow.headRevisionId,
             activeRevisionId: flow.activeRevisionId,
           })),
         };

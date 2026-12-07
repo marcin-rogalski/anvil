@@ -75,8 +75,9 @@ export const chatView = defineView({
   runtime loader exists — the module itself still loads and its capabilities work; only the
   screen is missing (epic 14 deviations).
 - **Boundary.** View code (bundled into the renderer) may import `@anvil/sdk`,
-  `@anvil/sdk/react` and `@anvil/ui`; the extension's module (`index.js`) stays
-  `@anvil/sdk`-only.
+  `@anvil/sdk/react`, `@anvil/ui` and the view-layer libraries the extension declares
+  itself (`@xyflow/react` for the flow designer); the extension's module (`index.js`)
+  stays `@anvil/sdk`-only.
 
 ### Reading data
 

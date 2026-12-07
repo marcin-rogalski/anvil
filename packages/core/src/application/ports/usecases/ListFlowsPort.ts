@@ -8,6 +8,8 @@ export interface FlowListing {
   readonly triggerKind: string;
   /** The document the engine runs today; undefined while the flow has never been active. */
   readonly activeRevisionId?: string | undefined;
+  /** The head's own revision — the document a designer opens; a proposal points at itself. */
+  readonly headRevisionId: string;
 }
 
 export interface ListFlowsResult {
