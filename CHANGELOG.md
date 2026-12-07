@@ -9,6 +9,16 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The assistant extension (epic 18): `anvil.assistant` contributes `session.info` and
+  `reply.complete` and ships the `agent.turn` flow as a document — a `chat.prompt` trigger
+  runs session gathering, context building, the model-routed provider call and the durable
+  `reply.completed` record. The session travels by the blackboard; the edges carry the plan,
+  the model reference and the reply.
+- First-party flows converge after the startup load (epic 18): a flow installs while its
+  extension approves, and discovery loads in id order — a flow naming a capability another
+  first-party extension provides was rejected and silently dropped. The shell re-saves
+  first-party flows once every extension is loaded; identical content is a noop, so a
+  steady startup writes nothing.
 - The context builder extension (epic 18): `anvil.context` contributes `context.build` —
   it reads the selected model's profile from the `model.selected` fact, pulls the session,
   thread tail and memory layers through the blackboard, orders them fixed-prefix-first, and

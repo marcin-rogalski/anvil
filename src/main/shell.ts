@@ -122,6 +122,7 @@ async function loadInstalledExtensions(
     roots: [...roots],
     traceId: randomUUID(),
   });
+  const firstPartyLoaded: string[] = [];
   for (const entry of discovered) {
     if (entry.status === 'pending') {
       if (!isUnder(firstPartyRoot, entry.directory)) continue;
@@ -135,19 +136,53 @@ async function loadInstalledExtensions(
         console.error(
           `shell: first-party extension refused: ${entry.extensionId}: ${approved.reason}`,
         );
+        continue;
       }
+      firstPartyLoaded.push(entry.extensionId);
       continue;
     }
     if (entry.status !== 'approved') continue;
-    if ((await driven.extensionFolder.getLoaded(entry.extensionId)) !== undefined) continue;
-    // load re-verifies the approval's hashes; a refusal means the folder changed
-    // underneath it, and discovery will keep showing that until a human re-approves.
-    const loaded = await driven.extensionFolder.load({
-      extensionId: entry.extensionId,
-      directory: entry.directory,
-    });
-    if (loaded.status === 'refused') {
-      console.error(`shell: approved extension not loaded: ${entry.extensionId}: ${loaded.reason}`);
+    if ((await driven.extensionFolder.getLoaded(entry.extensionId)) === undefined) {
+      // load re-verifies the approval's hashes; a refusal means the folder changed
+      // underneath it, and discovery will keep showing that until a human re-approves.
+      const loaded = await driven.extensionFolder.load({
+        extensionId: entry.extensionId,
+        directory: entry.directory,
+      });
+      if (loaded.status === 'refused') {
+        console.error(
+          `shell: approved extension not loaded: ${entry.extensionId}: ${loaded.reason}`,
+        );
+        continue;
+      }
+    }
+    if (isUnder(firstPartyRoot, entry.directory)) {
+      firstPartyLoaded.push(entry.extensionId);
+    }
+  }
+  await convergeFirstPartyFlows(driven, usecases, firstPartyLoaded);
+}
+
+// A flow installs while its extension approves, before later-id extensions have loaded;
+// re-saving once everything is in converges those (identical content is a noop).
+async function convergeFirstPartyFlows(
+  driven: ReturnType<typeof composedDriven>,
+  usecases: ReturnType<typeof composedUsecases>,
+  extensionIds: readonly string[],
+): Promise<void> {
+  for (const extensionId of extensionIds) {
+    const loaded = await driven.extensionFolder.getLoaded(extensionId);
+    if (loaded === undefined) continue;
+    for (const flow of loaded.flows) {
+      const saved = await usecases.saveFlow.saveFlow({
+        flow,
+        author: 'human',
+        traceId: randomUUID(),
+        extensionId,
+      });
+      if (saved.status === 'rejected') {
+        console.error(`shell: flow not installed: ${flow.id}: ${saved.reason}`);
+      }
     }
   }
 }

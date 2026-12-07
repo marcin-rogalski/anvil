@@ -1,0 +1,44 @@
+{
+  "id": "anvil.assistant",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["session.info", "reply.complete"],
+    "factTypes": [{ "type": "reply.completed", "description": "The reply a turn completed with." }],
+    "flows": [
+      {
+        "id": "agent.turn",
+        "name": "Agent turn",
+        "trigger": { "kind": "event", "type": "chat.prompt" },
+        "nodes": [
+          { "id": "session", "capability": "session.info", "provides": ["session"] },
+          { "id": "context", "capability": "context.build", "consumes": ["session"] },
+          { "id": "provider", "binding": "$input.modelRef" },
+          { "id": "reply", "capability": "reply.complete" }
+        ],
+        "edges": [
+          {
+            "from": { "node": "context", "output": "plan" },
+            "to": { "node": "provider", "input": "plan" }
+          },
+          {
+            "from": { "node": "context", "output": "modelRef" },
+            "to": { "node": "provider", "input": "modelRef" }
+          },
+          {
+            "from": { "node": "provider", "output": "streamId" },
+            "to": { "node": "reply", "input": "streamId" }
+          },
+          {
+            "from": { "node": "provider", "output": "text" },
+            "to": { "node": "reply", "input": "text" }
+          },
+          {
+            "from": { "node": "provider", "output": "modelRef" },
+            "to": { "node": "reply", "input": "modelRef" }
+          }
+        ]
+      }
+    ]
+  }
+}

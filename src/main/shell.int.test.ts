@@ -128,7 +128,7 @@ describe('startShell', () => {
     expect(extensions[0]?.loaded).toBe(true);
   });
 
-  it('loads every shipped first-party extension from the repository', async () => {
+  const startAgainstRepository = async (): Promise<RunningShell> => {
     shell = await startShell({
       dbPath,
       firstPartyRoot: repositoryExtensions,
@@ -136,14 +136,27 @@ describe('startShell', () => {
       webhookPort: 0,
       onEvent: () => {},
     });
+    return shell;
+  };
 
-    const extensions = await listExtensions(shell);
+  it('loads every shipped first-party extension from the repository', async () => {
+    const running = await startAgainstRepository();
+
+    const extensions = await listExtensions(running);
     expect(extensions.length).toBeGreaterThan(0);
     for (const entry of extensions) {
       expect(entry.status).toBe('approved');
       expect(entry.loaded).toBe(true);
     }
     expect(extensions.map((entry) => entry.extensionId)).toContain('omlx.provider');
+  });
+
+  it('installs the assistant turn flow active at startup', async () => {
+    const running = await startAgainstRepository();
+
+    const listed = (await running.handle('flows.list', {})) as IpcResponse<'flows.list'>;
+    const turn = listed.flows.find((flow) => flow.flowId === 'agent.turn');
+    expect(turn?.status).toBe('active');
   });
 
   it('serves the startup facts over facts.list', async () => {
