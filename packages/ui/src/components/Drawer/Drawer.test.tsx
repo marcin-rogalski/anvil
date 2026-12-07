@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Dialog } from '../Dialog/Dialog';
@@ -12,6 +12,54 @@ describe('Drawer', () => {
       </Drawer>,
     );
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('keeps the sheet mounted through the exit swipe, then removes it', () => {
+    const original = window.matchMedia;
+    window.matchMedia = (() => ({ matches: false })) as () => MediaQueryList;
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <Drawer open title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>,
+      );
+      expect(screen.getByRole('complementary')).toBeInTheDocument();
+      rerender(
+        <Drawer open={false} title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>,
+      );
+      // The exit swipe is playing: the sheet is still in the frame.
+      expect(screen.getByRole('complementary')).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.queryByRole('complementary')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      window.matchMedia = original;
+    }
+  });
+
+  it('leaves at once when reduced motion skips the swipe', () => {
+    const original = window.matchMedia;
+    window.matchMedia = (() => ({ matches: true })) as () => MediaQueryList;
+    try {
+      const { rerender } = render(
+        <Drawer open title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>,
+      );
+      rerender(
+        <Drawer open={false} title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>,
+      );
+      expect(screen.queryByRole('complementary')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('is a landmark named by its title, closed by its button', async () => {

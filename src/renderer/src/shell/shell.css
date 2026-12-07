@@ -157,11 +157,23 @@
   position: relative;
 }
 
-/* While the sheet is open the frame steps back: blur and dim what it floats over. */
-.shell:has(> .shell-body > .anvil-drawer) > .shell-footer,
-.shell:has(> .shell-body > .anvil-drawer) .shell-sidebar,
-.shell:has(> .shell-body > .anvil-drawer) .shell-view {
+/* While the sheet is open the frame steps back: blur and dim everything it floats over,
+   the header included. A closing sheet is excluded so the scrim fades out with its swipe. */
+.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) > .shell-header,
+.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) > .shell-footer,
+.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) .shell-sidebar,
+.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) .shell-view {
   filter: blur(3px) brightness(0.75);
+}
+
+/* The scrim eases in and out with the sheet; reduced motion snaps it. */
+@media (prefers-reduced-motion: no-preference) {
+  .shell-header,
+  .shell-footer,
+  .shell-sidebar,
+  .shell-view {
+    transition: filter 240ms ease;
+  }
 }
 
 /* The sheet runs a little past the content row so it reads floating over the frame. */

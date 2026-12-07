@@ -29,7 +29,9 @@ test('the extensions list switches extensions on and off, and carries no Configu
     await explorerSwitch.press('Space');
     await expect(explorerSwitch).toHaveAttribute('aria-checked', 'true');
     await expect(explorerTab).toBeVisible();
-    await window.keyboard.press('Escape');
+    // Escape would only reach the sheet from inside it, and focus sits on the switch;
+    // the header toggle closes it from anywhere.
+    await window.getByRole('button', { name: 'Inspector', exact: true }).click();
 
     // Revoke takes the approval away; approving brings the extension back.
     await explorerRow.getByRole('button', { name: 'Revoke' }).click();

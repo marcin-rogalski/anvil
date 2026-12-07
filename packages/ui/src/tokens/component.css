@@ -1149,15 +1149,26 @@
   outline: none;
 }
 
-/* Slides in from the right edge; reduced motion gets the panel without the move. */
+/* Swipes in from the right edge and out again on close; reduced motion gets both without
+   the move. */
 @media (prefers-reduced-motion: no-preference) {
   .anvil-drawer {
-    animation: anvil-drawer-slide-in 160ms ease-out;
+    animation: anvil-drawer-slide-in 200ms ease-out;
+  }
+
+  .anvil-drawer[data-closing] {
+    animation: anvil-drawer-slide-out 160ms ease-in forwards;
   }
 }
 
 @keyframes anvil-drawer-slide-in {
   from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes anvil-drawer-slide-out {
+  to {
     transform: translateX(100%);
   }
 }

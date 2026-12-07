@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type AnimationEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -34,6 +35,32 @@ export function Drawer({
   const drawerRef = useRef<HTMLElement>(null);
   const [widthPx, setWidthPx] = useState<number | undefined>(undefined);
   const [maxWidthPx, setMaxWidthPx] = useState(Number.POSITIVE_INFINITY);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // Closing plays the exit swipe before the sheet leaves, so the flag is adjusted while
+  // rendering: the close commit already carries it and the sheet never blinks out. With
+  // no animation to play — reduced motion, or a DOM without matchMedia — it leaves at once.
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    const reduced =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setIsClosing(!open && !reduced);
+  }
+  const isRendered = open || isClosing;
+
+  // The exit animation ends the life; the timer is the net for a missed animationend.
+  useEffect(() => {
+    if (!isClosing) return;
+    const timer = setTimeout(() => setIsClosing(false), 400);
+    return () => clearTimeout(timer);
+  }, [isClosing]);
+
+  const leave = (event: AnimationEvent<HTMLElement>): void => {
+    if (!isClosing || event.animationName !== 'anvil-drawer-slide-out') return;
+    setIsClosing(false);
+  };
 
   // Focus moves in so Escape reaches the drawer, and returns to the opener on close.
   useEffect(() => {
@@ -100,7 +127,7 @@ export function Drawer({
     setWidthPx(clampWidth((widthPx ?? MIN_WIDTH_PX) + step, MIN_WIDTH_PX, maxWidthPx));
   };
 
-  if (!open) return null;
+  if (!isRendered) return null;
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
     // Dialogs portal their keys through here, and Escape in a field must not discard its view.
@@ -114,8 +141,10 @@ export function Drawer({
       tabIndex={-1}
       className="anvil-drawer"
       aria-label={title}
+      data-closing={isClosing ? '' : undefined}
       style={widthPx === undefined ? undefined : { width: widthPx }}
       onKeyDown={closeOnEscape}
+      onAnimationEnd={leave}
     >
       <hr
         aria-orientation="vertical"

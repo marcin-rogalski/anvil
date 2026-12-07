@@ -12,8 +12,12 @@ test('the inspector sheet slides in, and reduced motion skips the slide', async 
       const sheet = window.getByRole('complementary', { name: 'Inspector', exact: true });
       await expect(sheet).toHaveCSS('animation-name', 'anvil-drawer-slide-in');
 
-      await window.emulateMedia({ reducedMotion: 'reduce' });
+      // Closing swipes out before the sheet leaves the frame.
       await window.getByRole('button', { name: 'Close the inspector', exact: true }).click();
+      await expect(sheet).toHaveCSS('animation-name', 'anvil-drawer-slide-out');
+      await expect(sheet).toHaveCount(0);
+
+      await window.emulateMedia({ reducedMotion: 'reduce' });
       await openInspectorView(window, 'Log explorer');
       await expect(sheet).toHaveCSS('animation-name', 'none');
     } finally {
@@ -151,11 +155,14 @@ test('the frame blurs and dims while the sheet is open', async () => {
     try {
       const window = await app.firstWindow();
       const footer = window.locator('.shell-footer');
+      const header = window.locator('.shell-header');
       await expect(footer).toHaveCSS('filter', 'none');
       await openInspectorView(window, 'Log explorer');
       await expect(footer).toHaveCSS('filter', /blur/);
+      await expect(header).toHaveCSS('filter', /blur/);
       await window.getByRole('button', { name: 'Close the inspector', exact: true }).click();
       await expect(footer).toHaveCSS('filter', 'none');
+      await expect(header).toHaveCSS('filter', 'none');
     } finally {
       await app.close();
     }
