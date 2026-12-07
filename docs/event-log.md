@@ -88,12 +88,14 @@ interface EventQuery {
   to?: string;
   after?: number; // keyset cursor on seq — the pagination mechanism
   limit?: number; // bounded; default small; no unbounded reads
+  order?: 'asc' | 'desc'; // read direction — desc answers for the latest rows
 }
 ```
 
 Pagination is **keyset on `seq`** (cursor = last seen seq), not OFFSET — stable under
-concurrent appends and O(log n) at any depth. Indexes: `seq` (primary), `time`, `type`,
-`source`, `trace_id`.
+concurrent appends and O(log n) at any depth. `order` picks the direction: `desc` reads
+latest-first, so "the newest fact of this type" is one bounded query, not a walk to the end
+of the log. Indexes: `seq` (primary), `time`, `type`, `source`, `trace_id`.
 
 ## Projections
 

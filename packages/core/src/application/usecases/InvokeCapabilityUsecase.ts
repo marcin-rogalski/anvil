@@ -118,6 +118,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           traceId: query.traceId,
           after: query.after,
           limit: query.limit,
+          order: query.order,
         });
         return facts.map((fact) => this.#toFactDto(fact));
       },

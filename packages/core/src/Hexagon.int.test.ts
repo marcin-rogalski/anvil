@@ -440,6 +440,46 @@ describe('the event-log hexagon', () => {
       );
     });
 
+    it('answers a latest-first log query from the call context', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.latest.probe',
+          description: 'Reads the latest fact of a type through the call context.',
+          input: z.object({}),
+          output: z.object({ latest: z.unknown() }),
+          run: async (_input, ctx): Promise<{ latest: unknown }> => {
+            const [latest] = await ctx.listFacts({
+              types: [SYSTEM_PING.type],
+              order: 'desc',
+              limit: 1,
+            });
+            return { latest: latest?.payload };
+          },
+        }),
+      );
+      await record({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-order',
+        payload: { note: 'older' },
+      });
+      await record({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-order',
+        payload: { note: 'newest' },
+      });
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.latest.probe',
+        input: {},
+        traceId: 'trace-order',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'invoked', output: { latest: { note: 'newest' } } });
+    });
+
     it('rejects invalid input as a fact, not past the gate', async () => {
       const result = await usecases.invokeCapability.invokeCapability({
         capabilityId: 'system.echo',

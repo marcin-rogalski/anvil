@@ -16,7 +16,7 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly signal: AbortSignal;
   /** The owning extension's saved settings; undefined when none are saved. */
   readonly settings: unknown;
-  /** Queries the event log; facts come back in log order, bounded by the query. */
+  /** Queries the event log, bounded by the query; `order: 'desc'` answers for the latest. */
   listFacts(query: FactQuery): Promise<FactDto[]>;
   /** Registers a lazy value resolved at most once per run. */
   provide(key: string, factory: BlackboardFactory): void;
@@ -36,6 +36,8 @@ export interface FactQuery {
   readonly traceId?: string | undefined;
   readonly after?: number | undefined;
   readonly limit?: number | undefined;
+  /** Read direction: `desc` answers for the latest rows, `asc` (the default) for the oldest. */
+  readonly order?: 'asc' | 'desc' | undefined;
 }
 
 export interface CallLogger {

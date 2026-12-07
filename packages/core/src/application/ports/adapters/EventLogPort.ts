@@ -26,4 +26,6 @@ export interface EventQuery {
   readonly to?: string | undefined;
   readonly after?: number | undefined;
   readonly limit?: number | undefined;
+  /** Read direction: `desc` answers for the latest rows, `asc` (the default) for the oldest. */
+  readonly order?: 'asc' | 'desc' | undefined;
 }

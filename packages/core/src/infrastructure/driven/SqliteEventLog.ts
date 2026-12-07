@@ -98,11 +98,12 @@ export class SqliteEventLog implements EventLogPort {
       params.push(query.after);
     }
     const limit = Math.min(query.limit ?? this.#defaultLimit, this.#maxLimit);
+    const direction = query.order === 'desc' ? 'DESC' : 'ASC';
     const filter = where.length ? ` WHERE ${where.join(' AND ')}` : '';
     const rows = this.#db.connection
       .prepare(
         `SELECT seq, id, time, type, source, trace_id, span_id, parent_span_id, priority, payload
-         FROM facts${filter} ORDER BY seq ASC LIMIT ?;`,
+         FROM facts${filter} ORDER BY seq ${direction} LIMIT ?;`,
       )
       .all(...params, limit) as FactRow[];
     return rows.map((row) => this.#toFact(row));

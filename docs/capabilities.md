@@ -132,7 +132,7 @@ blackboard carries lazily-resolved capabilities:
 
 ```ts
 ctx.triggerFact; // the fact that triggered the run — absent on direct invocations
-await ctx.listFacts({ types, after, limit }); // read-only log query, log order
+await ctx.listFacts({ types, after, limit, order }); // read-only log query; desc = latest first
 ctx.settings; // the owning extension's saved settings, or undefined
 ctx.provide('session', loadSessionInfo); // register a lazy, cacheable getter
 ctx.use('session'); // resolve once, cache for the run
@@ -143,9 +143,10 @@ ctx.broadcast(signal); // ephemeral — bus only
 ```
 
 A capability reads the log through `ctx.listFacts` — the same keyset query the surfaces use
-(`after` is the last seq seen, never an offset) — and sees the fact that triggered its run
-through `ctx.triggerFact`. The log tail a blackboard getter pulls is one of these two doors;
-the getter caches what either returns for the run.
+(`after` is the last seq seen, never an offset; `order: 'desc'` answers for the latest rows)
+— and sees the fact that triggered its run through `ctx.triggerFact`. The log tail a
+blackboard getter pulls is one of these two doors; the getter caches what either returns for
+the run.
 
 An extension's saved settings reach its capabilities on `ctx.settings`. The folder stamps
 every capability it registers with the extension that declared it; the gate re-reads the

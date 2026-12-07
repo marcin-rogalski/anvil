@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The log answers for the latest rows (epic 18): the query port and `ctx.listFacts` take an
+  `order` — `desc` reads latest-first, so "the active model's profile" is one bounded query
+  instead of a walk to the end of the log. Before, every read was oldest-first and a
+  capability asking for the newest fact of a type could only page blindly toward it.
 - The omlx provider extension (epic 18): `omlx.provider` contributes the first provider
   capabilities — `provider.listModels` and `provider.describeModel` return the served
   models as context profiles, and `provider.chat` streams a completion through the stream

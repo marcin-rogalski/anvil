@@ -78,6 +78,21 @@ describe('SqliteEventLog', () => {
     }
   });
 
+  it('reads the latest rows first when the query says desc', async () => {
+    const ordered = new SqliteDatabase(join(directory, 'order.db'));
+    const orderedLog = new SqliteEventLog(ordered);
+    for (const index of [1, 2, 3]) {
+      await orderedLog.append(newFact('system.ping', { payload: { index } }));
+    }
+
+    const newest = await orderedLog.query({ types: ['system.ping'], order: 'desc', limit: 2 });
+    const oldest = await orderedLog.query({ types: ['system.ping'] });
+    ordered.close();
+
+    expect(newest.map((fact) => (fact.payload as { index: number }).index)).toEqual([3, 2]);
+    expect(oldest.map((fact) => (fact.payload as { index: number }).index)).toEqual([1, 2, 3]);
+  });
+
   it('honours from and to as inclusive time bounds', async () => {
     const bounded = new SqliteDatabase(join(directory, 'bounds.db'));
     const boundedLog = new SqliteEventLog(bounded);
