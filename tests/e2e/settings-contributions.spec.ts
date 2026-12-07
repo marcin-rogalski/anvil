@@ -25,6 +25,13 @@ test('the settings sidebar lists the sections extensions contribute and renders 
     ]);
     // One divider separates the app sections from the contributed ones.
     await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
+    // The settings button draws the icon the extension declares, the same one the
+    // inspector tab draws (inspector-sheet.spec holds the other half of this).
+    await expect(
+      sidebar
+        .getByRole('button', { name: 'Approvals', exact: true })
+        .locator('[data-icon="shield"]'),
+    ).toHaveCount(1);
 
     // The approvals extension's own settings render under its contributed section.
     await openSettingsSection(window, 'Approvals');
