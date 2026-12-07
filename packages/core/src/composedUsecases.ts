@@ -104,6 +104,7 @@ export function composedUsecases(driven: Driven): {
     registry: driven.capabilityRegistry,
     bus: eventBus,
     streams: streamRegistry,
+    eventLog: driven.eventLog,
   });
   const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
   const runRegistry = new RunRegistry();

@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Capabilities see the trigger fact and can query the log (epic 18): the call context now
+  carries `triggerFact` — the fact whose arrival started the run — and a read-only
+  `listFacts` query over the event log, and the engine hands the trigger fact to every node
+  capability. Before, no capability could read the payload that triggered its run or the
+  log tail a context builder needs: node params stay static, and edges carry only upstream
+  outputs.
 - Extensions declare their own fact types (epic 18): `contributions.factTypes` in a
   manifest now register into the type registry on load and leave it on unload, so an
   extension's facts pass the log's registration check. Before, the manifest accepted the

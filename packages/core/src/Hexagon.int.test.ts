@@ -1193,6 +1193,72 @@ describe('the event-log hexagon', () => {
       expect(secondInvoked[0]?.payload).toMatchObject({ capabilityId: 'test.model.two' });
     });
 
+    it('hands the trigger fact and a read-only log query to the node capability', async () => {
+      driven.typeRegistry.register({
+        type: 'test.probed',
+        description: 'The probe reports what its context exposed.',
+        defaultPriority: 'normal',
+      });
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.context.probe',
+          description: 'Reports the trigger fact and a log query through an emitted fact.',
+          input: z.object({}),
+          output: z.object({ probed: z.literal(true) }),
+          run: async (_input, ctx): Promise<{ probed: true }> => {
+            const tail = await ctx.listFacts({ types: [SYSTEM_PING.type], limit: 3 });
+            await ctx.emit({
+              type: 'test.probed',
+              payload: {
+                triggerType: ctx.triggerFact?.type,
+                triggerPayload: ctx.triggerFact?.payload,
+                tailTypes: tail.map((fact) => fact.type),
+              },
+            });
+            return { probed: true };
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.context',
+        name: 'Context probe',
+        trigger: { kind: 'event', type: 'chat.prompt' },
+        nodes: [{ id: 'probe', capability: 'test.context.probe' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      await record({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-viewer',
+        payload: { note: 'before the run' },
+      });
+      const result = await usecases.startFlowRun.startFlowRun({
+        flowId: 'engine.context',
+        fact: {
+          id: 'fact-prompt',
+          seq: 1,
+          time: new Date().toISOString(),
+          type: 'chat.prompt',
+          source: 'view',
+          traceId: 'trace-viewer',
+          payload: { text: 'hello', modelRef: 'provider.chat' },
+        },
+      });
+      if (result.status !== 'completed') {
+        throw new Error(`expected the run to complete, got "${result.status}"`);
+      }
+      const probed = await driven.eventLog.query({ types: ['test.probed'] });
+      expect(probed).toHaveLength(1);
+      expect(probed[0]?.payload).toMatchObject({
+        triggerType: 'chat.prompt',
+        triggerPayload: { text: 'hello', modelRef: 'provider.chat' },
+        tailTypes: ['system.ping'],
+      });
+    });
+
     it('fails the node when a $fact binding has no triggering fact', async () => {
       const saved = await save({
         id: 'engine.noFact',

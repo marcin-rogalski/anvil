@@ -176,6 +176,7 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
       grantedPermissions: [],
       blackboard: execution.blackboard,
       signal: execution.controller.signal,
+      triggerFact: execution.triggerFact,
     };
     let result = await this.#invoke.invokeCapability(invocation);
     let attempt = 0;

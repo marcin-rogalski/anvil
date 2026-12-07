@@ -1,4 +1,5 @@
 import type { PermissionToken } from '@anvil/sdk';
+import type { Fact } from '../../../domain/Fact';
 import type { Blackboard } from '../../services/Blackboard';
 
 /**
@@ -18,6 +19,8 @@ export interface InvokeCapabilityInput {
   readonly blackboard?: Blackboard | undefined;
   /** Fires when the run is cancelled; without one the gate offers a signal that never fires. */
   readonly signal?: AbortSignal | undefined;
+  /** The fact that triggered the run; direct invocations carry none. */
+  readonly triggerFact?: Fact | undefined;
 }
 
 export type InvokeRejectionReason = 'unknownCapability' | 'invalidInput' | 'missingPermission';

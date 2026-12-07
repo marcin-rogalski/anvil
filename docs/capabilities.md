@@ -132,6 +132,8 @@ rather than by passing large blobs along edges alone. Edges carry primary data; 
 blackboard carries lazily-resolved capabilities:
 
 ```ts
+ctx.triggerFact; // the fact that triggered the run — absent on direct invocations
+await ctx.listFacts({ types, after, limit }); // read-only log query, log order
 ctx.provide('session', loadSessionInfo); // register a lazy, cacheable getter
 ctx.use('session'); // resolve once, cache for the run
 ctx.use('memoryHits'); // expensive pulls happen at most once
@@ -139,6 +141,11 @@ ctx.set('draft', partial); // ephemeral state, scoped to the run
 ctx.emit(fact); // durable — logged, trace-linked
 ctx.broadcast(signal); // ephemeral — bus only
 ```
+
+A capability reads the log through `ctx.listFacts` — the same keyset query the surfaces use
+(`after` is the last seq seen, never an offset) — and sees the fact that triggered its run
+through `ctx.triggerFact`. The log tail a blackboard getter pulls is one of these two doors;
+the getter caches what either returns for the run.
 
 - A capability **declares what it provides and what it consumes**; the engine validates the
   declaration before the run starts. A missing provider is a run-error fact, not a crash

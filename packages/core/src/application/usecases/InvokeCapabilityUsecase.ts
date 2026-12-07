@@ -3,12 +3,15 @@ import type {
   CallLogger,
   EmitFactInput,
   EmitFactResult,
+  FactDto,
   PermissionToken,
   RegisteredCapability,
 } from '@anvil/sdk';
+import type { Fact } from '../../domain/Fact';
 import { CAPABILITY_FAILED, CAPABILITY_INVOKED, CAPABILITY_REJECTED } from '../../domain/FactType';
 import { CAPABILITY_SOURCE } from '../../domain/SourceRegistry';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
+import type { EventLogPort } from '../ports/adapters/EventLogPort';
 import type {
   InvokeCapabilityInput,
   InvokeCapabilityPort,
@@ -23,15 +26,18 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
   readonly #registry: CapabilityRegistryPort;
   readonly #bus: EventBus;
   readonly #streams: StreamRegistry;
+  readonly #eventLog: EventLogPort;
 
   constructor(deps: {
     registry: CapabilityRegistryPort;
     bus: EventBus;
     streams: StreamRegistry;
+    eventLog: EventLogPort;
   }) {
     this.#registry = deps.registry;
     this.#bus = deps.bus;
     this.#streams = deps.streams;
+    this.#eventLog = deps.eventLog;
   }
 
   async invokeCapability(input: InvokeCapabilityInput): Promise<InvokeCapabilityResult> {
@@ -81,6 +87,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     return {
       traceId: input.traceId,
       capabilityId,
+      triggerFact: input.triggerFact === undefined ? undefined : this.#toFactDto(input.triggerFact),
       signal: input.signal ?? new AbortController().signal,
       emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
       broadcast: (signal) => {
@@ -93,11 +100,37 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           openedBy: capabilityId,
         }),
       attach: (streamId, options) => this.#streams.attach(streamId, options),
+      listFacts: async (query) => {
+        const facts = await this.#eventLog.query({
+          types: query.types,
+          traceId: query.traceId,
+          after: query.after,
+          limit: query.limit,
+        });
+        return facts.map((fact) => this.#toFactDto(fact));
+      },
       provide: (key, factory) => blackboard.provide(key, factory),
       use: (key) => blackboard.use(key),
       set: (key, value) => blackboard.set(key, value),
       get: (key) => blackboard.get(key),
       logger: this.#loggerFor(capabilityId, input.traceId),
+    };
+  }
+
+  // Field by field, never spread: a fact grows fields for the domain's reasons alone, and
+  // a spread would carry them into a capability with nobody choosing it.
+  #toFactDto(fact: Fact): FactDto {
+    return {
+      id: fact.id,
+      seq: fact.seq,
+      time: fact.time,
+      type: fact.type,
+      source: fact.source,
+      traceId: fact.traceId,
+      spanId: fact.spanId,
+      parentSpanId: fact.parentSpanId,
+      priority: fact.priority,
+      payload: fact.payload,
     };
   }
 

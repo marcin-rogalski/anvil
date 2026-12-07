@@ -1,15 +1,20 @@
 import type { CapabilityBus } from './CapabilityBus';
 import type { CapabilityStreams } from './CapabilityStreams';
+import type { FactDto } from './Ipc';
 
 /**
- * The only surface a capability sees inside a run: the trace it acts under, the run's
- * blackboard, the bus and stream surfaces, and a logger.
+ * The only surface a capability sees inside a run: the trace and trigger fact it acts
+ * under, a read-only log query, the run's blackboard, the bus and streams, a logger.
  */
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
   readonly capabilityId: string;
+  /** The fact that triggered the run this invocation belongs to; direct invocations have none. */
+  readonly triggerFact: FactDto | undefined;
   /** Fires when the enclosing run is cancelled; a long invocation observes it. */
   readonly signal: AbortSignal;
+  /** Queries the event log; facts come back in log order, bounded by the query. */
+  listFacts(query: FactQuery): Promise<FactDto[]>;
   /** Registers a lazy value resolved at most once per run. */
   provide(key: string, factory: BlackboardFactory): void;
   /** Resolves the key once per run; every later caller shares the one value. */
@@ -21,6 +26,14 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
 
 /** A blackboard getter; a promise is allowed — the resolving caller awaits it. */
 export type BlackboardFactory = () => unknown;
+
+/** A read-only query against the event log: `after` is the last seq seen, never an offset. */
+export interface FactQuery {
+  readonly types?: readonly string[] | undefined;
+  readonly traceId?: string | undefined;
+  readonly after?: number | undefined;
+  readonly limit?: number | undefined;
+}
 
 export interface CallLogger {
   info(message: string, fields?: Record<string, unknown>): void;
