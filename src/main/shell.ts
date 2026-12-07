@@ -130,7 +130,8 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     },
     stop: async () => {
       unsubscribe();
-      watcher.stop();
+      // A revalidation in flight still reads the approval store, so it drains before the close.
+      await watcher.stop();
       await mcp.stop();
       await driving.webhook.stop();
       await driving.scheduleConsumer.stop();

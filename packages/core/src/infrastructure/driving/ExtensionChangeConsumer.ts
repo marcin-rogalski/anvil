@@ -9,6 +9,7 @@ export class ExtensionChangeConsumer {
   readonly #debounceMs: number;
   readonly #watchers: FSWatcher[] = [];
   readonly #pending = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #revalidating = new Set<Promise<unknown>>();
 
   constructor(deps: {
     revalidate: RevalidateExtensionPort;
@@ -22,7 +23,7 @@ export class ExtensionChangeConsumer {
     }
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     for (const watcher of this.#watchers) {
       watcher.close();
     }
@@ -31,6 +32,7 @@ export class ExtensionChangeConsumer {
       clearTimeout(timer);
     }
     this.#pending.clear();
+    await Promise.allSettled(this.#revalidating);
   }
 
   #watchRoot(root: string): void {
@@ -62,10 +64,10 @@ export class ExtensionChangeConsumer {
       directory,
       setTimeout(() => {
         this.#pending.delete(directory);
-        void this.#revalidate.revalidateExtension({
-          directory,
-          traceId: randomUUID(),
-        });
+        const revalidation = this.#revalidate
+          .revalidateExtension({ directory, traceId: randomUUID() })
+          .finally(() => this.#revalidating.delete(revalidation));
+        this.#revalidating.add(revalidation);
       }, this.#debounceMs),
     );
   }

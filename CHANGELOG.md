@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Quitting no longer hangs after an extension file changes: the watcher's stop waits for a
+  revalidation already running before the database closes, and an error during quit logs to
+  stderr instead of opening a crash dialog that nobody can dismiss.
 - Epic 20 audit fixes: a decision that fails after its approval left the list now shows in
   that approval's dialog, with refusals in words; the drawer takes focus, ignores Escape from
   a field, and opens wide for views whose manifest says `opensWide` (the flow designer);

@@ -2476,7 +2476,7 @@ export default defineExtension({
         expect(reapproved.load.status).toBe('loaded');
         expect(driven.capabilityRegistry.get('demo.watch.echo')).toBeDefined();
       } finally {
-        consumer.stop();
+        await consumer.stop();
       }
     }, 30000);
 

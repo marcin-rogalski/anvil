@@ -129,6 +129,11 @@ app.on('will-quit', (event) => {
 // dialog names the failure, and the core keeps serving until the user decides.
 const reportCrash = (details: CrashDetails): void => {
   shell?.recordCrash(details);
+  // A modal opened during quit blocks the exit for good: no window is left to answer it.
+  if (quitting) {
+    console.error('main: crashed while quitting:', details);
+    return;
+  }
   dialog.showErrorBox(
     'Anvil crashed',
     `${details.message ?? details.reason ?? 'unknown error'}\n${details.stack ?? ''}`,
