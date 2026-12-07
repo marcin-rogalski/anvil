@@ -218,6 +218,11 @@
   color: var(--anvil-danger);
 }
 
+.shell-settings-error {
+  margin: var(--anvil-space-3) 0 0;
+  color: var(--anvil-danger);
+}
+
 .shell-approval-reject {
   margin-right: auto;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, ErrorState } from '@anvil/ui';
+import { Button, ErrorState, ThemeProvider } from '@anvil/ui';
 import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
+import { useAppPreferences } from './shell/appPreferences';
 import { findSettingsSectionFromRoute } from './shell/settingsSections';
 
 function currentRoute(): string {
@@ -10,6 +11,7 @@ function currentRoute(): string {
 
 export function App() {
   const [route, setRoute] = useState(currentRoute);
+  const theme = useAppPreferences()?.theme ?? 'dark';
 
   useEffect(() => {
     const onHashChange = () => setRoute(currentRoute());
@@ -54,7 +56,10 @@ export function App() {
     window.location.hash = next;
   };
 
+  // The gallery switches themes itself, so the stored theme wraps only the app's routes.
   return (
-    <ShellLayout settingsSection={findSettingsSectionFromRoute(route)} onNavigate={navigate} />
+    <ThemeProvider theme={theme}>
+      <ShellLayout settingsSection={findSettingsSectionFromRoute(route)} onNavigate={navigate} />
+    </ThemeProvider>
   );
 }

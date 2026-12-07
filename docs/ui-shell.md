@@ -36,7 +36,9 @@ The app window frame is fixed by the shell, not by extensions:
   section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
   General. Extensions holds the extensions list with approve / re-approve / revoke,
   per-extension settings forms, and the flows list (below). Where app preferences live:
-  ADR-0014.
+  ADR-0014. The renderer reads them before its first paint and follows each
+  `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
+  sets the theme on every surface, extensions' included.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching

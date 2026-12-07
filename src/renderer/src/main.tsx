@@ -3,9 +3,13 @@ import '@anvil/ui/tokens.css';
 import './app.css';
 import { App } from './App';
 import { registerIpcBridge } from './ipc';
+import { loadAppPreferences } from './shell/appPreferences';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('index.html is missing #root');
 
 registerIpcBridge();
-createRoot(container).render(<App />);
+// The first paint waits for the stored theme; a failed read paints the defaults.
+void loadAppPreferences()
+  .catch((error: unknown) => console.error('preferences: not loaded:', error))
+  .finally(() => createRoot(container).render(<App />));

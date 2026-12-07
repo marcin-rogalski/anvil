@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings → Appearance picks dark, light or high contrast (epic 22): the theme paints every
+  surface at once, is read before the first paint, and survives a restart, which a new e2e
+  journey proves.
 - The core keeps app preferences (epic 22, ADR-0014): one typed store with defaults, read and
   saved over IPC (`preferences.get`, `preferences.save`) and MCP (`app.getPreferences`,
   `app.savePreferences`). A save records `app.preferences.changed`; an agent's save waits for
