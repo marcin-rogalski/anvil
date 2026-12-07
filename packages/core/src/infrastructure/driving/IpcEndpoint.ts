@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { ipcChannels } from '@anvil/sdk';
 import type {
+  AppPreferencesDto,
   ApprovalDto,
   FactDto,
   IpcChannelName,
@@ -18,6 +19,7 @@ import type { ApproveExtensionPort } from '../../application/ports/usecases/Appr
 import type { CancelRunPort } from '../../application/ports/usecases/CancelRunPort';
 import type { DecideApprovalPort } from '../../application/ports/usecases/DecideApprovalPort';
 import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
+import type { GetAppPreferencesPort } from '../../application/ports/usecases/GetAppPreferencesPort';
 import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from '../../application/ports/usecases/InvokeCapabilityPort';
 import type { ListApprovalsPort } from '../../application/ports/usecases/ListApprovalsPort';
@@ -25,6 +27,7 @@ import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPo
 import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
 import type { RevertToRevisionPort } from '../../application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
+import type { SaveAppPreferencesPort } from '../../application/ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from '../../application/ports/usecases/SaveFlowPort';
 import type { StartFlowRunPort } from '../../application/ports/usecases/StartFlowRunPort';
@@ -33,6 +36,7 @@ import type {
   ApprovalRequest,
   ApprovalSubject,
 } from '../../domain/ApprovalRequest';
+import type { AppPreferences } from '../../domain/AppPreferences';
 import type { Fact } from '../../domain/Fact';
 import { VIEW_SOURCE } from '../../domain/SourceRegistry';
 import type { EventBus } from '../../application/services/EventBus';
@@ -68,6 +72,8 @@ export class IpcEndpoint {
   readonly #revokeExtension: RevokeExtensionPort;
   readonly #getExtensionSettings: GetExtensionSettingsPort;
   readonly #saveExtensionSettings: SaveExtensionSettingsPort;
+  readonly #getAppPreferences: GetAppPreferencesPort;
+  readonly #saveAppPreferences: SaveAppPreferencesPort;
   readonly #extensionFolder: ExtensionFolderPort;
   readonly #listApprovals: ListApprovalsPort;
   readonly #decideApproval: DecideApprovalPort;
@@ -92,6 +98,8 @@ export class IpcEndpoint {
     revokeExtension: RevokeExtensionPort;
     getExtensionSettings: GetExtensionSettingsPort;
     saveExtensionSettings: SaveExtensionSettingsPort;
+    getAppPreferences: GetAppPreferencesPort;
+    saveAppPreferences: SaveAppPreferencesPort;
     extensionFolder: ExtensionFolderPort;
     listApprovals: ListApprovalsPort;
     decideApproval: DecideApprovalPort;
@@ -114,6 +122,8 @@ export class IpcEndpoint {
     this.#revokeExtension = deps.revokeExtension;
     this.#getExtensionSettings = deps.getExtensionSettings;
     this.#saveExtensionSettings = deps.saveExtensionSettings;
+    this.#getAppPreferences = deps.getAppPreferences;
+    this.#saveAppPreferences = deps.saveAppPreferences;
     this.#extensionFolder = deps.extensionFolder;
     this.#listApprovals = deps.listApprovals;
     this.#decideApproval = deps.decideApproval;
@@ -241,6 +251,30 @@ export class IpcEndpoint {
           return { status: 'rejected', reason: result.reason };
         }
         return { status: 'saved' };
+      }
+      case 'preferences.get': {
+        return {
+          preferences: this.#toAppPreferencesDto(await this.#getAppPreferences.getAppPreferences()),
+        };
+      }
+      case 'preferences.save': {
+        const input = request as IpcRequest<'preferences.save'>;
+        // The bridge is the human surface: a save here applies at once.
+        const result = await this.#saveAppPreferences.saveAppPreferences({
+          changes: input.changes,
+          traceId: randomUUID(),
+        });
+        if (result.status === 'pending') {
+          return {
+            status: 'pending',
+            approvalId: result.approvalId,
+            expiresAt: result.expiresAt,
+          };
+        }
+        if (result.status === 'rejected') {
+          return { status: 'rejected', reason: result.reason };
+        }
+        return { status: 'saved', preferences: this.#toAppPreferencesDto(result.preferences) };
       }
       case 'flows.getRevision': {
         const input = request as IpcRequest<'flows.getRevision'>;
@@ -498,6 +532,17 @@ export class IpcEndpoint {
 
   #toOriginDto(origin: ApprovalOrigin): ApprovalDto['origin'] {
     return origin.kind === 'agent' ? { kind: 'agent', agentId: origin.agentId } : { kind: 'human' };
+  }
+
+  #toAppPreferencesDto(preferences: AppPreferences): AppPreferencesDto {
+    return {
+      theme: preferences.theme,
+      openOnSurfaceId: preferences.openOnSurfaceId,
+      keepRunningWithWindowsClosed: preferences.keepRunningWithWindowsClosed,
+      showApprovalPrompt: preferences.showApprovalPrompt,
+      approvalExpiryMinutes: preferences.approvalExpiryMinutes,
+      listenerPort: preferences.listenerPort,
+    };
   }
 
   #toRevisionSummary(revision: FlowRevision): RevisionListing {

@@ -60,6 +60,21 @@ const flowRevisionSummarySchema = z
   })
   .strict();
 
+/** The wire form of the app preferences; the core's domain schema is the same shape, and
+ * the sdk cannot import the core. */
+const appPreferencesSchema = z
+  .object({
+    theme: z.enum(['dark', 'light', 'high-contrast']),
+    openOnSurfaceId: z.string().min(1).nullable(),
+    keepRunningWithWindowsClosed: z.boolean(),
+    showApprovalPrompt: z.boolean(),
+    approvalExpiryMinutes: z.number().int().positive().nullable(),
+    listenerPort: z.number().int().min(1).max(65535),
+  })
+  .strict();
+
+export type AppPreferencesDto = z.infer<typeof appPreferencesSchema>;
+
 /** Typed channel contracts, imported by both sides of the bridge: the endpoint validates
  * requests in and responses out; the client validates responses in (ADR-0007 — MCP will
  * translate the same usecases, so these schemas stay the single source). */
@@ -147,6 +162,22 @@ export const ipcChannels = {
     response: z
       .object({
         status: z.enum(['saved', 'rejected', 'pending']),
+        reason: z.string().optional(),
+        approvalId: z.string().optional(),
+        expiresAt: z.string().optional(),
+      })
+      .strict(),
+  },
+  'preferences.get': {
+    request: z.object({}).strict(),
+    response: z.object({ preferences: appPreferencesSchema }).strict(),
+  },
+  'preferences.save': {
+    request: z.object({ changes: appPreferencesSchema.partial() }).strict(),
+    response: z
+      .object({
+        status: z.enum(['saved', 'rejected', 'pending']),
+        preferences: appPreferencesSchema.optional(),
         reason: z.string().optional(),
         approvalId: z.string().optional(),
         expiresAt: z.string().optional(),

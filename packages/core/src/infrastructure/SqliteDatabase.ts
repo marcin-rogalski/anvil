@@ -64,6 +64,7 @@ const MIGRATIONS: readonly string[] = [
      payload_snapshot TEXT NOT NULL
    );
    CREATE INDEX approval_requests_status_idx ON approval_requests (status, expires_at);`,
+  `CREATE TABLE app_preferences (name TEXT PRIMARY KEY, value TEXT NOT NULL);`,
 ];
 
 export class SqliteDatabase {

@@ -18,6 +18,10 @@ import type {
   SaveExtensionSettingsPort,
 } from '../ports/usecases/SaveExtensionSettingsPort';
 import type {
+  SaveAppPreferencesInput,
+  SaveAppPreferencesPort,
+} from '../ports/usecases/SaveAppPreferencesPort';
+import type {
   RevokeExtensionInput,
   RevokeExtensionPort,
 } from '../ports/usecases/RevokeExtensionPort';
@@ -52,6 +56,7 @@ describe('DecideApprovalUsecase', () => {
   let activated: ActivateRevisionInput[];
   let settingsCalls: SaveExtensionSettingsInput[];
   let revoked: RevokeExtensionInput[];
+  let preferenceCalls: SaveAppPreferencesInput[];
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'anvil-decide-'));
@@ -70,6 +75,7 @@ describe('DecideApprovalUsecase', () => {
     activated = [];
     settingsCalls = [];
     revoked = [];
+    preferenceCalls = [];
     const activateRevision: ActivateRevisionPort = {
       async activateRevision(input) {
         activated.push(input);
@@ -86,6 +92,12 @@ describe('DecideApprovalUsecase', () => {
         return { status: 'saved' };
       },
     };
+    const saveAppPreferences: SaveAppPreferencesPort = {
+      async saveAppPreferences(input) {
+        preferenceCalls.push(input);
+        return { status: 'rejected', reason: 'invalidPreferences' };
+      },
+    };
     const revokeExtension: RevokeExtensionPort = {
       async revokeExtension(input) {
         revoked.push(input);
@@ -98,6 +110,7 @@ describe('DecideApprovalUsecase', () => {
       bus,
       activateRevision,
       saveExtensionSettings,
+      saveAppPreferences,
       revokeExtension,
       config: driven.approvalConfig,
     });
@@ -273,6 +286,20 @@ describe('DecideApprovalUsecase', () => {
     ]);
   });
 
+  it('approves an app-preferences change by saving the frozen changes as a human', async () => {
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'app.preferences.save' },
+      origin: agent,
+      payloadSnapshot: { changes: { theme: 'light' } },
+      traceId: 'trace-gate',
+    });
+    const result = await decide.decideApproval({ approvalId: request.id, decision: 'approve' });
+    expect(result.status).toBe('decided');
+    expect(preferenceCalls).toEqual([
+      { changes: { theme: 'light' }, origin: { kind: 'human' }, traceId: 'trace-gate' },
+    ]);
+  });
+
   it('approves a revoke operation by revoking the snapshotted extension', async () => {
     const request = await seed({
       subject: { kind: 'operation', operationId: 'extension.revoke' },
@@ -310,5 +337,6 @@ describe('DecideApprovalUsecase', () => {
     expect(activated).toHaveLength(0);
     expect(settingsCalls).toHaveLength(0);
     expect(revoked).toHaveLength(0);
+    expect(preferenceCalls).toHaveLength(0);
   });
 });

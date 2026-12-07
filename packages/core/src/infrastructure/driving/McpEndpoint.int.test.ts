@@ -14,6 +14,8 @@ import { McpEndpoint } from './McpEndpoint';
 
 /** The v1 surface: capabilities, flows, log, events, extensions, schedules, approvals. */
 const V1_TOOL_NAMES = [
+  'app.getPreferences',
+  'app.savePreferences',
   'approvals.decide',
   'approvals.list',
   'capabilities.invoke',
@@ -272,6 +274,41 @@ describe('McpEndpoint — gated settings journey', () => {
     const after = await call('extensions.getSettings', { extensionId: 'demo.extension' });
     expect(after.values).toEqual({ baseUrl: 'http://localhost:9999' });
     expect(after.jsonSchema).toMatchObject({ type: 'object' });
+  });
+});
+
+describe('McpEndpoint — gated preferences journey', () => {
+  let stack: Stack;
+
+  beforeEach(async () => {
+    stack = buildStack();
+    client = await stack.mcp.createInProcessSession('int-test-agent');
+  });
+
+  afterEach(async () => {
+    await client?.close();
+    client = undefined;
+    dispose(stack);
+  });
+
+  it('proposes the change, leaves the preference alone, and saves on the human decision', async () => {
+    const proposed = await call('app.savePreferences', { changes: { theme: 'light' } });
+    expect(proposed.status).toBe('pending');
+
+    const before = await call('app.getPreferences', {});
+    expect(before.preferences).toMatchObject({ theme: 'dark' });
+
+    const decided = await stack.usecases.decideApproval.decideApproval({
+      approvalId: proposed.approvalId as string,
+      decision: 'approve',
+    });
+    expect(decided.status).toBe('decided');
+
+    const after = await call('app.getPreferences', {});
+    expect(after.preferences).toMatchObject({ theme: 'light' });
+    expect(await stack.driven.eventLog.query({ types: ['app.preferences.changed'] })).toHaveLength(
+      1,
+    );
   });
 });
 

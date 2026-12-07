@@ -5,6 +5,7 @@ import type { DecideApprovalPort } from './application/ports/usecases/DecideAppr
 import type { DeactivateExtensionPort } from './application/ports/usecases/DeactivateExtensionPort';
 import type { DeactivateFlowPort } from './application/ports/usecases/DeactivateFlowPort';
 import type { DiscoverExtensionsPort } from './application/ports/usecases/DiscoverExtensionsPort';
+import type { GetAppPreferencesPort } from './application/ports/usecases/GetAppPreferencesPort';
 import type { GetExtensionSettingsPort } from './application/ports/usecases/GetExtensionSettingsPort';
 import type { InvokeCapabilityPort } from './application/ports/usecases/InvokeCapabilityPort';
 import type { ListApprovalsPort } from './application/ports/usecases/ListApprovalsPort';
@@ -17,6 +18,7 @@ import type { RunScheduleNowPort } from './application/ports/usecases/RunSchedul
 import type { RevalidateExtensionPort } from './application/ports/usecases/RevalidateExtensionPort';
 import type { RevertToRevisionPort } from './application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExtensionPort';
+import type { SaveAppPreferencesPort } from './application/ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from './application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
 import type { StartFlowRunPort } from './application/ports/usecases/StartFlowRunPort';
@@ -42,10 +44,12 @@ import { ListSchedulesUsecase } from './application/usecases/ListSchedulesUsecas
 import { RecordEventUsecase } from './application/usecases/RecordEventUsecase';
 import { RequestApprovalUsecase } from './application/usecases/RequestApprovalUsecase';
 import { RunScheduleNowUsecase } from './application/usecases/RunScheduleNowUsecase';
+import { GetAppPreferencesUsecase } from './application/usecases/GetAppPreferencesUsecase';
 import { GetExtensionSettingsUsecase } from './application/usecases/GetExtensionSettingsUsecase';
 import { RevalidateExtensionUsecase } from './application/usecases/RevalidateExtensionUsecase';
 import { RevertToRevisionUsecase } from './application/usecases/RevertToRevisionUsecase';
 import { RevokeExtensionUsecase } from './application/usecases/RevokeExtensionUsecase';
+import { SaveAppPreferencesUsecase } from './application/usecases/SaveAppPreferencesUsecase';
 import { SaveExtensionSettingsUsecase } from './application/usecases/SaveExtensionSettingsUsecase';
 import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
 import { StartFlowRunUsecase } from './application/usecases/StartFlowRunUsecase';
@@ -80,6 +84,8 @@ export function composedUsecases(driven: Driven): {
   revokeExtension: RevokeExtensionPort;
   getExtensionSettings: GetExtensionSettingsPort;
   saveExtensionSettings: SaveExtensionSettingsPort;
+  getAppPreferences: GetAppPreferencesPort;
+  saveAppPreferences: SaveAppPreferencesPort;
   requestApproval: RequestApprovalPort;
   decideApproval: DecideApprovalPort;
   listApprovals: ListApprovalsPort;
@@ -143,12 +149,20 @@ export function composedUsecases(driven: Driven): {
     settings: driven.settings,
     gate: approvalGate,
   });
+  const getAppPreferences = new GetAppPreferencesUsecase({ store: driven.appPreferences });
+  const saveAppPreferences = new SaveAppPreferencesUsecase({
+    store: driven.appPreferences,
+    gate: approvalGate,
+    bus: eventBus,
+    getAppPreferences,
+  });
   const decideApproval = new DecideApprovalUsecase({
     gate: approvalGate,
     requests: driven.approvalRequests,
     bus: eventBus,
     activateRevision,
     saveExtensionSettings,
+    saveAppPreferences,
     revokeExtension,
     config: driven.approvalConfig,
   });
@@ -203,6 +217,8 @@ export function composedUsecases(driven: Driven): {
     revokeExtension,
     getExtensionSettings,
     saveExtensionSettings,
+    getAppPreferences,
+    saveAppPreferences,
     requestApproval,
     decideApproval,
     listApprovals,

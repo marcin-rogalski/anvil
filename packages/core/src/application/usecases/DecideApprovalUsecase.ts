@@ -1,5 +1,6 @@
 import type {
   ApprovalRequest,
+  AppPreferencesSaveSnapshot,
   ExtensionRevokeSnapshot,
   SettingsChangeSnapshot,
 } from '../../domain/ApprovalRequest';
@@ -15,6 +16,7 @@ import type {
   DecideApprovalResult,
 } from '../ports/usecases/DecideApprovalPort';
 import type { RevokeExtensionPort } from '../ports/usecases/RevokeExtensionPort';
+import type { SaveAppPreferencesPort } from '../ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from '../ports/usecases/SaveExtensionSettingsPort';
 import type { OperationClassMap } from '../../domain/OperationClassMap';
 import type { ApprovalGateService } from '../services/ApprovalGateService';
@@ -26,6 +28,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
   readonly #bus: EventBus;
   readonly #activateRevision: ActivateRevisionPort;
   readonly #saveExtensionSettings: SaveExtensionSettingsPort;
+  readonly #saveAppPreferences: SaveAppPreferencesPort;
   readonly #revokeExtension: RevokeExtensionPort;
   readonly #config: ApprovalConfigPort;
 
@@ -35,6 +38,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
     bus: EventBus;
     activateRevision: ActivateRevisionPort;
     saveExtensionSettings: SaveExtensionSettingsPort;
+    saveAppPreferences: SaveAppPreferencesPort;
     revokeExtension: RevokeExtensionPort;
     config: ApprovalConfigPort;
   }) {
@@ -43,6 +47,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
     this.#bus = deps.bus;
     this.#activateRevision = deps.activateRevision;
     this.#saveExtensionSettings = deps.saveExtensionSettings;
+    this.#saveAppPreferences = deps.saveAppPreferences;
     this.#revokeExtension = deps.revokeExtension;
     this.#config = deps.config;
   }
@@ -125,6 +130,15 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
         }
         await this.#revokeExtension.revokeExtension({
           extensionId: snapshot.extensionId,
+          traceId: request.traceId,
+        });
+        return;
+      }
+      case 'app.preferences.save': {
+        const snapshot = request.payloadSnapshot as AppPreferencesSaveSnapshot;
+        await this.#saveAppPreferences.saveAppPreferences({
+          changes: snapshot.changes,
+          origin: { kind: 'human' },
           traceId: request.traceId,
         });
         return;

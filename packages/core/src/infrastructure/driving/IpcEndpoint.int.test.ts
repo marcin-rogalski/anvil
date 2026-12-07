@@ -94,6 +94,8 @@ describe('IpcEndpoint', () => {
       revokeExtension: usecases.revokeExtension,
       getExtensionSettings: usecases.getExtensionSettings,
       saveExtensionSettings: usecases.saveExtensionSettings,
+      getAppPreferences: usecases.getAppPreferences,
+      saveAppPreferences: usecases.saveAppPreferences,
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
@@ -348,6 +350,8 @@ describe('IpcEndpoint', () => {
           };
         },
       },
+      getAppPreferences: usecases.getAppPreferences,
+      saveAppPreferences: usecases.saveAppPreferences,
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
@@ -370,6 +374,100 @@ describe('IpcEndpoint', () => {
     expect(response).toEqual({
       status: 'pending',
       approvalId: 'approval-1',
+      expiresAt: '2026-12-06T00:00:00.000Z',
+    });
+  });
+
+  it('round-trips preferences: defaults, a save, the re-read, and the change fact', async () => {
+    const defaults = (await endpoint.handle(
+      'preferences.get',
+      {},
+    )) as IpcResponse<'preferences.get'>;
+    expect(defaults).toEqual({
+      preferences: {
+        theme: 'dark',
+        openOnSurfaceId: null,
+        keepRunningWithWindowsClosed: true,
+        showApprovalPrompt: true,
+        approvalExpiryMinutes: 60,
+        listenerPort: 43117,
+      },
+    });
+
+    const saved = (await endpoint.handle('preferences.save', {
+      changes: { theme: 'high-contrast', approvalExpiryMinutes: null },
+    })) as IpcResponse<'preferences.save'>;
+    expect(saved).toEqual({
+      status: 'saved',
+      preferences: { ...defaults.preferences, theme: 'high-contrast', approvalExpiryMinutes: null },
+    });
+
+    const refetched = (await endpoint.handle(
+      'preferences.get',
+      {},
+    )) as IpcResponse<'preferences.get'>;
+    expect(refetched.preferences).toEqual(saved.preferences);
+
+    const facts = await listFacts({ types: ['app.preferences.changed'] });
+    expect(facts.facts).toHaveLength(1);
+    expect(facts.facts[0]?.payload).toEqual({
+      changes: { theme: 'high-contrast', approvalExpiryMinutes: null },
+    });
+  });
+
+  it('refuses invalid or empty preference changes without a throw', async () => {
+    const empty = (await endpoint.handle('preferences.save', {
+      changes: {},
+    })) as IpcResponse<'preferences.save'>;
+    expect(empty).toEqual({ status: 'rejected', reason: 'invalidPreferences' });
+    await expect(
+      endpoint.handle('preferences.save', { changes: { listenerPort: 0 } }),
+    ).rejects.toThrow(/request refused/);
+    await expect(
+      endpoint.handle('preferences.save', { changes: { fontSize: 14 } }),
+    ).rejects.toThrow(/request refused/);
+  });
+
+  it('maps a pending preferences save onto the wire', async () => {
+    const pendingEndpoint = new IpcEndpoint({
+      listFacts: usecases.listFacts,
+      listFlows: usecases.listFlows,
+      discoverExtensions: usecases.discoverExtensions,
+      approveExtension: usecases.approveExtension,
+      revokeExtension: usecases.revokeExtension,
+      getExtensionSettings: usecases.getExtensionSettings,
+      saveExtensionSettings: usecases.saveExtensionSettings,
+      getAppPreferences: usecases.getAppPreferences,
+      saveAppPreferences: {
+        async saveAppPreferences() {
+          return {
+            status: 'pending',
+            approvalId: 'approval-2',
+            expiresAt: '2026-12-06T00:00:00.000Z',
+          };
+        },
+      },
+      extensionFolder: driven.extensionFolder,
+      listApprovals: usecases.listApprovals,
+      decideApproval: usecases.decideApproval,
+      saveFlow: usecases.saveFlow,
+      startFlowRun: usecases.startFlowRun,
+      cancelRun: usecases.cancelRun,
+      revertToRevision: usecases.revertToRevision,
+      capabilityRegistry: driven.capabilityRegistry,
+      flowStore: driven.flowStore,
+      eventBus: usecases.eventBus,
+      invokeCapability: usecases.invokeCapability,
+      streams: usecases.streamRegistry,
+      onChunk: () => undefined,
+      config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
+    });
+    const response = (await pendingEndpoint.handle('preferences.save', {
+      changes: { listenerPort: 8080 },
+    })) as IpcResponse<'preferences.save'>;
+    expect(response).toEqual({
+      status: 'pending',
+      approvalId: 'approval-2',
       expiresAt: '2026-12-06T00:00:00.000Z',
     });
   });

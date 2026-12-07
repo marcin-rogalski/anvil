@@ -70,6 +70,8 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     revokeExtension: usecases.revokeExtension,
     getExtensionSettings: usecases.getExtensionSettings,
     saveExtensionSettings: usecases.saveExtensionSettings,
+    getAppPreferences: usecases.getAppPreferences,
+    saveAppPreferences: usecases.saveAppPreferences,
     extensionFolder: driven.extensionFolder,
     listApprovals: usecases.listApprovals,
     decideApproval: usecases.decideApproval,

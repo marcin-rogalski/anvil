@@ -18,6 +18,8 @@ export const DEFAULT_OPERATION_CLASS_MAP: OperationClassMap = {
   'flow.activate': 'gated',
   'extension.settings.save': 'gated',
   'approval.classMap.set': 'gated',
+  'app.preferences.save': 'gated',
+  'app.preferences.get': 'free',
   'extension.revoke': 'humanAlways',
 };
 

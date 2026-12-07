@@ -33,6 +33,11 @@ export interface ExtensionRevokeSnapshot {
   readonly extensionId: string;
 }
 
+/** The validated preference fields an app-preferences proposal will save once approved. */
+export interface AppPreferencesSaveSnapshot {
+  readonly changes: unknown;
+}
+
 /**
  * A gated operation a non-human origin proposed; nothing has executed while it is
  * `pending`, and an expired request can never execute.

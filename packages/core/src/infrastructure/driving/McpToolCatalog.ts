@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { flowSchema, ipcChannels } from '@anvil/sdk';
-import type { ApprovalDto, FactDto } from '@anvil/sdk';
+import type { AppPreferencesDto, ApprovalDto, FactDto } from '@anvil/sdk';
 import type { composedUsecases } from '../../composedUsecases';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
@@ -11,6 +11,7 @@ import type {
   FlowRevision,
   FlowStorePort,
 } from '../../application/ports/adapters/FlowStorePort';
+import type { AppPreferences } from '../../domain/AppPreferences';
 import type {
   ApprovalOrigin,
   ApprovalRequest,
@@ -349,6 +350,44 @@ export function buildMcpTools(): McpToolDefinition[] {
       },
     },
     {
+      name: 'app.getPreferences',
+      description:
+        'Read every app preference: theme, the surface the app opens on, keep running with windows closed, the approval prompt, the approval expiry and the listener port.',
+      port: 'getAppPreferences',
+      inputSchema: ipcChannels['preferences.get'].request,
+      execute: async (_args, context) => {
+        const preferences = await context.usecases.getAppPreferences.getAppPreferences();
+        return { preferences: toAppPreferencesDto(preferences) };
+      },
+    },
+    {
+      name: 'app.savePreferences',
+      description:
+        "Change some app preferences. An agent's change is proposed, not applied: a pending approval comes back with its id and expiry, and nothing changes until a human decides.",
+      port: 'saveAppPreferences',
+      inputSchema: ipcChannels['preferences.save'].request,
+      execute: async (args, context) => {
+        const preferencesSaveRequest = ipcChannels['preferences.save'].request;
+        const input = preferencesSaveRequest.parse(args);
+        const result = await context.usecases.saveAppPreferences.saveAppPreferences({
+          changes: input.changes,
+          origin: context.origin,
+          traceId: randomUUID(),
+        });
+        if (result.status === 'pending') {
+          return {
+            status: result.status,
+            approvalId: result.approvalId,
+            expiresAt: result.expiresAt,
+          };
+        }
+        if (result.status === 'rejected') {
+          return { status: result.status, reason: result.reason };
+        }
+        return { status: result.status, preferences: toAppPreferencesDto(result.preferences) };
+      },
+    },
+    {
       name: 'schedules.list',
       description:
         'List the flows holding a schedule: kind (cron or once), expression, timezone, and whether a once schedule is spent.',
@@ -464,6 +503,17 @@ function toSubjectDto(subject: ApprovalSubject): ApprovalDto['subject'] {
 
 function toOriginDto(origin: ApprovalOrigin): ApprovalDto['origin'] {
   return origin.kind === 'agent' ? { kind: 'agent', agentId: origin.agentId } : { kind: 'human' };
+}
+
+function toAppPreferencesDto(preferences: AppPreferences): AppPreferencesDto {
+  return {
+    theme: preferences.theme,
+    openOnSurfaceId: preferences.openOnSurfaceId,
+    keepRunningWithWindowsClosed: preferences.keepRunningWithWindowsClosed,
+    showApprovalPrompt: preferences.showApprovalPrompt,
+    approvalExpiryMinutes: preferences.approvalExpiryMinutes,
+    listenerPort: preferences.listenerPort,
+  };
 }
 
 function toRevisionDto(revision: FlowRevision) {

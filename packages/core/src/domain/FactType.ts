@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import type { ZodType } from 'zod';
 
+import { appPreferenceChangesSchema } from './AppPreferences';
 import type { FactPriority } from './Fact';
 
 export interface FactTypeDescriptor {
@@ -268,6 +270,13 @@ export const APPROVAL_EXPIRED: FactTypeDescriptor = {
   type: 'approval.expired',
   description: "A pending proposal's TTL elapsed; the proposal is inert and can never fire.",
   defaultPriority: 'normal',
+};
+
+export const APP_PREFERENCES_CHANGED: FactTypeDescriptor = {
+  type: 'app.preferences.changed',
+  description: 'App preferences were saved; the fact carries the fields that changed.',
+  defaultPriority: 'normal',
+  payloadSchema: z.object({ changes: appPreferenceChangesSchema }).strict(),
 };
 
 export function isNamespacedFactType(type: string): boolean {

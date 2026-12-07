@@ -6,6 +6,7 @@ import {
   APPROVAL_PENDING,
   APPROVAL_REJECTED,
   APP_CRASHED,
+  APP_PREFERENCES_CHANGED,
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
   CAPABILITY_FAILED,
@@ -65,6 +66,7 @@ import { FileInterruptPolicy } from './infrastructure/driven/FileInterruptPolicy
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
+import { SqliteAppPreferenceStore } from './infrastructure/driven/SqliteAppPreferenceStore';
 import { SqliteApprovalRequestStore } from './infrastructure/driven/SqliteApprovalRequestStore';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
@@ -84,6 +86,7 @@ export function composedDriven(
   const typeRegistry = new FactTypeRegistry();
   for (const descriptor of [
     APP_CRASHED,
+    APP_PREFERENCES_CHANGED,
     SYSTEM_PING,
     LOG_TYPE_REJECTED,
     LOG_SOURCE_REJECTED,
@@ -161,6 +164,7 @@ export function composedDriven(
     checkpoints: new SqliteProjectionCheckpointStore(db),
     approvals,
     settings: new SqliteSettingsStore(db),
+    appPreferences: new SqliteAppPreferenceStore(db),
     approvalConfig: new FileApprovalConfig(
       approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json'),
     ),

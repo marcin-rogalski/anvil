@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The core keeps app preferences (epic 22, ADR-0014): one typed store with defaults, read and
+  saved over IPC (`preferences.get`, `preferences.save`) and MCP (`app.getPreferences`,
+  `app.savePreferences`). A save records `app.preferences.changed`; an agent's save waits for
+  a human.
 - Settings has sections (epic 22): its sidebar lists General, Appearance, Approvals, Listener
   and MCP, and Extensions, and the route carries the section, so the tray and `⌘,` land on
   General. The no-gutter check moved to the strip journey, whose surfaces have no sidebar.
