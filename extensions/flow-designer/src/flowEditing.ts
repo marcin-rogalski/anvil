@@ -1,6 +1,7 @@
 import { BINDING_PATTERN } from '@anvil/sdk';
-import type { Flow, FlowNode } from '@anvil/sdk';
+import type { Flow, FlowEdge, FlowNode } from '@anvil/sdk';
 import type { JsonSchemaNode } from '@anvil/ui';
+import { edgeKey } from './connections';
 
 export interface CapabilityEntry {
   readonly id: string;
@@ -92,6 +93,17 @@ export function patchNode(flow: Flow, nodeId: string, patch: Partial<FlowNode>):
     ...flow,
     nodes: flow.nodes.map((node) => (node.id === nodeId ? { ...node, ...patch } : node)),
   };
+}
+
+export function addEdge(flow: Flow, edge: FlowEdge): Flow {
+  return { ...flow, edges: [...flow.edges, edge] };
+}
+
+// A document edge carries no id of its own; the key names it, and an identical duplicate
+// is indistinguishable from the original, so removal takes the key, not an occurrence.
+export function removeEdge(flow: Flow, edge: FlowEdge): Flow {
+  const key = edgeKey(edge);
+  return { ...flow, edges: flow.edges.filter((candidate) => edgeKey(candidate) !== key) };
 }
 
 // The inputs edges already deliver: the parameter form must not ask for what the graph

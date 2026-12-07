@@ -19,7 +19,7 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
       capability's input schema (minus edge-supplied inputs); binding mode toggle for
       dynamic-binding nodes (expression editor with the resolution source documented —
       `$input.*`, `$fact.*`, `$params.*`); provides/consumes editor (blackboard declaration)
-- [ ] Typed edges: connection attempts validated with the **shared schema-comparison helper**
+- [x] Typed edges: connection attempts validated with the **shared schema-comparison helper**
       (epic 09's runtime check, same module — design-time == runtime, one definition);
       incompatible connection refused with a visible reason; edge labels show the carried
       field; multi-output nodes support named outputs

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Flow } from '@anvil/sdk';
 import {
+  addEdge,
   addNode,
   defaultParamsFor,
   groupCapabilities,
@@ -10,6 +11,7 @@ import {
   paramsForForm,
   parseNameList,
   patchNode,
+  removeEdge,
   removeNode,
   suppliedInputsFor,
   withoutSuppliedInputs,
@@ -123,6 +125,32 @@ describe('node document edits', () => {
       binding: '$input.modelRef',
       params: { text: 'hi' },
     });
+  });
+});
+
+describe('edge document edits', () => {
+  const wired: Flow = {
+    ...emptyFlow,
+    nodes: [{ id: 'a' }, { id: 'b' }],
+    edges: [{ from: { node: 'a', output: 'echoed' }, to: { node: 'b', input: 'text' } }],
+  };
+
+  it('adds an edge without touching the nodes', () => {
+    const next = addEdge(wired, { from: { node: 'a' }, to: { node: 'b', input: 'count' } });
+    expect(next.edges).toHaveLength(2);
+    expect(next.nodes).toEqual(wired.nodes);
+  });
+
+  it('removes an edge by its key, identical duplicates and all', () => {
+    const duplicated = addEdge(wired, {
+      from: { node: 'a', output: 'echoed' },
+      to: { node: 'b', input: 'text' },
+    });
+    const next = removeEdge(duplicated, {
+      from: { node: 'a', output: 'echoed' },
+      to: { node: 'b', input: 'text' },
+    });
+    expect(next.edges).toEqual([]);
   });
 });
 

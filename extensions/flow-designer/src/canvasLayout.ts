@@ -1,4 +1,5 @@
 import type { Flow } from '@anvil/sdk';
+import { edgeKey } from './connections';
 
 export type FlowStatusFilter = 'all' | 'active' | 'proposed' | 'inactive';
 
@@ -72,7 +73,7 @@ export function toCanvasGraph(flow: Flow): CanvasGraph {
   const edges: CanvasEdge[] = flow.edges
     .filter((edge) => nodesById.has(edge.from.node) && nodesById.has(edge.to.node))
     .map((edge) => ({
-      id: `${edge.from.node}__${edge.from.output ?? ''}__${edge.to.node}.${edge.to.input}`,
+      id: edgeKey(edge),
       source: edge.from.node,
       target: edge.to.node,
       label: edge.from.output ?? edge.to.input,

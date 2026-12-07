@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import type { XYPosition } from '@xyflow/react';
 import { Button, EmptyState, ErrorState, Input, Select, Spinner, Tag } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
-import type { Flow, FlowNode, IpcResponse } from '@anvil/sdk';
+import type { Flow, FlowEdge, FlowNode, IpcResponse } from '@anvil/sdk';
 import { filterFlows } from './canvasLayout';
 import type { FlowStatusFilter } from './canvasLayout';
 import {
+  addEdge,
   addNode,
   defaultParamsFor,
   groupCapabilities,
   newNodeId,
   patchNode,
+  removeEdge,
   removeNode,
 } from './flowEditing';
 import type { CapabilityEntry } from './flowEditing';
@@ -94,6 +96,17 @@ export function FlowDesignerView() {
     [capabilities],
   );
 
+  const schemas = useMemo(
+    () =>
+      new Map(
+        (capabilities ?? []).map((capability) => [
+          capability.id,
+          { input: capability.inputSchema, output: capability.outputSchema },
+        ]),
+      ),
+    [capabilities],
+  );
+
   // The response lands only while it still belongs to the open flow: clicking a second
   // flow before the first document arrives must not paint the first over the second.
   const open = (summary: FlowSummary): void => {
@@ -160,6 +173,20 @@ export function FlowDesignerView() {
   const handlePatchNode = (patch: Partial<FlowNode>): void => {
     if (opened?.flow === undefined || selectedNodeId === undefined || !canEdit) return;
     setOpened({ ...opened, flow: patchNode(opened.flow, selectedNodeId, patch) });
+  };
+
+  const handleConnectEdge = (edge: FlowEdge): void => {
+    if (opened?.flow === undefined || !canEdit) return;
+    setOpened({ ...opened, flow: addEdge(opened.flow, edge) });
+  };
+
+  const handleRemoveEdges = (edges: readonly FlowEdge[]): void => {
+    if (opened?.flow === undefined || !canEdit) return;
+    let next = opened.flow;
+    for (const edge of edges) {
+      next = removeEdge(next, edge);
+    }
+    setOpened({ ...opened, flow: next });
   };
 
   const selectedNode =
@@ -262,11 +289,14 @@ export function FlowDesignerView() {
                 key={opened.revisionId}
                 flow={opened.flow}
                 positions={positions}
+                schemas={schemas}
                 canEdit={canEdit}
                 selectedNodeId={selectedNodeId}
                 onSelectNode={setSelectedNodeId}
                 onDropCapability={(capabilityId, position) => createNode(capabilityId, position)}
                 onRemoveNodes={handleRemoveNodes}
+                onConnectEdge={handleConnectEdge}
+                onRemoveEdges={handleRemoveEdges}
               />
             </>
           )}

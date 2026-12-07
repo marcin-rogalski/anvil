@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer's edges are typed (epic 17): a connection is validated by the same
+  `findEdgeTypeProblem` comparison the engine runs at save and at run start, so a refusal
+  drawn on the canvas and a failure at runtime cannot drift apart — the refusal shows the
+  engine's own reason over the canvas and the edge never lands. Nodes carry one handle per
+  declared input, one per named output and a whole-output handle; a binding node's input
+  handles come from the `$input.*` paths it walks, and a binding's side of an edge proves
+  nothing at design time exactly as the engine treats it. Edge labels show the carried
+  field, and edges delete by selection like nodes do.
 - The designer edits (epic 17): a capability palette — grouped by namespace, each entry
   carrying its description and input summary — drops nodes onto the canvas, and the
   inspector edits the selected node: `SchemaForm` parameters from the capability's input
