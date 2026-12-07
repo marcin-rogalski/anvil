@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { IconButton } from '../IconButton/IconButton';
 
 export function Drawer({
@@ -18,17 +18,28 @@ export function Drawer({
   tabs?: ReactNode | undefined;
   children: ReactNode;
 }) {
+  const drawerRef = useRef<HTMLElement>(null);
+
+  // Focus moves in so Escape reaches the drawer, and returns to the opener on close.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    drawerRef.current?.focus();
+    return () => opener?.focus();
+  }, [open]);
+
   if (!open) return null;
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    // A dialog opened from inside the drawer is portalled, yet its keys still bubble here.
-    if (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null) {
-      return;
-    }
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    // Dialogs portal their keys through here, and Escape in a field must not discard its view.
+    const keptBy = '[role="dialog"], input, textarea, select, [contenteditable="true"]';
+    if (event.target instanceof Element && event.target.closest(keptBy) !== null) return;
     onClose();
   };
   return (
     <aside
+      ref={drawerRef}
+      tabIndex={-1}
       className="anvil-drawer"
       aria-label={title}
       data-wide={wide ? true : undefined}

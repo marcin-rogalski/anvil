@@ -26,6 +26,7 @@ export const viewContributionSchema = z.object({
   order: z.number().int(),
   icon: z.enum(VIEW_ICON_NAMES).optional(),
   region: z.enum(['workspace', 'inspector']).default('workspace'),
+  opensWide: z.boolean().optional(),
 });
 
 export type ViewContribution = z.infer<typeof viewContributionSchema>;

@@ -17,6 +17,7 @@ vi.mock('./viewRegistry', () => ({
       },
       'demo.notes': { id: 'demo.notes', component: () => <p>notes content</p> },
       'demo.log': { id: 'demo.log', component: () => <p>log panel</p> },
+      'demo.canvas': { id: 'demo.canvas', component: () => <p>canvas panel</p> },
     })[id],
 }));
 
@@ -31,6 +32,7 @@ const listing = {
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
         { id: 'demo.notes', title: 'Notes', order: 2, region: 'workspace' },
         { id: 'demo.log', title: 'Log', order: 3, region: 'inspector' },
+        { id: 'demo.canvas', title: 'Canvas', order: 4, region: 'inspector', opensWide: true },
       ],
     },
   ],
@@ -49,13 +51,18 @@ const pendingApproval = {
 let container: HTMLDivElement;
 let root: Root;
 let approvals: unknown[];
+let factHandlers: ((payload: unknown) => void)[];
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   approvals = [];
+  factHandlers = [];
   setIpcClient({
     invoke: async (channel: string) => (channel === 'approvals.list' ? { approvals } : listing),
-    on: () => () => {},
+    on: (_event: string, handler: (payload: unknown) => void) => {
+      factHandlers.push(handler);
+      return () => {};
+    },
   } as unknown as IpcBridge);
   container = document.createElement('div');
   document.body.append(container);
@@ -141,7 +148,7 @@ describe('ShellLayout', () => {
     expect(drawer?.textContent).toContain('log panel');
     expect(
       [...(drawer?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent),
-    ).toEqual(['Log', 'Extensions']);
+    ).toEqual(['Log', 'Canvas', 'Extensions']);
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -169,6 +176,57 @@ describe('ShellLayout', () => {
     expect(indicator?.textContent).toBe('1');
     expect(container.querySelector('.shell-footer-system')?.textContent).toBe(
       '1 waiting for approval',
+    );
+  });
+
+  it('raises the prompt when an approval fact arrives while the window is open', async () => {
+    await renderShell();
+    expect(container.querySelector('.anvil-notice')).toBeNull();
+    approvals = [pendingApproval];
+    await act(async () => {
+      for (const handler of factHandlers) {
+        handler({ fact: { type: 'approval.pending', payload: { approvalId: 'approval-1' } } });
+      }
+    });
+    expect(container.querySelector('.anvil-notice')?.textContent).toContain('claude-code');
+    expect(container.querySelector('button[aria-label="1 approval is waiting"]')).not.toBeNull();
+  });
+
+  it('widens the inspector for a view that opens wide, and narrows it for one that does not', async () => {
+    await renderShell();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Inspector"]')?.click(),
+    );
+    const drawer = () => container.querySelector('aside[aria-label="Inspector"]');
+    expect(drawer()?.hasAttribute('data-wide')).toBe(false);
+    const inspectorTab = (label: string) =>
+      [...(drawer()?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].find(
+        (tab) => tab.textContent === label,
+      );
+    await act(async () => inspectorTab('Canvas')?.click());
+    expect(drawer()?.hasAttribute('data-wide')).toBe(true);
+    await act(async () => inspectorTab('Log')?.click());
+    expect(drawer()?.hasAttribute('data-wide')).toBe(false);
+  });
+
+  it('leaves the frame alone while a modal dialog holds the keyboard', async () => {
+    await renderShell();
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.append(modal);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', metaKey: true }));
+    });
+    modal.remove();
+    expect(tab('demo.chat').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('keeps the content a main landmark, labelled as the active tab panel inside it', async () => {
+    await renderShell();
+    const main = container.querySelector('main');
+    expect(main?.hasAttribute('role')).toBe(false);
+    expect(main?.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
+      'surface-tab-demo.chat',
     );
   });
 });

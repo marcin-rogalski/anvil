@@ -13,7 +13,9 @@ export function findSurfaceIdFromShortcut(
 ): string | undefined {
   if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return undefined;
   if (event.key === ',') return SETTINGS_TAB_ID;
-  const position = Number(event.key);
+  // AZERTY types & for the 1 key, so the physical digit counts as well as the character.
+  const digit = /^\d$/.test(event.key) ? event.key : /^Digit(\d)$/.exec(event.code)?.[1];
+  const position = Number(digit);
   if (!Number.isInteger(position) || position < 1 || position > SURFACE_SHORTCUT_LIMIT) {
     return undefined;
   }

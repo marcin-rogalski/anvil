@@ -26,6 +26,43 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('takes focus when it opens and gives it back to the opener when it closes', () => {
+    const { rerender } = render(
+      <>
+        <button type="button">Opener</button>
+        <Drawer open={false} title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>
+      </>,
+    );
+    const opener = screen.getByRole('button', { name: 'Opener' });
+    opener.focus();
+    const drawerAt = (open: boolean) => (
+      <>
+        <button type="button">Opener</button>
+        <Drawer open={open} title="Inspector" onClose={() => {}}>
+          Body
+        </Drawer>
+      </>
+    );
+    rerender(drawerAt(true));
+    expect(document.activeElement).toBe(screen.getByRole('complementary', { name: 'Inspector' }));
+    rerender(drawerAt(false));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('stays open when Escape leaves a field inside it', async () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open title="Inspector" onClose={onClose}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    screen.getByRole('textbox', { name: 'Name' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape from inside it', async () => {
     const onClose = vi.fn();
     render(

@@ -10,7 +10,8 @@
         "title": "Flow designer",
         "order": 3,
         "icon": "flow",
-        "region": "inspector"
+        "region": "inspector",
+        "opensWide": true
       }
     ]
   }

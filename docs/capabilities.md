@@ -70,7 +70,7 @@ Lifecycle — implemented — carrying Monday's security lessons in corrected fo
    demanding more permission than the manifest granted is refused too.
 4. **Run** — capabilities register into the registry; shipped flows install as revisions —
    first-party `active`, external `proposed` (epic 15 gates activation); view contributions
-   become menu entries the shell renders (`docs/ui-shell.md`); manifest
+   become the shell's surfaces and inspector views (`docs/ui-shell.md`); manifest
    `contributions.factTypes` register into the type registry, so the log accepts facts of
    those types. A fact type another extension already declared refuses the load
    (`duplicateFactType`) before anything registers.

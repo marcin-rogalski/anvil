@@ -64,3 +64,14 @@ export function getApprovalWording(approval: ApprovalDto): ApprovalWording {
     requester: 'You',
   };
 }
+
+const REFUSAL_MESSAGES: Readonly<Record<string, string>> = {
+  alreadyDecided: 'This request was already decided elsewhere.',
+  expired: 'This request expired before your decision.',
+  unknownApproval: 'This request no longer exists.',
+};
+
+export function getRefusalMessage(reason: string | undefined): string {
+  if (reason === undefined) return 'The decision was refused.';
+  return REFUSAL_MESSAGES[reason] ?? `The decision was refused: ${reason}.`;
+}

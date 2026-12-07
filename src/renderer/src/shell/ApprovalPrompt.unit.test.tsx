@@ -84,7 +84,7 @@ describe('ApprovalPrompt', () => {
   });
 
   it('keeps the dialog open with the reason when the core refuses the decision', async () => {
-    invoke.mockResolvedValueOnce({ status: 'refused', reason: 'the proposal expired' });
+    invoke.mockResolvedValueOnce({ status: 'refused', reason: 'expired' });
     await renderPrompt([approval('a', 'morning-digest')]);
     await act(async () => button('Review the request').click());
     await act(async () => button('Reject').click());
@@ -92,7 +92,29 @@ describe('ApprovalPrompt', () => {
       approvalId: 'a',
       decision: 'reject',
     });
-    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('the proposal expired');
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(
+      'This request expired before your decision.',
+    );
+  });
+
+  it('shows a failure that returns after the approval left the list', async () => {
+    let fail: (error: Error) => void = () => {};
+    invoke.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    await renderPrompt([approval('a', 'morning-digest')]);
+    await act(async () => button('Review the request').click());
+    await act(async () => button('Approve and activate').click());
+    // The approved fact lands first and empties the pending list; activation fails after.
+    await renderPrompt([]);
+    await act(async () => fail(new Error('activation failed')));
+    expect(dialog()?.textContent).toContain('Save the flow “morning-digest”?');
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('activation failed');
+    await act(async () => button('Decide later').click());
+    expect(dialog()).toBeNull();
+    expect(notice()).toBeNull();
   });
 
   it('closes the dialog on Decide later without prompting again for that request', async () => {

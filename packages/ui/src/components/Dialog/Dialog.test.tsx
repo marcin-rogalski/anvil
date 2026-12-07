@@ -53,6 +53,19 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('keeps focus where the user put it when the parent re-renders with a new onClose', () => {
+    const dialogWith = (onClose: () => void) => (
+      <Dialog open title="Confirm" onClose={onClose}>
+        <button type="button">Approve</button>
+      </Dialog>
+    );
+    const { rerender } = render(dialogWith(() => {}));
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    approve.focus();
+    rerender(dialogWith(() => {}));
+    expect(document.activeElement).toBe(approve);
+  });
+
   it('closes on backdrop click but not on inner click', async () => {
     const onClose = vi.fn();
     render(

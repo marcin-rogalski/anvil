@@ -64,9 +64,10 @@ imports core internals.
 
 ## View API — the extension-author contract
 
-The manifest declares; the module renders. Both halves are validated: a contribution whose
-id has no bundled component renders an ErrorState, never a crash, and a loader that finds a
-mismatch between the two refuses it.
+The manifest declares; the module renders. Each half is validated on its own, and a
+contribution whose id has no bundled component renders an ErrorState, never a crash. The shell
+places a view by its manifest: `region`, `icon` and `opensWide` are read from the contribution,
+and nothing checks them against the `defineView` copy.
 
 The manifest contribution — what the tab strip and the drawer are built from:
 
@@ -94,6 +95,8 @@ export const chatView = defineView({
 
 - **Region.** `region: 'workspace'` (the default) makes the view a tab; `region: 'inspector'`
   parks it in the inspector drawer. Engine views (log, approvals, flows) are inspector views.
+  `opensWide: true` widens the drawer whenever that inspector view is shown; the user can
+  still narrow it. The flow designer sets it.
 - **Icon.** `icon` names a system icon from `VIEW_ICON_NAMES` in `@anvil/sdk`; the shell draws
   it, so every theme stays consistent. A manifest still carrying the retired `menuIcon` key
   parses, and the key is dropped (ADR-0012).

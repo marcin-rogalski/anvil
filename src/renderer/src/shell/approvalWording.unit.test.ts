@@ -1,6 +1,6 @@
 import type { ApprovalDto } from '@anvil/sdk';
 import { describe, expect, it } from 'vitest';
-import { getApprovalWording } from './approvalWording';
+import { getApprovalWording, getRefusalMessage } from './approvalWording';
 
 const approval = (overrides: Partial<ApprovalDto>): ApprovalDto => ({
   id: 'approval-1',
@@ -39,5 +39,13 @@ describe('getApprovalWording', () => {
       getApprovalWording(approval({ subject: { kind: 'operation', operationId: 'db.wipe' } }))
         .subjectId,
     ).toBe('db.wipe');
+  });
+});
+
+describe('getRefusalMessage', () => {
+  it('words the refusals the core returns, and passes an unknown one through', () => {
+    expect(getRefusalMessage('alreadyDecided')).toBe('This request was already decided elsewhere.');
+    expect(getRefusalMessage('quotaSpent')).toBe('The decision was refused: quotaSpent.');
+    expect(getRefusalMessage(undefined)).toBe('The decision was refused.');
   });
 });

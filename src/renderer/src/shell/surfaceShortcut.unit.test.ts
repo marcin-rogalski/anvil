@@ -17,6 +17,10 @@ describe('findSurfaceIdFromShortcut', () => {
     expect(findSurfaceIdFromShortcut(command('2'), surfaces)).toBe('sensor-notes');
   });
 
+  it('maps the physical digit when the layout types another character on it', () => {
+    expect(findSurfaceIdFromShortcut({ ...command('&'), code: 'Digit1' }, surfaces)).toBe('chat');
+  });
+
   it('maps ⌘, to settings', () => {
     expect(findSurfaceIdFromShortcut(command(','), surfaces)).toBe('settings');
   });

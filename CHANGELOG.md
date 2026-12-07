@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Epic 20 audit fixes: a decision that fails after its approval left the list now shows in
+  that approval's dialog, with refusals in words; the drawer takes focus, ignores Escape from
+  a field, and opens wide for views whose manifest says `opensWide` (the flow designer);
+  dialogs keep focus across re-renders; shortcuts wait while a modal is open; the content is
+  a `main` landmark again; `⌘` digits also match the physical key.
 - The shell docs describe the frame (epic 20): `docs/ui-shell.md` draws the inspector and the
   approval prompt and marks each view's region; the glossary gains surface and inspector; the
   add-view recipe asks for a region and an icon.

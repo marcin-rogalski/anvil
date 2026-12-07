@@ -16,17 +16,18 @@ export function InspectorDrawer({
   views: readonly MenuEntry[];
   onClose: () => void;
 }) {
-  const [wide, setWide] = useState(false);
+  const [isWide, setIsWide] = useState(false);
   const [panelId, setPanelId] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (!open) setWide(false);
-  }, [open]);
   const panels = [
     ...views.map((view) => ({ id: view.id, label: view.title })),
     { id: REGISTRY_PANEL_ID, label: 'Extensions' },
   ];
   const activeId = panels.find((panel) => panel.id === panelId)?.id ?? panels[0]?.id ?? '';
+  const opensWide = views.find((view) => view.id === activeId)?.opensWide === true;
+
+  useEffect(() => {
+    if (open) setIsWide(opensWide);
+  }, [open, opensWide]);
   const ViewComponent =
     activeId === REGISTRY_PANEL_ID ? undefined : viewDefinitionFor(activeId)?.component;
 
@@ -35,8 +36,8 @@ export function InspectorDrawer({
       open={open}
       title="Inspector"
       onClose={onClose}
-      wide={wide}
-      onWideChange={setWide}
+      wide={isWide}
+      onWideChange={setIsWide}
       tabs={
         <Tabs ariaLabel="Inspector views" tabs={panels} value={activeId} onChange={setPanelId} />
       }

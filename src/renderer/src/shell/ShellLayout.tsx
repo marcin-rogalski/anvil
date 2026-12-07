@@ -35,7 +35,7 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [reviewedApprovalId, setReviewedApprovalId] = useState<string | undefined>(undefined);
   const pendingApprovals = usePendingApprovals();
   const pendingCount = pendingApprovals.length;
@@ -78,9 +78,11 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      // A modal dialog owns the keyboard: the frame must not change underneath it.
+      if (document.querySelector('[aria-modal="true"]') !== null) return;
       if (isInspectorShortcut(event)) {
         event.preventDefault();
-        setInspectorOpen((open) => !open);
+        setIsInspectorOpen((isOpen) => !isOpen);
         return;
       }
       const id = findSurfaceIdFromShortcut(event, surfaces);
@@ -112,8 +114,8 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
             icon="inspector"
             label="Inspector"
             shortcut="⌥⌘I"
-            pressed={inspectorOpen}
-            onClick={() => setInspectorOpen((open) => !open)}
+            pressed={isInspectorOpen}
+            onClick={() => setIsInspectorOpen((isOpen) => !isOpen)}
           />
         </div>
       </header>
@@ -132,12 +134,12 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
             </ViewErrorBoundary>
           </aside>
         )}
-        <main
-          className="shell-content"
-          role="tabpanel"
-          aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
-        >
-          <div className="shell-view">
+        <main className="shell-content">
+          <div
+            className="shell-view"
+            role="tabpanel"
+            aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
+          >
             {settings ? (
               <ExtensionsView />
             ) : loadError !== undefined ? (
@@ -162,9 +164,9 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
           </div>
         </main>
         <InspectorDrawer
-          open={inspectorOpen}
+          open={isInspectorOpen}
           views={inspectorViews}
-          onClose={() => setInspectorOpen(false)}
+          onClose={() => setIsInspectorOpen(false)}
         />
         <ApprovalPrompt
           approvals={pendingApprovals}

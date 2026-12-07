@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Dialog, Notice } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { ApprovalDto } from '@anvil/sdk';
-import { getApprovalWording } from './approvalWording';
+import { getApprovalWording, getRefusalMessage } from './approvalWording';
 
 export interface ApprovalPromptProps {
   readonly approvals: readonly ApprovalDto[];
@@ -16,9 +16,13 @@ export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalProm
   const [laterIds, setLaterIds] = useState<ReadonlySet<string>>(new Set());
   const [isDeciding, setIsDeciding] = useState(false);
   const [decideError, setDecideError] = useState<string | undefined>(undefined);
+  // The decision's own fact drops the approval from the list before a late failure returns.
+  const [decidingApproval, setDecidingApproval] = useState<ApprovalDto | undefined>(undefined);
 
   const prompted = approvals.find((approval) => !laterIds.has(approval.id));
-  const reviewed = approvals.find((approval) => approval.id === reviewedId);
+  const reviewed =
+    approvals.find((approval) => approval.id === reviewedId) ??
+    (decidingApproval?.id === reviewedId ? decidingApproval : undefined);
 
   const putOff = (approvalId: string): void => {
     setLaterIds((ids) => new Set(ids).add(approvalId));
@@ -26,20 +30,24 @@ export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalProm
 
   const closeReview = (): void => {
     if (reviewed !== undefined) putOff(reviewed.id);
+    setDecidingApproval(undefined);
     setDecideError(undefined);
     onReview(undefined);
   };
 
   const decide = (approval: ApprovalDto, decision: 'approve' | 'reject'): void => {
+    setDecidingApproval(approval);
     setIsDeciding(true);
     setDecideError(undefined);
     getIpcClient()
       .invoke('approvals.decide', { approvalId: approval.id, decision })
       .then((response) => {
         if (response.status === 'refused') {
-          setDecideError(response.reason ?? 'The decision was refused.');
+          setDecideError(getRefusalMessage(response.reason));
           return;
         }
+        putOff(approval.id);
+        setDecidingApproval(undefined);
         onReview(undefined);
       })
       .catch((error: unknown) => {
