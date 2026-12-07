@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Drawer, ErrorState, Tabs } from '@anvil/ui';
+import { Drawer, ErrorState, getTabIdForPanel, Tabs } from '@anvil/ui';
 import { ExtensionRegistryPanel } from './ExtensionRegistryPanel';
 import type { MenuEntry } from './menuEntries';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
 
 const REGISTRY_PANEL_ID = 'shell.extension-registry';
+const INSPECTOR_PANEL_ID = 'inspector-panel';
 
 export function InspectorDrawer({
   open,
@@ -39,10 +40,21 @@ export function InspectorDrawer({
       wide={isWide}
       onWideChange={setIsWide}
       tabs={
-        <Tabs ariaLabel="Inspector views" tabs={panels} value={activeId} onChange={setPanelId} />
+        <Tabs
+          ariaLabel="Inspector views"
+          tabs={panels}
+          value={activeId}
+          onChange={setPanelId}
+          panelId={INSPECTOR_PANEL_ID}
+        />
       }
     >
-      <div className="shell-inspector-view">
+      <div
+        className="shell-inspector-view"
+        role="tabpanel"
+        id={INSPECTOR_PANEL_ID}
+        aria-labelledby={getTabIdForPanel(INSPECTOR_PANEL_ID, activeId)}
+      >
         {activeId === REGISTRY_PANEL_ID ? (
           <ExtensionRegistryPanel />
         ) : ViewComponent === undefined ? (

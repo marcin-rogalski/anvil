@@ -42,8 +42,9 @@ The app window frame is fixed by the shell, not by extensions:
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
   It slides over the content, lists the views whose contribution says `region: inspector`
   and ends with the shell's read-only extension registry; it widens to the sidebar line for
-  views that need room. The app menu moves DevTools to `⌥⌘J`, because Electron's default
-  menu claims `⌥⌘I`.
+  views that need room. Its tabs take one Tab stop: arrows, Home and End move between them,
+  and the panel below is named by the tab it shows. The app menu moves DevTools to `⌥⌘J`,
+  because Electron's default menu claims `⌥⌘I`.
 - **Approval prompt** — while an approval is pending, the header shows a shield with its
   count and a Notice floats over any surface: Later puts that request off, Review the request
   opens a dialog that approves or rejects it through `approvals.decide`. The prompt stands
@@ -200,7 +201,8 @@ colour — checked by the contrast gate like every other mode.
 **Components**, each in its own folder with jsdom tests covering the states a design system
 is judged by: Button (primary/secondary/ghost/danger; disabled and loading; a compact `sm`
 size), Input, Textarea, Select, NumberField, Toggle, Tag (a tone is the badge use; the
-`attention` tone marks only a pending decision), Card, List/ListItem, Table, Tabs, Dialog (a
+`attention` tone marks only a pending decision), Card, List/ListItem, Table, Tabs (one Tab
+stop, arrow keys between tabs, and given a `panelId` it links each tab to that panel), Dialog (a
 side-placed Dialog is the sheet), Tooltip, Spinner, ProgressBar, Skeleton, EmptyState,
 ErrorState, and the shared Field frame that binds label, description and announced error to
 a control.

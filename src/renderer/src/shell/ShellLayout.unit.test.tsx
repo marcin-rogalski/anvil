@@ -229,4 +229,15 @@ describe('ShellLayout', () => {
       'surface-tab-demo.chat',
     );
   });
+
+  it('labels the inspector panel with the inspector tab it shows', async () => {
+    await renderShell();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Inspector"]')?.click(),
+    );
+    const panel = container.querySelector('aside[aria-label="Inspector"] [role="tabpanel"]');
+    const labelId = panel?.getAttribute('aria-labelledby') ?? '';
+    expect(document.getElementById(labelId)?.textContent).toBe('Log');
+    expect(panel?.textContent).toBe('log panel');
+  });
 });

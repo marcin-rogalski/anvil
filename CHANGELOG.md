@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The inspector's tabs work from the keyboard (epic 21): one Tab stop, arrows, Home and End
+  move between them, and the drawer's panel is named by the tab it shows.
 - The e2e gate fetches the Electron binary once before Playwright starts its workers
   (epic 21): a fresh worktree's first run no longer fails every test while workers race to
   unpack it.

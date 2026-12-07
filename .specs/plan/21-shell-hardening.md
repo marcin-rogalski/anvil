@@ -12,7 +12,7 @@ Electron once before its workers start.
 - [x] e2e gate: `.scripts/e2e.mjs` resolves the Electron binary once before Playwright starts
       its workers, so parallel workers stop racing its lazy download; a fresh worktree's
       first `make e2e` passes with no manual copy
-- [ ] inspector tabs: `Tabs` follows the WAI-ARIA tabs pattern: roving tabindex, arrow,
+- [x] inspector tabs: `Tabs` follows the WAI-ARIA tabs pattern: roving tabindex, arrow,
       Home and End keys, and each tab linked to its tabpanel; the drawer labels its panel
 - [ ] chat threads: the chat surface declares a sidebar listing its threads from the log,
       with a new-thread action; the selected thread drives the content, as the mock shows

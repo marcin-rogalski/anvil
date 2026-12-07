@@ -32,7 +32,7 @@ export { Select, type SelectOption } from './components/Select/Select';
 export { Table, type TableColumn } from './components/Table/Table';
 export { TraceWaterfall } from './components/TraceWaterfall/TraceWaterfall';
 export { buildTraceTree, type TraceNode } from './components/TraceWaterfall/factTree';
-export { Tabs, type Tab } from './components/Tabs/Tabs';
+export { getTabIdForPanel, Tabs, type Tab } from './components/Tabs/Tabs';
 export { Tag, type TagTone } from './components/Tag/Tag';
 export { Textarea } from './components/Textarea/Textarea';
 export { Toggle } from './components/Toggle/Toggle';

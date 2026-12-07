@@ -2,16 +2,24 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { Tabs } from './Tabs';
+import { getTabIdForPanel, Tabs } from './Tabs';
 
 const tabs = [
   { id: 'facts', label: 'Facts' },
   { id: 'runs', label: 'Runs' },
+  { id: 'flows', label: 'Flows' },
 ];
 
 function Harness() {
   const [value, setValue] = useState('facts');
-  return <Tabs tabs={tabs} value={value} onChange={setValue} ariaLabel="Views" />;
+  return (
+    <>
+      <Tabs tabs={tabs} value={value} onChange={setValue} ariaLabel="Views" panelId="views" />
+      <div role="tabpanel" id="views" aria-labelledby={getTabIdForPanel('views', value)}>
+        {value} content
+      </div>
+    </>
+  );
 }
 
 describe('Tabs', () => {
@@ -26,5 +34,39 @@ describe('Tabs', () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));
     expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps one tab in the tab order: the selected one', () => {
+    render(<Harness />);
+    expect(screen.getByRole('tab', { name: 'Facts' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tab', { name: 'Flows' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves selection and focus with the arrow keys, wrapping at both ends', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Facts' }));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Runs' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(screen.getByRole('tab', { name: 'Flows' })).toHaveFocus();
+  });
+
+  it('jumps to the first and last tab with Home and End', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Flows' })).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(screen.getByRole('tab', { name: 'Facts' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('names the panel after the selected tab, which controls it', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));
+    expect(screen.getByRole('tabpanel', { name: 'Runs' })).toHaveTextContent('runs content');
+    expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('aria-controls', 'views');
+    expect(screen.getByRole('tab', { name: 'Facts' })).not.toHaveAttribute('aria-controls');
   });
 });
