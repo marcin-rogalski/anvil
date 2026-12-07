@@ -17,7 +17,9 @@ real SQLite. Views got their shape in epic 14: the manifest declares the contrib
 menu is built from, and `defineView` hands the shell a React component — the author contract
 is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
 components: first-party views are bundled at build time, external ones render an ErrorState
-until the renderer loader exists.
+until the renderer loader exists. The first provider-like stack shipped with it —
+`omlx-provider`, `context`, `assistant` and `chat` — and the pattern they share is the
+reference at the foot of this page.
 
 ## The extension
 
@@ -163,3 +165,28 @@ with its own schema and fails loudly when the option bag is missing.
   no capability re-reads the log or re-searches memory because a sibling stage needed it.
 - `emit` vs `broadcast` preserves the fact/signal line (`docs/event-log.md`): blackboard
   state is ephemeral run data; anything durable goes through a fact.
+
+## The provider pattern
+
+The chat stack is the reference for any provider-like extension: a model is **data**, never a
+name matched somewhere.
+
+- A provider lists its models as **ContextProfiles** (`provider.listModels`) and describes one
+  on demand (`provider.describeModel`). A profile carries `model`, `modelRef` — the capability
+  id that answers — the context window, its capabilities and a preferences slot. The choice is
+  recorded as a `model.selected` fact: one source of truth, replayable on the next start.
+- `context.build` reads the selected profile back from that fact instead of asking the
+  provider again, collects layers in stability order (fixed prefix first, the variable prompt
+  last), trims the variable end first to fit `contextWindow − reservedTokens`, and emits
+  `context.built` with the **ContextPlan** (`{ model, messages }`). Per-model layer toggles
+  (persona, notes, memory) are settings data on the context extension, keyed by exact model
+  id — the switching Monday could only do with string matching, done as configuration.
+- The flow binds the provider at runtime: the provider node is `binding: "$input.modelRef"`,
+  so the next turn's capability follows the selected profile. Switching providers means
+  switching extensions; no flow document changes.
+- Schemas are mirrored structurally between extensions, because a manifest module cannot
+  import another's: provider and context builder each declare the profile and plan shapes.
+- The proof: `extensions/omlx-provider` (an HTTP provider), `extensions/context`,
+  `extensions/assistant` (the `agent.turn` flow document) and `extensions/chat` (the view).
+  `tests/e2e/model-switch.spec.ts` switches models mid-conversation and reads the bound
+  capability off each turn's log.

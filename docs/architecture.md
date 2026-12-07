@@ -60,8 +60,8 @@ packages/sdk       public extension API: defineCapability, defineView, blackboar
 packages/ui        design system: tokens (three layers), components, schema→form renderer,
                    log explorer components
 src/               Electron shell (workspace root package): main, preload, renderer (React)
-extensions/        first-party: chat, assistant, webhook-sources, schedules, log-explorer,
-                   flow-designer (canvas), provider extensions
+extensions/        first-party: approvals, assistant, chat, context, flow-designer (canvas),
+                   log-explorer, omlx-provider, sensors
 ```
 
 The composition root follows the standard three-way split: `composedDriven.ts`,
@@ -98,19 +98,22 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
 
 ## Walkthrough: one chat turn
 
-1. User types in the chat view → the view emits a fact `chat.prompt` (via IPC →
-   `RecordEventUsecase`) carrying `{ text, modelRef }` under a fresh `traceId`.
+1. User types in the chat view → the view records a fact `chat.prompt` (via IPC →
+   `RecordEventUsecase`) carrying `{ text, threadId, modelRef }` under a fresh `traceId`.
 2. `FactConsumer` (driving) matches it against active flows: flow `agent.turn` has
-   `trigger: { event: "chat.prompt" }` → `StartFlowRunUsecase` begins a run.
-3. Nodes execute in order: `session.info` → `context.build` → `provider.chat`. The
-   `provider.chat` node is **dynamically bound**: its capability id is resolved at runtime
-   from `modelRef` via the registry.
-4. `provider.chat` opens a stream (the registry records the `stream.started` fact), pushes
-   chunks as signals on `stream:<id>`, and the chat view renders them via
-   `ctx.attach(streamId)`.
-5. On completion the capability returns the final text to the engine and appends
-   `reply.completed`; run facts close the trace. The log holds ≤ 4 rows for the whole
-   exchange regardless of token count.
+   `trigger: { kind: "event", type: "chat.prompt" }` → `StartFlowRunUsecase` begins a run
+   **under the prompt's trace**: one turn is one trace, and its waterfall is the turn.
+3. Nodes execute in order: `session.info` (provides `session` on the blackboard) →
+   `context.build` (shapes the plan from the session and the selected profile) → the bound
+   provider node → `reply.complete`. The provider node is **dynamically bound**: its
+   capability id is resolved at runtime from `modelRef`, the capability id the selected
+   profile carries — no wiring names a provider.
+4. The provider capability opens a stream (the registry records `stream.started` on the run's
+   trace), pushes chunks as signals on `stream:<id>`, and the chat view renders them live by
+   attaching through the IPC bridge (`streams.attach`).
+5. On completion the provider closes the stream (`stream.completed` carries the text) and
+   `reply.complete` appends `reply.completed` to the log; the turn's facts close the trace.
+   The exchange stays bounded: two stream facts per turn, never one per chunk.
 
 The same mechanics serve a temperature sensor (HTTP trigger → flow → notify capability) and
 a cron job (schedule trigger → condition node → capabilities). One system, no special cases.
