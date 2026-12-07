@@ -9,11 +9,16 @@ import type {
 } from '../../application/ports/usecases/RevalidateExtensionPort';
 import { ExtensionChangeConsumer } from './ExtensionChangeConsumer';
 
-async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
+async function repeatUntil(
+  action: () => void,
+  predicate: () => boolean,
+  timeoutMs: number,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error('timed out waiting for the condition');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    action();
+    await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
 
@@ -43,9 +48,12 @@ describe('ExtensionChangeConsumer', () => {
       },
     };
     const consumer = new ExtensionChangeConsumer({ roots: [root], revalidate, debounceMs: 0 });
-    writeFileSync(join(root, 'demo', 'index.js'), 'export default {};');
-    // FSEvents delivery can lag seconds behind while the suite runs in parallel workers.
-    await waitFor(() => requested.length > 0, 20000);
+    // A change made before the FSEvents stream goes live is lost, so the write repeats.
+    await repeatUntil(
+      () => writeFileSync(join(root, 'demo', 'index.js'), `export default ${Date.now()};`),
+      () => requested.length > 0,
+      20000,
+    );
 
     let hasStopped = false;
     const stopping = consumer.stop().then(() => {
