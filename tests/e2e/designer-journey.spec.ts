@@ -1,0 +1,187 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, _electron as electron } from '@playwright/test';
+import type { ElectronApplication } from '@playwright/test';
+
+const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
+
+const MANIFEST = JSON.stringify({
+  id: 'demo.extension',
+  version: '1.0.0',
+  api: '^1',
+  contributions: {
+    capabilities: ['demo.echo'],
+  },
+});
+
+const MODULE = `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const echo = defineCapability({
+  id: 'demo.echo',
+  description: 'Echoes its input.',
+  input: z.object({ text: z.string() }),
+  output: z.object({ text: z.string() }),
+  run: (input) => input,
+});
+
+export default defineExtension({
+  id: 'demo.extension',
+  version: '1.0.0',
+  api: '^1',
+  capabilities: [echo],
+});
+`;
+
+type Box = { x: number; y: number; width: number; height: number };
+
+// True unless both readings exist and agree within half a pixel: the canvas still moves.
+const moved = (a: Box | null, b: Box | null): boolean =>
+  a === null ||
+  b === null ||
+  Math.abs(a.x - b.x) >= 0.5 ||
+  Math.abs(a.y - b.y) >= 0.5 ||
+  Math.abs(a.width - b.width) >= 0.5 ||
+  Math.abs(a.height - b.height) >= 0.5;
+
+// The capability the journey wires must be registered before the graph validates: the
+// palette, the save gate and the run all read the registry the loaded module fills.
+const launch = async (home: string): Promise<ElectronApplication> => {
+  const directory = join(home, 'extensions-external', 'demo');
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, 'anvil.extension.json'), MANIFEST);
+  writeFileSync(join(directory, 'index.js'), MODULE);
+  return electron.launch({
+    args: ['.'],
+    env: {
+      ...process.env,
+      ANVIL_DB_PATH: join(home, 'anvil.db'),
+      ANVIL_FIRST_PARTY_EXTENSIONS: repoExtensions,
+      ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
+      ANVIL_WEBHOOK_PORT: '0',
+    },
+  });
+};
+
+test('the canvas journey builds, saves, runs and inspects a flow', async () => {
+  // Launch, an extension approval and a dozen canvas steps: the 30s default cannot hold them.
+  test.setTimeout(180_000);
+  const home = mkdtempSync(join(tmpdir(), 'anvil-designer-'));
+  const app = await launch(home);
+  try {
+    const window = await app.firstWindow();
+    await expect(window.getByRole('button', { name: 'Flow designer', exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+
+    await window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await window.getByRole('button', { name: 'Refresh', exact: true }).click();
+    const row = window.getByRole('row', { name: /demo\.extension/ });
+    await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
+    await row.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
+
+    // The journey starts from nothing: a new draft, named and given an event trigger.
+    await window.getByRole('button', { name: 'Flow designer', exact: true }).click();
+    await window.getByRole('button', { name: 'New flow', exact: true }).click();
+    await window.getByLabel('Name', { exact: true }).fill('Journey flow');
+
+    await window.getByRole('button', { name: 'Edit trigger', exact: true }).click();
+    const triggerDialog = window.getByRole('dialog', { name: 'Trigger' });
+    await triggerDialog.getByLabel('Kind', { exact: true }).selectOption({ label: 'event' });
+    // A required field's label carries a "*", so these two match by substring.
+    await triggerDialog.getByLabel('Event type').fill('demo.journey');
+    await window.keyboard.press('Escape');
+
+    // Two capabilities from the palette: the first carries the id the second binds to.
+    const paletteEntry = window.getByRole('button', { name: /demo\.echo/ });
+    await paletteEntry.click();
+    await window.getByLabel('Text').fill('demo.echo');
+    // The inspector's schema form commits its fields on submit; the toolbar Save writes
+    // the document, so without this click the node keeps its default empty params.
+    await window
+      .locator('.designer-inspector')
+      .getByRole('button', { name: 'Apply params', exact: true })
+      .click();
+
+    await paletteEntry.click();
+    await window.getByRole('switch', { name: 'Dynamic binding', exact: true }).click();
+    await window.getByLabel('Binding', { exact: true }).fill('$input.text');
+
+    // The inspector steals the canvas: its column squeezes the frame while a node is
+    // selected, so the wire is drawn with nothing selected and the canvas at full width.
+    await window.getByRole('button', { name: 'Close', exact: true }).click();
+    // The canvas may have fitted itself into the squeezed frame; the fit-view control
+    // refits it to the full frame, so the handles are large enough for a pointer.
+    await window.getByRole('button', { name: 'Fit View', exact: true }).click();
+
+    // The wire: the first node's text output feeds the binding node's path root. Handles
+    // carry their node id and type as data attributes; the node wrapper does not.
+    const source = window.locator(
+      '.react-flow__handle.source[data-nodeid="echo"][data-handleid="text"]',
+    );
+    const target = window.locator(
+      '.react-flow__handle.target[data-nodeid="echo-2"][data-handleid="text"]',
+    );
+    // Closing the inspector resizes the canvas frame, and the canvas re-fits after the
+    // resize. A single quiet poll is not enough — the re-fit can start between readings —
+    // so require two consecutive rounds where neither the frame nor the handles move.
+    const frame = window.locator('.react-flow');
+    let prevFrame = await frame.boundingBox();
+    let from = await source.boundingBox();
+    let to = await target.boundingBox();
+    let settled = 0;
+    let attempts = 0;
+    while (settled < 2 && attempts < 40) {
+      attempts += 1;
+      await window.waitForTimeout(250);
+      const nextFrame = await frame.boundingBox();
+      const nextFrom = await source.boundingBox();
+      const nextTo = await target.boundingBox();
+      if (moved(prevFrame, nextFrame) || moved(from, nextFrom) || moved(to, nextTo)) {
+        settled = 0;
+      } else {
+        settled += 1;
+      }
+      prevFrame = nextFrame;
+      from = nextFrom;
+      to = nextTo;
+    }
+    if (from === null || to === null) {
+      throw new Error('the two handles are not on the canvas');
+    }
+    // xyflow tracks the connection on pointermove: the drag steps between the handle
+    // centres, because a single jump lands the pointer on the target without connecting.
+    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+    await source.hover();
+    await window.mouse.down();
+    for (let step = 1; step <= 5; step += 1) {
+      await window.mouse.move(
+        start.x + ((end.x - start.x) * step) / 5,
+        start.y + ((end.y - start.y) * step) / 5,
+      );
+    }
+    await window.mouse.up();
+    await expect(window.locator('.react-flow__edge')).toHaveCount(1);
+
+    // Save writes the first revision; the listing knows the flow now.
+    await window.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({
+      timeout: 10000,
+    });
+
+    // Run now awaits the run; the waterfall opens with the whole trace — and the binding
+    // node only finishes if the wire landed: its capability id came over that edge.
+    await window.getByRole('button', { name: 'Run now', exact: true }).click();
+    const trace = window.getByRole('dialog', { name: 'Trace' });
+    await expect(trace).toBeVisible({ timeout: 15000 });
+    await expect(trace.getByText('flow.run.started', { exact: true })).toBeVisible();
+    await expect(trace.getByText('node.finished', { exact: true })).toHaveCount(2);
+    await expect(trace.getByText('flow.run.completed', { exact: true })).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
