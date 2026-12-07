@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer runs flows and shows the waterfall (epic 17): Run now starts the head over
+  `flows.run`, and while the run executes the bus moves a status line — the `flow.run.started`
+  fact names the trace, every later fact of that trace replaces the line — until the usecase's
+  answer lands, and the answer is the final word. Completion opens the trace in the waterfall.
+  The waterfall itself moved to `@anvil/ui` (`TraceWaterfall`, `buildTraceTree`), so the
+  designer and the log explorer draw a trace with one definition; the log explorer keeps its
+  own fact-details panel. `@anvil/ui` now depends on `@anvil/sdk` for the fact wire type.
 - The designer saves and keeps history (epic 17): edits mark the working document dirty,
   and Save writes it through `flows.save` — the bridge stamps the author, so a designer
   save lands on the active head, and a rejection shows the gate's own reason while the

@@ -588,3 +588,65 @@
   background: color-mix(in srgb, var(--anvil-fg) 35%, transparent);
   border: var(--anvil-border-width) solid var(--anvil-fg);
 }
+
+/* The waterfall: one row per fact, nested <ol> indenting children. */
+.anvil-trace-waterfall {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anvil-trace-waterfall .anvil-trace-waterfall {
+  margin-left: var(--anvil-space-5);
+  border-left: var(--anvil-border-width) solid var(--anvil-border);
+  padding-left: var(--anvil-space-2);
+}
+
+.anvil-trace-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--anvil-space-3);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--anvil-radius-sm);
+  color: var(--anvil-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anvil-trace-row:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+}
+
+.anvil-trace-row:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: calc(-1 * var(--anvil-ring-width));
+}
+
+.anvil-trace-row.is-critical {
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+}
+
+.anvil-trace-row.is-critical:hover {
+  background: color-mix(in srgb, var(--anvil-danger) 20%, transparent);
+}
+
+.anvil-trace-row-type {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.anvil-trace-row-source,
+.anvil-trace-row-offset {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.anvil-trace-row-offset {
+  font-variant-numeric: tabular-nums;
+}

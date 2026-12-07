@@ -125,11 +125,13 @@ test('the waterfall renders a seeded run trace', async () => {
     const window = await seeded.app.firstWindow();
     await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
     await window.getByRole('textbox', { name: 'Trace', exact: true }).fill('seeded-trace');
-    const traceRows = window.locator('.trace-row');
+    const traceRows = window.locator('.anvil-trace-row');
     await expect(traceRows).toHaveCount(4, { timeout: 10000 });
-    await expect(window.locator('.trace-row.is-critical')).toHaveCount(1);
+    await expect(window.locator('.anvil-trace-row.is-critical')).toHaveCount(1);
     // Children render as a nested list: indentation is structure, not decoration.
-    await expect(window.locator('.trace-waterfall .trace-waterfall').first()).toBeVisible();
+    await expect(
+      window.locator('.anvil-trace-waterfall .anvil-trace-waterfall').first(),
+    ).toBeVisible();
     await expect(window.getByText('+250ms', { exact: true })).toBeVisible();
   } finally {
     await closeSeeded(seeded);

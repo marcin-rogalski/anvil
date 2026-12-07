@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, EmptyState, ErrorState, Input, Spinner, Table, Tag } from '@anvil/ui';
+import {
+  buildTraceTree,
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  Spinner,
+  Table,
+  Tag,
+  TraceWaterfall,
+} from '@anvil/ui';
 import type { FactDto } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
 import type { FactQuery } from '@anvil/sdk/react';
-import { buildTraceTree } from './factTree';
-import { TraceWaterfall } from './TraceWaterfall';
 import { FactDetails } from './FactDetails';
 import './logExplorer.css';
 

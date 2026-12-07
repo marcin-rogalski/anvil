@@ -31,7 +31,7 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
       agent's); revision history panel: list with author/time/status, side-by-side or
       unified diff of two revisions (structured diff over flow documents — nodes/edges/
       trigger, not text lines), revert action (gated per epic 15 class map)
-- [ ] Run integration: "Run now" (manual trigger via epic 09 usecase); run status live
+- [x] Run integration: "Run now" (manual trigger via epic 09 usecase); run status live
       during execution (bus subscription over IPC); on completion, open the trace in the
       waterfall (log explorer's renderer, shared component — one definition of "waterfall")
 - [ ] Proposed-revision review: when an agent saves a flow (epic 16), the designer shows the

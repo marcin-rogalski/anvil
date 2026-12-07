@@ -1,8 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { XYPosition } from '@xyflow/react';
-import { Button, Dialog, EmptyState, ErrorState, Input, Select, Spinner, Tag } from '@anvil/ui';
+import {
+  buildTraceTree,
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  Select,
+  Spinner,
+  Tag,
+  TraceWaterfall,
+} from '@anvil/ui';
 import { diffFlows, getIpcClient } from '@anvil/sdk';
-import type { Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
+import type { FactDto, Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
+import { useFacts } from '@anvil/sdk/react';
 import { filterFlows } from './canvasLayout';
 import type { FlowStatusFilter } from './canvasLayout';
 import {
@@ -20,6 +32,7 @@ import { FlowCanvas } from './FlowCanvas';
 import { FlowDiffSummary } from './FlowDiffSummary';
 import { FlowPalette } from './FlowPalette';
 import { NodeInspector } from './NodeInspector';
+import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
 import { TriggerEditor } from './TriggerEditor';
 import { triggerSummary } from './triggerEditing';
 import './flowDesigner.css';
@@ -66,6 +79,12 @@ export function FlowDesignerView() {
   const [reverting, setReverting] = useState(false);
   const [revertError, setRevertError] = useState<string | undefined>(undefined);
   const revisionRequest = useRef(0);
+  const [running, setRunning] = useState(false);
+  const [runStatus, setRunStatus] = useState<string | undefined>(undefined);
+  const [runError, setRunError] = useState<string | undefined>(undefined);
+  const [lastTraceId, setLastTraceId] = useState<string | undefined>(undefined);
+  const [waterfallOpen, setWaterfallOpen] = useState(false);
+  const activeTraceRef = useRef<string | undefined>(undefined);
   // Placements the canvas should honour: a drop's position, until a drag or the derived
   // layout takes over. Ephemeral by design — the document carries no positions.
   const [positions, setPositions] = useState<Readonly<Record<string, XYPosition>>>({});
@@ -120,6 +139,23 @@ export function FlowDesignerView() {
     };
   }, [historyFlowId]);
 
+  // The run's own facts arrive on the bus before its answer does: the started fact names
+  // the trace, and every fact of that trace moves the status line until the response lands.
+  const runWatchFlowId = running ? opened?.flowId : undefined;
+  useEffect(() => {
+    if (runWatchFlowId === undefined) return;
+    return getIpcClient().on('facts.appended', ({ fact }) => {
+      if (activeTraceRef.current === undefined) {
+        if (fact.type !== 'flow.run.started' || factFlowId(fact) !== runWatchFlowId) return;
+        activeTraceRef.current = fact.traceId;
+      } else if (fact.traceId !== activeTraceRef.current) {
+        return;
+      }
+      const line = runStatusLine(fact);
+      if (line !== undefined) setRunStatus(line);
+    });
+  }, [runWatchFlowId]);
+
   const refresh = (): void => setRefreshKey((key) => key + 1);
 
   const visible = useMemo(
@@ -154,6 +190,10 @@ export function FlowDesignerView() {
     setSelectedRevisionId(undefined);
     setSelectedDiff(undefined);
     setRevertError(undefined);
+    setRunStatus(undefined);
+    setRunError(undefined);
+    setLastTraceId(undefined);
+    setWaterfallOpen(false);
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
@@ -267,6 +307,34 @@ export function FlowDesignerView() {
       setSaveError(messageOf(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Run now awaits the whole run over the bridge; the status line moves from the bus
+  // while it does, and the answer — not the streamed facts — is the final word.
+  const handleRunNow = async (): Promise<void> => {
+    if (opened === undefined || opened.flow === undefined || opened.readOnly || running) return;
+    const flowId = opened.flowId;
+    setRunning(true);
+    setRunError(undefined);
+    setRunStatus('starting the run');
+    activeTraceRef.current = undefined;
+    try {
+      const response = await getIpcClient().invoke('flows.run', { flowId });
+      if (response.status === 'rejected') {
+        setRunStatus(undefined);
+        setRunError(response.reason ?? 'the run was rejected');
+        return;
+      }
+      setRunStatus(runOutcomeText(response.status, response.error, response.reason));
+      if (response.traceId !== undefined) {
+        setLastTraceId(response.traceId);
+        setWaterfallOpen(true);
+      }
+    } catch (error: unknown) {
+      setRunError(messageOf(error));
+    } finally {
+      setRunning(false);
     }
   };
 
@@ -433,29 +501,47 @@ export function FlowDesignerView() {
                   {triggerSummary(opened.flow.trigger)}
                 </span>
                 <div className="designer-trigger-actions">
-                  <Button variant="secondary" onClick={openHistory}>
-                    History
-                  </Button>
                   {canEdit ? (
                     <>
-                      <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                        Edit trigger
+                      <Button variant="primary" loading={running} onClick={handleRunNow}>
+                        Run now
                       </Button>
                       <Button
-                        variant="primary"
+                        variant="secondary"
                         disabled={!opened.dirty}
                         loading={saving}
                         onClick={handleSave}
                       >
                         Save
                       </Button>
+                      <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                        Edit trigger
+                      </Button>
                     </>
                   ) : null}
+                  <Button variant="secondary" onClick={openHistory}>
+                    History
+                  </Button>
                 </div>
               </div>
               {saveError !== undefined ? (
-                <p className="designer-save-error" role="alert">
+                <p className="designer-action-error" role="alert">
                   {saveError}
+                </p>
+              ) : null}
+              {running || runStatus !== undefined ? (
+                <p className="designer-run-status" role="status">
+                  <span>{runStatus ?? 'starting the run'}</span>
+                  {lastTraceId !== undefined ? (
+                    <Button variant="ghost" onClick={() => setWaterfallOpen(true)}>
+                      View trace
+                    </Button>
+                  ) : null}
+                </p>
+              ) : null}
+              {runError !== undefined ? (
+                <p className="designer-action-error" role="alert">
+                  {runError}
                 </p>
               ) : null}
               <FlowCanvas
@@ -556,7 +642,7 @@ export function FlowDesignerView() {
                         </>
                       )}
                       {revertError !== undefined ? (
-                        <p className="designer-save-error" role="alert">
+                        <p className="designer-action-error" role="alert">
                           {revertError}
                         </p>
                       ) : null}
@@ -568,6 +654,49 @@ export function FlowDesignerView() {
           </ol>
         )}
       </Dialog>
+      <Dialog
+        open={waterfallOpen && lastTraceId !== undefined}
+        onClose={() => setWaterfallOpen(false)}
+        title="Trace"
+        placement="side"
+      >
+        {lastTraceId === undefined ? null : <TracePanel key={lastTraceId} traceId={lastTraceId} />}
+      </Dialog>
     </section>
+  );
+}
+
+function TracePanel({ traceId }: { traceId: string }) {
+  const { facts, hasMore, loading, error, loadMore } = useFacts({ traceId });
+  const [selected, setSelected] = useState<FactDto | undefined>(undefined);
+  if (error !== undefined) {
+    return <ErrorState title="The trace could not be read" message={error} />;
+  }
+  if (loading && facts.length === 0) {
+    return <Spinner label="Loading the trace" />;
+  }
+  const tree = buildTraceTree(facts);
+  return (
+    <div className="designer-trace-panel">
+      {tree.length === 0 ? (
+        <p className="designer-history-diff-empty">The trace holds no facts.</p>
+      ) : null}
+      <TraceWaterfall nodes={tree} onSelect={setSelected} />
+      {hasMore ? (
+        <Button variant="secondary" onClick={loadMore}>
+          Show more
+        </Button>
+      ) : null}
+      {selected === undefined ? null : (
+        <div className="designer-trace-fact">
+          <p className="designer-trace-fact-head">
+            {selected.type} · {selected.source} · {selected.time}
+          </p>
+          <pre className="designer-trace-payload">
+            {selected.payload === undefined ? '' : JSON.stringify(selected.payload, null, 2)}
+          </pre>
+        </div>
+      )}
+    </div>
   );
 }
