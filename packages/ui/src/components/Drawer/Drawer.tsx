@@ -52,14 +52,13 @@ export function Drawer({
           ? Math.max(Math.floor(bodyWidth * MAX_WIDTH_RATIO), MIN_WIDTH_PX)
           : Number.POSITIVE_INFINITY;
       setMaxWidthPx(max);
-      setWidthPx(
-        (width) =>
-          width ??
-          clampWidth(
-            Math.round(drawerRef.current?.getBoundingClientRect().width ?? 0),
-            MIN_WIDTH_PX,
-            max,
-          ),
+      // Every measurement re-clamps: shrinking the window must pull the sheet back in.
+      setWidthPx((width) =>
+        clampWidth(
+          width ?? Math.round(drawerRef.current?.getBoundingClientRect().width ?? 0),
+          MIN_WIDTH_PX,
+          max,
+        ),
       );
     };
     measure();

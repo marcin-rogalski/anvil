@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Shrinking the window while the sheet is open pulls the sheet back inside the frame
+  instead of leaving it wider than three quarters of the body (floating-sheet epic).
 - The inspector sheet's tabs draw the icon each view's extension declares; the Extensions
   tab carries none (floating-sheet epic).
 - The sheet never narrows below its 440px floor, and every inspector view fits at it: log
