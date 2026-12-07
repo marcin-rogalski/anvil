@@ -111,6 +111,7 @@ export function composedUsecases(driven: Driven): {
     store: driven.flowStore,
     graph: flowGraph,
     bus: eventBus,
+    gate: approvalGate,
   });
   const listFlows = new ListFlowsUsecase({ store: driven.flowStore });
   const deactivateFlow = new DeactivateFlowUsecase({

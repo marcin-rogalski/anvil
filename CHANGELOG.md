@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Agent flow saves now wait for a human (epic 17): `flows.save` over MCP stamps the
+  caller's origin, and a gated agent save comes back with the id and expiry of a pending
+  `flowRevision` approval a human decides. Nothing in the engine created that approval
+  before — the subject existed, a decision executed it, and the only propose site was the
+  decision itself — so an agent's proposal could never reach the approvals review. A noop
+  re-save proposes nothing, a human origin executes straight through the gate, and an
+  extension install, which carries no origin, keeps its shape.
 - The designer runs flows and shows the waterfall (epic 17): Run now starts the head over
   `flows.run`, and while the run executes the bus moves a status line — the `flow.run.started`
   fact names the trace, every later fact of that trace replaces the line — until the usecase's

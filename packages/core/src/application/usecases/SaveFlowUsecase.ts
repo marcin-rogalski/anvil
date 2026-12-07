@@ -1,10 +1,16 @@
 import { flowSchema } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
+import type { ApprovalOrigin, ApprovalRequest } from '../../domain/ApprovalRequest';
 import { CRON_FIELD_BOUNDS } from '../../domain/CronFields';
 import { FLOW_REJECTED, FLOW_SAVED } from '../../domain/FactType';
 import { FLOW_SOURCE } from '../../domain/SourceRegistry';
-import type { FlowRevisionStatus, FlowStorePort } from '../ports/adapters/FlowStorePort';
+import type {
+  FlowRevision,
+  FlowRevisionStatus,
+  FlowStorePort,
+} from '../ports/adapters/FlowStorePort';
 import type { SaveFlowInput, SaveFlowPort, SaveFlowResult } from '../ports/usecases/SaveFlowPort';
+import type { ApprovalGateService } from '../services/ApprovalGateService';
 import type { EventBus } from '../services/EventBus';
 import type { FlowGraphService } from '../services/FlowGraphService';
 
@@ -12,15 +18,18 @@ export class SaveFlowUsecase implements SaveFlowPort {
   readonly #store: FlowStorePort;
   readonly #graph: FlowGraphService;
   readonly #bus: EventBus;
+  readonly #gate: ApprovalGateService;
 
   constructor(deps: {
     store: FlowStorePort;
     graph: FlowGraphService;
     bus: EventBus;
+    gate: ApprovalGateService;
   }) {
     this.#store = deps.store;
     this.#graph = deps.graph;
     this.#bus = deps.bus;
+    this.#gate = deps.gate;
   }
 
   async saveFlow(input: SaveFlowInput): Promise<SaveFlowResult> {
@@ -67,7 +76,32 @@ export class SaveFlowUsecase implements SaveFlowPort {
       traceId: input.traceId,
       payload,
     });
-    return { status: 'saved', revision, head };
+    const approval = await this.#proposeActivation(flow, revision, input.origin, input.traceId);
+    return approval === undefined
+      ? { status: 'saved', revision, head }
+      : { status: 'saved', revision, head, approvalId: approval.id, expiresAt: approval.expiresAt };
+  }
+
+  // The agent's save writes its proposal; the approval is the human's decision to let it
+  // fire. A human origin executes straight through the gate, and a re-save that moves
+  // nothing proposes nothing — the pending approval, if one exists, already covers the head.
+  async #proposeActivation(
+    flow: Flow,
+    revision: FlowRevision,
+    origin: ApprovalOrigin | undefined,
+    traceId: string,
+  ): Promise<ApprovalRequest | undefined> {
+    if (origin === undefined || origin.kind !== 'agent') return undefined;
+    const decision = await this.#gate.route('flow.activate', origin);
+    if (decision.action !== 'propose') return undefined;
+    return this.#gate.propose({
+      subject: { kind: 'flowRevision', flowId: flow.id, revisionId: revision.revisionId },
+      operationId: 'flow.activate',
+      operationClass: decision.operationClass,
+      origin,
+      payloadSnapshot: { revisionId: revision.revisionId },
+      traceId,
+    });
   }
 
   // The trigger's own rules the schema cannot express; the graph belongs to FlowGraphService.

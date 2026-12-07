@@ -139,7 +139,7 @@ export function buildMcpTools(): McpToolDefinition[] {
     {
       name: 'flows.save',
       description:
-        'Save a flow document as a new revision. The save is agent-authored: it lands proposed, the head moves to it, and nothing fires until a human activates it.',
+        'Save a flow document as a new revision. The save is agent-authored: it lands proposed, the head moves to it, and nothing fires until a human activates it — the pending activation approval comes back with its id and expiry.',
       port: 'saveFlow',
       inputSchema: flowsSaveInput,
       execute: async (args, context) => {
@@ -147,16 +147,22 @@ export function buildMcpTools(): McpToolDefinition[] {
         const result = await context.usecases.saveFlow.saveFlow({
           flow: input.flow,
           author: 'agent',
+          origin: context.origin,
           traceId: randomUUID(),
         });
         if (result.status === 'rejected') {
           return { status: result.status, reason: result.reason };
         }
-        return {
+        const response: Record<string, unknown> = {
           status: result.status,
           revision: toRevisionDto(result.revision),
           head: toHeadDto(result.head),
         };
+        if (result.status === 'saved' && result.approvalId !== undefined) {
+          response.approvalId = result.approvalId;
+          response.expiresAt = result.expiresAt;
+        }
+        return response;
       },
     },
     {
