@@ -120,3 +120,16 @@ Flows are configuration, but they are versioned like commits (ADR-0004):
   revision diff; a human origin executes. Deactivation marks the head `inactive`.
 - The `FlowStorePort` keeps git as a drop-in backend if distribution or branching ever
   matters; nothing in v1 needs it.
+
+## Review: one diff, two doors
+
+`diffFlows` (`@anvil/sdk`) is the only definition of what changed between two revisions:
+the Approvals view and the flow designer both render it, so a proposal never gets two
+answers about what a decision would change.
+
+The designer reviews a proposal in context. A proposed head carries a notice; Review
+proposal opens the pending `flowRevision` approval — origin, requested and expiry, and the
+diff against the newest revision still marked active, the document the engine runs today.
+Approve and reject route through `approvals.decide`, the same door the Approvals view uses;
+a decision closes the review and reopens the flow from a fresh listing, so the notice
+disappearing is the feedback.

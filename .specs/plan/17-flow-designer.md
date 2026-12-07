@@ -39,14 +39,17 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
       approval gate (epic 15) — the designer is the human's review surface for agent work
 - [x] Canvas UX states: empty (no flows), loading, error (invalid document — renders the
       parse failure, never a white screen), read-only (proposed under review)
-- [ ] Tests: schema-comparison helper unit matrix (compatible/incompatible/partial);
-      edge-validation behavior in canvas (component tests); trigger-form per kind; diff
-      correctness on seeded revision pairs; e2e journey — create flow from palette →
+- [x] Tests: schema-comparison helper unit matrix (compatible/incompatible/partial) —
+      `EdgeCompatibility.unit.test.ts`; edge-validation behavior in canvas — pure functions
+      (`connections.unit.test.ts`) plus the journey on the real canvas, xyflow having no
+      jsdom story (deviation); trigger-form per kind (`TriggerEditor.unit.test.tsx`); diff
+      correctness (`FlowDiff.unit.test.ts`); e2e journey — create flow from palette →
       configure nodes → wire edges → save → run now → waterfall shows the run
+      (`designer-journey.spec.ts`)
 - [x] Performance smoke: 200-node flow document renders and pans (canvas virtualization if
       needed — decision recorded: not needed at 200 nodes, the smoke proves it; the spec's
       header carries the decision and the day virtualization becomes a proposal)
-- [ ] Docs: designer documented as a view (no special status); the diff/review workflow
+- [x] Docs: designer documented as a view (no special status); the diff/review workflow
       described in `docs/flows.md`
 
 ## Acceptance
@@ -58,3 +61,30 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
 - An agent-proposed revision is reviewable in the designer with a diff, and approvable
   through the gate.
 - E2e journey green against a built app.
+
+## Deviations
+
+- `$params.*` does not exist in the engine: the plan's node-editing line lists three
+  resolution sources, the engine walks `$input.*` and `$fact.*` only. The designer validates
+  and documents the two the engine has.
+- The event trigger type is free text: the plan asks for a type picker from a type registry,
+  and no registry channel exists over IPC, so the trigger editor takes the type as text.
+- Cron next-fires are deferred: the scheduler has no forward evaluation to ask. The form
+  shows the expression and its human-readable preview.
+- Positions are ephemeral: the derived layout places nodes from the graph's shape, and a
+  drag is session view state that never enters the document.
+- Edge validation is tested as pure functions: `findConnectionProblem` and the shared
+  `EdgeCompatibility` matrix carry the behaviour tests. xyflow needs a layout engine jsdom
+  does not have, so the canvas itself is proven by the e2e journey, not component tests.
+- Revert is ungated: reverting points the head at an existing revision — a human-only repair
+  of the designer's own surface. The gate guards activation, not repair.
+- The save gate is engine work inside this epic: `SaveFlowUsecase` proposes activation for
+  an agent-origin save, so an MCP proposal reaches the approvals review. The boundary is
+  unchanged — the core owns the gate — but the change lives in this epic's history.
+- Extension-installed flows get no proposal: an install carries no origin, so its save
+  executes straight through the gate.
+- The designer was unreachable in the built app until its `index.js` shipped: discovery
+  classifies a folder without the runtime module as invalid, and the journey e2e caught the
+  gap on its first run.
+- Moved during the epic: `diffFlows` to `@anvil/sdk` — one definition both review surfaces
+  render — and `TraceWaterfall` to `@anvil/ui`, shared by the designer and the log explorer.

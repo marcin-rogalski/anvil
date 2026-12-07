@@ -112,7 +112,7 @@ settings surface renders them automatically:
   Field-level client errors are deferred (epic 14 deviations).
 - The form opens per-extension from the settings surface. The app-level section (listener
   port, defaults) is deferred: the webhook port stays env-driven.
-- The _same renderer_ will power node-parameter forms in the flow designer — one mechanism,
+- The _same renderer_ powers node-parameter forms in the flow designer — one mechanism,
   two consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
   every read, so a stale or hand-edited store fails loudly instead of misbehaving.
@@ -189,15 +189,15 @@ to warrant one.
 
 ## Views — shipped, shell-provided, planned
 
-| View            | Status                                             | Role                                                                                                                  |
-| --------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `log-explorer`  | shipped — `extensions/log-explorer`                | fact browser: filters, from/to, paging; trace waterfall renderer                                                      |
-| `approvals`     | shipped — `extensions/approvals`                   | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject            |
-| `extensions`    | shell-provided surface, not an extension view      | approve/pin, enable/disable, configure                                                                                |
-| `settings`      | shell-provided surface; app-level section deferred | app-level settings                                                                                                    |
-| `chat`          | planned                                            | conversation surface; emits `chat.prompt`, attaches to reply streams                                                  |
-| `flow-designer` | planned                                            | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; node forms from capability schemas |
-| `schedules`     | planned                                            | manage cron/once triggers and their flows                                                                             |
+| View            | Status                                             | Role                                                                                                                                                        |
+| --------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log-explorer`  | shipped — `extensions/log-explorer`                | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                            |
+| `approvals`     | shipped — `extensions/approvals`                   | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject                                                  |
+| `extensions`    | shell-provided surface, not an extension view      | approve/pin, enable/disable, configure                                                                                                                      |
+| `settings`      | shell-provided surface; app-level section deferred | app-level settings                                                                                                                                          |
+| `chat`          | planned                                            | conversation surface; emits `chat.prompt`, attaches to reply streams                                                                                        |
+| `flow-designer` | shipped — `extensions/flow-designer`               | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall |
+| `schedules`     | planned                                            | manage cron/once triggers and their flows                                                                                                                   |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions
