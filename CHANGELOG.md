@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Where the app keeps its data is documented (epic 19): the fact log, the user's extension
+  folder and the optional config files under the per-user application directory, created
+  idempotently on first run. A two-start probe over one profile proved the second run reopens
+  migrations, approvals and flows without re-applying any of them.
 - Tray residency (epic 19): the menu-bar item shows idle, a running flow, or a waiting
   approval, and offers open, settings and quit. Closing every window hides the UI but the
   log, the webhook listener, the scheduler and the MCP mount keep serving, and reopening

@@ -206,7 +206,26 @@ through the same `FlowStorePort`.
 ## Windows and residency
 
 Windows are clients of the core: the engine, log, and listeners live in the main process and
-keep running when windows close. Tray/menu-bar residency is a later epic (the plan puts it
-in epic 19); v1: closing the window keeps the main process alive. Multi-window is not a v1
-goal, but nothing in the shell contract forbids it — views are contributed entries, and
+keep running when windows close. The tray carries the app once every window is gone: its icon
+shows idle, a running flow, or a waiting approval, and its menu opens the window, reaches
+settings, and quits. Reopening reattaches to the core that never stopped. Multi-window is not
+a v1 goal, but nothing in the shell contract forbids it — views are contributed entries, and
 state lives in the core, not in a webview's `localStorage` (Monday's A7 lesson).
+
+## Where the app keeps its data
+
+Everything the core persists sits under the per-user application directory — on macOS
+`~/Library/Application Support/Anvil/` — and first run creates it idempotently: migrations run
+once against the `schema_migrations` marker, the extensions folder appears if missing, and the
+optional config files appear only once written.
+
+| Path                    | What it holds                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `anvil.db`              | the fact log and every table: flows, approvals, settings, checkpoints             |
+| `extensions/`           | the user's extension folder; dropped-in extensions wait here for a human approval |
+| `approval-config.json`  | the approval gate's config; missing or invalid falls back to the defaults         |
+| `interrupt-policy.json` | the interrupt policy; missing or invalid interrupts nothing                       |
+
+Shipped extensions live inside the app bundle, not here. Every path takes an environment
+override for tests (`ANVIL_DB_PATH`, `ANVIL_EXTERNAL_EXTENSIONS`, and the rest in
+`src/main/index.ts`).
