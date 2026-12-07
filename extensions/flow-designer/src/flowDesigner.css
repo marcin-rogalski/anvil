@@ -24,6 +24,11 @@
   gap: var(--anvil-space-3);
 }
 
+.designer-sidebar-actions {
+  display: flex;
+  gap: var(--anvil-space-2);
+}
+
 .designer-heading {
   margin: 0;
   font-size: var(--anvil-text-lg);
@@ -252,6 +257,23 @@
 
 .designer-canvas-frame.is-readonly .designer-handle {
   display: none;
+}
+
+.designer-doc-header {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-3);
+}
+
+.designer-doc-header .anvil-field {
+  width: 280px;
+}
+
+.designer-doc-id {
+  margin-left: auto;
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-xs);
+  color: var(--anvil-fg-muted);
 }
 
 .designer-notice {

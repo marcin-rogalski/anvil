@@ -23,6 +23,7 @@ import {
   addNode,
   defaultParamsFor,
   groupCapabilities,
+  newFlowDocument,
   newNodeId,
   patchNode,
   removeEdge,
@@ -189,9 +190,7 @@ export function FlowDesignerView() {
     [capabilities],
   );
 
-  // The response lands only while it still belongs to the open flow: clicking a second
-  // flow before the first document arrives must not paint the first over the second.
-  const open = (summary: FlowSummary): void => {
+  const resetWorkspace = (): void => {
     setPositions({});
     setSelectedNodeId(undefined);
     setTriggerEditing(false);
@@ -205,6 +204,12 @@ export function FlowDesignerView() {
     setLastTraceId(undefined);
     setWaterfallOpen(false);
     setProposalReviewOpen(false);
+  };
+
+  // The response lands only while it still belongs to the open flow: clicking a second
+  // flow before the first document arrives must not paint the first over the second.
+  const open = (summary: FlowSummary): void => {
+    resetWorkspace();
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
@@ -232,6 +237,21 @@ export function FlowDesignerView() {
           current?.revisionId === summary.headRevisionId ? { ...current, error: message } : current,
         );
       });
+  };
+
+  // A draft lives only in the workspace until Save writes it; the revision id stands in
+  // for the generated flow id, because real revision ids are content hashes and never collide.
+  const newFlow = (): void => {
+    const document = newFlowDocument(Date.now().toString(36));
+    resetWorkspace();
+    setOpened({
+      flowId: document.id,
+      revisionId: document.id,
+      activeRevisionId: undefined,
+      readOnly: false,
+      dirty: false,
+      flow: document,
+    });
   };
 
   const canEdit = opened !== undefined && !opened.readOnly && opened.flow !== undefined;
@@ -430,9 +450,14 @@ export function FlowDesignerView() {
       <aside className="designer-sidebar">
         <div className="designer-sidebar-header">
           <h2 className="designer-heading">Flow designer</h2>
-          <Button variant="secondary" onClick={refresh}>
-            Refresh
-          </Button>
+          <div className="designer-sidebar-actions">
+            <Button variant="primary" onClick={newFlow}>
+              New flow
+            </Button>
+            <Button variant="secondary" onClick={refresh}>
+              Refresh
+            </Button>
+          </div>
         </div>
         <div className="designer-filters">
           <Input
@@ -510,6 +535,20 @@ export function FlowDesignerView() {
             <Spinner label="Loading the flow document" />
           ) : (
             <>
+              <div className="designer-doc-header">
+                <Input
+                  label="Name"
+                  value={opened.flow.name}
+                  disabled={!canEdit}
+                  onChange={(name) => {
+                    if (opened.flow === undefined) return;
+                    patchWorking({ ...opened.flow, name });
+                  }}
+                />
+                <span className="designer-doc-id" title={opened.flowId}>
+                  {opened.flowId}
+                </span>
+              </div>
               {opened.readOnly ? (
                 <p className="designer-notice" role="status">
                   <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
@@ -615,6 +654,10 @@ export function FlowDesignerView() {
           <ErrorState title="The revision history could not be read" message={historyError} />
         ) : revisions === undefined ? (
           <Spinner label="Loading revisions" />
+        ) : revisions.length === 0 ? (
+          <p className="designer-history-diff-empty">
+            No revisions yet — this document has never been saved.
+          </p>
         ) : (
           <ol className="designer-history-list">
             {[...revisions].reverse().map((revision) => {

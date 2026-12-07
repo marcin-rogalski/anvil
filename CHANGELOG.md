@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer creates flows (epic 17): New flow opens a draft — a generated namespaced id,
+  an editable name, a manual trigger, an empty graph — which lives only in the workspace
+  until Save writes its first revision. The document header carries the name and the id; the
+  name is read-only on a proposed head, because the document is.
 - The designer reviews agent proposals (epic 17): a proposed flow's notice carries Review
   proposal, which opens the pending activation approval — who proposed it, when it expires,
   and the diff against the newest revision still marked active, the document the engine runs

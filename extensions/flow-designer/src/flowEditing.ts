@@ -36,6 +36,16 @@ export function groupCapabilities(capabilities: readonly CapabilityEntry[]): Cap
     }));
 }
 
+export function newFlowDocument(suffix: string): Flow {
+  return {
+    id: `flow.designer-${suffix}`,
+    name: 'Untitled flow',
+    trigger: { kind: 'manual' },
+    nodes: [],
+    edges: [],
+  };
+}
+
 export function newNodeId(flow: Flow, capabilityId: string): string {
   const dot = capabilityId.lastIndexOf('.');
   const base = dot === -1 ? capabilityId : capabilityId.slice(dot + 1);

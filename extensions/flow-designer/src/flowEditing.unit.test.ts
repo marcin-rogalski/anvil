@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { flowSchema, NAMESPACED_ID_PATTERN } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
 import {
   addEdge,
@@ -7,6 +8,7 @@ import {
   groupCapabilities,
   isBindingValid,
   missingProvides,
+  newFlowDocument,
   newNodeId,
   paramsForForm,
   parseNameList,
@@ -53,6 +55,19 @@ describe('newNodeId', () => {
     expect(newNodeId(flow, 'system.echo')).toBe('echo-3');
     expect(newNodeId(emptyFlow, 'system.echo')).toBe('echo');
     expect(newNodeId(emptyFlow, 'loose')).toBe('loose');
+  });
+});
+
+describe('newFlowDocument', () => {
+  it('builds an empty manual-trigger draft under the designer namespace', () => {
+    const document = newFlowDocument('m5x8k2z');
+    expect(document.id).toBe('flow.designer-m5x8k2z');
+    expect(NAMESPACED_ID_PATTERN.test(document.id)).toBe(true);
+    expect(flowSchema.safeParse(document).success).toBe(true);
+    expect(document.name).toBe('Untitled flow');
+    expect(document.trigger).toEqual({ kind: 'manual' });
+    expect(document.nodes).toEqual([]);
+    expect(document.edges).toEqual([]);
   });
 });
 
