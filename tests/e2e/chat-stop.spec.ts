@@ -24,7 +24,8 @@ test('stopping a turn keeps the partial reply and records the abort', async () =
       timeout: 15000,
     });
     seedOmlxSettings(join(home, 'anvil.db'), stub.baseUrl);
-
+    // Chat is the landing surface, so it read the empty settings before the seed: reload it.
+    await window.reload();
     await window.getByRole('tab', { name: 'Chat', exact: true }).click();
     await window.getByLabel('Model', { exact: true }).selectOption({ label: 'stub-lean' });
     await window.getByPlaceholder('Write a message…').fill('stop me');

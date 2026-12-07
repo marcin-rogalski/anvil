@@ -16,7 +16,7 @@ export function menuEntriesFrom(extensions: readonly ExtensionListing[]): MenuEn
         id: view.id,
         title: view.title,
         order: view.order,
-        menuIcon: view.menuIcon,
+        icon: view.icon,
         region: view.region,
         extensionId: entry.extensionId,
       })),

@@ -20,7 +20,12 @@ export function Drawer({
 }) {
   if (!open) return null;
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') onClose();
+    if (event.key !== 'Escape') return;
+    // A dialog opened from inside the drawer is portalled, yet its keys still bubble here.
+    if (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null) {
+      return;
+    }
+    onClose();
   };
   return (
     <aside

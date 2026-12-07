@@ -57,12 +57,12 @@ The manifest declares; the module renders. Both halves are validated: a contribu
 id has no bundled component renders an ErrorState, never a crash, and a loader that finds a
 mismatch between the two refuses it.
 
-The manifest contribution — what the tab strip is built from:
+The manifest contribution — what the tab strip and the drawer are built from:
 
 ```json
 {
   "contributions": {
-    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1, "menuIcon": "💬" }]
+    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1, "icon": "chat" }]
   }
 }
 ```
@@ -74,11 +74,18 @@ export const chatView = defineView({
   id: 'omlx.chat', // matches the manifest contribution — the two halves must agree
   title: 'Chat',
   order: 1,
-  menuIcon: '💬',
+  icon: 'chat',
   component: ChatPanel,
-  footer: <StatusLine />, // optional; renders in the shell's footer region
+  sidebar: ThreadList, // optional; fills the sidebar slot while the tab is active
+  footer: <StatusLine />, // optional; status chips in the shell's footer
 });
 ```
+
+- **Region.** `region: 'workspace'` (the default) makes the view a tab; `region: 'inspector'`
+  parks it in the inspector drawer. Engine views (log, approvals, flows) are inspector views.
+- **Icon.** `icon` names a system icon from `VIEW_ICON_NAMES` in `@anvil/sdk`; the shell draws
+  it, so every theme stays consistent. A manifest still carrying the retired `menuIcon` key
+  parses, and the key is dropped (ADR-0012).
 
 - **First-party only for now.** The renderer registry
   (`src/renderer/src/shell/viewRegistry.ts`) bundles view components from the repository's

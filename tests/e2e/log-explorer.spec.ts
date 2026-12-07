@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, _electron as electron } from '@playwright/test';
+import { openInspectorView } from './inspector';
 
 test('the log explorer shows real facts from the live log', async () => {
   // The first-party root is the repository's own extensions/, so discovery finds,
@@ -21,9 +22,8 @@ test('the log explorer shows real facts from the live log', async () => {
   });
   try {
     const window = await app.firstWindow();
-    const logExplorerTab = window.getByRole('tab', { name: 'Log explorer', exact: true });
-    await expect(logExplorerTab).toBeVisible();
-    await logExplorerTab.click();
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
+    await openInspectorView(window, 'Log explorer');
     // A fresh log is never empty: every first-party extension approves at startup, and
     // each approval is a fact the explorer's first job is to show.
     await expect(window.getByText('extension.approved', { exact: true }).first()).toBeVisible();

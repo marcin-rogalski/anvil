@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Drawer, ErrorState, Tabs } from '@anvil/ui';
 import { ExtensionRegistryPanel } from './ExtensionRegistryPanel';
 import type { MenuEntry } from './menuEntries';
@@ -18,6 +18,10 @@ export function InspectorDrawer({
 }) {
   const [wide, setWide] = useState(false);
   const [panelId, setPanelId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!open) setWide(false);
+  }, [open]);
   const panels = [
     ...views.map((view) => ({ id: view.id, label: view.title })),
     { id: REGISTRY_PANEL_ID, label: 'Extensions' },

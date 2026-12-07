@@ -15,7 +15,7 @@ describe('defineView', () => {
     expect(view.title).toBe('Log explorer');
     expect(view.order).toBe(2);
     expect(view.component).toBe(Panel);
-    expect(view.menuIcon).toBeUndefined();
+    expect(view.icon).toBeUndefined();
     expect(view.footer).toBeUndefined();
   });
 
@@ -37,16 +37,16 @@ describe('defineView', () => {
     ).toThrow(/order must be an integer/);
   });
 
-  it('rejects an empty menu icon', () => {
+  it('rejects an icon that is not a system icon name', () => {
     expect(() =>
       defineView({
         id: 'log.explorer',
         title: 'Explorer',
         order: 1,
-        menuIcon: '',
+        icon: '🧾' as never,
         component: Panel,
       }),
-    ).toThrow(/menuIcon must not be empty/);
+    ).toThrow(/not a system icon name/);
   });
 
   it('rejects a component that is not a component', () => {
@@ -62,15 +62,32 @@ describe('viewContributionSchema', () => {
       id: 'log.explorer',
       title: 'Log explorer',
       order: 3,
-      menuIcon: '🧾',
+      icon: 'log',
     });
     expect(parsed).toEqual({
       id: 'log.explorer',
       title: 'Log explorer',
       order: 3,
-      menuIcon: '🧾',
+      icon: 'log',
       region: 'workspace',
     });
+  });
+
+  it('rejects an icon outside the system set', () => {
+    expect(
+      viewContributionSchema.safeParse({ id: 'log.explorer', title: 'Log', order: 1, icon: '🧾' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('drops the retired menuIcon key instead of refusing an older manifest', () => {
+    const parsed = viewContributionSchema.parse({
+      id: 'log.explorer',
+      title: 'Log explorer',
+      order: 3,
+      menuIcon: '🧾',
+    });
+    expect(parsed).not.toHaveProperty('menuIcon');
   });
 
   it('rejects a contribution without an order', () => {

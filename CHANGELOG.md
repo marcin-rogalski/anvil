@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The engine lives in the inspector (epic 20): log explorer, approvals and flow designer
+  declare `region: inspector`, chat stays the one workspace surface, and the drawer no longer
+  closes when Escape dismisses a dialog opened inside it. ADR-0012: a view's `icon` is a
+  system icon name, and the emoji `menuIcon` is retired.
 - The inspector drawer opens over the content (epic 20): the header button and `⌥⌘I` toggle
   it, it lists the `inspector`-region views plus a read-only extension registry, and it
   widens on demand; DevTools moves to `⌥⌘J` so the menu no longer swallows the shortcut.

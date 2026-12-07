@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { disposeHome, freePort, launchAnvil, makeHome } from './chatHarness';
+import { openInspectorView } from './inspector';
 
 test('a webhook posts a note into the thread and the log shows the fact', async () => {
   // Launch plus an HTTP round trip: the 30s default cannot hold them.
@@ -21,7 +22,7 @@ test('a webhook posts a note into the thread and the log shows the fact', async 
     expect(response.status).toBe(202);
 
     // The note is a fact in the log, and its payload survives into the details.
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await window.getByLabel('Type', { exact: true }).fill('sensor.note');
     const row = window.getByRole('row', { name: /sensor\.note/ });
     await expect(row).toBeVisible({ timeout: 10000 });

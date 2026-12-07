@@ -7,6 +7,7 @@ import { expect, test, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { seedProposedFlow } from './seedProposedFlow';
+import { openInspectorView } from './inspector';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
@@ -25,7 +26,7 @@ interface SeededApp {
   readonly dbPath: string;
 }
 
-// The first-party root is the repository's extensions/, so the strip carries the Approvals
+// The first-party root is the repository's extensions/, so the inspector carries the Approvals
 // view; the proposal itself arrives the way an agent's does — through the v1 agent
 // surface, over the real gate, against the database the app migrated.
 const launchAndPropose = async (revisionId: string): Promise<SeededApp> => {
@@ -43,9 +44,9 @@ const launchAndPropose = async (revisionId: string): Promise<SeededApp> => {
   });
   try {
     const window = await app.firstWindow();
-    // The tab exists only once startShell finished, so seeding here cannot
+    // The Chat tab exists only once startShell finished, so seeding here cannot
     // race the startup writes that created the schema.
-    await expect(window.getByRole('tab', { name: 'Approvals', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedProposedFlow(dbPath, revisionId, proposalFlow);
@@ -85,16 +86,16 @@ test('a proposed activation waits for the human and runs on approve', async () =
   const seeded = await launchAndPropose('rev-e2e-approve');
   try {
     const window = await seeded.app.firstWindow();
-    await window.getByRole('tab', { name: 'Approvals', exact: true }).click();
+    await openInspectorView(window, 'Approvals');
     // The proposal on the queue: what is proposed, and by whom.
     await expect(window.getByText('demo.e2e-flow', { exact: true })).toBeVisible();
     await expect(window.getByText('e2e-agent', { exact: true })).toBeVisible();
 
     // Nothing has run yet: the decision is the only door.
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await expect(window.getByText('flow.activated', { exact: true })).toHaveCount(0);
 
-    await window.getByRole('tab', { name: 'Approvals', exact: true }).click();
+    await openInspectorView(window, 'Approvals');
     // The diff: the proposal against the document the engine runs — none exists yet.
     await window.getByRole('button', { name: 'Diff', exact: true }).click();
     const dialog = window.getByRole('dialog');
@@ -112,7 +113,7 @@ test('a proposed activation waits for the human and runs on approve', async () =
     await expect(window.getByText('No pending approvals', { exact: true })).toBeVisible();
 
     // The execution is the log's: the decision and the activation, as facts.
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await expect(window.getByText('approval.approved', { exact: true }).first()).toBeVisible();
     await expect(window.getByText('flow.activated', { exact: true }).first()).toBeVisible();
   } finally {
@@ -124,7 +125,7 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
   const seeded = await launchAndPropose('rev-e2e-reject');
   try {
     const window = await seeded.app.firstWindow();
-    await window.getByRole('tab', { name: 'Approvals', exact: true }).click();
+    await openInspectorView(window, 'Approvals');
     await window.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(window.getByText('No pending approvals', { exact: true })).toBeVisible();
 
@@ -135,7 +136,7 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
     ).toBeVisible();
 
     // The decision is a fact; the activation never happened.
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await expect(window.getByText('approval.rejected', { exact: true }).first()).toBeVisible();
     await expect(window.getByText('flow.activated', { exact: true })).toHaveCount(0);
   } finally {

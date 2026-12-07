@@ -5,6 +5,7 @@ export const flowDesignerView = defineView({
   id: 'flow.designer.canvas', // matches the manifest contribution — the two halves must agree
   title: 'Flow designer',
   order: 3,
-  menuIcon: '🎨',
+  icon: 'flow',
+  region: 'inspector',
   component: FlowDesignerView,
 });

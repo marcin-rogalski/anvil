@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { Dialog } from '../Dialog/Dialog';
 import { Drawer } from './Drawer';
 
 describe('Drawer', () => {
@@ -35,6 +36,20 @@ describe('Drawer', () => {
     screen.getByRole('button', { name: 'Inside' }).focus();
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays open when Escape closes a dialog opened from inside it', async () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open title="Inspector" onClose={onClose}>
+        <Dialog open title="Trigger" onClose={() => {}}>
+          <button type="button">In the dialog</button>
+        </Dialog>
+      </Drawer>,
+    );
+    screen.getByRole('button', { name: 'In the dialog' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('offers widening only when the caller handles it, and reports the toggle', async () => {

@@ -21,13 +21,13 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
 - [x] surface mounting: the shell mounts the active surface's sidebar, content and footer
       chips; switching tabs swaps sidebar and content together; a surface with no sidebar
       renders no gutter
-- [ ] inspector drawer: off by default, toggled by a deliberate affordance (toolbar button and
+- [x] inspector drawer: off by default, toggled by a deliberate affordance (toolbar button and
       shortcut); lists the inspector-region views and holds log explorer, approval history,
       flow designer and the extension registry
 - [ ] approvals as notifications: a pending approval raises the tray state and an in-product
       prompt with a Decide action; the Approvals nav tab is removed and its queue/history move
       to the inspector
-- [ ] migrate first-party extensions: introspection views declare `region: inspector`, product
+- [x] migrate first-party extensions: introspection views declare `region: inspector`, product
       views stay `workspace`; the sidebar shrinks to the active product surface
 - [ ] tests: unit for the surface contract and slot mounting, e2e walking the frame (tab
       switch swaps sidebar+content, gear opens settings, drawer holds the engine, approval

@@ -103,7 +103,7 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
       </header>
       <div className="shell-strip">
         <SurfaceTabs
-          tabs={surfaces.map((entry) => ({ id: entry.id, label: entry.title }))}
+          tabs={surfaces.map((entry) => ({ id: entry.id, label: entry.title, icon: entry.icon }))}
           value={activeTabId}
           onChange={selectSurface}
         />

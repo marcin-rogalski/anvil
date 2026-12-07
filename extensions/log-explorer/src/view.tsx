@@ -5,6 +5,7 @@ export const logExplorerView = defineView({
   id: 'log.explorer.facts',
   title: 'Log explorer',
   order: 1,
-  menuIcon: '🧾',
+  icon: 'log',
+  region: 'inspector',
   component: LogExplorerView,
 });

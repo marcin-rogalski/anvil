@@ -9,7 +9,8 @@
         "id": "flow.designer.canvas",
         "title": "Flow designer",
         "order": 3,
-        "menuIcon": "🎨"
+        "icon": "flow",
+        "region": "inspector"
       }
     ]
   }

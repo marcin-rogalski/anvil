@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
+import { openInspectorView } from './inspector';
 
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
 
@@ -71,7 +72,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
   const app = await launch(home);
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('tab', { name: 'Flow designer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
 
@@ -83,7 +84,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // The journey starts from nothing: a new draft, named and given an event trigger.
-    await window.getByRole('tab', { name: 'Flow designer', exact: true }).click();
+    await openInspectorView(window, 'Flow designer', { wide: true });
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
     await window.getByLabel('Name', { exact: true }).fill('Journey flow');
 

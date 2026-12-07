@@ -10,6 +10,7 @@ import {
   startStubOmlx,
   turnTraceOf,
 } from './chatHarness';
+import { openInspectorView } from './inspector';
 
 test('the chat journey selects a model, streams a reply and shows the turn in the log', async () => {
   // Launch, a stubbed provider and a full turn: the 30s default cannot hold them.
@@ -27,7 +28,8 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
       timeout: 15000,
     });
     seedOmlxSettings(join(home, 'anvil.db'), stub.baseUrl);
-
+    // Chat is the landing surface, so it read the empty settings before the seed: reload it.
+    await window.reload();
     await window.getByRole('tab', { name: 'Chat', exact: true }).click();
     await window.getByLabel('Model', { exact: true }).selectOption({ label: 'stub-full' });
     await window.getByPlaceholder('Write a message…').fill('hello stub');
@@ -57,7 +59,7 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
     // One turn is one waterfall: the prompt opens it and the run fills it.
     const dbPath = join(home, 'anvil.db');
     const trace = turnTraceOf(dbPath, 'hello stub');
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await window.getByLabel('Trace', { exact: true }).fill(trace);
     const waterfall = window.locator('.anvil-trace-waterfall');
     await expect(waterfall).toBeVisible({ timeout: 10000 });

@@ -9,7 +9,8 @@
         "id": "anvil.approvals.pending",
         "title": "Approvals",
         "order": 2,
-        "menuIcon": "🛡️"
+        "icon": "shield",
+        "region": "inspector"
       }
     ]
   }

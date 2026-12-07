@@ -6,6 +6,7 @@ import { expect, test, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import { seedFacts } from './seedFacts';
 import type { SeedFact } from './seedFacts';
+import { openInspectorView } from './inspector';
 
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
 
@@ -14,7 +15,7 @@ interface SeededApp {
   home: string;
 }
 
-// The first-party root is the repository's extensions/, so the strip carries the log
+// The first-party root is the repository's extensions/, so the inspector carries the log
 // explorer; the log itself is seeded straight into the database the app migrated.
 const launchSeeded = async (facts: readonly SeedFact[]): Promise<SeededApp> => {
   const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
@@ -31,9 +32,9 @@ const launchSeeded = async (facts: readonly SeedFact[]): Promise<SeededApp> => {
   });
   try {
     const window = await app.firstWindow();
-    // The tab exists only once startShell finished, so seeding here cannot
+    // The Chat tab exists only once startShell finished, so seeding here cannot
     // race the startup writes that created the schema.
-    await expect(window.getByRole('tab', { name: 'Log explorer', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedFacts(dbPath, facts);
@@ -100,13 +101,11 @@ test('the log explorer pages a seeded log', async () => {
   const seeded = await launchSeeded(bulkFacts(150));
   try {
     const window = await seeded.app.firstWindow();
-    // The view auto-mounted at startup and fetched before the seed landed; a direct
-    // seed bypasses the bus a live tail would have used, so reload to fetch fresh.
-    await window.reload();
-    await expect(window.getByRole('tab', { name: 'Log explorer', exact: true })).toBeVisible({
-      timeout: 15000,
-    });
-    const rows = window.getByRole('row');
+    // The inspector mounts the log explorer only when opened, so it fetches after the seed.
+    await openInspectorView(window, 'Log explorer');
+    const rows = window
+      .getByRole('complementary', { name: 'Inspector', exact: true })
+      .getByRole('row');
     // The first page is exactly the usecase's default limit, whatever the startup facts.
     await expect(rows).toHaveCount(101, { timeout: 10000 });
     const loadMore = window.getByRole('button', { name: 'Load more', exact: true });
@@ -123,7 +122,7 @@ test('the waterfall renders a seeded run trace', async () => {
   const seeded = await launchSeeded(traceFacts);
   try {
     const window = await seeded.app.firstWindow();
-    await window.getByRole('tab', { name: 'Log explorer', exact: true }).click();
+    await openInspectorView(window, 'Log explorer');
     await window.getByRole('textbox', { name: 'Trace', exact: true }).fill('seeded-trace');
     const traceRows = window.locator('.anvil-trace-row');
     await expect(traceRows).toHaveCount(4, { timeout: 10000 });
