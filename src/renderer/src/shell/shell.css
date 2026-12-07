@@ -112,6 +112,15 @@
   margin-bottom: auto;
 }
 
+/* A settings page reads from the top, and its own padding is the frame's. */
+.shell-view:has(> .anvil-settings-page) {
+  padding: 0;
+}
+
+.shell-view > .anvil-settings-page {
+  margin-top: 0;
+}
+
 .shell-view-error {
   display: flex;
   flex-direction: column;

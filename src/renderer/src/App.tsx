@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, ErrorState } from '@anvil/ui';
 import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
+import { findSettingsSectionFromRoute } from './shell/settingsSections';
 
 function currentRoute(): string {
   return window.location.hash.replace(/^#/, '');
@@ -53,5 +54,7 @@ export function App() {
     window.location.hash = next;
   };
 
-  return <ShellLayout settings={route === 'settings'} onNavigate={navigate} />;
+  return (
+    <ShellLayout settingsSection={findSettingsSectionFromRoute(route)} onNavigate={navigate} />
+  );
 }

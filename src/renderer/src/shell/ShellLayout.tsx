@@ -11,10 +11,12 @@ import {
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
 import { ApprovalPrompt } from './ApprovalPrompt';
-import { ExtensionsView } from './ExtensionsView';
 import { InspectorDrawer } from './InspectorDrawer';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
+import { SettingsSidebar } from './SettingsSidebar';
+import { SettingsView } from './SettingsView';
+import type { SettingsSection } from './settingsSections';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { usePendingApprovals } from './usePendingApprovals';
 import { viewDefinitionFor } from './viewRegistry';
@@ -27,11 +29,12 @@ type Listing = IpcResponse<'extensions.list'>['extensions'];
 const titleBar = globalThis.navigator?.userAgent.includes('Macintosh') ? 'inset' : undefined;
 
 export interface ShellLayoutProps {
-  readonly settings: boolean;
+  readonly settingsSection: SettingsSection | undefined;
   readonly onNavigate: (route: string) => void;
 }
 
-export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
+export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
+  const settings = settingsSection !== undefined;
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -64,7 +67,16 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   const definition =
     settings || selected === undefined ? undefined : viewDefinitionFor(selected.id);
   const activeTabId = settings ? SETTINGS_TAB_ID : (selected?.id ?? '');
-  const Sidebar = definition?.sidebar;
+  const ViewSidebar = definition?.sidebar;
+  const sidebarTitle = settings ? 'Settings' : selected?.title;
+  const sidebar =
+    settingsSection !== undefined ? (
+      <SettingsSidebar sectionId={settingsSection.id} onNavigate={onNavigate} />
+    ) : ViewSidebar === undefined || selected === undefined ? undefined : (
+      <ViewErrorBoundary viewId={`${selected.id}.sidebar`}>
+        <ViewSidebar />
+      </ViewErrorBoundary>
+    );
   const ViewComponent = definition?.component;
 
   const selectSurface = (id: string): void => {
@@ -126,12 +138,10 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
           onChange={selectSurface}
         />
       </div>
-      <div className="shell-body" data-sidebar={Sidebar === undefined ? 'none' : undefined}>
-        {Sidebar === undefined || selected === undefined ? null : (
-          <aside className="shell-sidebar" aria-label={`${selected.title} sidebar`}>
-            <ViewErrorBoundary viewId={`${selected.id}.sidebar`}>
-              <Sidebar />
-            </ViewErrorBoundary>
+      <div className="shell-body" data-sidebar={sidebar === undefined ? 'none' : undefined}>
+        {sidebar === undefined ? null : (
+          <aside className="shell-sidebar" aria-label={`${sidebarTitle} sidebar`}>
+            {sidebar}
           </aside>
         )}
         <main className="shell-content">
@@ -140,8 +150,8 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
             role="tabpanel"
             aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
           >
-            {settings ? (
-              <ExtensionsView />
+            {settingsSection !== undefined ? (
+              <SettingsView section={settingsSection} />
             ) : loadError !== undefined ? (
               <ErrorState title="The shell could not load the view list" message={loadError} />
             ) : listing === undefined ? (

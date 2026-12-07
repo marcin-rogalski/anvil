@@ -32,7 +32,7 @@ export default defineExtension({ id: 'crowd.views', version: '1.0.0', api: '^1',
   );
 };
 
-test('the strip scrolls past its overflow while the Settings gear stays pinned', async () => {
+test('the strip scrolls past its overflow with the gear pinned, and a surface without a sidebar has no gutter', async () => {
   const home = makeHome();
   const firstParty = join(home, 'first-party');
   writeCrowdedRoot(firstParty);
@@ -43,6 +43,13 @@ test('the strip scrolls past its overflow while the Settings gear stays pinned',
     const strip = window.getByRole('tablist', { name: 'Surfaces', exact: true });
     const gear = strip.getByRole('tab', { name: 'Settings', exact: true });
     await expect(strip.getByRole('tab')).toHaveCount(SURFACE_COUNT + 1, { timeout: 15000 });
+
+    // A crowd surface declares no sidebar, so its content spans the frame with no gutter.
+    const body = window.locator('.shell-body');
+    await expect(body).toHaveAttribute('data-sidebar', 'none');
+    const bodyWidth = (await body.boundingBox())?.width ?? 0;
+    const contentWidth = (await window.locator('.shell-content').boundingBox())?.width ?? 0;
+    expect(contentWidth).toBeGreaterThan(bodyWidth - 40);
 
     const scroller = window.locator('.anvil-surface-tabs-scroll');
     await expect

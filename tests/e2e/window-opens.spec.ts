@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, _electron as electron } from '@playwright/test';
+import { openSettingsSection } from './settings';
 
 test('window opens with the shell', async () => {
   // Hermetic by construction: a temp database and temp extension roots, so the run
@@ -43,7 +44,7 @@ test('settings opens the extensions surface', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await openSettingsSection(window, 'Extensions');
     // The hermetic roots hold nothing, so the surface shows both empty states —
     // proof the gear works, the fetches cross the bridge and the view renders.
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();

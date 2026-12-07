@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, _electron as electron } from '@playwright/test';
+import { openSettingsSection } from './settings';
 
 const MANIFEST = JSON.stringify({
   id: 'demo.extension',
@@ -53,7 +54,7 @@ test('a dropped-in extension is approved through the UI and becomes active', asy
   });
   try {
     const window = await app.firstWindow();
-    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await openSettingsSection(window, 'Extensions');
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
 
     // The drop happens while the surface is open: Refresh is how a human notices it.

@@ -1171,6 +1171,24 @@
 }
 
 /* settings: page, group, row and a choice group */
+.anvil-settings-page {
+  max-width: 640px;
+  padding: var(--anvil-space-6) var(--anvil-space-7) var(--anvil-space-7);
+}
+
+.anvil-settings-page-title {
+  margin: 0 0 var(--anvil-space-1);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.anvil-settings-page-lead {
+  margin: 0 0 var(--anvil-space-6);
+  color: var(--anvil-fg-muted);
+}
+
 .anvil-settings-group + .anvil-settings-group {
   margin-top: var(--anvil-space-7);
 }

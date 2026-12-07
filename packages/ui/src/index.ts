@@ -17,7 +17,7 @@ export { ProgressBar } from './components/Progress/ProgressBar';
 export { SchemaForm, type JsonSchemaNode } from './components/SchemaForm/SchemaForm';
 export { useSchemaForm, type SchemaFormErrors } from './components/SchemaForm/useSchemaForm';
 export type { UiHint } from './components/SchemaForm/SchemaForm';
-export { SettingsGroup, SettingsRow } from './components/Settings/Settings';
+export { SettingsGroup, SettingsPage, SettingsRow } from './components/Settings/Settings';
 export { SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
 export { Skeleton } from './components/Skeleton/Skeleton';
 export { Spinner } from './components/Progress/Spinner';

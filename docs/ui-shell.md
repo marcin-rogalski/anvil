@@ -31,8 +31,12 @@ The app window frame is fixed by the shell, not by extensions:
   approved extension's manifest contributes, ordered by the contribution's `order`. The strip
   scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
 - **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
-  open the shell-provided settings surface: the extensions list with approve / re-approve /
-  revoke, per-extension settings forms, and the flows list (below).
+  open the shell-provided settings surface on General. Its sidebar lists five sections:
+  General, Appearance, Approvals, Listener and MCP, and Extensions. The route carries the
+  section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
+  General. Extensions holds the extensions list with approve / re-approve / revoke,
+  per-extension settings forms, and the flows list (below). Where app preferences live:
+  ADR-0014.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
@@ -54,8 +58,9 @@ The app window frame is fixed by the shell, not by extensions:
 **Implemented** (epics 14, 20 and 21): the frame, the tabs built from contributions, the
 settings surface, the sidebar and footer slots, the inspector drawer, the approval prompt and
 the IPC data path all ship. `tests/e2e/frame-walk.spec.ts` walks the frame, including the
-swap from chat's thread sidebar to settings, which has none;
-`tests/e2e/strip-overflow.spec.ts` scrolls an overflowing strip past a pinned gear; and
+swap from chat's thread sidebar to the settings sections;
+`tests/e2e/strip-overflow.spec.ts` scrolls an overflowing strip past a pinned gear and checks
+that a surface without a sidebar leaves no gutter; and
 `tests/e2e/approvals.spec.ts` covers the prompt.
 A view is two artifacts — the manifest contribution, the declarative half discovery and the
 tab strip read, and the `defineView` component the renderer bundles from the extension's `./view`
@@ -215,7 +220,7 @@ optional shortcut, pressed state and count Badge), SurfaceTabs (the segmented pi
 Settings gear as its last segment), SidebarSection/SidebarItem, SurfaceHeader, StatusChip
 (a footer chip: a dot or an icon and words, never a control), Message/MessageEvent,
 Notice (a polite, non-blocking prompt), Drawer (a titled panel that closes on Escape and can
-widen), SettingsGroup/SettingsRow and ChoiceGroup.
+widen), SettingsPage/SettingsGroup/SettingsRow and ChoiceGroup.
 
 **Contrast gate.** `.scripts/check-contrast.mjs` checks every semantic pair components put
 text or meaning on — text and muted text on window, panel, field, chrome, raised and
@@ -240,7 +245,7 @@ system notification (`docs/mcp.md`).
 | `log-explorer`  | shipped — `extensions/log-explorer`; inspector                               | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
 | `approvals`     | shipped — `extensions/approvals`; inspector                                  | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
 | `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry | approve/pin, enable/disable, configure                                                                                                                                          |
-| `settings`      | shell-provided surface; app-level section deferred                           | app-level settings                                                                                                                                                              |
+| `settings`      | shell-provided surface with five sections (epic 22, ADR-0014)                | app-level settings                                                                                                                                                              |
 | `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
 | `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                 | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
 | `schedules`     | planned                                                                      | manage cron/once triggers and their flows                                                                                                                                       |

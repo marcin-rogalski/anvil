@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Button } from '../Button/Button';
-import { SettingsGroup, SettingsRow } from './Settings';
+import { SettingsGroup, SettingsPage, SettingsRow } from './Settings';
 
 describe('SettingsGroup and SettingsRow', () => {
   it('names the group by its title and lays out label, help and control', () => {
@@ -27,5 +27,20 @@ describe('SettingsGroup and SettingsRow', () => {
       </SettingsGroup>,
     );
     expect(screen.queryByRole('heading')).toBeNull();
+  });
+});
+
+describe('SettingsPage', () => {
+  it('heads the page with its title and lead', () => {
+    render(
+      <SettingsPage title="General" lead="How Anvil starts.">
+        <SettingsGroup>
+          <SettingsRow label="Open at login" control="off" />
+        </SettingsGroup>
+      </SettingsPage>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
+    expect(screen.getByText('How Anvil starts.')).toBeInTheDocument();
+    expect(screen.getByText('Open at login')).toBeInTheDocument();
   });
 });

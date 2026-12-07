@@ -41,24 +41,29 @@ test('the frame lands on the first surface, swaps its sidebar and keeps the engi
     await expect(footer.getByRole('button')).toHaveCount(0);
     await expect(footer.getByRole('link')).toHaveCount(0);
 
-    // ⌘, and ⌘1 swap sidebar and content together; settings has no sidebar and no gutter.
-    const content = window.locator('.shell-content');
-    const sidebarWidth = (await chatSidebar.boundingBox())?.width ?? 0;
-    const chatContentWidth = (await content.boundingBox())?.width ?? 0;
+    // ⌘, and ⌘1 swap sidebar and content together; settings lands on General, and its
+    // sidebar moves between the sections.
+    const settingsSidebar = window.getByRole('complementary', {
+      name: 'Settings sidebar',
+      exact: true,
+    });
     await window.keyboard.press('Meta+Comma');
     await expect(settings).toHaveAttribute('aria-selected', 'true');
-    await expect(window.locator('table[aria-label="Flows"]')).toBeVisible();
     await expect(composer).toBeHidden();
     await expect(chatSidebar).toHaveCount(0);
-    await expect(window.locator('.shell-body')).toHaveAttribute('data-sidebar', 'none');
-    const settingsContentWidth = (await content.boundingBox())?.width ?? 0;
-    expect(sidebarWidth).toBeGreaterThan(0);
-    // The frame keeps its own padding, so the content takes most of the sidebar's width.
-    expect(settingsContentWidth).toBeGreaterThan(chatContentWidth + sidebarWidth / 2);
+    await expect(
+      window.getByRole('heading', { level: 1, name: 'General', exact: true }),
+    ).toBeVisible();
+    await settingsSidebar.getByRole('button', { name: 'Extensions', exact: true }).click();
+    await expect(
+      settingsSidebar.getByRole('button', { name: 'Extensions', exact: true }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expect(window.locator('table[aria-label="Flows"]')).toBeVisible();
     await window.keyboard.press('Meta+Digit1');
     await expect(chat).toHaveAttribute('aria-selected', 'true');
     await expect(composer).toBeVisible();
     await expect(chatSidebar).toBeVisible();
+    await expect(settingsSidebar).toHaveCount(0);
 
     // ⌥⌘I opens the drawer that holds the engine; Escape inside it closes it.
     const inspector = window.getByRole('complementary', { name: 'Inspector', exact: true });

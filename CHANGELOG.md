@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings has sections (epic 22): its sidebar lists General, Appearance, Approvals, Listener
+  and MCP, and Extensions, and the route carries the section, so the tray and `⌘,` land on
+  General. The no-gutter check moved to the strip journey, whose surfaces have no sidebar.
 - Where app preferences live (epic 22, ADR-0014, proposed): the core owns one typed store,
   each save records an `app.preferences.changed` fact that every process applies, and the
   port and the approval expiry change without a restart.

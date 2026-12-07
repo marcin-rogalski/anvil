@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import { openInspectorView } from './inspector';
+import { openSettingsSection } from './settings';
 
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
 
@@ -76,7 +77,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       timeout: 15000,
     });
 
-    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await openSettingsSection(window, 'Extensions');
     await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     const row = window.getByRole('row', { name: /demo\.extension/ });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });

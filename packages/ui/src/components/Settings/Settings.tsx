@@ -1,5 +1,23 @@
 import { type ReactNode, useId } from 'react';
 
+export function SettingsPage({
+  title,
+  lead,
+  children,
+}: {
+  title: string;
+  lead?: string | undefined;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="anvil-settings-page">
+      <h1 className="anvil-settings-page-title">{title}</h1>
+      {lead === undefined ? null : <p className="anvil-settings-page-lead">{lead}</p>}
+      {children}
+    </div>
+  );
+}
+
 export function SettingsGroup({
   title,
   children,

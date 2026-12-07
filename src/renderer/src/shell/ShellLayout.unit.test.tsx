@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { setIpcClient, type IpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellLayout } from './ShellLayout';
+import { findSettingsSectionFromRoute } from './settingsSections';
 
 vi.mock('./viewRegistry', () => ({
   viewDefinitionFor: (id: string) =>
@@ -76,7 +77,7 @@ afterEach(() => {
 
 async function renderShell(onNavigate: (route: string) => void = () => {}): Promise<void> {
   await act(async () => {
-    root.render(<ShellLayout settings={false} onNavigate={onNavigate} />);
+    root.render(<ShellLayout settingsSection={undefined} onNavigate={onNavigate} />);
   });
 }
 
@@ -88,15 +89,39 @@ function tab(id: string): HTMLElement {
 
 describe('ShellLayout', () => {
   it('paints the frame and its loading state before the listing arrives', () => {
-    const markup = renderToStaticMarkup(<ShellLayout settings={false} onNavigate={() => {}} />);
+    const markup = renderToStaticMarkup(
+      <ShellLayout settingsSection={undefined} onNavigate={() => {}} />,
+    );
     expect(markup).toContain('aria-label="Surfaces"');
     expect(markup).toContain('aria-label="Settings"');
     expect(markup).toContain('aria-label="Loading views"');
   });
 
-  it('shows the settings panel when the route asks for it', () => {
-    const markup = renderToStaticMarkup(<ShellLayout settings onNavigate={() => {}} />);
-    expect(markup).toContain('aria-label="Loading extensions"');
+  it('shows the section the route names, with the settings sections in the sidebar', async () => {
+    const onNavigate = vi.fn();
+    await act(async () => {
+      root.render(
+        <ShellLayout
+          settingsSection={findSettingsSectionFromRoute('settings/extensions')}
+          onNavigate={onNavigate}
+        />,
+      );
+    });
+    expect(tab('settings').getAttribute('aria-selected')).toBe('true');
+    expect(container.querySelector('h1')?.textContent).toBe('Extensions');
+    expect(container.querySelector('[aria-label="Loading extensions"]')).not.toBeNull();
+    const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
+    const items = [...(sidebar?.querySelectorAll('.anvil-sidebar-item') ?? [])];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'General',
+      'Appearance',
+      'Approvals',
+      'Listener and MCP',
+      'Extensions',
+    ]);
+    expect(items[4]?.getAttribute('aria-current')).toBe('true');
+    await act(async () => (items[1] as HTMLButtonElement).click());
+    expect(onNavigate).toHaveBeenLastCalledWith('settings/appearance');
   });
 
   it('lands on the first surface with its sidebar, content and footer chips', async () => {
