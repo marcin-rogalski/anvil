@@ -8,6 +8,7 @@ const approval = (overrides: Partial<ApprovalDto>): ApprovalDto => ({
   origin: { kind: 'agent', agentId: 'claude-code' },
   requestedAt: '2026-12-07T07:44:18.204Z',
   expiresAt: '2026-12-08T07:44:18.204Z',
+  expiresNever: false,
   status: 'pending',
   traceId: 'trace-1',
   ...overrides,
@@ -39,6 +40,16 @@ describe('getApprovalWording', () => {
       getApprovalWording(approval({ subject: { kind: 'operation', operationId: 'db.wipe' } }))
         .subjectId,
     ).toBe('db.wipe');
+  });
+
+  it('reads a preferences save as a change to the app, in the same voice', () => {
+    const wording = getApprovalWording(
+      approval({ subject: { kind: 'operation', operationId: 'app.preferences.save' } }),
+    );
+    expect(wording.summary).toBe("claude-code wants to change the app's preferences.");
+    expect(wording.question).toBe("Change the app's preferences?");
+    expect(wording.consequence).toBe('Approving applies the new preferences now.');
+    expect(wording.approveLabel).toBe('Approve');
   });
 });
 

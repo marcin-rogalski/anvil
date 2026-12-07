@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_APP_PREFERENCES } from '../../domain/AppPreferences';
 import type { ApprovalOrigin, ApprovalRequest } from '../../domain/ApprovalRequest';
 import type { Fact } from '../../domain/Fact';
 import {
@@ -7,6 +8,7 @@ import {
 } from '../../domain/OperationClassMap';
 import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
 import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { RecordEventInput, RecordEventPort } from '../ports/usecases/RecordEventPort';
 import { ApprovalGateService } from '../services/ApprovalGateService';
 import { EventBus } from '../services/EventBus';
@@ -49,12 +51,19 @@ function setup(classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP) {
     async getOperationClasses() {
       return classes;
     },
-    async getApprovalTtlMinutes() {
-      return 60;
-    },
     async saveOperationClasses() {},
   };
-  const gate = new ApprovalGateService({ config, requests, bus: new EventBus(recordEvent) });
+  const preferences: GetAppPreferencesPort = {
+    async getAppPreferences() {
+      return { ...DEFAULT_APP_PREFERENCES, approvalExpiryMinutes: 60 };
+    },
+  };
+  const gate = new ApprovalGateService({
+    config,
+    requests,
+    bus: new EventBus(recordEvent),
+    preferences,
+  });
   return { usecase: new RequestApprovalUsecase({ gate }), recorded, saved };
 }
 

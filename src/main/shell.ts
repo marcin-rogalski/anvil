@@ -58,6 +58,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   mkdirSync(input.externalRoot, { recursive: true });
 
   const driven = composedDriven(input.dbPath, input.approvalConfigPath, input.interruptPolicyPath);
+  await driven.approvalExpiryMigration.run();
   const usecases = composedUsecases(driven);
   const driving = composedDriving(usecases, driven, { webhookPort: input.webhookPort });
   const roots = [input.firstPartyRoot, input.externalRoot];

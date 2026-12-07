@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RecordEventInput } from '../../application/ports/usecases/RecordEventPort';
 import { composedDriven } from '../../composedDriven';
 import { composedUsecases } from '../../composedUsecases';
+import { NEVER_EXPIRES_AT } from '../../domain/ApprovalRequest';
 import { SYSTEM_PING } from '../../domain/FactType';
 import { SYSTEM_SOURCE, VIEW_SOURCE } from '../../domain/SourceRegistry';
 import { IpcEndpoint } from './IpcEndpoint';
@@ -514,6 +515,21 @@ describe('IpcEndpoint', () => {
     ]);
   });
 
+  it('marks a proposal that never expires on the wire', async () => {
+    await driven.approvalRequests.save({
+      id: 'approval-never',
+      subject: { kind: 'operation', operationId: 'extension.revoke' },
+      origin: { kind: 'agent', agentId: 'agent-x' },
+      requestedAt: new Date().toISOString(),
+      expiresAt: NEVER_EXPIRES_AT,
+      status: 'pending',
+      payloadSnapshot: { extensionId: 'demo.gone' },
+      traceId: 'trace-never',
+    });
+    const listed = (await endpoint.handle('approvals.list', {})) as IpcResponse<'approvals.list'>;
+    expect(listed.approvals[0]).toMatchObject({ id: 'approval-never', expiresNever: true });
+  });
+
   it('round-trips a pending proposal over the bridge: list, decide, decide again', async () => {
     await driven.approvalRequests.save({
       id: 'approval-1',
@@ -534,6 +550,7 @@ describe('IpcEndpoint', () => {
       origin: { kind: 'agent', agentId: 'agent-x' },
       requestedAt: expect.any(String),
       expiresAt: expect.any(String),
+      expiresNever: false,
       status: 'pending',
       traceId: 'trace-bridge',
     });

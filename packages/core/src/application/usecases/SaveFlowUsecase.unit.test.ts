@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_APP_PREFERENCES } from '../../domain/AppPreferences';
 import type { ApprovalOrigin, ApprovalRequest } from '../../domain/ApprovalRequest';
 import {
   DEFAULT_OPERATION_CLASS_MAP,
@@ -16,6 +17,7 @@ import type {
   FlowStorePort,
   SetFlowHeadInput,
 } from '../ports/adapters/FlowStorePort';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { RecordEventInput, RecordEventPort } from '../ports/usecases/RecordEventPort';
 import { ApprovalGateService } from '../services/ApprovalGateService';
 import { EventBus } from '../services/EventBus';
@@ -106,9 +108,6 @@ function setup(classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP) {
     async getOperationClasses(): Promise<OperationClassMap> {
       return classes;
     },
-    async getApprovalTtlMinutes(): Promise<number> {
-      return 60;
-    },
     async saveOperationClasses(): Promise<void> {},
   };
   let seq = 0;
@@ -128,7 +127,17 @@ function setup(classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP) {
       return { status: 'recorded', fact };
     },
   };
-  const gate = new ApprovalGateService({ config, requests, bus: new EventBus(recordEvent) });
+  const preferences: GetAppPreferencesPort = {
+    async getAppPreferences() {
+      return { ...DEFAULT_APP_PREFERENCES, approvalExpiryMinutes: 60 };
+    },
+  };
+  const gate = new ApprovalGateService({
+    config,
+    requests,
+    bus: new EventBus(recordEvent),
+    preferences,
+  });
   const usecase = new SaveFlowUsecase({
     store,
     graph: new FlowGraphService({ registry }),

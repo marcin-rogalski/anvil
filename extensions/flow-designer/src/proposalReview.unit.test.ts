@@ -8,6 +8,7 @@ const pending = (overrides: Partial<ApprovalDto> = {}): ApprovalDto => ({
   origin: { kind: 'agent', agentId: 'agent-x' },
   requestedAt: '2026-12-07T10:00:00.000Z',
   expiresAt: '2026-12-07T11:00:00.000Z',
+  expiresNever: false,
   status: 'pending',
   traceId: 'trace-1',
   ...overrides,

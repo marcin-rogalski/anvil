@@ -2,7 +2,7 @@
 // usecases epic 16's MCP server will expose. An agent's proposals land in the app's
 // pending list for a human to decide; the decision and the execution happen in the app.
 import { randomUUID } from 'node:crypto';
-import { composedDriven, composedUsecases } from '@anvil/core';
+import { composedDriven, composedUsecases, isNeverExpiring } from '@anvil/core';
 
 const USAGE = `Anvil test agent — the v1 agent surface.
 
@@ -152,7 +152,7 @@ switch (command) {
       for (const approval of approvals) {
         console.log(
           `${approval.id}  ${describeSubject(approval.subject)}  ` +
-            `from ${describeOrigin(approval.origin)}  expires ${approval.expiresAt}`,
+            `from ${describeOrigin(approval.origin)}  expires ${isNeverExpiring(approval.expiresAt) ? 'never' : approval.expiresAt}`,
         );
       }
     } finally {

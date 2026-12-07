@@ -276,7 +276,7 @@ optional config files appear only once written.
 | ----------------------- | --------------------------------------------------------------------------------- |
 | `anvil.db`              | the fact log and every table: flows, approvals, settings, checkpoints             |
 | `extensions/`           | the user's extension folder; dropped-in extensions wait here for a human approval |
-| `approval-config.json`  | the approval gate's config; missing or invalid falls back to the defaults         |
+| `approval-config.json`  | the operation class map; the expiry is set in Settings → Approvals                |
 | `interrupt-policy.json` | the interrupt policy; missing or invalid interrupts nothing                       |
 
 Shipped extensions live inside the app bundle, not here. Every path takes an environment

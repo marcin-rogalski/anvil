@@ -12,10 +12,11 @@ import type {
   FlowStorePort,
 } from '../../application/ports/adapters/FlowStorePort';
 import type { AppPreferences } from '../../domain/AppPreferences';
-import type {
-  ApprovalOrigin,
-  ApprovalRequest,
-  ApprovalSubject,
+import {
+  isNeverExpiring,
+  type ApprovalOrigin,
+  type ApprovalRequest,
+  type ApprovalSubject,
 } from '../../domain/ApprovalRequest';
 import type { Fact } from '../../domain/Fact';
 import type { FlowRun } from '../../domain/FlowRun';
@@ -485,6 +486,7 @@ function toApprovalDto(approval: ApprovalRequest): ApprovalDto {
     origin: toOriginDto(approval.origin),
     requestedAt: approval.requestedAt,
     expiresAt: approval.expiresAt,
+    expiresNever: isNeverExpiring(approval.expiresAt),
     status: approval.status,
     traceId: approval.traceId,
   };

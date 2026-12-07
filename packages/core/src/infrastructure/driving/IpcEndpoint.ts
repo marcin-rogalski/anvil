@@ -31,10 +31,11 @@ import type { SaveAppPreferencesPort } from '../../application/ports/usecases/Sa
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from '../../application/ports/usecases/SaveFlowPort';
 import type { StartFlowRunPort } from '../../application/ports/usecases/StartFlowRunPort';
-import type {
-  ApprovalOrigin,
-  ApprovalRequest,
-  ApprovalSubject,
+import {
+  isNeverExpiring,
+  type ApprovalOrigin,
+  type ApprovalRequest,
+  type ApprovalSubject,
 } from '../../domain/ApprovalRequest';
 import type { AppPreferences } from '../../domain/AppPreferences';
 import type { Fact } from '../../domain/Fact';
@@ -514,6 +515,7 @@ export class IpcEndpoint {
       origin: this.#toOriginDto(approval.origin),
       requestedAt: approval.requestedAt,
       expiresAt: approval.expiresAt,
+      expiresNever: isNeverExpiring(approval.expiresAt),
       status: approval.status,
       traceId: approval.traceId,
     };

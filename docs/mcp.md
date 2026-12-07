@@ -32,8 +32,9 @@ Approvals view.
 - **Operation classes are configuration, never prompts.** A class map — `free` (reads and
   queries), `gated` (writes an agent may propose), `humanAlways` (destructive or
   irreversible) — lives in the approval config file (`ANVIL_APPROVAL_CONFIG`, default
-  `<userData>/approval-config.json`) beside the proposal TTL (`approvalTtlMinutes`,
-  default 60). The map is the single source for "what needs a human": changing the boundary
+  `<userData>/approval-config.json`). How long a proposal waits is not in that file: it is
+  the app preference `approvalExpiryMinutes` (default 60, or never), set in Settings →
+  Approvals. The map is the single source for "what needs a human": changing the boundary
   is a config edit, never a code edit. An operation the map does not name fails closed to
   `gated`, and a change to the map itself is gated.
 - **Routing is by class and origin.** A free operation executes; any human-originated

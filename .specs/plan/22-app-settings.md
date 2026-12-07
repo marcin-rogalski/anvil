@@ -16,7 +16,7 @@ keeps across restarts, plus footer chips that show the listener and MCP state.
       window opens on
 - [x] Appearance: dark, light or high contrast, applied to every surface at once and kept
       across restarts
-- [ ] Approvals: show or hide the in-window prompt, and the expiry of a waiting request,
+- [x] Approvals: show or hide the in-window prompt, and the expiry of a waiting request,
       which the approval gate reads
 - [ ] Listener and MCP: the port, where a change restarts the listener, and the MCP address
       with a copy action

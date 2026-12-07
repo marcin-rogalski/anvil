@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setIpcClient, type IpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadAppPreferences } from './appPreferences';
 import { ShellLayout } from './ShellLayout';
 import { findSettingsSectionFromRoute } from './settingsSections';
 
@@ -45,6 +46,7 @@ const pendingApproval = {
   origin: { kind: 'agent', agentId: 'claude-code' },
   requestedAt: '2026-12-07T07:44:18.204Z',
   expiresAt: '2026-12-08T07:44:18.204Z',
+  expiresNever: false,
   status: 'pending',
   traceId: 'trace-1',
 };
@@ -52,14 +54,20 @@ const pendingApproval = {
 let container: HTMLDivElement;
 let root: Root;
 let approvals: unknown[];
+let showApprovalPrompt: boolean;
 let factHandlers: ((payload: unknown) => void)[];
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   approvals = [];
+  showApprovalPrompt = true;
   factHandlers = [];
   setIpcClient({
-    invoke: async (channel: string) => (channel === 'approvals.list' ? { approvals } : listing),
+    invoke: async (channel: string) => {
+      if (channel === 'approvals.list') return { approvals };
+      if (channel === 'preferences.get') return { preferences: { showApprovalPrompt } };
+      return listing;
+    },
     on: (_event: string, handler: (payload: unknown) => void) => {
       factHandlers.push(handler);
       return () => {};
@@ -215,6 +223,29 @@ describe('ShellLayout', () => {
     });
     expect(container.querySelector('.anvil-notice')?.textContent).toContain('claude-code');
     expect(container.querySelector('button[aria-label="1 approval is waiting"]')).not.toBeNull();
+  });
+
+  it('hides the prompt notice when the preference is off, and keeps the shield and the footer chip', async () => {
+    approvals = [pendingApproval];
+    showApprovalPrompt = false;
+    await loadAppPreferences();
+    try {
+      await renderShell();
+      expect(container.querySelector('.anvil-notice')).toBeNull();
+      expect(container.querySelector('button[aria-label="1 approval is waiting"]')).not.toBeNull();
+      expect(container.querySelector('.shell-footer-system')?.textContent).toBe(
+        '1 waiting for approval',
+      );
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('[aria-label="1 approval is waiting"]')?.click(),
+      );
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        'Save the flow “morning-digest”?',
+      );
+    } finally {
+      showApprovalPrompt = true;
+      await loadAppPreferences();
+    }
   });
 
   it('widens the inspector for a view that opens wide, and narrows it for one that does not', async () => {

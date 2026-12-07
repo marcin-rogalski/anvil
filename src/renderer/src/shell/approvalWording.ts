@@ -37,6 +37,15 @@ function getSubjectWording(subject: ApprovalDto['subject']): SubjectWording {
         approveLabel: 'Approve',
       };
     case 'operation':
+      if (subject.operationId === 'app.preferences.save') {
+        return {
+          action: "change the app's preferences",
+          question: "Change the app's preferences?",
+          consequence: 'Approving applies the new preferences now.',
+          subjectId: subject.operationId,
+          approveLabel: 'Approve',
+        };
+      }
       return {
         action: `run ${subject.operationId}`,
         question: `Run ${subject.operationId}?`,

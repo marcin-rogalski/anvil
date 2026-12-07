@@ -96,7 +96,7 @@ export function ProposalReviewPanel({
           <p className="designer-proposal-meta">
             {originLabel(approval.origin)} proposed this revision · requested{' '}
             {new Date(approval.requestedAt).toLocaleString()} · expires{' '}
-            {new Date(approval.expiresAt).toLocaleString()}
+            {approval.expiresNever ? 'never' : new Date(approval.expiresAt).toLocaleString()}
           </p>
           <p className="designer-proposal-diff-label">What activating this proposal would change</p>
           <FlowDiffSummary diff={diffFlows(baseline, proposal)} />

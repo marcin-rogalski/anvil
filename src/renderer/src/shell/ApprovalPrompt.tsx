@@ -6,13 +6,19 @@ import { getApprovalWording, getRefusalMessage } from './approvalWording';
 
 export interface ApprovalPromptProps {
   readonly approvals: readonly ApprovalDto[];
+  readonly isNoticeShown: boolean;
   readonly reviewedId: string | undefined;
   readonly onReview: (approvalId: string | undefined) => void;
 }
 
 const formatInstant = (instant: string): string => new Date(instant).toLocaleString();
 
-export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalPromptProps) {
+export function ApprovalPrompt({
+  approvals,
+  isNoticeShown,
+  reviewedId,
+  onReview,
+}: ApprovalPromptProps) {
   const [laterIds, setLaterIds] = useState<ReadonlySet<string>>(new Set());
   const [isDeciding, setIsDeciding] = useState(false);
   const [decideError, setDecideError] = useState<string | undefined>(undefined);
@@ -62,7 +68,10 @@ export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalProm
 
   return (
     <>
-      {prompted === undefined || promptWording === undefined || reviewed !== undefined ? null : (
+      {!isNoticeShown ||
+      prompted === undefined ||
+      promptWording === undefined ||
+      reviewed !== undefined ? null : (
         <Notice
           title={promptWording.headline}
           body={promptWording.summary}
@@ -119,7 +128,7 @@ export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalProm
               <dt>Asked at</dt>
               <dd>{formatInstant(reviewed.requestedAt)}</dd>
               <dt>Expires</dt>
-              <dd>{formatInstant(reviewed.expiresAt)}</dd>
+              <dd>{reviewed.expiresNever ? 'Never' : formatInstant(reviewed.expiresAt)}</dd>
             </dl>
             {decideError === undefined ? null : (
               <p className="shell-approval-error" role="alert">

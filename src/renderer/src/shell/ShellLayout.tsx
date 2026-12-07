@@ -18,6 +18,7 @@ import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsView } from './SettingsView';
 import type { SettingsSection } from './settingsSections';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
+import { useAppPreferences } from './appPreferences';
 import { usePendingApprovals } from './usePendingApprovals';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
@@ -40,6 +41,7 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [reviewedApprovalId, setReviewedApprovalId] = useState<string | undefined>(undefined);
+  const isApprovalNoticeShown = useAppPreferences()?.showApprovalPrompt ?? true;
   const pendingApprovals = usePendingApprovals();
   const pendingCount = pendingApprovals.length;
   const waitingLabel =
@@ -180,6 +182,7 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
         />
         <ApprovalPrompt
           approvals={pendingApprovals}
+          isNoticeShown={isApprovalNoticeShown}
           reviewedId={reviewedApprovalId}
           onReview={setReviewedApprovalId}
         />

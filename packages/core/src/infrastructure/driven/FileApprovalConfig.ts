@@ -9,11 +9,9 @@ import {
 
 type ApprovalConfigFile = {
   readonly operationClasses?: unknown;
-  readonly approvalTtlMinutes?: unknown;
 };
 
 export class FileApprovalConfig implements ApprovalConfigPort {
-  private static readonly defaultTtlMinutes = 60;
   private static readonly knownOperationClasses = new Set<string>(['free', 'gated', 'humanAlways']);
 
   readonly #path: string;
@@ -39,16 +37,8 @@ export class FileApprovalConfig implements ApprovalConfigPort {
     return { ...DEFAULT_OPERATION_CLASS_MAP, ...overrides };
   }
 
-  async getApprovalTtlMinutes(): Promise<number> {
-    const ttl = this.#read()?.approvalTtlMinutes;
-    return typeof ttl === 'number' && Number.isInteger(ttl) && ttl > 0
-      ? ttl
-      : FileApprovalConfig.defaultTtlMinutes;
-  }
-
   async saveOperationClasses(map: OperationClassMap): Promise<void> {
-    const ttl = await this.getApprovalTtlMinutes();
-    const file: ApprovalConfigFile = { operationClasses: map, approvalTtlMinutes: ttl };
+    const file: ApprovalConfigFile = { operationClasses: map };
     writeFileSync(this.#path, `${JSON.stringify(file, null, 2)}\n`);
   }
 

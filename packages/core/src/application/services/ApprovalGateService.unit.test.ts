@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ApprovalOrigin, ApprovalRequest } from '../../domain/ApprovalRequest';
+import { DEFAULT_APP_PREFERENCES } from '../../domain/AppPreferences';
+import {
+  NEVER_EXPIRES_AT,
+  isNeverExpiring,
+  type ApprovalOrigin,
+  type ApprovalRequest,
+} from '../../domain/ApprovalRequest';
 import type { Fact } from '../../domain/Fact';
 import {
   DEFAULT_OPERATION_CLASS_MAP,
@@ -7,6 +13,7 @@ import {
 } from '../../domain/OperationClassMap';
 import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
 import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { RecordEventInput, RecordEventPort } from '../ports/usecases/RecordEventPort';
 import { ApprovalGateService } from './ApprovalGateService';
 import { EventBus } from './EventBus';
@@ -14,7 +21,10 @@ import { EventBus } from './EventBus';
 const agent: ApprovalOrigin = { kind: 'agent', agentId: 'agent-x' };
 const human: ApprovalOrigin = { kind: 'human' };
 
-function setup(classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP, ttlMinutes = 60) {
+function setup(
+  classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP,
+  approvalExpiryMinutes: number | null = 60,
+) {
   const recorded: RecordEventInput[] = [];
   const recordEvent: RecordEventPort = {
     async recordEvent(input) {
@@ -52,12 +62,19 @@ function setup(classes: OperationClassMap = DEFAULT_OPERATION_CLASS_MAP, ttlMinu
     async getOperationClasses() {
       return classes;
     },
-    async getApprovalTtlMinutes() {
-      return ttlMinutes;
-    },
     async saveOperationClasses() {},
   };
-  const gate = new ApprovalGateService({ config, requests, bus: new EventBus(recordEvent) });
+  const preferences: GetAppPreferencesPort = {
+    async getAppPreferences() {
+      return { ...DEFAULT_APP_PREFERENCES, approvalExpiryMinutes };
+    },
+  };
+  const gate = new ApprovalGateService({
+    config,
+    requests,
+    bus: new EventBus(recordEvent),
+    preferences,
+  });
   return { gate, recorded, saved };
 }
 
@@ -117,6 +134,21 @@ describe('ApprovalGateService', () => {
     });
     const ttlMs = Date.parse(request.expiresAt) - Date.parse(request.requestedAt);
     expect(ttlMs).toBe(60 * 60_000);
+  });
+
+  it('gives a proposal the never-expiring instant when the preference is never', async () => {
+    const { gate } = setup(DEFAULT_OPERATION_CLASS_MAP, null);
+    const request = await gate.propose({
+      subject: flowSubject,
+      operationId: 'flow.activate',
+      operationClass: 'gated',
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    expect(request.expiresAt).toBe(NEVER_EXPIRES_AT);
+    expect(isNeverExpiring(request.expiresAt)).toBe(true);
+    expect(await gate.expireIfStale(request)).toBe(false);
   });
 
   it('records approval.pending under the proposal trace', async () => {

@@ -11,6 +11,7 @@ const approval = (id: string, flowId: string): ApprovalDto => ({
   origin: { kind: 'agent', agentId: 'claude-code' },
   requestedAt: '2026-12-07T07:44:18.204Z',
   expiresAt: '2026-12-08T07:44:18.204Z',
+  expiresNever: false,
   status: 'pending',
   traceId: `trace-${id}`,
 });
@@ -19,9 +20,22 @@ let container: HTMLDivElement;
 let root: Root;
 let invoke: ReturnType<typeof vi.fn>;
 
-function Harness({ approvals }: { approvals: readonly ApprovalDto[] }) {
+function Harness({
+  approvals,
+  isNoticeShown = true,
+}: {
+  approvals: readonly ApprovalDto[];
+  isNoticeShown?: boolean;
+}) {
   const [reviewedId, setReviewedId] = useState<string | undefined>(undefined);
-  return <ApprovalPrompt approvals={approvals} reviewedId={reviewedId} onReview={setReviewedId} />;
+  return (
+    <ApprovalPrompt
+      approvals={approvals}
+      isNoticeShown={isNoticeShown}
+      reviewedId={reviewedId}
+      onReview={setReviewedId}
+    />
+  );
 }
 
 beforeEach(() => {
@@ -38,8 +52,13 @@ afterEach(() => {
   container.remove();
 });
 
-async function renderPrompt(approvals: readonly ApprovalDto[]): Promise<void> {
-  await act(async () => root.render(<Harness approvals={approvals} />));
+async function renderPrompt(
+  approvals: readonly ApprovalDto[],
+  isNoticeShown = true,
+): Promise<void> {
+  await act(async () =>
+    root.render(<Harness approvals={approvals} isNoticeShown={isNoticeShown} />),
+  );
 }
 
 function button(name: string): HTMLButtonElement {
@@ -67,6 +86,17 @@ describe('ApprovalPrompt', () => {
     expect(notice()?.textContent).toContain('“evening-digest”');
     await act(async () => button('Later').click());
     expect(notice()).toBeNull();
+  });
+
+  it('shows no notice when the prompt is switched off', async () => {
+    await renderPrompt([approval('a', 'morning-digest')], false);
+    expect(notice()).toBeNull();
+  });
+
+  it('words the expiry of a request that never expires as Never', async () => {
+    await renderPrompt([{ ...approval('a', 'morning-digest'), expiresNever: true }]);
+    await act(async () => button('Review the request').click());
+    expect(dialog()?.textContent).toContain('ExpiresNever');
   });
 
   it('reviews the request in a dialog and approves it through the core', async () => {

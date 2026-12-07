@@ -9,6 +9,13 @@ export type ApprovalSubject =
   | { readonly kind: 'settingsChange'; readonly extensionId: string }
   | { readonly kind: 'operation'; readonly operationId: string };
 
+/** The `expiresAt` of a request that never expires: the last instant a date can hold. */
+export const NEVER_EXPIRES_AT = '9999-12-31T23:59:59.999Z';
+
+export function isNeverExpiring(expiresAt: string): boolean {
+  return expiresAt === NEVER_EXPIRES_AT;
+}
+
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 
 /** The operation id a subject proposes under — the key the class map is read by. */

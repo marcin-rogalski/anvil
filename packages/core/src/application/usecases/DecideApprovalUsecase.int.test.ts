@@ -27,6 +27,7 @@ import type {
 } from '../ports/usecases/RevokeExtensionPort';
 import { ApprovalGateService } from '../services/ApprovalGateService';
 import { EventBus } from '../services/EventBus';
+import { GetAppPreferencesUsecase } from './GetAppPreferencesUsecase';
 import { DecideApprovalUsecase } from './DecideApprovalUsecase';
 import { RecordEventUsecase } from './RecordEventUsecase';
 
@@ -71,6 +72,7 @@ describe('DecideApprovalUsecase', () => {
       config: driven.approvalConfig,
       requests: driven.approvalRequests,
       bus,
+      preferences: new GetAppPreferencesUsecase({ store: driven.appPreferences }),
     });
     activated = [];
     settingsCalls = [];

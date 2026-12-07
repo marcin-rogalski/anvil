@@ -180,7 +180,9 @@ export function ApprovalsView() {
     {
       header: 'Expires',
       render: (approval: ApprovalDto) => (
-        <span className="approvals-meta">{formatExpiry(approval.expiresAt, now)}</span>
+        <span className="approvals-meta">
+          {approval.expiresNever ? 'Never' : formatExpiry(approval.expiresAt, now)}
+        </span>
       ),
     },
     {

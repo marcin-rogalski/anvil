@@ -75,6 +75,7 @@ import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteP
 import { SqliteSettingsStore } from './infrastructure/driven/SqliteSettingsStore';
 import { SYSTEM_ECHO } from './infrastructure/driven/SystemEcho';
 import { SYSTEM_NOW } from './infrastructure/driven/SystemNow';
+import { ApprovalExpiryMigration } from './infrastructure/ApprovalExpiryMigration';
 import { SqliteDatabase } from './infrastructure/SqliteDatabase';
 
 export function composedDriven(
@@ -148,6 +149,9 @@ export function composedDriven(
   capabilityRegistry.register(SYSTEM_ECHO);
   capabilityRegistry.register(SYSTEM_NOW);
   const approvals = new SqliteApprovalStore(db);
+  const appPreferences = new SqliteAppPreferenceStore(db);
+  const resolvedApprovalConfigPath =
+    approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json');
   const extensionFolder = new FilesystemExtensionFolder({
     approvals,
     capabilityRegistry,
@@ -164,10 +168,12 @@ export function composedDriven(
     checkpoints: new SqliteProjectionCheckpointStore(db),
     approvals,
     settings: new SqliteSettingsStore(db),
-    appPreferences: new SqliteAppPreferenceStore(db),
-    approvalConfig: new FileApprovalConfig(
-      approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json'),
-    ),
+    appPreferences,
+    approvalConfig: new FileApprovalConfig(resolvedApprovalConfigPath),
+    approvalExpiryMigration: new ApprovalExpiryMigration({
+      store: appPreferences,
+      approvalConfigPath: resolvedApprovalConfigPath,
+    }),
     interruptPolicy: new FileInterruptPolicy(
       interruptPolicyPath ?? join(dirname(dbPath), 'interrupt-policy.json'),
     ),

@@ -43,6 +43,7 @@ const approvalSchema = z.object({
   origin: approvalOriginSchema,
   requestedAt: z.string(),
   expiresAt: z.string(),
+  expiresNever: z.boolean(),
   status: z.enum(['pending', 'approved', 'rejected', 'expired']),
   traceId: z.string(),
 });

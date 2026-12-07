@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings → Approvals toggles the in-window prompt and sets the expiry, never included
+  (epic 22, ADR-0014): the gate reads it from app preferences, and the first start copies
+  `approvalTtlMinutes` out of `approval-config.json`, which keeps only the class map.
 - Settings → Appearance picks dark, light or high contrast (epic 22): the theme paints every
   surface at once, is read before the first paint, and survives a restart, which a new e2e
   journey proves.

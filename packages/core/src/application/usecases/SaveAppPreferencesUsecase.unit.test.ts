@@ -43,9 +43,6 @@ function setup() {
     async getOperationClasses(): Promise<OperationClassMap> {
       return DEFAULT_OPERATION_CLASS_MAP;
     },
-    async getApprovalTtlMinutes() {
-      return 60;
-    },
     async saveOperationClasses() {},
   };
   const emitted: RecordEventInput[] = [];
@@ -68,7 +65,8 @@ function setup() {
     },
   };
   const bus = new EventBus(recordEvent);
-  const gate = new ApprovalGateService({ config, requests, bus });
+  const preferences = new GetAppPreferencesUsecase({ store });
+  const gate = new ApprovalGateService({ config, requests, bus, preferences });
   const usecase = new SaveAppPreferencesUsecase({
     store,
     gate,

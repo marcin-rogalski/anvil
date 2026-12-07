@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import type {
-  ApprovalOrigin,
-  ApprovalRequest,
-  ApprovalSubject,
+import {
+  NEVER_EXPIRES_AT,
+  type ApprovalOrigin,
+  type ApprovalRequest,
+  type ApprovalSubject,
 } from '../../domain/ApprovalRequest';
 import { classifyOperation, type OperationClass } from '../../domain/OperationClassMap';
 import { APPROVAL_EXPIRED, APPROVAL_PENDING } from '../../domain/FactType';
 import { APPROVAL_SOURCE } from '../../domain/SourceRegistry';
 import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
 import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { EventBus } from './EventBus';
 
 export type GateDecision =
@@ -33,15 +35,18 @@ export class ApprovalGateService {
   readonly #config: ApprovalConfigPort;
   readonly #requests: ApprovalRequestStorePort;
   readonly #bus: EventBus;
+  readonly #preferences: GetAppPreferencesPort;
 
   constructor(deps: {
     config: ApprovalConfigPort;
     requests: ApprovalRequestStorePort;
     bus: EventBus;
+    preferences: GetAppPreferencesPort;
   }) {
     this.#config = deps.config;
     this.#requests = deps.requests;
     this.#bus = deps.bus;
+    this.#preferences = deps.preferences;
   }
 
   async route(operationId: string, origin: ApprovalOrigin): Promise<GateDecision> {
@@ -55,13 +60,16 @@ export class ApprovalGateService {
 
   async propose(input: ProposeInput): Promise<ApprovalRequest> {
     const now = new Date();
-    const ttlMinutes = await this.#config.getApprovalTtlMinutes();
+    const { approvalExpiryMinutes } = await this.#preferences.getAppPreferences();
     const request: ApprovalRequest = {
       id: randomUUID(),
       subject: input.subject,
       origin: input.origin,
       requestedAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + ttlMinutes * 60_000).toISOString(),
+      expiresAt:
+        approvalExpiryMinutes === null
+          ? NEVER_EXPIRES_AT
+          : new Date(now.getTime() + approvalExpiryMinutes * 60_000).toISOString(),
       status: 'pending',
       payloadSnapshot: input.payloadSnapshot,
       traceId: input.traceId,
