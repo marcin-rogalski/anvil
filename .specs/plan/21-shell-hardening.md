@@ -14,11 +14,11 @@ Electron once before its workers start.
       first `make e2e` passes with no manual copy
 - [x] inspector tabs: `Tabs` follows the WAI-ARIA tabs pattern: roving tabindex, arrow,
       Home and End keys, and each tab linked to its tabpanel; the drawer labels its panel
-- [ ] chat threads: the chat surface declares a sidebar listing its threads from the log,
+- [x] chat threads: the chat surface declares a sidebar listing its threads from the log,
       with a new-thread action; the selected thread drives the content, as the mock shows
-- [ ] e2e: switching from chat to a surface without a sidebar swaps sidebar and content
+- [x] e2e: switching from chat to a surface without a sidebar swaps sidebar and content
       together and leaves no gutter
-- [ ] e2e: with more surfaces than the strip fits, the strip scrolls and the Settings gear
+- [x] e2e: with more surfaces than the strip fits, the strip scrolls and the Settings gear
       stays pinned and clickable at its end
 - [x] approval prompt: "Later" stops tracking an approval once it is no longer pending, so
       the set never grows past the pending list
@@ -26,9 +26,9 @@ Electron once before its workers start.
       constant
 - [x] one source for a view's label and placement: the manifest alone carries `title`,
       `order`, `icon` and `region`; `defineView` takes the id and the components (ADR-0013)
-- [ ] tests: unit for the tabs keyboard and the threads sidebar; the two e2e journeys
+- [x] tests: unit for the tabs keyboard and the threads sidebar; the two e2e journeys
       above
-- [ ] docs: `docs/ui-shell.md` and the add-view recipe updated for the tabs pattern, the
+- [x] docs: `docs/ui-shell.md` and the add-view recipe updated for the tabs pattern, the
       chat sidebar and where a view's label and placement are declared
 
 ## Acceptance

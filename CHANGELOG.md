@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Chat lists its threads in the sidebar (epic 21): each is named by its first prompt and
+  ordered by its latest message, New thread starts another, and the chosen thread drives the
+  messages. The frame walk now proves the sidebar swap end to end, and a new journey proves
+  the Settings gear stays pinned while an overflowing strip scrolls.
 - A view's title, order, icon and region live in its manifest only (epic 21, ADR-0013,
   proposed): `defineView` takes the id and the components, so the two halves cannot disagree.
   The surface shortcut limit has one source, and the approval prompt forgets put-off requests

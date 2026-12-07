@@ -51,11 +51,12 @@ The app window frame is fixed by the shell, not by extensions:
   clear of the inspector and hides while the inspector is widened. Its queue and history stay
   in the inspector's Approvals view.
 
-**Implemented** (epics 14 and 20): the frame, the tabs built from contributions, the settings
-surface, the sidebar and footer slots, the inspector drawer, the approval prompt and the IPC
-data path all ship; `tests/e2e/frame-walk.spec.ts` walks the frame and
-`tests/e2e/approvals.spec.ts` the prompt. No shipped surface declares a sidebar yet, so the
-sidebar swap is covered by the shell's unit tests only.
+**Implemented** (epics 14, 20 and 21): the frame, the tabs built from contributions, the
+settings surface, the sidebar and footer slots, the inspector drawer, the approval prompt and
+the IPC data path all ship. `tests/e2e/frame-walk.spec.ts` walks the frame, including the
+swap from chat's thread sidebar to settings, which has none;
+`tests/e2e/strip-overflow.spec.ts` scrolls an overflowing strip past a pinned gear; and
+`tests/e2e/approvals.spec.ts` covers the prompt.
 A view is two artifacts — the manifest contribution, the declarative half discovery and the
 tab strip read, and the `defineView` component the renderer bundles from the extension's `./view`
 export. The author contract in full: [View API](#view-api) below. A view's data access goes
@@ -237,7 +238,7 @@ system notification (`docs/mcp.md`).
 | `approvals`     | shipped — `extensions/approvals`; inspector                                  | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
 | `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry | approve/pin, enable/disable, configure                                                                                                                                          |
 | `settings`      | shell-provided surface; app-level section deferred                           | app-level settings                                                                                                                                                              |
-| `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface; emits `chat.prompt`, attaches to reply streams                                                                                                            |
+| `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
 | `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                 | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
 | `schedules`     | planned                                                                      | manage cron/once triggers and their flows                                                                                                                                       |
 

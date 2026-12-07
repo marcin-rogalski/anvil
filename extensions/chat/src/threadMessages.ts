@@ -9,6 +9,8 @@ export interface ChatMessage {
   readonly modelRef: string | undefined;
 }
 
+export const CHAT_MESSAGE_TYPES = ['chat.prompt', 'reply.completed'];
+
 const promptPayload = z.object({ text: z.string(), threadId: z.string() });
 const replyPayload = z.object({
   text: z.string(),

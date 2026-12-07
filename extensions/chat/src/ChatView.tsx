@@ -3,7 +3,9 @@ import { getIpcClient, z } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
 import { applyTurn, initialTurn, turnEventOf, type TurnState } from './turnTracking';
-import { toMessages } from './threadMessages';
+import { listThreads } from './threadList';
+import { CHAT_MESSAGE_TYPES, toMessages } from './threadMessages';
+import { getActiveThreadId, useChosenThreadId } from './threadSelection';
 import './chat.css';
 
 const profileSchema = z.object({
@@ -18,18 +20,11 @@ const modelListSchema = z.object({ models: z.array(profileSchema) });
 
 type Profile = z.infer<typeof profileSchema>;
 
-const MESSAGE_TYPES = ['chat.prompt', 'reply.completed'];
-
-// One conversation per install: a stable thread keeps the log's history across restarts
-// and lets an outside sender post into it.
-const THREAD_ID = 'chat';
-
 function toFailureText(error: string | undefined, reason: string | undefined): string {
   return error ?? reason ?? 'the call failed';
 }
 
 export function ChatView() {
-  const threadId = THREAD_ID;
   const [draft, setDraft] = useState('');
   const [profiles, setProfiles] = useState<readonly Profile[]>([]);
   const [modelsLoading, setModelsLoading] = useState(true);
@@ -37,9 +32,16 @@ export function ChatView() {
   const [selectedModel, setSelectedModel] = useState('');
   const [selected, setSelected] = useState<Profile | undefined>(undefined);
   const [turn, setTurn] = useState<TurnState>(initialTurn);
+  // Undefined while the turn came from elsewhere: then it shows in whichever thread is open.
+  const [turnThreadId, setTurnThreadId] = useState<string | undefined>(undefined);
   const [actionError, setActionError] = useState<string | undefined>(undefined);
 
-  const { facts, loading: factsLoading, error: factsError } = useFacts({ types: MESSAGE_TYPES });
+  const {
+    facts,
+    loading: factsLoading,
+    error: factsError,
+  } = useFacts({ types: CHAT_MESSAGE_TYPES });
+  const threadId = getActiveThreadId(useChosenThreadId(), listThreads(facts));
   const messages = toMessages(facts, threadId);
 
   useEffect(() => {
@@ -145,6 +147,7 @@ export function ChatView() {
     // The turn opens before the record lands: the run's facts can arrive the moment the
     // prompt is in the log, and an idle turn would drop them.
     setTurn({ ...initialTurn(), active: true });
+    setTurnThreadId(threadId);
     const result = await getIpcClient().invoke('facts.record', {
       type: 'chat.prompt',
       payload: { text, threadId, modelRef: selected.modelRef },
@@ -166,7 +169,9 @@ export function ChatView() {
     });
   };
 
-  const showBubble = turn.active || (turn.outcome !== undefined && turn.outcome !== 'completed');
+  const isTurnHere = turnThreadId === undefined || turnThreadId === threadId;
+  const showBubble =
+    isTurnHere && (turn.active || (turn.outcome !== undefined && turn.outcome !== 'completed'));
   const canSend = draft.trim() !== '' && selected !== undefined && !turn.active;
 
   return (
