@@ -116,6 +116,11 @@ export class StreamRegistry {
     return this.#streams.get(streamId)?.controller.signal;
   }
 
+  /** Whether the registry still knows the stream; a terminated one still replays its buffer. */
+  has(streamId: string): boolean {
+    return this.#streams.has(streamId);
+  }
+
   // The log is the truth about dead streams: a started fact with no terminal fact is a run
   // that died. No cleanup writes — the absence is the record.
   async incompleteStreams(): Promise<IncompleteStream[]> {

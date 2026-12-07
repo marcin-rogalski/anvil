@@ -3,7 +3,14 @@ import { sep } from 'node:path';
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { ipcChannels } from '@anvil/sdk';
-import type { ApprovalDto, FactDto, IpcChannelName, IpcRequest, IpcResponse } from '@anvil/sdk';
+import type {
+  ApprovalDto,
+  FactDto,
+  IpcChannelName,
+  IpcEventPayload,
+  IpcRequest,
+  IpcResponse,
+} from '@anvil/sdk';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
 import type { FlowRevision, FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
@@ -29,6 +36,13 @@ import type {
 import type { Fact } from '../../domain/Fact';
 import { VIEW_SOURCE } from '../../domain/SourceRegistry';
 import type { EventBus } from '../../application/services/EventBus';
+import type { StreamRegistry } from '../../application/services/StreamRegistry';
+
+interface StreamForward {
+  readonly iterator: AsyncIterator<string>;
+  chunks: string[];
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
 
 export interface IpcEndpointConfig {
   /** Shipped with the app; the shell approves these at startup without a human. */
@@ -43,6 +57,10 @@ type RevisionListing = IpcResponse<'flows.listRevisions'>['revisions'][number];
 /** The renderer's driving surface: one typed channel per question, validated at the edge
  * against the same contracts the client holds, over the same usecases MCP will translate. */
 export class IpcEndpoint {
+  // The bridge coalesces chunks on a 50 ms window: a burst becomes one event, and the view
+  // may batch further per animation frame. The tail always flushes before the terminal fact.
+  private static readonly flushWindowMs = 50;
+
   readonly #listFacts: ListFactsPort;
   readonly #listFlows: ListFlowsPort;
   readonly #discoverExtensions: DiscoverExtensionsPort;
@@ -61,6 +79,9 @@ export class IpcEndpoint {
   readonly #flowStore: FlowStorePort;
   readonly #eventBus: EventBus;
   readonly #invokeCapability: InvokeCapabilityPort;
+  readonly #streams: StreamRegistry;
+  readonly #onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
+  readonly #forwards = new Map<string, StreamForward>();
   readonly #config: IpcEndpointConfig;
 
   constructor(deps: {
@@ -82,6 +103,8 @@ export class IpcEndpoint {
     flowStore: FlowStorePort;
     eventBus: EventBus;
     invokeCapability: InvokeCapabilityPort;
+    streams: StreamRegistry;
+    onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
@@ -102,6 +125,8 @@ export class IpcEndpoint {
     this.#flowStore = deps.flowStore;
     this.#eventBus = deps.eventBus;
     this.#invokeCapability = deps.invokeCapability;
+    this.#streams = deps.streams;
+    this.#onChunk = deps.onChunk;
     this.#config = deps.config;
   }
 
@@ -315,6 +340,15 @@ export class IpcEndpoint {
         }
         return { status: result.status, error: result.error };
       }
+      case 'streams.attach': {
+        const input = request as IpcRequest<'streams.attach'>;
+        return this.#attachStream(input.streamId, input.fromSeq);
+      }
+      case 'streams.detach': {
+        const input = request as IpcRequest<'streams.detach'>;
+        this.#stopForwarding(input.streamId);
+        return { status: 'detached' };
+      }
       case 'approvals.list': {
         const result = await this.#listApprovals.listApprovals();
         return { approvals: result.approvals.map((approval) => this.#toApprovalDto(approval)) };
@@ -361,6 +395,63 @@ export class IpcEndpoint {
       (root) => directory === root || directory.startsWith(`${root}${sep}`),
     );
     return underFirstParty ? 'first-party' : 'external';
+  }
+
+  async #attachStream(streamId: string, fromSeq?: number): Promise<IpcResponse<'streams.attach'>> {
+    // A terminated stream still exists — attaching replays its buffer. Only a stream the
+    // registry never heard of is refused.
+    if (!this.#streams.has(streamId)) {
+      return { status: 'rejected', reason: 'unknownStream' };
+    }
+    this.#stopForwarding(streamId);
+    const iterator = this.#streams.attach(streamId, { fromSeq })[Symbol.asyncIterator]();
+    const forward: StreamForward = { iterator, chunks: [], timer: undefined };
+    this.#forwards.set(streamId, forward);
+    void this.#consumeStream(streamId, forward);
+    return { status: 'attached' };
+  }
+
+  async #consumeStream(streamId: string, forward: StreamForward): Promise<void> {
+    for (;;) {
+      const next = await forward.iterator.next();
+      if (next.done === true) {
+        break;
+      }
+      forward.chunks.push(next.value);
+      forward.timer ??= setTimeout(() => {
+        this.#flushStream(streamId, forward);
+      }, IpcEndpoint.flushWindowMs);
+    }
+    // The iterable ends at the terminal, whose fact the registry has not written yet:
+    // flushing the tail here keeps chunks ahead of the outcome on the renderer.
+    this.#flushStream(streamId, forward);
+    this.#forwards.delete(streamId);
+  }
+
+  #flushStream(streamId: string, forward: StreamForward): void {
+    if (forward.timer !== undefined) {
+      clearTimeout(forward.timer);
+      forward.timer = undefined;
+    }
+    if (!this.#forwards.has(streamId) || forward.chunks.length === 0) {
+      return;
+    }
+    const chunks = forward.chunks;
+    forward.chunks = [];
+    this.#onChunk({ streamId, chunks });
+  }
+
+  #stopForwarding(streamId: string): void {
+    const forward = this.#forwards.get(streamId);
+    if (!forward) {
+      return;
+    }
+    this.#forwards.delete(streamId);
+    if (forward.timer !== undefined) {
+      clearTimeout(forward.timer);
+      forward.timer = undefined;
+    }
+    void forward.iterator.return?.();
   }
 
   // Field by field, never spread: a fact grows fields for the domain's reasons alone, and

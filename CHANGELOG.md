@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Stream chunks reach the view (epic 18): `streams.attach`/`streams.detach` channels and
+  `streams.chunk` events — the shell's single fact push generalized into any renderer
+  event, and the bridge coalesces chunks on a 50 ms window so a burst is one event. The
+  outcome stays a fact: terminal stream facts arrive through `facts.appended`, and the
+  durable/ephemeral line is not bent for the renderer.
 - Cancelling a run stops its streams (epic 18): a cancelled run now terminates every stream
   it still has open with `stream.aborted` carrying the partial text that arrived, and a node
   failure racing the cancellation closes the run as cancelled, never as failed. Before, a

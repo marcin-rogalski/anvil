@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import { factSchema } from '@anvil/sdk';
-import type { FactDto } from '@anvil/sdk';
+import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import {
   composedDriven,
   composedDriving,
@@ -25,8 +25,8 @@ export interface StartShellInput {
   readonly webhookPort?: number | undefined;
   /** When set, the /mcp mount demands this bearer token; the loopback default is none. */
   readonly mcpToken?: string | undefined;
-  /** Every recorded fact, in wire form, the moment it lands — the renderer's live tail. */
-  readonly onFact: (fact: FactDto) => void;
+  /** Every renderer event the moment it happens: the live tail of facts, the stream chunks. */
+  readonly onEvent: (event: IpcEventName, payload: IpcEventPayload<IpcEventName>) => void;
 }
 
 export interface RunningShell {
@@ -62,6 +62,8 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     flowStore: driven.flowStore,
     eventBus: usecases.eventBus,
     invokeCapability: usecases.invokeCapability,
+    streams: usecases.streamRegistry,
+    onChunk: (payload) => input.onEvent('streams.chunk', payload),
     config: {
       firstPartyRoots: [input.firstPartyRoot],
       externalRoots: [input.externalRoot],
@@ -82,7 +84,8 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   // Subscribed before the startup pass so the facts the pass itself records reach the
   // renderer like any other.
   const unsubscribe = usecases.eventBus.subscribe({}, (message) => {
-    if ('fact' in message) input.onFact(factSchema.parse(message.fact));
+    if ('fact' in message)
+      input.onEvent('facts.appended', { fact: factSchema.parse(message.fact) });
   });
 
   await loadInstalledExtensions(driven, usecases, input.firstPartyRoot, roots);

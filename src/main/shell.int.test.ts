@@ -68,7 +68,11 @@ describe('startShell', () => {
       firstPartyRoot,
       externalRoot,
       webhookPort: 0,
-      onFact: (fact) => pushedFacts.push(fact),
+      onEvent: (event, payload) => {
+        if (event === 'facts.appended' && 'fact' in payload) {
+          pushedFacts.push(payload.fact);
+        }
+      },
     });
     return shell;
   };

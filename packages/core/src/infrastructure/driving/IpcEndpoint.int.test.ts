@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Flow, IpcResponse } from '@anvil/sdk';
+import type { Flow, IpcEventPayload, IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RecordEventInput } from '../../application/ports/usecases/RecordEventPort';
 import { composedDriven } from '../../composedDriven';
@@ -60,6 +60,16 @@ function designerFlow(flowId: string, name: string): Flow {
   };
 }
 
+const waitFor = async (predicate: () => boolean): Promise<void> => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (predicate()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('the condition never came true');
+};
+
 describe('IpcEndpoint', () => {
   let directory: string;
   let driven: ReturnType<typeof composedDriven>;
@@ -67,6 +77,7 @@ describe('IpcEndpoint', () => {
   let endpoint: IpcEndpoint;
   let firstPartyRoot: string;
   let externalRoot: string;
+  let chunkEvents: IpcEventPayload<'streams.chunk'>[];
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'anvil-ipc-'));
@@ -74,6 +85,7 @@ describe('IpcEndpoint', () => {
     externalRoot = join(directory, 'external');
     driven = composedDriven(join(directory, 'anvil.db'));
     usecases = composedUsecases(driven);
+    chunkEvents = [];
     endpoint = new IpcEndpoint({
       listFacts: usecases.listFacts,
       listFlows: usecases.listFlows,
@@ -93,6 +105,8 @@ describe('IpcEndpoint', () => {
       flowStore: driven.flowStore,
       eventBus: usecases.eventBus,
       invokeCapability: usecases.invokeCapability,
+      streams: usecases.streamRegistry,
+      onChunk: (chunk) => chunkEvents.push(chunk),
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
   });
@@ -197,6 +211,42 @@ describe('IpcEndpoint', () => {
       input: {},
     })) as IpcResponse<'capabilities.invoke'>;
     expect(unknown).toEqual({ status: 'rejected', reason: 'unknownCapability' });
+  });
+
+  it('forwards stream chunks over the bridge and stops on detach', async () => {
+    const handle = await usecases.streamRegistry.openStream({
+      traceId: 'trace-bridge',
+      kind: 'reply',
+      openedBy: 'provider.chat',
+    });
+    handle.push('hello ');
+    handle.push('world');
+
+    const attached = (await endpoint.handle('streams.attach', {
+      streamId: handle.streamId,
+    })) as IpcResponse<'streams.attach'>;
+    expect(attached).toEqual({ status: 'attached' });
+
+    await waitFor(() => chunkEvents.flatMap((event) => event.chunks).join('') === 'hello world');
+    expect(chunkEvents.flatMap((event) => event.chunks).join('')).toBe('hello world');
+
+    const detached = (await endpoint.handle('streams.detach', {
+      streamId: handle.streamId,
+    })) as IpcResponse<'streams.detach'>;
+    expect(detached).toEqual({ status: 'detached' });
+
+    handle.push('after');
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(chunkEvents.flatMap((event) => event.chunks).join('')).toBe('hello world');
+
+    await handle.close({ kind: 'completed', text: 'hello world after' });
+  });
+
+  it('refuses to attach a stream the registry never heard of', async () => {
+    const result = (await endpoint.handle('streams.attach', {
+      streamId: 'no-such-stream',
+    })) as IpcResponse<'streams.attach'>;
+    expect(result).toEqual({ status: 'rejected', reason: 'unknownStream' });
   });
 
   it('lists, approves and revokes a dropped-in extension over the bridge', async () => {
@@ -309,6 +359,8 @@ describe('IpcEndpoint', () => {
       flowStore: driven.flowStore,
       eventBus: usecases.eventBus,
       invokeCapability: usecases.invokeCapability,
+      streams: usecases.streamRegistry,
+      onChunk: () => undefined,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('extensions.settings.save', {

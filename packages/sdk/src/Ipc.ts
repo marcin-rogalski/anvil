@@ -268,6 +268,27 @@ export const ipcChannels = {
       })
       .strict(),
   },
+  // Stream delivery to a renderer: attach starts the forwarding, chunks arrive as
+  // `streams.chunk` events, and the outcome is the terminal FACT — `facts.appended` carries
+  // it. Detach is idempotent: stopping a forward that is not there is still detached.
+  'streams.attach': {
+    request: z
+      .object({
+        streamId: z.string().min(1),
+        fromSeq: z.number().int().min(0).optional(),
+      })
+      .strict(),
+    response: z
+      .object({
+        status: z.enum(['attached', 'rejected']),
+        reason: z.literal('unknownStream').optional(),
+      })
+      .strict(),
+  },
+  'streams.detach': {
+    request: z.object({ streamId: z.string().min(1) }).strict(),
+    response: z.object({ status: z.literal('detached') }).strict(),
+  },
   'approvals.list': {
     request: z.object({}).strict(),
     response: z.object({ approvals: z.array(approvalSchema) }).strict(),
@@ -288,6 +309,8 @@ export const ipcChannels = {
 /** Events the main process pushes to renderers; the payload schema validates both ends. */
 export const ipcEvents = {
   'facts.appended': z.object({ fact: factSchema }).strict(),
+  // One flush of the coalescing window: a burst of chunks is one event, in order.
+  'streams.chunk': z.object({ streamId: z.string().min(1), chunks: z.array(z.string()) }).strict(),
 } as const;
 
 export type IpcChannelName = keyof typeof ipcChannels;

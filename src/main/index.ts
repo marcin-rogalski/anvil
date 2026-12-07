@@ -1,21 +1,23 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, Notification } from 'electron';
 import { ipcChannels } from '@anvil/sdk';
-import type { FactDto } from '@anvil/sdk';
+import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
 import { startShell } from './shell';
 import type { RunningShell } from './shell';
 
 const windows = new Set<BrowserWindow>();
 
-const pushFact = (fact: FactDto): void => {
-  const notification = notificationFrom(fact);
-  if (notification !== undefined) {
-    new Notification(notification);
+const pushEvent = (event: IpcEventName, payload: IpcEventPayload<IpcEventName>): void => {
+  if ('fact' in payload) {
+    const notification = notificationFrom(payload.fact);
+    if (notification !== undefined) {
+      new Notification(notification);
+    }
   }
   for (const window of windows) {
     if (!window.isDestroyed()) {
-      window.webContents.send('anvil:event', { event: 'facts.appended', payload: { fact } });
+      window.webContents.send('anvil:event', { event, payload });
     }
   }
 };
@@ -92,7 +94,7 @@ app.on('window-all-closed', () => {
 
 void app.whenReady().then(async () => {
   try {
-    shell = await startShell({ ...resolvePaths(), onFact: pushFact });
+    shell = await startShell({ ...resolvePaths(), onEvent: pushEvent });
   } catch (error) {
     console.error('shell: startup failed:', error);
     app.exit(1);

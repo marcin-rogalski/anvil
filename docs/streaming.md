@@ -64,6 +64,19 @@ the run's signal on `ctx.signal`. The view renders what arrived. A node failure 
 cancellation closes the run as cancelled, never as failed. A `critical`-priority interrupt
 uses the same path (see `docs/triggers.md` and the flow cancellation rules).
 
+## Through the bridge
+
+A renderer never iterates the registry. `streams.attach {streamId, fromSeq?}` starts
+forwarding, and chunks arrive as `streams.chunk` events: the bridge coalesces on a 50 ms
+window, so a burst is one event, and the view may batch further per animation frame. The
+tail flushes before the terminal fact is written, so chunks always precede their outcome.
+`streams.detach` stops the forwarding and is idempotent.
+
+The outcome is never an event: `stream.completed`, `stream.aborted` and `stream.failed` are
+facts and reach the view through `facts.appended`, the same door everything else uses —
+the durable/ephemeral line is not bent for the renderer. Attaching to a stream that
+already terminated replays its buffer from the cursor; the view settles on the fact.
+
 ## Why not the alternatives
 
 - **Delta facts** (`reply.delta` per token, logged): hundreds of rows per reply; every log
