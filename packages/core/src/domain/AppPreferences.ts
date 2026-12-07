@@ -3,10 +3,11 @@ import type { ApprovalRequest } from './ApprovalRequest';
 
 export const appPreferencesSchema = z
   .object({
-    theme: z.enum(['dark', 'light', 'high-contrast']),
+    theme: z.enum(['system', 'dark', 'light', 'high-contrast']),
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),
+    startMinimized: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
     listenerPort: z.number().int().min(1).max(65535),
@@ -18,9 +19,11 @@ export const appPreferenceChangesSchema = appPreferencesSchema.partial();
 export type AppPreferenceChanges = z.infer<typeof appPreferenceChangesSchema>;
 
 /**
- * The user's choices for the app itself, stored by the core. `openOnSurfaceId` null means the
- * surface the window last showed; `approvalExpiryMinutes` null means a proposal never expires.
- * `openAtLogin` lives with the operating system, never in the store.
+ * The user's choices for the app itself, stored by the core. `theme` 'system' resolves to dark
+ * or light from the OS and follows OS changes; `openOnSurfaceId` null means the surface the
+ * window last showed; `approvalExpiryMinutes` null means a proposal never expires.
+ * `openAtLogin` lives with the operating system, never in the store. `startMinimized` makes
+ * every start wait in the menu bar like a login launch, until the tray opens a window.
  */
 export type AppPreferences = z.infer<typeof appPreferencesSchema>;
 
@@ -29,6 +32,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   openOnSurfaceId: null,
   keepRunningWithWindowsClosed: true,
   openAtLogin: false,
+  startMinimized: false,
   showApprovalPrompt: true,
   approvalExpiryMinutes: 60,
   listenerPort: 43117,

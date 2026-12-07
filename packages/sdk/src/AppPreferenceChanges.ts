@@ -1,6 +1,7 @@
 import type { AppPreferenceChangesDto, AppPreferencesDto } from './Ipc';
 
 const THEME_LABELS: Readonly<Record<AppPreferencesDto['theme'], string>> = {
+  system: 'Follow system',
   dark: 'Dark',
   light: 'Light',
   'high-contrast': 'High contrast',
@@ -35,6 +36,9 @@ export function describeAppPreferenceChanges(
   }
   if (changes.openAtLogin !== undefined) {
     lines.push({ label: 'Open at login', value: toOnOff(changes.openAtLogin) });
+  }
+  if (changes.startMinimized !== undefined) {
+    lines.push({ label: 'Start minimized', value: toOnOff(changes.startMinimized) });
   }
   if (changes.openOnSurfaceId !== undefined) {
     lines.push({ label: 'Open on', value: changes.openOnSurfaceId ?? 'The last surface' });

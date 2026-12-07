@@ -1,4 +1,4 @@
-import type { ViewContribution } from '@anvil/sdk';
+import type { SettingsContribution, ViewContribution } from '@anvil/sdk';
 
 /**
  * What is installed: every extension folder under the given roots and its state — an
@@ -16,4 +16,5 @@ export interface DiscoveredExtension {
   // Both come from the manifest; an invalid folder has neither.
   readonly version?: string | undefined;
   readonly views?: readonly ViewContribution[] | undefined;
+  readonly settings?: readonly SettingsContribution[] | undefined;
 }

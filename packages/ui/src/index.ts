@@ -6,6 +6,7 @@ export { Dialog } from './components/Dialog/Dialog';
 export { Drawer } from './components/Drawer/Drawer';
 export { EmptyState } from './components/EmptyState/EmptyState';
 export { ErrorState } from './components/ErrorState/ErrorState';
+export { ExpandableRow } from './components/ExpandableRow/ExpandableRow';
 export { Icon, type IconName } from './components/Icon/Icon';
 export { IconButton } from './components/IconButton/IconButton';
 export { Input, type InputType } from './components/Input/Input';
@@ -24,7 +25,7 @@ export {
   SettingsPage,
   SettingsRow,
 } from './components/Settings/Settings';
-export { SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
+export { SidebarDivider, SidebarItem, SidebarSection } from './components/Sidebar/Sidebar';
 export { Skeleton } from './components/Skeleton/Skeleton';
 export { Spinner } from './components/Progress/Spinner';
 export { StatusChip, type StatusTone } from './components/StatusChip/StatusChip';

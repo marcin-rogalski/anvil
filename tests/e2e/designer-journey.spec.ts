@@ -78,13 +78,23 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     });
 
     await openSettingsSection(window, 'Extensions');
-    const row = window.locator('.anvil-settings-row').filter({ hasText: 'demo.extension' });
+    const row = window.locator('.anvil-expandable-row').filter({ hasText: 'demo.extension' });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
     await row.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // The journey starts from nothing: a new draft, named and given an event trigger.
     await openInspectorView(window, 'Flow designer');
+    // The designer lives in the floating sheet: at the sheet's default width the canvas
+    // column is barely wider than a handle, so widen the sheet before drawing the wire.
+    const sheetHandle = window.locator('.anvil-drawer > hr');
+    let sheetWidth = await sheetHandle.getAttribute('aria-valuenow');
+    for (let step = 0; step < 20; step += 1) {
+      await sheetHandle.press('ArrowLeft');
+      const nextWidth = await sheetHandle.getAttribute('aria-valuenow');
+      if (nextWidth === sheetWidth) break;
+      sheetWidth = nextWidth;
+    }
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
     await window.getByLabel('Name', { exact: true }).fill('Journey flow');
 
@@ -98,7 +108,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // Two capabilities from the palette: the first carries the id the second binds to.
     const paletteEntry = window.getByRole('button', { name: /demo\.echo/ });
     await paletteEntry.click();
-    await window.getByLabel('Text').fill('demo.echo');
+    // The label carries a required "*", and an extension switch's name contains "text"
+    // inside "context", so the field is named by role and prefix.
+    await window.getByRole('textbox', { name: /^Text/ }).fill('demo.echo');
     // The inspector's schema form commits its fields on submit; the toolbar Save writes
     // the document, so without this click the node keeps its default empty params.
     await window
@@ -110,11 +122,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await window.getByRole('switch', { name: 'Dynamic binding', exact: true }).click();
     await window.getByLabel('Binding', { exact: true }).fill('$input.text');
 
-    // The inspector steals the canvas: its column squeezes the frame while a node is
-    // selected, so the wire is drawn with nothing selected and the canvas at full width.
+    // The node's parameter panel holds a fixed column while a node is selected, so the
+    // wire is drawn with it closed and the canvas refit to the room it leaves.
     await window.getByRole('button', { name: 'Close', exact: true }).click();
-    // The canvas may have fitted itself into the squeezed frame; the fit-view control
-    // refits it to the full frame, so the handles are large enough for a pointer.
     await window.getByRole('button', { name: 'Fit View', exact: true }).click();
 
     // The wire: the first node's text output feeds the binding node's path root. Handles
@@ -154,20 +164,33 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     }
     // xyflow tracks the connection on pointermove: the drag steps between the handle
     // centres, because a single jump lands the pointer on the target without connecting.
-    // Under load a drag can still miss the snap, so each attempt re-reads the handles.
+    // Under load a drag can still miss the snap — the canvas re-fit can be in progress,
+    // or the move events coalesce — so each attempt re-settles the canvas, re-reads the
+    // handles, and pauses between moves.
     const edges = window.locator('.react-flow__edge');
     let connected = false;
-    for (let attempt = 0; attempt < 3 && !connected; attempt += 1) {
-      const startHandle = await source.boundingBox();
-      const endHandle = await target.boundingBox();
-      if (startHandle === null || endHandle === null) {
+    for (let attempt = 0; attempt < 4 && !connected; attempt += 1) {
+      let quiet = 0;
+      let polls = 0;
+      let lastFrom = await source.boundingBox();
+      let lastTo = await target.boundingBox();
+      while (quiet < 2 && polls < 20) {
+        polls += 1;
+        await window.waitForTimeout(200);
+        const nextFrom = await source.boundingBox();
+        const nextTo = await target.boundingBox();
+        quiet = moved(lastFrom, nextFrom) || moved(lastTo, nextTo) ? 0 : quiet + 1;
+        lastFrom = nextFrom;
+        lastTo = nextTo;
+      }
+      if (lastFrom === null || lastTo === null) {
         throw new Error('the two handles are not on the canvas');
       }
       const start = {
-        x: startHandle.x + startHandle.width / 2,
-        y: startHandle.y + startHandle.height / 2,
+        x: lastFrom.x + lastFrom.width / 2,
+        y: lastFrom.y + lastFrom.height / 2,
       };
-      const end = { x: endHandle.x + endHandle.width / 2, y: endHandle.y + endHandle.height / 2 };
+      const end = { x: lastTo.x + lastTo.width / 2, y: lastTo.y + lastTo.height / 2 };
       await source.hover();
       await window.mouse.down();
       for (let step = 1; step <= 5; step += 1) {

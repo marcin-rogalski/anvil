@@ -9,6 +9,22 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Extensions can be switched on and off from their list row: the switch unloads an approved
+  extension and keeps its approval, and loading skips switched-off extensions; the row's
+  Revoke takes the approval away. Configure and the per-extension settings page are gone —
+  contributed settings sections replaced them (settings-and-extensions epic).
+- The settings sidebar divides the app's sections from the contributed ones with a hairline
+  (settings-and-extensions epic).
+- Extensions contribute settings sections: `contributions.settings` in the manifest lists
+  them in the settings sidebar of approved extensions, and the shell renders the bundled
+  component or the generic schema form (settings-and-extensions epic).
+- General gains a Start minimized toggle: with it on, every start waits in the menu bar
+  without a window until the tray opens one (settings-and-extensions epic).
+- The extensions list rows expand: the id as the title, status and actions at the right, and
+  the version and provenance line collapsed until the row is opened (settings-and-extensions
+  epic).
+- Appearance offers Follow system: the theme resolves dark or light from the OS and follows
+  OS changes; agent proposals word the choice as "Follow system" (settings-and-extensions epic).
 - Shrinking the window while the sheet is open pulls the sheet back inside the frame
   instead of leaving it wider than three quarters of the body (floating-sheet epic).
 - The inspector sheet's tabs draw the icon each view's extension declares; the Extensions

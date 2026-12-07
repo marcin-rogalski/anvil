@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { ViewDefinition } from '@anvil/sdk';
 import { approvalsView } from '@anvil/approvals/view';
 import { chatView } from '@anvil/chat/view';
@@ -16,4 +17,8 @@ const firstPartyViews: readonly ViewDefinition[] = [
 
 export function viewDefinitionFor(id: string): ViewDefinition | undefined {
   return firstPartyViews.find((view) => view.id === id);
+}
+
+export function settingsComponentFor(id: string): ComponentType | undefined {
+  return firstPartyViews.find((view) => view.settings?.id === id)?.settings?.component;
 }

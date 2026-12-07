@@ -139,7 +139,8 @@ app.on('will-quit', (event) => {
   if (quitting) return;
   quitting = true;
   event.preventDefault();
-  void shell?.stop().finally(() => app.exit(0));
+  // A quit during startup finds no shell yet; the exit must still happen.
+  void (shell?.stop() ?? Promise.resolve()).finally(() => app.exit(0));
 });
 
 // A crash the user cannot see is a silent zombie: the fact lands in the log and the
@@ -167,6 +168,18 @@ process.on('unhandledRejection', (reason) =>
     stack: reason instanceof Error ? reason.stack : undefined,
   }),
 );
+
+const readStartMinimized = async (): Promise<boolean> => {
+  try {
+    const { preferences } = ipcChannels['preferences.get'].response.parse(
+      await shell?.handle('preferences.get', {}),
+    );
+    return preferences.startMinimized;
+  } catch (error) {
+    console.error('preferences: not read when deciding a quiet start:', error);
+    return false;
+  }
+};
 
 // Keeping the core resident is the default: a failed read of the preference never quits.
 app.on('window-all-closed', () => {
@@ -237,14 +250,17 @@ void app.whenReady().then(async () => {
     console.error('tray: pending approvals not seeded:', error);
   }
   tray?.show(trayStatus.state);
-  // Opened at login, Anvil waits in the menu bar; without a tray there would be no way in.
+  // Opened at login or set to start minimized, Anvil waits in the menu bar; without a
+  // tray there would be no way in. A failed preference read shows the window: failing
+  // safe means visible, never a start the user cannot explain.
   const isQuietStart =
     tray !== undefined &&
-    isOpenedAtLogin({
+    (isOpenedAtLogin({
       platform: process.platform,
       loginItemSettings: app.getLoginItemSettings(),
       argv: process.argv,
-    });
+    }) ||
+      (await readStartMinimized()));
   if (!isQuietStart) createWindow(false);
   hasStarted = true;
 });

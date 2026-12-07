@@ -1,5 +1,5 @@
 import { SettingsGroup, SettingsRow, Select, Toggle, type SelectOption } from '@anvil/ui';
-import { useAppPreferences, useSaveAppPreferences } from './appPreferences';
+import { useAppPreferences, useSaveAppPreferences } from '@anvil/sdk/react';
 
 const NEVER_VALUE = 'never';
 
@@ -22,7 +22,7 @@ function listExpiryOptions(minutes: number | null): readonly SelectOption[] {
   return [...EXPIRY_OPTIONS, { value, label: `${minutes} minutes` }];
 }
 
-export function ApprovalsSettings() {
+export function ApprovalsSettingsView() {
   const preferences = useAppPreferences();
   const { saveAppPreferences, saveError } = useSaveAppPreferences();
   const expiryMinutes = preferences === undefined ? 60 : preferences.approvalExpiryMinutes;
@@ -63,7 +63,7 @@ export function ApprovalsSettings() {
         }
       />
       {saveError === undefined ? null : (
-        <p className="shell-settings-error" role="alert">
+        <p className="approvals-settings-error" role="alert">
           {saveError}
         </p>
       )}

@@ -31,20 +31,25 @@ The app window frame is fixed by the shell, not by extensions:
   approved extension's manifest contributes, ordered by the contribution's `order`. The strip
   scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
 - **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
-  open the shell-provided settings surface on General. Its sidebar lists five sections:
-  General, Appearance, Approvals, Listener and MCP, and Extensions. The route carries the
+  open the shell-provided settings surface on General. Its sidebar lists the app's sections —
+  General, Appearance, Listener and MCP, Extensions — then, past a divider, the sections
+  approved extensions contribute, in the order their authors set. The route carries the
   section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
   General. Extensions lists each extension (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each
   `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
-  sets the theme on every surface, extensions' included. General holds three rows. Keep
+  sets the theme on every surface, extensions' included — Follow system, Dark, Light or
+  High contrast, with Follow system resolving dark or light from the OS and following OS
+  changes. General holds four rows. Keep
   running with every window closed (`keepRunningWithWindowsClosed`, default on) is read by
   the main process when the last window closes: on, the core stays resident behind the tray;
   off, the app quits. Open at login (`openAtLogin`, default off) is not stored by the core: it
   is the operating system's login item, read and written through `LoginItemStorePort`, and
   saving it fails with a message on a platform without one. A start the login item caused
   opens no window: Anvil waits in the menu bar and the tray opens it (macOS reports the
-  cause; on Windows the login entry carries `--opened-at-login`). Open on (`openOnSurfaceId`)
+  cause; on Windows the login entry carries `--opened-at-login`). Start minimized
+  (`startMinimized`, default off) makes every start quiet the same way, until the tray
+  opens a window. Open on (`openOnSurfaceId`)
   names the surface the window opens on; "The last surface" (null) opens the surface the
   window last showed, which the renderer keeps in its own `localStorage` and is not a
   preference. The opening surface is fixed at the first render: the stored surface if
@@ -65,20 +70,17 @@ The app window frame is fixed by the shell, not by extensions:
   read the system status: the `system.status` channel answers it, and `system.statusChanged`
   pushes each change to the window. The status is the live listener's, not a fact, and it
   is not a usecase: it belongs to the window alone.
-  Extensions is a list and a detail page. The list has one row per extension: its id, "Version
-  V. First party." or "Version V. Dropped in." (the listing's `isFirstParty`, true when the
-  extension's folder is under a first-party root), a status tag, and the one action that fits
-  the status: pending, Approve; approved but not loaded, Re-approve; Configure for every
-  status but invalid; invalid has no action, and its reason is in the help. Flows are not listed here; they live in the
-  flow designer. The section reads the list when it opens, so a folder dropped in meanwhile
-  appears the next time the section opens. Configure goes to `#settings/extensions/<extensionId>`,
-  so back, and the tray, work from it: a back button "Extensions", the extension's id as the
-  page title, its settings form while the extension is active (otherwise "Its settings appear
-  once it is approved and loaded."), and a danger zone whose "Revoke <extensionId>" unloads
-  the extension and returns to the list, so a pending or unloaded extension can be revoked
-  too; the approval is asked for again on the next start (a first-party extension is approved
-  again on its own). An id the list does not hold shows "This extension is not
-  installed" with the back button.
+  Extensions is a list. Each extension has one expandable row: its id as the title, a status
+  tag and the controls that fit the status at the right — pending, Approve; approved, an
+  on/off switch and Revoke; invalid, nothing — and a description collapsed until the row is
+  opened: "Version V. First party." or "Version V. Dropped in." (the listing's
+  `isFirstParty`, true when the extension's folder is under a first-party root), plus the
+  invalid reason. The switch turns the extension on or off without touching its approval:
+  off unloads it — capabilities leave the registry and its surfaces leave the strip — on
+  loads it again. Revoke takes the approval away; it is asked for again on the next start (a
+  first-party extension is approved again on its own). Flows are not listed here; they live
+  in the flow designer. The section reads the list when it opens, so a folder dropped in
+  meanwhile appears the next time the section opens.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
@@ -201,8 +203,13 @@ settings surface renders them automatically:
   `jsonSchema` mode. The save usecase validates; its rejection reason
   (`notLoaded`, `noSettingsSchema`, `invalidSettings`) is the only error the form shows.
   Field-level client errors are deferred (epic 14 deviations).
-- The form is the body of an extension's own settings page (`#settings/extensions/<extensionId>`). The app-level sections, the
-  listener port among them, are the shell's own and read app preferences (ADR-0014).
+- The form is the body of an extension's contributed settings section when the extension
+  ships no settings component of its own. The app-level sections, the listener port among
+  them, are the shell's own and read app preferences (ADR-0014).
+- A **settings section** contributed through the manifest's `contributions.settings` appears
+  in the sidebar of an approved extension, ordered by the contribution's `order`. The shell
+  renders the bundled settings component when the renderer bundles one, and the same
+  schema→form on the extension's schema when it ships none.
 - The _same renderer_ powers node-parameter forms in the flow designer — one mechanism,
   two consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
@@ -251,7 +258,10 @@ names a primitive or an undeclared token.
 
 **Modes.** `ThemeProvider` sets `data-theme` on the document element. Dark is the `:root`
 default (`:root, [data-theme="dark"]`), so the first paint is dark with no flash before
-React mounts; `[data-theme="light"]` and `[data-theme="high-contrast"]` override.
+React mounts; `[data-theme="light"]` and `[data-theme="high-contrast"]` override. The design
+system knows only the three concrete modes: the stored theme may also be `system`, which the
+renderer resolves against `prefers-color-scheme` (`useEffectiveTheme`) and re-resolves when
+the OS changes.
 High-contrast is real, not nominal: pure black and white (the one deliberate exception to
 the no-pure-black rule), 2px borders, a 3px focus ring, taller controls and a yellow focus
 colour — checked by the contrast gate like every other mode.
@@ -291,15 +301,15 @@ system notification (`docs/mcp.md`).
 
 ## Views — shipped, shell-provided, planned
 
-| View            | Status                                                                       | Role                                                                                                                                                                            |
-| --------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                               | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
-| `approvals`     | shipped — `extensions/approvals`; inspector                                  | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
-| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry | approve/pin, enable/disable, configure                                                                                                                                          |
-| `settings`      | shell-provided surface with five sections (epic 22, ADR-0014)                | app-level settings                                                                                                                                                              |
-| `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
-| `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                 | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
-| `schedules`     | planned                                                                      | manage cron/once triggers and their flows                                                                                                                                       |
+| View            | Status                                                                                                | Role                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                                                        | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
+| `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
+| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                   |
+| `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                              |
+| `chat`          | shipped — `extensions/chat`; workspace surface                                                        | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
+| `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                                          | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
+| `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                       |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions

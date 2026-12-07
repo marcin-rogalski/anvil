@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { flowSchema } from './Flow';
-import { viewContributionSchema } from './View';
+import { settingsContributionSchema, viewContributionSchema } from './View';
 
 /** The wire form of a fact: the domain type serialised field by field for the bridge. */
 export const factSchema = z.object({
@@ -40,10 +40,11 @@ const approvalOriginSchema = z.discriminatedUnion('kind', [
  * the sdk cannot import the core. */
 const appPreferencesSchema = z
   .object({
-    theme: z.enum(['dark', 'light', 'high-contrast']),
+    theme: z.enum(['system', 'dark', 'light', 'high-contrast']),
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),
+    startMinimized: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
     listenerPort: z.number().int().min(1).max(65535),
@@ -146,9 +147,11 @@ export const ipcChannels = {
               status: z.enum(['invalid', 'pending', 'approved']),
               invalidReason: z.string().optional(),
               loaded: z.boolean(),
+              enabled: z.boolean(),
               isFirstParty: z.boolean(),
               version: z.string().optional(),
               views: z.array(viewContributionSchema).optional(),
+              settings: z.array(settingsContributionSchema).optional(),
             })
             .strict(),
         ),
@@ -164,6 +167,22 @@ export const ipcChannels = {
   'extensions.revoke': {
     request: z.object({ extensionId: z.string().min(1) }).strict(),
     response: z.object({ status: z.literal('revoked'), wasLoaded: z.boolean() }).strict(),
+  },
+  'extensions.set-enabled': {
+    request: z
+      .object({
+        extensionId: z.string().min(1),
+        directory: z.string().min(1),
+        enabled: z.boolean(),
+      })
+      .strict(),
+    response: z
+      .object({
+        status: z.enum(['enabled', 'disabled', 'rejected']),
+        reason: z.string().optional(),
+        wasLoaded: z.boolean().optional(),
+      })
+      .strict(),
   },
   'extensions.settings.get': {
     request: z.object({ extensionId: z.string().min(1) }).strict(),

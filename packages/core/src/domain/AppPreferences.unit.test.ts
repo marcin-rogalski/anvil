@@ -18,6 +18,13 @@ describe('calculateAppPreferencesFromStored', () => {
     ).toEqual({ ...DEFAULT_APP_PREFERENCES, theme: 'light', approvalExpiryMinutes: null });
   });
 
+  it('keeps the system theme choice', () => {
+    expect(calculateAppPreferencesFromStored({ theme: 'system' })).toEqual({
+      ...DEFAULT_APP_PREFERENCES,
+      theme: 'system',
+    });
+  });
+
   it('falls back to the default for a field that fails its schema', () => {
     expect(
       calculateAppPreferencesFromStored({ theme: 'sepia', showApprovalPrompt: false }),

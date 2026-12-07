@@ -17,12 +17,17 @@ import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsView } from './SettingsView';
-import type { SettingsSection } from './settingsSections';
+import { settingsEntriesFrom } from './settingsEntries';
+import {
+  FIRST_SETTINGS_SECTION,
+  SETTINGS_SECTIONS,
+  type ResolvedSettingsSection,
+} from './settingsSections';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { useAppPreferences } from './appPreferences';
 import { findLastSurfaceId, saveLastSurfaceId } from './lastSurface';
 import { usePendingApprovals } from './usePendingApprovals';
-import { viewDefinitionFor } from './viewRegistry';
+import { settingsComponentFor, viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
 import './shell.css';
 
@@ -32,17 +37,12 @@ type Listing = IpcResponse<'extensions.list'>['extensions'];
 const titleBar = globalThis.navigator?.userAgent.includes('Macintosh') ? 'inset' : undefined;
 
 export interface ShellLayoutProps {
-  readonly settingsSection: SettingsSection | undefined;
-  readonly settingsExtensionId?: string | undefined;
+  readonly settingsSectionId?: string | undefined;
   readonly onNavigate: (route: string) => void;
 }
 
-export function ShellLayout({
-  settingsSection,
-  settingsExtensionId,
-  onNavigate,
-}: ShellLayoutProps) {
-  const settings = settingsSection !== undefined;
+export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps) {
+  const settings = settingsSectionId !== undefined;
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -60,22 +60,54 @@ export function ShellLayout({
   const waitingLabel =
     pendingCount === 1 ? '1 approval is waiting' : `${pendingCount} approvals are waiting`;
 
+  // The menu follows the gate: an extension fact (approval, revocation, switch) reloads
+  // the listing, so a surface leaves the strip the moment its extension does.
   useEffect(() => {
     let live = true;
-    getIpcClient()
-      .invoke('extensions.list', {})
-      .then((response) => {
-        if (live) setListing(response.extensions);
-      })
-      .catch((error: unknown) => {
-        if (live) setLoadError(error instanceof Error ? error.message : String(error));
-      });
+    const reload = (): void => {
+      getIpcClient()
+        .invoke('extensions.list', {})
+        .then((response) => {
+          if (live) setListing(response.extensions);
+        })
+        .catch((error: unknown) => {
+          if (live) setLoadError(error instanceof Error ? error.message : String(error));
+        });
+    };
+    reload();
+    const unsubscribe = getIpcClient().on('facts.appended', ({ fact }) => {
+      if (fact.type.startsWith('extension.')) reload();
+    });
     return () => {
       live = false;
+      unsubscribe();
     };
   }, []);
 
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
+  const settingsEntries = settingsEntriesFrom(listing ?? []);
+  const appSection =
+    settingsSectionId === undefined
+      ? undefined
+      : SETTINGS_SECTIONS.find((one) => one.id === settingsSectionId);
+  const settingsEntry =
+    settingsSectionId === undefined || appSection !== undefined
+      ? undefined
+      : settingsEntries.find((one) => one.id === settingsSectionId);
+  // A contributed id whose listing has not arrived yet renders a spinner; an id nothing
+  // holds falls back to the first app section, as a stale route always did.
+  const resolvedSettings: ResolvedSettingsSection | undefined =
+    appSection !== undefined
+      ? { kind: 'app', section: appSection }
+      : settingsEntry !== undefined
+        ? {
+            kind: 'contributed',
+            entry: settingsEntry,
+            component: settingsComponentFor(settingsEntry.id),
+          }
+        : settingsSectionId === undefined || listing !== undefined
+          ? { kind: 'app', section: FIRST_SETTINGS_SECTION }
+          : undefined;
   const surfaces = entries.filter((entry) => entry.region === 'workspace');
   const inspectorViews = entries.filter((entry) => entry.region === 'inspector');
   const selected =
@@ -91,8 +123,12 @@ export function ShellLayout({
   const ViewSidebar = definition?.sidebar;
   const sidebarTitle = settings ? 'Settings' : selected?.title;
   const sidebar =
-    settingsSection !== undefined ? (
-      <SettingsSidebar sectionId={settingsSection.id} onNavigate={onNavigate} />
+    settingsSectionId !== undefined ? (
+      <SettingsSidebar
+        sectionId={settingsSectionId}
+        entries={settingsEntries}
+        onNavigate={onNavigate}
+      />
     ) : ViewSidebar === undefined || selected === undefined ? undefined : (
       <ViewErrorBoundary viewId={`${selected.id}.sidebar`}>
         <ViewSidebar />
@@ -175,13 +211,12 @@ export function ShellLayout({
             role="tabpanel"
             aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
           >
-            {settingsSection !== undefined ? (
-              <SettingsView
-                section={settingsSection}
-                extensionId={settingsExtensionId}
-                surfaces={surfaces}
-                onNavigate={onNavigate}
-              />
+            {settingsSectionId !== undefined ? (
+              resolvedSettings === undefined ? (
+                <Spinner label="Loading settings sections" />
+              ) : (
+                <SettingsView section={resolvedSettings} surfaces={surfaces} />
+              )
             ) : loadError !== undefined ? (
               <ErrorState title="The shell could not load the view list" message={loadError} />
             ) : listing === undefined ? (

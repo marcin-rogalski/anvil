@@ -1979,7 +1979,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
       expect(driven.capabilityRegistry.get('demo.pending.echo')).toBeDefined();
@@ -2011,7 +2011,7 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2076,7 +2076,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2108,7 +2108,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2221,10 +2221,10 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'refused') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'refused') {
         throw new Error('expected the load to be refused');
       }
-      expect(approved.load.reason).toBe('apiMismatch');
+      expect(approved.load?.reason).toBe('apiMismatch');
       expect(driven.capabilityRegistry.get('demo.oldapi.echo')).toBeUndefined();
 
       const facts = await driven.eventLog.query({
@@ -2285,7 +2285,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'first-party',
       });
-      if (approvedFirst.status !== 'approved' || approvedFirst.load.status !== 'loaded') {
+      if (approvedFirst.status !== 'approved' || approvedFirst.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
       const approvedExternal = await usecases.approveExtension.approveExtension({
@@ -2294,7 +2294,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approvedExternal.status !== 'approved' || approvedExternal.load.status !== 'loaded') {
+      if (approvedExternal.status !== 'approved' || approvedExternal.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2332,7 +2332,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'first-party',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
       expect((await driven.flowStore.findHead('ext.offline.flow'))?.status).toBe('active');
@@ -2373,7 +2373,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'first-party',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2395,7 +2395,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2434,7 +2434,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
       const consumer = new ExtensionChangeConsumer({
@@ -2473,7 +2473,7 @@ export default defineExtension({
         if (reapproved.status !== 'approved') {
           throw new Error('expected the re-approval to stand');
         }
-        expect(reapproved.load.status).toBe('loaded');
+        expect(reapproved.load?.status).toBe('loaded');
         expect(driven.capabilityRegistry.get('demo.watch.echo')).toBeDefined();
       } finally {
         await consumer.stop();
@@ -2503,7 +2503,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
 
@@ -2554,7 +2554,7 @@ export default defineExtension({
         traceId: 'trace-ext',
         origin: 'external',
       });
-      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
         throw new Error('expected the approval to load');
       }
       const noSchema = await usecases.saveExtensionSettings.saveExtensionSettings({

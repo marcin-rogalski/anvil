@@ -78,6 +78,7 @@ describe('extensionManifestSchema', () => {
     contributions: {
       capabilities: ['demo.echo'],
       views: [{ id: 'demo.chat', title: 'Chat', order: 1 }],
+      settings: [{ id: 'demo.chat.settings', title: 'Chat', order: 4 }],
       flows: [
         {
           id: 'demo.flow',
@@ -101,6 +102,11 @@ describe('extensionManifestSchema', () => {
       title: 'Chat',
       order: 1,
       region: 'workspace',
+    });
+    expect(parsed.contributions.settings?.[0]).toEqual({
+      id: 'demo.chat.settings',
+      title: 'Chat',
+      order: 4,
     });
     expect(parsed.contributions.flows?.[0]?.id).toBe('demo.flow');
     expect(parsed.contributions.factTypes?.[0]?.type).toBe('demo.answered');

@@ -3,7 +3,8 @@ import { Button, ErrorState, ThemeProvider } from '@anvil/ui';
 import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
 import { useAppPreferences } from './shell/appPreferences';
-import { findExtensionIdFromRoute, findSettingsSectionFromRoute } from './shell/settingsSections';
+import { useEffectiveTheme } from './useEffectiveTheme';
+import { findSettingsSectionIdFromRoute } from './shell/settingsSections';
 
 function currentRoute(): string {
   return window.location.hash.replace(/^#/, '');
@@ -11,7 +12,8 @@ function currentRoute(): string {
 
 export function App() {
   const [route, setRoute] = useState(currentRoute);
-  const theme = useAppPreferences()?.theme ?? 'dark';
+  const storedTheme = useAppPreferences()?.theme ?? 'dark';
+  const theme = useEffectiveTheme(storedTheme);
 
   useEffect(() => {
     const onHashChange = () => setRoute(currentRoute());
@@ -60,8 +62,7 @@ export function App() {
   return (
     <ThemeProvider theme={theme}>
       <ShellLayout
-        settingsSection={findSettingsSectionFromRoute(route)}
-        settingsExtensionId={findExtensionIdFromRoute(route)}
+        settingsSectionId={findSettingsSectionIdFromRoute(route)}
         onNavigate={navigate}
       />
     </ThemeProvider>

@@ -186,6 +186,19 @@ export const EXTENSION_REVOKED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const EXTENSION_ENABLED: FactTypeDescriptor = {
+  type: 'extension.enabled',
+  description: 'An approved extension was switched on; it loads again when it was off.',
+  defaultPriority: 'normal',
+};
+
+export const EXTENSION_DISABLED: FactTypeDescriptor = {
+  type: 'extension.disabled',
+  description:
+    'An approved extension was switched off; its capabilities left the registry, its approval stands.',
+  defaultPriority: 'normal',
+};
+
 export const EXTENSION_LOADED: FactTypeDescriptor = {
   type: 'extension.loaded',
   description: 'An approved extension loaded; the fact names the capabilities it registered.',

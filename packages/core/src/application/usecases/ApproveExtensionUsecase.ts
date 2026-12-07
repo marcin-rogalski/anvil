@@ -6,6 +6,7 @@ import {
 } from '../../domain/FactType';
 import { EXTENSION_SOURCE } from '../../domain/SourceRegistry';
 import type { ApprovalStorePort } from '../ports/adapters/ApprovalStorePort';
+import type { ExtensionEnabledStorePort } from '../ports/adapters/ExtensionEnabledStorePort';
 import type { ExtensionFolderPort } from '../ports/adapters/ExtensionFolderPort';
 import type { FlowAuthor } from '../ports/adapters/FlowStorePort';
 import type { SaveFlowPort } from '../ports/usecases/SaveFlowPort';
@@ -19,17 +20,20 @@ import type { EventBus } from '../services/EventBus';
 export class ApproveExtensionUsecase implements ApproveExtensionPort {
   readonly #folder: ExtensionFolderPort;
   readonly #approvals: ApprovalStorePort;
+  readonly #enabled: ExtensionEnabledStorePort;
   readonly #bus: EventBus;
   readonly #saveFlow: SaveFlowPort;
 
   constructor(deps: {
     folder: ExtensionFolderPort;
     approvals: ApprovalStorePort;
+    enabled: ExtensionEnabledStorePort;
     bus: EventBus;
     saveFlow: SaveFlowPort;
   }) {
     this.#folder = deps.folder;
     this.#approvals = deps.approvals;
+    this.#enabled = deps.enabled;
     this.#bus = deps.bus;
     this.#saveFlow = deps.saveFlow;
   }
@@ -67,6 +71,10 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
         approvedAt,
       },
     });
+    // Approval is trust, not use: a switched-off extension is approved but stays unloaded.
+    if (((await this.#enabled.get(input.extensionId)) ?? true) === false) {
+      return { status: 'approved', load: undefined };
+    }
     const load = await this.#folder.load({
       extensionId: input.extensionId,
       directory: input.directory,

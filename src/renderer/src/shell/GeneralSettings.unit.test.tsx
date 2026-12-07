@@ -10,6 +10,7 @@ const DEFAULTS: AppPreferencesDto = {
   openOnSurfaceId: null,
   keepRunningWithWindowsClosed: true,
   openAtLogin: false,
+  startMinimized: false,
   showApprovalPrompt: true,
   approvalExpiryMinutes: 60,
   listenerPort: 43117,
@@ -107,6 +108,14 @@ describe('GeneralSettings', () => {
     );
     expect(toggle('Open at login').getAttribute('aria-checked')).toBe('true');
     expect(openOn().selectedOptions[0]?.textContent).toBe('Notes');
+  });
+
+  it('checks the stored start minimized choice and saves a flip', async () => {
+    await renderSettings({ startMinimized: true });
+    expect(toggle('Start minimized').getAttribute('aria-checked')).toBe('true');
+    await act(async () => toggle('Start minimized').click());
+    expect(saves).toEqual([{ startMinimized: false }]);
+    expect(toggle('Start minimized').getAttribute('aria-checked')).toBe('false');
   });
 
   it('saves keep running when its toggle flips', async () => {

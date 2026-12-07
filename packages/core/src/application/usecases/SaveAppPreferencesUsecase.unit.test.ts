@@ -110,6 +110,7 @@ describe('SaveAppPreferencesUsecase', () => {
         openOnSurfaceId: null,
         keepRunningWithWindowsClosed: true,
         openAtLogin: false,
+        startMinimized: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
         listenerPort: 8080,

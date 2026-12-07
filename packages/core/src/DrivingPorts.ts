@@ -25,6 +25,7 @@ export const DRIVING_PORTS = [
   'deactivateExtension',
   'revalidateExtension',
   'revokeExtension',
+  'setExtensionEnabled',
   'getExtensionSettings',
   'saveExtensionSettings',
   'getAppPreferences',

@@ -6,7 +6,7 @@ import { setIpcClient, type IpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAppPreferences } from './appPreferences';
 import { ShellLayout } from './ShellLayout';
-import { findSettingsSectionFromRoute } from './settingsSections';
+import { findSettingsSectionIdFromRoute } from './settingsSections';
 import { loadSystemStatus } from './systemStatus';
 
 vi.mock('./viewRegistry', () => ({
@@ -31,6 +31,7 @@ const listing = {
       directory: '/extensions/demo',
       status: 'approved',
       loaded: true,
+      enabled: true,
       isFirstParty: true,
       views: [
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
@@ -41,6 +42,8 @@ const listing = {
     },
   ],
 };
+
+let listingOverride: unknown;
 
 const pendingApproval = {
   id: 'approval-1',
@@ -68,13 +71,14 @@ beforeEach(() => {
   openOnSurfaceId = null;
   localStorage.clear();
   factHandlers = [];
+  listingOverride = undefined;
   setIpcClient({
     invoke: async (channel: string) => {
       if (channel === 'approvals.list') return { approvals };
       if (channel === 'system.status') return systemStatus;
       if (channel === 'preferences.get')
         return { preferences: { showApprovalPrompt, openOnSurfaceId } };
-      return listing;
+      return listingOverride ?? listing;
     },
     on: (_event: string, handler: (payload: unknown) => void) => {
       factHandlers.push(handler);
@@ -93,7 +97,7 @@ afterEach(() => {
 
 async function renderShell(onNavigate: (route: string) => void = () => {}): Promise<void> {
   await act(async () => {
-    root.render(<ShellLayout settingsSection={undefined} onNavigate={onNavigate} />);
+    root.render(<ShellLayout settingsSectionId={undefined} onNavigate={onNavigate} />);
   });
 }
 
@@ -106,7 +110,7 @@ function tab(id: string): HTMLElement {
 describe('ShellLayout', () => {
   it('paints the frame and its loading state before the listing arrives', () => {
     const markup = renderToStaticMarkup(
-      <ShellLayout settingsSection={undefined} onNavigate={() => {}} />,
+      <ShellLayout settingsSectionId={undefined} onNavigate={() => {}} />,
     );
     expect(markup).toContain('aria-label="Surfaces"');
     expect(markup).toContain('aria-label="Settings"');
@@ -118,39 +122,73 @@ describe('ShellLayout', () => {
     await act(async () => {
       root.render(
         <ShellLayout
-          settingsSection={findSettingsSectionFromRoute('settings/extensions')}
+          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions')}
           onNavigate={onNavigate}
         />,
       );
     });
     expect(tab('settings').getAttribute('aria-selected')).toBe('true');
     expect(container.querySelector('h1')?.textContent).toBe('Extensions');
-    expect(container.querySelector('.anvil-settings-row-label')?.textContent).toBe('demo.provider');
+    expect(container.querySelector('.anvil-expandable-row-title')?.textContent).toBe(
+      'demo.provider',
+    );
     const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
     const items = [...(sidebar?.querySelectorAll('.anvil-sidebar-item') ?? [])];
     expect(items.map((item) => item.textContent)).toEqual([
       'General',
       'Appearance',
-      'Approvals',
       'Listener and MCP',
       'Extensions',
     ]);
-    expect(items[4]?.getAttribute('aria-current')).toBe('true');
+    expect(items[3]?.getAttribute('aria-current')).toBe('true');
     await act(async () => (items[1] as HTMLButtonElement).click());
     expect(onNavigate).toHaveBeenLastCalledWith('settings/appearance');
   });
 
-  it('titles an extension route with the extension id and keeps Extensions current', async () => {
+  it('divides the app sections from the contributed ones in the sidebar', async () => {
+    listingOverride = {
+      extensions: [
+        {
+          ...listing.extensions[0],
+          settings: [{ id: 'demo.chat.settings', title: 'Chat settings', order: 1 }],
+        },
+      ],
+    };
+    await act(async () => {
+      root.render(<ShellLayout settingsSectionId="general" onNavigate={vi.fn()} />);
+    });
+    const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
+    const children = [...(sidebar?.querySelectorAll('.anvil-sidebar-list > *') ?? [])];
+    const dividerIndex = children.findIndex((node) =>
+      node.classList.contains('anvil-sidebar-divider'),
+    );
+    expect(dividerIndex).toBe(4);
+  });
+
+  it('lands a section nothing holds on the first app section', async () => {
+    await act(async () => {
+      root.render(<ShellLayout settingsSectionId="settings/retired" onNavigate={vi.fn()} />);
+    });
+    expect(container.querySelector('h1')?.textContent).toBe('General');
+  });
+
+  it('waits for the listing when the route names a contributed section', () => {
+    const markup = renderToStaticMarkup(
+      <ShellLayout settingsSectionId="anvil.approvals.settings" onNavigate={() => {}} />,
+    );
+    expect(markup).toContain('Loading settings sections');
+  });
+
+  it('keeps Extensions current on the extensions section route', async () => {
     await act(async () => {
       root.render(
         <ShellLayout
-          settingsSection={findSettingsSectionFromRoute('settings/extensions/demo.provider')}
-          settingsExtensionId="demo.provider"
+          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions')}
           onNavigate={vi.fn()}
         />,
       );
     });
-    expect(container.querySelector('h1')?.textContent).toBe('demo.provider');
+    expect(container.querySelector('h1')?.textContent).toBe('Extensions');
     expect(
       container.querySelector('aside[aria-label="Settings sidebar"] [aria-current="true"]')
         ?.textContent,

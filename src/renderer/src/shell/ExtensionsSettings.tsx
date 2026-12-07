@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { Button, EmptyState, SettingsGroup, SettingsRow, Tag } from '@anvil/ui';
+import { Button, EmptyState, ExpandableRow, SettingsGroup, Tag, Toggle } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import { ExtensionListingGate } from './ExtensionListingGate';
-import { ExtensionSettingsDetail } from './ExtensionSettingsDetail';
 import { extensionStatusTone, statusFrom } from './extensionStatus';
-import { toExtensionSettingsRoute } from './settingsSections';
 import { type ExtensionEntry, toMessage, useExtensionListing } from './useExtensionListing';
 import './extensions.css';
 
@@ -18,33 +16,18 @@ function getHelpFromEntry(entry: ExtensionEntry): string {
     .join(' ');
 }
 
-export function ExtensionsSettings({
-  extensionId,
-  onNavigate,
-}: {
-  extensionId: string | undefined;
-  onNavigate: (route: string) => void;
-}) {
-  return extensionId === undefined ? (
-    <ExtensionsList onNavigate={onNavigate} />
-  ) : (
-    <ExtensionSettingsDetail extensionId={extensionId} onNavigate={onNavigate} />
-  );
-}
-
-function ExtensionsList({ onNavigate }: { onNavigate: (route: string) => void }) {
+export function ExtensionsSettings() {
   const { state, refresh } = useExtensionListing();
   const [actionError, setActionError] = useState<string | undefined>(undefined);
   const [busyId, setBusyId] = useState<string | undefined>(undefined);
 
-  const approve = (entry: ExtensionEntry): void => {
+  const act = (
+    entry: ExtensionEntry,
+    call: () => Promise<{ status: string; reason?: string | undefined }>,
+  ): void => {
     setBusyId(entry.extensionId);
     setActionError(undefined);
-    getIpcClient()
-      .invoke('extensions.approve', {
-        extensionId: entry.extensionId,
-        directory: entry.directory,
-      })
+    call()
       .then((response) => {
         if (response.status === 'rejected') {
           setActionError(`${entry.extensionId}: ${response.reason ?? 'rejected'}`);
@@ -77,35 +60,60 @@ function ExtensionsList({ onNavigate }: { onNavigate: (route: string) => void })
                 const status = statusFrom(entry);
                 const isBusy = busyId === entry.extensionId;
                 return (
-                  <SettingsRow
+                  <ExpandableRow
                     key={entry.extensionId}
-                    label={<span className="extensions-mono">{entry.extensionId}</span>}
-                    help={getHelpFromEntry(entry)}
-                    control={
+                    title={<span className="extensions-mono">{entry.extensionId}</span>}
+                    description={getHelpFromEntry(entry)}
+                    meta={<Tag tone={extensionStatusTone[status]}>{status}</Tag>}
+                    actions={
                       <>
-                        <Tag tone={extensionStatusTone[status]}>{status}</Tag>
                         {status === 'pending' ? (
-                          <Button variant="primary" loading={isBusy} onClick={() => approve(entry)}>
+                          <Button
+                            variant="primary"
+                            loading={isBusy}
+                            onClick={() =>
+                              act(entry, () =>
+                                getIpcClient().invoke('extensions.approve', {
+                                  extensionId: entry.extensionId,
+                                  directory: entry.directory,
+                                }),
+                              )
+                            }
+                          >
                             Approve
                           </Button>
                         ) : null}
-                        {status === 'approved' ? (
-                          <Button
-                            variant="secondary"
-                            loading={isBusy}
-                            onClick={() => approve(entry)}
-                          >
-                            Re-approve
-                          </Button>
-                        ) : null}
-                        {status === 'invalid' ? null : (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => onNavigate(toExtensionSettingsRoute(entry.extensionId))}
-                          >
-                            Configure
-                          </Button>
+                        {status === 'pending' || status === 'invalid' ? null : (
+                          <>
+                            <Toggle
+                              ariaLabel={`Switch ${entry.extensionId} on or off`}
+                              checked={entry.enabled}
+                              disabled={isBusy}
+                              onChange={(enabled) =>
+                                act(entry, () =>
+                                  getIpcClient().invoke('extensions.set-enabled', {
+                                    extensionId: entry.extensionId,
+                                    directory: entry.directory,
+                                    enabled,
+                                  }),
+                                )
+                              }
+                            />
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              loading={isBusy}
+                              onClick={() =>
+                                act(entry, () =>
+                                  getIpcClient().invoke('extensions.revoke', {
+                                    extensionId: entry.extensionId,
+                                  }),
+                                )
+                              }
+                            >
+                              Revoke
+                            </Button>
+                          </>
                         )}
                       </>
                     }

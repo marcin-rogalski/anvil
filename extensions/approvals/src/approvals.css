@@ -128,3 +128,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.approvals-settings-error {
+  margin: var(--anvil-space-3) 0 0;
+  color: var(--anvil-danger);
+}
