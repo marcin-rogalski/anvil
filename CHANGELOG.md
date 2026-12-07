@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The README states v1 and how to install (epic 19): the status line, install/run and release
+  instructions, and the update posture — v1 updates by manual reinstall, no auto-update
+  machinery, adding it later is additive.
 - The packaged-artifact smoke (epic 19): `.scripts/smoke-release.mjs` launches the packaged
   app twice — the first start leaves the schema behind, the second is checked end to end:
   window, log query, webhook answering, MCP listing its tools, an extension capability read

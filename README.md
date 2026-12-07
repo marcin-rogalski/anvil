@@ -6,6 +6,10 @@ capabilities, and an extension system in which everything above the core is a pl
 
 Stack: Electron + React + TypeScript. What changed lately and when: [CHANGELOG.md](CHANGELOG.md).
 
+Status: **v1** — a packaged macOS desktop app: local install, tray residency, crash honesty,
+and a release smoke gate run against the packaged artifact. Updates are manual reinstalls;
+there is no auto-update machinery, and adding it later is additive.
+
 ## The idea
 
 One log of small, type-separated facts is the source of truth. Everything that happens —
@@ -46,6 +50,20 @@ Agent/judgment layer, long-term memory, personas, voice, overlay UI, image/3D ge
 teams/ACP, third-party distribution, multi-device sync, log retention/compaction,
 request/reply webhooks (correlation ids come later), sandboxing (approval + hash pinning +
 declared permissions instead).
+
+## Install and run
+
+From a checkout: `make dev` runs the shell against the repository's extensions; `make verify`
+runs every gate.
+
+A packaged build lives in `release/`: `make install-local` copies `Anvil.app` into
+`/Applications`, or mount the `.dmg` and drag it. The app keeps its data under
+`~/Library/Application Support/Anvil/` (see [docs/ui-shell.md](docs/ui-shell.md)) and updates
+by reinstalling a newer build over the old one; the log and the user's extensions survive.
+
+Releasing is a checklist, not a habit: [`.specs/workflow.md`](.specs/workflow.md) carries it —
+version bump, changelog note, `make verify` green, `make release` (build, smoke gate against
+the packaged artifact, tag). Pushing the tag needs explicit approval.
 
 ## Documents
 
