@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { disposeHome, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, launchAnvil, makeHome } from './appHarness';
 import { openSettingsSection } from './settings';
 
 test('a theme chosen in settings paints every surface and survives a restart', async () => {

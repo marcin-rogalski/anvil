@@ -40,7 +40,7 @@ describe('SqliteApprovalRequestStore', () => {
         { kind: 'flowRevision', flowId: 'demo.flow', revisionId: 'rev-1' },
         { kind: 'agent', agentId: 'test-agent' },
       ],
-      [{ kind: 'settingsChange', extensionId: 'omlx.provider' }, { kind: 'human' }],
+      [{ kind: 'settingsChange', extensionId: 'anvil.sensors' }, { kind: 'human' }],
       [
         { kind: 'operation', operationId: 'extension.revoke' },
         { kind: 'agent', agentId: 'ci' },

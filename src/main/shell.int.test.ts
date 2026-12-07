@@ -167,15 +167,7 @@ describe('startShell', () => {
       expect(entry.status).toBe('approved');
       expect(entry.loaded).toBe(true);
     }
-    expect(extensions.map((entry) => entry.extensionId)).toContain('omlx.provider');
-  });
-
-  it('installs the assistant turn flow active at startup', async () => {
-    const running = await startAgainstRepository();
-
-    const listed = (await running.handle('flows.list', {})) as IpcResponse<'flows.list'>;
-    const turn = listed.flows.find((flow) => flow.flowId === 'agent.turn');
-    expect(turn?.status).toBe('active');
+    expect(extensions.map((entry) => entry.extensionId)).toContain('anvil.sensors');
   });
 
   it('installs the sensor intake flow active at startup', async () => {

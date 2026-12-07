@@ -1,5 +1,9 @@
 # Epic 18 — Chat & providers
 
+> **Dropped on 2026-12-08**: the owner dropped the chat stack — the `chat`, `omlx-provider`,
+> `assistant` and `context` extensions — because it did not work as wanted. The core patterns
+> live on in `docs/capabilities.md`; the checkboxes below are history.
+
 **Phase**: E — proof
 **Depends on**: 06, 07, 09–11, 14, 16
 **Delivers**: the capstone — the owner's original example, working end-to-end: a chat

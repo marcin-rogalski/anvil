@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { disposeHome, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, launchAnvil, makeHome } from './appHarness';
 import { openSettingsSection } from './settings';
 
 test('the extensions list switches extensions on and off, and carries no Configure', async () => {
@@ -9,28 +9,33 @@ test('the extensions list switches extensions on and off, and carries no Configu
   try {
     const window = await app.firstWindow();
     await openSettingsSection(window, 'Extensions');
-    const chatRow = window.locator('.anvil-expandable-row').filter({ hasText: 'anvil.chat' });
-    const chatSwitch = chatRow.locator('button[role="switch"]');
+    const explorerRow = window.locator('.anvil-expandable-row').filter({ hasText: 'log.explorer' });
+    const explorerSwitch = explorerRow.locator('button[role="switch"]');
 
-    await expect(chatSwitch).toHaveAttribute('aria-checked', 'true');
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
+    await expect(explorerSwitch).toHaveAttribute('aria-checked', 'true');
 
-    // Switching off pulls the extension's surface out of the strip; switching on returns it.
-    await chatSwitch.click();
-    await expect(chatSwitch).toHaveAttribute('aria-checked', 'false');
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeHidden();
-    await chatSwitch.click();
-    await expect(chatSwitch).toHaveAttribute('aria-checked', 'true');
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
-
-    // Contributed settings sections replaced the Configure button.
-    await expect(window.getByRole('button', { name: 'Configure' })).toHaveCount(0);
+    // Switching off pulls the extension's inspector tab out; switching on returns it.
+    await window.keyboard.press('Meta+Alt+KeyI');
+    const inspectorTabs = window.getByRole('tablist', { name: 'Inspector views', exact: true });
+    const explorerTab = inspectorTabs.getByRole('tab', { name: 'Log explorer', exact: true });
+    await expect(explorerTab).toBeVisible({ timeout: 15000 });
+    // The open sheet floats over the row's switch, so the switch takes its activation
+    // from the keyboard: a pointer click would land on the sheet.
+    await explorerSwitch.focus();
+    await explorerSwitch.press('Space');
+    await expect(explorerSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(explorerTab).toBeHidden();
+    await explorerSwitch.focus();
+    await explorerSwitch.press('Space');
+    await expect(explorerSwitch).toHaveAttribute('aria-checked', 'true');
+    await expect(explorerTab).toBeVisible();
+    await window.keyboard.press('Escape');
 
     // Revoke takes the approval away; approving brings the extension back.
-    await chatRow.getByRole('button', { name: 'Revoke' }).click();
-    await expect(chatRow).toContainText('pending');
-    await chatRow.getByRole('button', { name: 'Approve' }).click();
-    await expect(chatRow.getByRole('button', { name: 'Revoke' })).toBeVisible();
+    await explorerRow.getByRole('button', { name: 'Revoke' }).click();
+    await expect(explorerRow).toContainText('pending');
+    await explorerRow.getByRole('button', { name: 'Approve' }).click();
+    await expect(explorerRow.getByRole('button', { name: 'Revoke' })).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { disposeHome, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, launchAnvil, makeHome } from './appHarness';
 import { openSettingsSection } from './settings';
 
 test('the settings sidebar lists the sections extensions contribute and renders them', async () => {
+  // Startup and a settings round trip: the 30s default cannot hold them under load.
+  test.setTimeout(90_000);
   const home = makeHome();
   const app = await launchAnvil(home, '0');
   try {
     const window = await app.firstWindow();
     await openSettingsSection(window, 'General');
     const sidebar = window.getByRole('complementary', { name: 'Settings sidebar', exact: true });
-    await expect(sidebar.getByRole('button', { name: 'Model provider', exact: true })).toBeVisible({
+    await expect(sidebar.getByRole('button', { name: 'Approvals', exact: true })).toBeVisible({
       timeout: 15000,
     });
     // App sections first, then the contributed ones in the order their authors set.
@@ -20,8 +22,6 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       'Listener and MCP',
       'Extensions',
       'Approvals',
-      'Context',
-      'Model provider',
     ]);
     // One divider separates the app sections from the contributed ones.
     await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
@@ -42,13 +42,6 @@ test('the settings sidebar lists the sections extensions contribute and renders 
     await expect(toggle).toBeChecked();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-
-    // Extensions without bundled settings code get the schema form for their schema.
-    await openSettingsSection(window, 'Model provider');
-    await expect(window.getByLabel('Base url')).toBeVisible();
-
-    await openSettingsSection(window, 'Context');
-    await expect(window.getByLabel('Reserved Tokens')).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

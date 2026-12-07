@@ -3,11 +3,11 @@ import { flowSchema, triggerSchema } from './Flow';
 import type { Flow, Trigger } from './Flow';
 
 const manualFlow = {
-  id: 'agent.turn',
+  id: 'demo.turn',
   name: 'Agent turn',
   trigger: { kind: 'manual' },
   nodes: [
-    { id: 'context', capability: 'context.build' },
+    { id: 'context', capability: 'demo.build' },
     { id: 'chat', binding: '$input.modelRef' },
   ],
   edges: [{ from: { node: 'context' }, to: { node: 'chat', input: 'modelRef' } }],
@@ -23,7 +23,7 @@ describe('flowSchema', () => {
   });
 
   it('rejects a node with no id', () => {
-    const nodes = [{ capability: 'context.build' }];
+    const nodes = [{ capability: 'demo.build' }];
     expect(flowSchema.safeParse({ ...manualFlow, nodes }).success).toBe(false);
   });
 

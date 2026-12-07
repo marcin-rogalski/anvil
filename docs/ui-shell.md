@@ -112,8 +112,9 @@ The app window frame is fixed by the shell, not by extensions:
 
 **Implemented** (epics 14, 20 and 21): the frame, the tabs built from contributions, the
 settings surface, the sidebar and footer slots, the inspector drawer, the approval prompt and
-the IPC data path all ship. `tests/e2e/frame-walk.spec.ts` walks the frame, including the
-swap from chat's thread sidebar to the settings sections;
+the IPC data path all ship. Clicking the Settings tab again leaves settings, so a frame
+without workspace surfaces is not trapped in them. `tests/e2e/frame-walk.spec.ts` walks the
+frame, including the settings swap and the empty frame such a shell lands on;
 `tests/e2e/strip-overflow.spec.ts` scrolls an overflowing strip past a pinned gear and checks
 that a surface without a sidebar leaves no gutter; and
 `tests/e2e/approvals.spec.ts` covers the prompt.
@@ -137,7 +138,15 @@ The manifest contribution — what the tab strip and the drawer are built from:
 ```json
 {
   "contributions": {
-    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1, "icon": "chat" }]
+    "views": [
+      {
+        "id": "log.explorer.facts",
+        "title": "Log explorer",
+        "order": 1,
+        "icon": "log",
+        "region": "inspector"
+      }
+    ]
   }
 }
 ```
@@ -145,11 +154,11 @@ The manifest contribution — what the tab strip and the drawer are built from:
 The component — `defineView` from `@anvil/sdk`, exported from the package's `./view` entry:
 
 ```tsx
-export const chatView = defineView({
-  id: 'omlx.chat', // pairs the component with the manifest contribution of this id
-  component: ChatPanel,
-  sidebar: ThreadList, // optional; fills the sidebar slot while the tab is active
-  footer: <StatusLine />, // optional; status chips in the shell's footer
+export const logExplorerView = defineView({
+  id: 'log.explorer.facts', // pairs the component with the manifest contribution of this id
+  component: LogExplorerView,
+  // optional: `sidebar` fills the sidebar slot while the tab is active,
+  // `footer` puts status chips in the shell's footer
 });
 ```
 
@@ -181,7 +190,7 @@ const { facts, hasMore, loading, error, loadMore, retry } = useFacts({ types: ['
 Pushed facts append at the tail only while the view sits at the tail, and only when the log
 itself would have returned them — the hook mirrors the server-side filter semantics. A fact
 pushed while a page is in flight is kept and appended if that page turns out to be the last.
-A view that folds the whole log, as chat folds its threads, calls `loadMore` until `hasMore`
+A view that folds the whole log calls `loadMore` until `hasMore`
 is false; otherwise it stops seeing new facts after the first page. Other
 channels (`flows.list`, `extensions.*`) go through `getIpcClient()` from `@anvil/sdk`, which
 re-validates every response against the channel contract.
@@ -307,7 +316,6 @@ system notification (`docs/mcp.md`).
 | `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
 | `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                   |
 | `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                              |
-| `chat`          | shipped — `extensions/chat`; workspace surface                                                        | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
 | `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                                          | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
 | `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                       |
 

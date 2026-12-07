@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
-import { disposeHome, freePort, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, freePort, launchAnvil, makeHome } from './appHarness';
 import { openSettingsSection } from './settings';
 
 async function holdPort(port: number): Promise<Server> {

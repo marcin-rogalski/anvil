@@ -47,7 +47,7 @@ test('the canvas renders and pans a 200-node flow', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 15000,
     });
     // The app owns the schema: seed once the shell has started.

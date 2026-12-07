@@ -18,7 +18,7 @@ interface Flow {
 
 interface FlowNode {
   id: string;
-  capability?: string; // fixed capability id, e.g. "context.build"
+  capability?: string; // fixed capability id, e.g. "sensor.record"
   binding?: string; // dynamic binding: capability id resolved from this
   // expression over incoming data (e.g. "$input.modelRef")
   // exactly one of capability | binding per node
@@ -41,8 +41,8 @@ checked against the capability schemas by one shared comparison — the designer
 incompatible connection when it is drawn, and the same check runs on every save and inside
 every run, so a design-time refusal and a runtime failure cannot drift apart.
 
-**Dynamic binding** is what makes one flow serve many providers: the `provider.chat` node's
-capability id is resolved _at runtime_ from a value on an edge or in `params`. The engine
+**Dynamic binding** is what makes one flow serve many targets: a node's capability id is
+resolved _at runtime_ from a value on an edge or in `params`. The engine
 looks the id up in the registry per run. Fixed-id and dynamically-bound nodes coexist in the
 same flow.
 
@@ -89,10 +89,10 @@ rejected and why.
 
 ## Shipped flows
 
-Extensions may ship flows as part of their package (data, not code). The assistant extension
-ships `agent.turn`; a schedules extension ships its rule flows. Installing an extension
-therefore installs its workflows — registered into the flow store, subject to the same
-approval gate as the extension itself.
+Extensions may ship flows as part of their package (data, not code). The sensors extension
+ships its `sensor.note` intake flow; a schedules extension will ship its rule flows.
+Installing an extension therefore installs its workflows — registered into the flow store,
+subject to the same approval gate as the extension itself.
 
 ## Versioning: content-addressed revisions
 

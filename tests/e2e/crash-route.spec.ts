@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { disposeHome, freePort, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, freePort, launchAnvil, makeHome } from './appHarness';
 
 // A real renderer crash cannot be provoked from inside the page, so this walks the route
 // the main process lands on after one: the error state, and its Reload reopening the shell.
@@ -10,7 +10,7 @@ test('the crashed route shows an error state whose Reload reopens the shell', as
   const app = await launchAnvil(home, String(port));
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 15000,
     });
 
@@ -21,7 +21,7 @@ test('the crashed route shows an error state whose Reload reopens the shell', as
     await expect(alert).toContainText('kept running');
 
     await window.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 15000,
     });
   } finally {

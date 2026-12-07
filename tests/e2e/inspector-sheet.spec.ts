@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { disposeHome, launchAnvil, makeHome } from './chatHarness';
+import { disposeHome, launchAnvil, makeHome } from './appHarness';
 import { openInspectorView } from './inspector';
 
 test('the inspector sheet slides in, and reduced motion skips the slide', async () => {

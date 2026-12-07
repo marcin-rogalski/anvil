@@ -7,6 +7,12 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-08
+
+- The chat stack is dropped: the chat, omlx-provider, assistant and context extensions are
+  gone; the shell lands on an empty frame with the engine in the inspector, and clicking the
+  Settings tab again leaves settings (chat drop).
+
 ### 2026-12-07
 
 - Message times read as times, with the formatting the thread sidebar already uses, instead

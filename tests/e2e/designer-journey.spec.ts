@@ -73,7 +73,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
   const app = await launch(home);
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 15000,
     });
 

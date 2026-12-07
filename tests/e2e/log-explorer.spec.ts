@@ -22,7 +22,7 @@ test('the log explorer shows real facts from the live log', async () => {
   });
   try {
     const window = await app.firstWindow();
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();
     await openInspectorView(window, 'Log explorer');
     // A fresh log is never empty: every first-party extension approves at startup, and
     // each approval is a fact the explorer's first job is to show.

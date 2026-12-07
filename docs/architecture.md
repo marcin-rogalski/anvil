@@ -60,8 +60,7 @@ packages/sdk       public extension API: defineCapability, defineView, blackboar
 packages/ui        design system: tokens (three layers), components, schema→form renderer,
                    log explorer components
 src/               Electron shell (workspace root package): main, preload, renderer (React)
-extensions/        first-party: approvals, assistant, chat, context, flow-designer (canvas),
-                   log-explorer, omlx-provider, sensors
+extensions/        first-party: approvals, flow-designer (canvas), log-explorer, sensors
 ```
 
 The composition root follows the standard three-way split: `composedDriven.ts`,
@@ -96,25 +95,18 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
                             └───────────────────────────────────┘
 ```
 
-## Walkthrough: one chat turn
+## Walkthrough: one webhook turn
 
-1. User types in the chat view → the view records a fact `chat.prompt` (via IPC →
-   `RecordEventUsecase`) carrying `{ text, threadId, modelRef }` under a fresh `traceId`.
-2. `FactConsumer` (driving) matches it against active flows: flow `agent.turn` has
-   `trigger: { kind: "event", type: "chat.prompt" }` → `StartFlowRunUsecase` begins a run
-   **under the prompt's trace**: one turn is one trace, and its waterfall is the turn.
-3. Nodes execute in order: `session.info` (provides `session` on the blackboard) →
-   `context.build` (shapes the plan from the session and the selected profile) → the bound
-   provider node → `reply.complete`. The provider node is **dynamically bound**: its
-   capability id is resolved at runtime from `modelRef`, the capability id the selected
-   profile carries — no wiring names a provider.
-4. The provider capability opens a stream (the registry records `stream.started` on the run's
-   trace), pushes chunks as signals on `stream:<id>`, and the chat extension renders them live:
-   its turn store attaches through the IPC bridge (`streams.attach`) and keeps the attachment
-   while the turn is open, so the stream and its stop button survive switching surfaces.
-5. On completion the provider closes the stream (`stream.completed` carries the text) and
-   `reply.complete` appends `reply.completed` to the log; the turn's facts close the trace.
-   The exchange stays bounded: two stream facts per turn, never one per chunk.
+1. An external system POSTs to `/hooks/sensor-note` → the sensors extension records the fact
+   `sensor.note` carrying `{ note, threadId }` under a fresh `traceId`.
+2. `FactConsumer` (driving) matches it against active flows: flow `sensor.note` has
+   `trigger: { kind: "http", … }` → `StartFlowRunUsecase` begins a run **under the fact's
+   trace**: one intake is one trace, and its waterfall is the intake.
+3. The flow's nodes execute in order — `sensor.record` appends the note to the log — and the
+   run's facts close the trace beside the trigger fact.
+4. Attached views see the append at once: the bridge pushes `facts.appended` to every surface
+   that listens, and the log explorer folds it into its open page.
+5. The exchange stays bounded: one fact per intake, never one per field.
 
 The same mechanics serve a temperature sensor (HTTP trigger → flow → notify capability) and
 a cron job (schedule trigger → condition node → capabilities). One system, no special cases.

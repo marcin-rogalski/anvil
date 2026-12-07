@@ -17,16 +17,15 @@ real SQLite. Views got their shape in epic 14: the manifest declares the contrib
 menu is built from, and `defineView` hands the shell a React component — the author contract
 is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
 components: first-party views are bundled at build time, external ones render an ErrorState
-until the renderer loader exists. The first provider-like stack shipped with it —
-`omlx-provider`, `context`, `assistant` and `chat` — and the pattern they share is the
-reference at the foot of this page.
+until the renderer loader exists. The provider pattern at the foot of this page is the
+recipe for any provider-like extension; no such extension ships today.
 
 ## The extension
 
 ```ts
 // The module — what the loader imports and defines (packages/sdk):
 export default defineExtension({
-  id: 'omlx-provider',
+  id: 'acme.models',
   version: '1.2.0',
   api: '^1', // SDK contract version — negotiated at load
   permissions: ['net.local', 'log.emit'],
@@ -35,19 +34,18 @@ export default defineExtension({
     baseUrl: z.string().url(),
     defaultModel: z.string(),
   }),
-  capabilities: [listModels, chat], // typed functions, below
+  capabilities: [listModels, completions], // typed functions, below
 });
 ```
 
 ```json
-// The manifest (anvil.extension.json) — the declarative half discovery reads; this is
-// the omlx.provider extension as it ships:
+// The manifest (anvil.extension.json) — the declarative half discovery reads:
 {
-  "id": "omlx.provider",
+  "id": "acme.models",
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["provider.listModels", "provider.describeModel", "provider.chat"]
+    "capabilities": ["provider.listModels", "provider.describeModel", "provider.completions"]
   }
 }
 ```
@@ -90,9 +88,9 @@ behind a process boundary later is an adapter swap, not a redesign.
 A capability is the single callable unit of the system:
 
 ```ts
-const chat = defineCapability({
-  id: 'provider.chat',
-  description: 'Stream a completion from an oMLX model',
+const completions = defineCapability({
+  id: 'provider.completions',
+  description: 'Stream a completion from a model',
   input: z.object({ plan: ContextPlanDto, modelRef: z.string() }),
   output: ReplyDto,
   permissions: ['net.local'],
@@ -119,7 +117,7 @@ Properties that matter:
 ## Two invocation surfaces
 
 1. **Direct** — a view, another extension, or an MCP tool calls one capability through
-   `InvokeCapabilityPort`. No flow involved. Example: the chat view's model dropdown calls
+   `InvokeCapabilityPort`. No flow involved. Example: a view's model dropdown calls
    `provider.listModels` and renders the result.
 2. **Orchestrated** — a flow chains capabilities as nodes (`docs/flows.md`).
 
@@ -157,9 +155,9 @@ takes effect on the next call. Nothing saved reads as `undefined` — a capabili
 with its own schema and fails loudly when the option bag is missing.
 
 - A capability **declares what it provides and what it consumes**; the engine validates the
-  declaration before the run starts. A missing provider is a run-error fact, not a crash
-  mid-pipeline. This is the extension↔extension dependency mechanism: the session extension
-  does not know the context assembler exists; it just provides `session`.
+  declaration before the run starts. A missing capability is a run-error fact, not a crash
+  mid-pipeline. This is the extension↔extension dependency mechanism: one extension does not
+  know another exists; it just provides or consumes ids.
 - Getters cache per run by default and may declare wider scopes (session, TTL). Caching is
   the point: `ctx.use` on a cold key resolves once and is shared by every later consumer —
   no capability re-reads the log or re-searches memory because a sibling stage needed it.
@@ -168,8 +166,8 @@ with its own schema and fails loudly when the option bag is missing.
 
 ## The provider pattern
 
-The chat stack is the reference for any provider-like extension: a model is **data**, never a
-name matched somewhere.
+The recipe for any provider-like extension: a model is **data**, never a name matched
+somewhere. The stack that proved it was dropped on 2026-12-08; the pattern outlived it.
 
 - A provider lists its models as **ContextProfiles** (`provider.listModels`) and describes one
   on demand (`provider.describeModel`). A profile carries `model`, `modelRef` — the capability
@@ -179,14 +177,14 @@ name matched somewhere.
   provider again, collects layers in stability order (fixed prefix first, the variable prompt
   last), trims the variable end first to fit `contextWindow − reservedTokens`, and emits
   `context.built` with the **ContextPlan** (`{ model, messages }`). Per-model layer toggles
-  (persona, notes, memory) are settings data on the context extension, keyed by exact model
+  (persona, notes, memory) are settings data on the context builder, keyed by exact model
   id — the switching Monday could only do with string matching, done as configuration.
 - The flow binds the provider at runtime: the provider node is `binding: "$input.modelRef"`,
   so the next turn's capability follows the selected profile. Switching providers means
   switching extensions; no flow document changes.
 - Schemas are mirrored structurally between extensions, because a manifest module cannot
   import another's: provider and context builder each declare the profile and plan shapes.
-- The proof: `extensions/omlx-provider` (an HTTP provider), `extensions/context`,
-  `extensions/assistant` (the `agent.turn` flow document) and `extensions/chat` (the view).
-  `tests/e2e/model-switch.spec.ts` switches models mid-conversation and reads the bound
-  capability off each turn's log.
+- The proof, once: an HTTP provider, the context builder, the `agent.turn` flow document and
+  a chat view shipped together and switched models mid-conversation. The owner dropped the
+  stack because it did not work as wanted; the recipe above is what the next attempt starts
+  from.

@@ -32,9 +32,9 @@ const launchSeeded = async (facts: readonly SeedFact[]): Promise<SeededApp> => {
   });
   try {
     const window = await app.firstWindow();
-    // The Chat tab exists only once startShell finished, so seeding here cannot
+    // The Settings tab exists only once startShell finished, so seeding here cannot
     // race the startup writes that created the schema.
-    await expect(window.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible({
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 15000,
     });
     seedFacts(dbPath, facts);

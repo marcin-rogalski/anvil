@@ -1,9 +1,0 @@
-{
-  "name": "@anvil/omlx-provider",
-  "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "dependencies": {
-    "@anvil/sdk": "workspace:*"
-  }
-}

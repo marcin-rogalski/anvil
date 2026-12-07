@@ -37,7 +37,7 @@ export function defineExtension(definition: ExtensionDefinitionInput): Extension
   const { id, version, api, permissions = [], settings, capabilities } = definition;
   if (!NAMESPACED_ID_PATTERN.test(id)) {
     throw new Error(
-      `extension "${id}" has an invalid id: expected a namespaced lowercase id like "omlx-provider"`,
+      `extension "${id}" has an invalid id: expected a namespaced lowercase id like "anvil.sensors"`,
     );
   }
   if (!SEMVER_PATTERN.test(version)) {

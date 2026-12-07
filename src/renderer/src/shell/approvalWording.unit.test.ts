@@ -33,9 +33,10 @@ describe('getApprovalWording', () => {
 
   it('names the extension of a settings change and the id of an operation', () => {
     expect(
-      getApprovalWording(approval({ subject: { kind: 'settingsChange', extensionId: 'omlx' } }))
-        .question,
-    ).toBe('Change the settings of omlx?');
+      getApprovalWording(
+        approval({ subject: { kind: 'settingsChange', extensionId: 'log.explorer' } }),
+      ).question,
+    ).toBe('Change the settings of log.explorer?');
     expect(
       getApprovalWording(approval({ subject: { kind: 'operation', operationId: 'db.wipe' } }))
         .subjectId,

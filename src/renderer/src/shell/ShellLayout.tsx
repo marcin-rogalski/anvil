@@ -142,7 +142,9 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
 
   const selectSurface = (id: string): void => {
     if (id === SETTINGS_TAB_ID) {
-      onNavigate('settings');
+      // Clicking Settings again leaves it: with no workspace surface the strip holds no
+      // other tab, and settings would otherwise be a one-way door.
+      onNavigate(settings ? '' : 'settings');
       return;
     }
     setSelectedId(id);
