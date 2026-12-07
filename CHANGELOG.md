@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The packaged-artifact smoke (epic 19): `.scripts/smoke-release.mjs` launches the packaged
+  app twice — the first start leaves the schema behind, the second is checked end to end:
+  window, log query, webhook answering, MCP listing its tools, an extension capability read
+  back through `capabilities.list`, a scheduled flow's fact in the log, and a grep proving no
+  build-machine path shipped. `make smoke`, `make install:local` and `make release` (build,
+  smoke, tag) join the Makefile, and the release checklist lives in `.specs/workflow.md`.
 - Crash honesty (epic 19): an uncaught main-process error shows a dialog and records an
   `app.crashed` fact — critical, under the system source — carrying the stack; a crashed
   renderer restarts into an error state whose Reload reopens the shell, and the fact names

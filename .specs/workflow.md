@@ -109,3 +109,13 @@ same eight gates, run by the same command, on the same machine. No gate lives
 only in a hosted runner. When a remote is added, a GitHub Actions workflow runs
 `make verify` on push and pull requests, and this section is replaced by that
 workflow file.
+
+## Release checklist
+
+`make release` is the gate; the checklist is the human half before it:
+
+1. Bump the version in `package.json`.
+2. Add a changelog note for the version.
+3. `make verify` green.
+4. `make release`: build the dmg, run `.scripts/smoke-release.mjs` against it, tag `v<version>`.
+5. Push the tag only with explicit approval; v1 ships by manual reinstall.

@@ -1,4 +1,4 @@
-.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast check-agents clean
+.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast check-agents clean smoke install-local release
 
 dev:
 	node .scripts/dev.mjs
@@ -41,3 +41,12 @@ check-agents:
 
 clean:
 	node .scripts/clean.mjs
+
+smoke:
+	node .scripts/smoke-release.mjs
+
+install-local:
+	node .scripts/install-local.mjs
+
+release:
+	node .scripts/release.mjs
