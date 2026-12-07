@@ -57,6 +57,11 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
       'ALPHA BETA omega gamma delta epsilon',
     );
 
+    // Message times are formatted for reading, not the log's raw instants.
+    const timeText = await messages.locator('.chat-time').last().textContent();
+    expect(timeText).not.toBeNull();
+    expect(timeText ?? '').not.toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
     // The stub received the planned messages, not the view's words alone.
     expect(stub.chatRequests[0]?.model).toBe('stub-full');
     expect(stub.chatRequests[0]?.messages.some((message) => message.content === 'hello stub')).toBe(

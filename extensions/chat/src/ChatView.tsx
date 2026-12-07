@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getIpcClient, z } from '@anvil/sdk';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
-import { listThreads } from './threadList';
+import { formatThreadTime, listThreads } from './threadList';
 import { toMessages } from './threadMessages';
 import { getActiveThreadId, useChosenThreadId } from './threadSelection';
 import { abandonTurn, startTurn, stopTurn, useTurn } from './turnStore';
@@ -151,6 +151,7 @@ export function ChatView() {
   const showBubble =
     isTurnHere && (turn.active || (turn.outcome !== undefined && turn.outcome !== 'completed'));
   const canSend = draft.trim() !== '' && selected !== undefined && !turn.active;
+  const now = new Date();
 
   return (
     <section className="chat-view">
@@ -197,7 +198,7 @@ export function ChatView() {
               <div key={message.id} className={`chat-message chat-${message.role}`}>
                 <p className="chat-text">{message.text}</p>
                 <time className="chat-time" dateTime={message.time}>
-                  {message.time}
+                  {formatThreadTime(message.time, now)}
                 </time>
               </div>
             ))

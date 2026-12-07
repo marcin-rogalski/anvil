@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Message times read as times, with the formatting the thread sidebar already uses, instead
+  of the log's raw instants (chat follow-ups epic).
 - The message log follows a streaming reply to its tail unless the reader has scrolled up
   into the history (chat follow-ups epic).
 - A chat turn outlives the chat view: the turn's state, its log subscriptions and its stream
