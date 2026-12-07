@@ -19,7 +19,7 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
   // A slow drip: the stop button stays enabled for seconds, wide enough to observe.
   const stub = await startStubOmlx({
     chunks: ['ALPHA ', 'BETA omega', ' gamma', ' delta', ' epsilon'],
-    chunkDelayMs: 700,
+    chunkDelayMs: 900,
   });
   const app = await launchAnvil(home, '0');
   try {
@@ -40,6 +40,13 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
     await expect(bubble).toContainText('ALPHA', { timeout: 15000 });
     await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
 
+    // The turn lives outside the view: Settings unmounts the chat surface, and coming
+    // back keeps the stream and its stop button alive.
+    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await window.getByRole('tab', { name: 'Chat', exact: true }).click();
+    await expect(bubble).toContainText('ALPHA');
+    await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
+
     // The finished reply is a fact the thread folds into the conversation.
     await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled({
       timeout: 15000,
@@ -49,6 +56,11 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
     await expect(messages.locator('.chat-assistant').last()).toContainText(
       'ALPHA BETA omega gamma delta epsilon',
     );
+
+    // Message times are formatted for reading, not the log's raw instants.
+    const timeText = await messages.locator('.chat-time').last().textContent();
+    expect(timeText).not.toBeNull();
+    expect(timeText ?? '').not.toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     // The stub received the planned messages, not the view's words alone.
     expect(stub.chatRequests[0]?.model).toBe('stub-full');

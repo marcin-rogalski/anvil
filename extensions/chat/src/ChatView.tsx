@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getIpcClient, z } from '@anvil/sdk';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
-import { applyTurn, initialTurn, turnEventOf, type TurnState } from './turnTracking';
-import { listThreads } from './threadList';
+import { formatThreadTime, listThreads } from './threadList';
 import { toMessages } from './threadMessages';
 import { getActiveThreadId, useChosenThreadId } from './threadSelection';
+import { abandonTurn, startTurn, stopTurn, useTurn } from './turnStore';
 import { useChatFacts } from './useChatFacts';
 import './chat.css';
 
@@ -20,6 +20,9 @@ const modelListSchema = z.object({ models: z.array(profileSchema) });
 
 type Profile = z.infer<typeof profileSchema>;
 
+// The log follows its tail unless the reader has scrolled up into the history.
+const TAIL_SLACK_PX = 80;
+
 function toFailureText(error: string | undefined, reason: string | undefined): string {
   return error ?? reason ?? 'the call failed';
 }
@@ -31,12 +34,12 @@ export function ChatView() {
   const [modelsError, setModelsError] = useState<string | undefined>(undefined);
   const [selectedModel, setSelectedModel] = useState('');
   const [selected, setSelected] = useState<Profile | undefined>(undefined);
-  const [turn, setTurn] = useState<TurnState>(initialTurn);
-  // Undefined while the turn came from elsewhere: then it shows in whichever thread is open.
-  const [turnThreadId, setTurnThreadId] = useState<string | undefined>(undefined);
   const [actionError, setActionError] = useState<string | undefined>(undefined);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const isAtTailRef = useRef(true);
 
   const { facts, loading: factsLoading, error: factsError } = useChatFacts();
+  const { turn, turnThreadId } = useTurn();
   const threadId = getActiveThreadId(useChosenThreadId(), listThreads(facts));
   const messages = toMessages(facts, threadId);
 
@@ -81,33 +84,21 @@ export function ChatView() {
     })();
   }, []);
 
+  // The tail follows new messages and streamed text only while the reader sits there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are the values whose change means new content arrived; the DOM is read through the ref
   useEffect(() => {
-    const client = getIpcClient();
-    const stopFacts = client.on('facts.appended', ({ fact }) => {
-      const event = turnEventOf(fact);
-      if (event !== undefined) {
-        setTurn((current) => applyTurn(current, event));
-      }
-    });
-    const stopChunks = client.on('streams.chunk', ({ streamId, chunks }) => {
-      setTurn((current) => applyTurn(current, { kind: 'chunks', streamId, text: chunks.join('') }));
-    });
-    return () => {
-      stopFacts();
-      stopChunks();
-    };
-  }, []);
+    const messagesEl = messagesRef.current;
+    if (messagesEl !== null && isAtTailRef.current) {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  }, [messages.length, turn.text, turn.outcome]);
 
-  // Attach while the turn streams; the streamId clearing on a terminal fact runs the
-  // cleanup, so a finished stream is detached.
-  useEffect(() => {
-    const streamId = turn.streamId;
-    if (streamId === undefined) return;
-    void getIpcClient().invoke('streams.attach', { streamId });
-    return () => {
-      void getIpcClient().invoke('streams.detach', { streamId });
-    };
-  }, [turn.streamId]);
+  const rememberScroll = (): void => {
+    const messagesEl = messagesRef.current;
+    if (messagesEl === null) return;
+    isAtTailRef.current =
+      messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight <= TAIL_SLACK_PX;
+  };
 
   const chooseModel = async (model: string) => {
     const client = getIpcClient();
@@ -142,33 +133,25 @@ export function ChatView() {
     setActionError(undefined);
     // The turn opens before the record lands: the run's facts can arrive the moment the
     // prompt is in the log, and an idle turn would drop them.
-    setTurn({ ...initialTurn(), active: true });
-    setTurnThreadId(threadId);
+    startTurn(threadId);
     const result = await getIpcClient().invoke('facts.record', {
       type: 'chat.prompt',
       payload: { text, threadId, modelRef: selected.modelRef },
       traceId: crypto.randomUUID(),
     });
     if (result.status !== 'recorded') {
-      setTurn(initialTurn());
+      abandonTurn();
       setActionError(`the prompt was not recorded: ${result.reason ?? 'unknown'}`);
       return;
     }
     setDraft('');
   };
 
-  const stop = () => {
-    if (turn.runId === undefined) return;
-    void getIpcClient().invoke('flows.cancel', {
-      runId: turn.runId,
-      reason: 'stopped from the chat view',
-    });
-  };
-
   const isTurnHere = turnThreadId === undefined || turnThreadId === threadId;
   const showBubble =
     isTurnHere && (turn.active || (turn.outcome !== undefined && turn.outcome !== 'completed'));
   const canSend = draft.trim() !== '' && selected !== undefined && !turn.active;
+  const now = new Date();
 
   return (
     <section className="chat-view">
@@ -184,7 +167,7 @@ export function ChatView() {
         />
         <Button
           variant="secondary"
-          onClick={stop}
+          onClick={stopTurn}
           disabled={!turn.active || turn.runId === undefined}
         >
           Stop
@@ -196,7 +179,13 @@ export function ChatView() {
       {factsError !== undefined ? (
         <ErrorState title="The thread could not be read" message={factsError} />
       ) : (
-        <div className="chat-messages" role="log" aria-label="Messages">
+        <div
+          className="chat-messages"
+          role="log"
+          aria-label="Messages"
+          ref={messagesRef}
+          onScroll={rememberScroll}
+        >
           {factsLoading && messages.length === 0 ? (
             <Spinner label="Loading messages" />
           ) : messages.length === 0 && !showBubble ? (
@@ -209,7 +198,7 @@ export function ChatView() {
               <div key={message.id} className={`chat-message chat-${message.role}`}>
                 <p className="chat-text">{message.text}</p>
                 <time className="chat-time" dateTime={message.time}>
-                  {message.time}
+                  {formatThreadTime(message.time, now)}
                 </time>
               </div>
             ))
