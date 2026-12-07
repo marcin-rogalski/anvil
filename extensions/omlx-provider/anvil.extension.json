@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["provider.listModels", "provider.describeModel", "provider.chat"]
+    "capabilities": ["provider.listModels", "provider.describeModel", "provider.chat"],
+    "settings": [
+      {
+        "id": "omlx.provider.settings",
+        "title": "Model provider",
+        "order": 3,
+        "icon": "pulse"
+      }
+    ]
   }
 }

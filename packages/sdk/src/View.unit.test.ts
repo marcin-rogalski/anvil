@@ -16,6 +16,33 @@ describe('defineView', () => {
     expect(() => defineView({ id: 'explorer', component: Panel })).toThrow(/invalid id/);
   });
 
+  it('keeps a settings section paired with its component', () => {
+    const view = defineView({
+      id: 'log.explorer',
+      component: Panel,
+      settings: { id: 'log.explorer.settings', component: Panel },
+    });
+    expect(view.settings?.id).toBe('log.explorer.settings');
+    expect(view.settings?.component).toBe(Panel);
+  });
+
+  it('rejects a settings id that is not namespaced and a settings component that is not one', () => {
+    expect(() =>
+      defineView({
+        id: 'log.explorer',
+        component: Panel,
+        settings: { id: 'settings', component: Panel },
+      }),
+    ).toThrow(/settings id/);
+    expect(() =>
+      defineView({
+        id: 'log.explorer',
+        component: Panel,
+        settings: { id: 'log.explorer.settings', component: 'nope' as never },
+      }),
+    ).toThrow(/settings component/);
+  });
+
   it('rejects a component that is not a component', () => {
     expect(() => defineView({ id: 'log.explorer', component: 'Panel' as never })).toThrow(
       /must be a React component/,

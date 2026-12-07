@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Extensions contribute settings sections: `contributions.settings` in the manifest lists
+  them in the settings sidebar of approved extensions, and the shell renders the bundled
+  component or the generic schema form (settings-and-extensions epic).
 - General gains a Start minimized toggle: with it on, every start waits in the menu bar
   without a window until the tray opens one (settings-and-extensions epic).
 - The extensions list rows expand: the id as the title, status and actions at the right, and

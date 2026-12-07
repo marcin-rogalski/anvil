@@ -20,13 +20,13 @@ let saves: unknown[];
 let saveResult: 'saved' | 'rejected' | 'fails';
 let container: HTMLDivElement;
 let root: Root;
-let ApprovalsSettings: ComponentType;
+let ApprovalsSettingsView: ComponentType;
 
 async function renderSettings(preferences: Partial<AppPreferencesDto> = {}): Promise<void> {
   stored = { ...DEFAULTS, ...preferences };
-  const appPreferences = await import('./appPreferences');
-  await appPreferences.loadAppPreferences();
-  await act(async () => root.render(<ApprovalsSettings />));
+  const sdkReact = await import('@anvil/sdk/react');
+  await sdkReact.loadAppPreferences();
+  await act(async () => root.render(<ApprovalsSettingsView />));
 }
 
 // The preferences are module state shared by every reader, so each test starts afresh.
@@ -50,7 +50,7 @@ beforeEach(async () => {
     },
     on: () => () => {},
   } as unknown as Parameters<typeof sdk.setIpcClient>[0]);
-  ({ ApprovalsSettings } = await import('./ApprovalsSettings'));
+  ({ ApprovalsSettingsView } = await import('./ApprovalsSettingsView'));
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -89,7 +89,7 @@ async function chooseExpiry(value: string): Promise<void> {
   });
 }
 
-describe('ApprovalsSettings', () => {
+describe('ApprovalsSettingsView', () => {
   it('shows the stored prompt choice and expiry', async () => {
     await renderSettings({ showApprovalPrompt: false, approvalExpiryMinutes: 10_080 });
     expect(toggle().getAttribute('aria-checked')).toBe('false');

@@ -6,7 +6,7 @@ import { setIpcClient, type IpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAppPreferences } from './appPreferences';
 import { ShellLayout } from './ShellLayout';
-import { findSettingsSectionFromRoute } from './settingsSections';
+import { findSettingsSectionIdFromRoute } from './settingsSections';
 import { loadSystemStatus } from './systemStatus';
 
 vi.mock('./viewRegistry', () => ({
@@ -93,7 +93,7 @@ afterEach(() => {
 
 async function renderShell(onNavigate: (route: string) => void = () => {}): Promise<void> {
   await act(async () => {
-    root.render(<ShellLayout settingsSection={undefined} onNavigate={onNavigate} />);
+    root.render(<ShellLayout settingsSectionId={undefined} onNavigate={onNavigate} />);
   });
 }
 
@@ -106,7 +106,7 @@ function tab(id: string): HTMLElement {
 describe('ShellLayout', () => {
   it('paints the frame and its loading state before the listing arrives', () => {
     const markup = renderToStaticMarkup(
-      <ShellLayout settingsSection={undefined} onNavigate={() => {}} />,
+      <ShellLayout settingsSectionId={undefined} onNavigate={() => {}} />,
     );
     expect(markup).toContain('aria-label="Surfaces"');
     expect(markup).toContain('aria-label="Settings"');
@@ -118,7 +118,7 @@ describe('ShellLayout', () => {
     await act(async () => {
       root.render(
         <ShellLayout
-          settingsSection={findSettingsSectionFromRoute('settings/extensions')}
+          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions')}
           onNavigate={onNavigate}
         />,
       );
@@ -133,20 +133,33 @@ describe('ShellLayout', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       'General',
       'Appearance',
-      'Approvals',
       'Listener and MCP',
       'Extensions',
     ]);
-    expect(items[4]?.getAttribute('aria-current')).toBe('true');
+    expect(items[3]?.getAttribute('aria-current')).toBe('true');
     await act(async () => (items[1] as HTMLButtonElement).click());
     expect(onNavigate).toHaveBeenLastCalledWith('settings/appearance');
+  });
+
+  it('lands a section nothing holds on the first app section', async () => {
+    await act(async () => {
+      root.render(<ShellLayout settingsSectionId="settings/retired" onNavigate={vi.fn()} />);
+    });
+    expect(container.querySelector('h1')?.textContent).toBe('General');
+  });
+
+  it('waits for the listing when the route names a contributed section', () => {
+    const markup = renderToStaticMarkup(
+      <ShellLayout settingsSectionId="anvil.approvals.settings" onNavigate={() => {}} />,
+    );
+    expect(markup).toContain('Loading settings sections');
   });
 
   it('titles an extension route with the extension id and keeps Extensions current', async () => {
     await act(async () => {
       root.render(
         <ShellLayout
-          settingsSection={findSettingsSectionFromRoute('settings/extensions/demo.provider')}
+          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions/demo.provider')}
           settingsExtensionId="demo.provider"
           onNavigate={vi.fn()}
         />,

@@ -58,7 +58,11 @@ export class FilesystemExtensionDirectory implements ExtensionDirectoryPort {
     }
     const manifest = read.manifest;
     const extensionId = manifest.id;
-    const fromManifest = { version: manifest.version, views: manifest.contributions.views };
+    const fromManifest = {
+      version: manifest.version,
+      views: manifest.contributions.views,
+      settings: manifest.contributions.settings,
+    };
     const approval = await this.#approvals.get(extensionId);
     if (approval === undefined) {
       return { extensionId, directory, status: 'pending', ...fromManifest };

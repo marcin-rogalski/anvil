@@ -12,6 +12,14 @@
         "icon": "shield",
         "region": "inspector"
       }
+    ],
+    "settings": [
+      {
+        "id": "anvil.approvals.settings",
+        "title": "Approvals",
+        "order": 1,
+        "icon": "shield"
+      }
     ]
   }
 }

@@ -31,8 +31,9 @@ The app window frame is fixed by the shell, not by extensions:
   approved extension's manifest contributes, ordered by the contribution's `order`. The strip
   scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
 - **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
-  open the shell-provided settings surface on General. Its sidebar lists five sections:
-  General, Appearance, Approvals, Listener and MCP, and Extensions. The route carries the
+  open the shell-provided settings surface on General. Its sidebar lists the app's sections —
+  General, Appearance, Listener and MCP, Extensions — then the sections approved extensions
+  contribute, in the order their authors set. The route carries the
   section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
   General. Extensions lists each extension (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each
@@ -208,6 +209,10 @@ settings surface renders them automatically:
   Field-level client errors are deferred (epic 14 deviations).
 - The form is the body of an extension's own settings page (`#settings/extensions/<extensionId>`). The app-level sections, the
   listener port among them, are the shell's own and read app preferences (ADR-0014).
+- A **settings section** contributed through the manifest's `contributions.settings` appears
+  in the sidebar of an approved extension, ordered by the contribution's `order`. The shell
+  renders the bundled settings component when the renderer bundles one, and the same
+  schema→form on the extension's schema when it ships none.
 - The _same renderer_ powers node-parameter forms in the flow designer — one mechanism,
   two consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
@@ -299,15 +304,15 @@ system notification (`docs/mcp.md`).
 
 ## Views — shipped, shell-provided, planned
 
-| View            | Status                                                                       | Role                                                                                                                                                                            |
-| --------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                               | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
-| `approvals`     | shipped — `extensions/approvals`; inspector                                  | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
-| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry | approve/pin, enable/disable, configure                                                                                                                                          |
-| `settings`      | shell-provided surface with five sections (epic 22, ADR-0014)                | app-level settings                                                                                                                                                              |
-| `chat`          | shipped — `extensions/chat`; workspace surface                               | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
-| `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                 | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
-| `schedules`     | planned                                                                      | manage cron/once triggers and their flows                                                                                                                                       |
+| View            | Status                                                                                                | Role                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                                                        | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
+| `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
+| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/pin, enable/disable, configure                                                                                                                                          |
+| `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                              |
+| `chat`          | shipped — `extensions/chat`; workspace surface                                                        | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
+| `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                                          | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |
+| `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                       |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions

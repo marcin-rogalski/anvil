@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { flowSchema } from './Flow';
-import { viewContributionSchema } from './View';
+import { settingsContributionSchema, viewContributionSchema } from './View';
 
 /** The wire form of a fact: the domain type serialised field by field for the bridge. */
 export const factSchema = z.object({
@@ -150,6 +150,7 @@ export const ipcChannels = {
               isFirstParty: z.boolean(),
               version: z.string().optional(),
               views: z.array(viewContributionSchema).optional(),
+              settings: z.array(settingsContributionSchema).optional(),
             })
             .strict(),
         ),

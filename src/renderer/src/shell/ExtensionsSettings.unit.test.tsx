@@ -5,7 +5,7 @@ import type { IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionsSettings } from './ExtensionsSettings';
 import { SettingsView } from './SettingsView';
-import { findSettingsSectionFromRoute } from './settingsSections';
+import { SETTINGS_SECTIONS } from './settingsSections';
 import { setIpcClient } from '@anvil/sdk';
 
 type Entry = IpcResponse<'extensions.list'>['extensions'][number];
@@ -280,8 +280,9 @@ describe('ExtensionsSettings detail', () => {
 });
 
 describe('SettingsView on the extensions routes', () => {
-  const section = findSettingsSectionFromRoute('settings/extensions');
-  if (section === undefined) throw new Error('the extensions section is missing');
+  const found = SETTINGS_SECTIONS.find((one) => one.id === 'extensions');
+  if (found === undefined) throw new Error('the extensions section is missing');
+  const section = { kind: 'app', section: found } as const;
 
   it('titles the detail page with the extension id and offers the way back', async () => {
     listing = [entry({ extensionId: 'a.active' })];

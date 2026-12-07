@@ -1,12 +1,14 @@
 import { SidebarItem, SidebarSection } from '@anvil/ui';
-import { SETTINGS_SECTIONS, type SettingsSectionId, toSettingsRoute } from './settingsSections';
+import type { SettingsEntry } from './settingsEntries';
+import { SETTINGS_SECTIONS, toSettingsRoute } from './settingsSections';
 
 export interface SettingsSidebarProps {
-  readonly sectionId: SettingsSectionId;
+  readonly sectionId: string;
+  readonly entries: readonly SettingsEntry[];
   readonly onNavigate: (route: string) => void;
 }
 
-export function SettingsSidebar({ sectionId, onNavigate }: SettingsSidebarProps) {
+export function SettingsSidebar({ sectionId, entries, onNavigate }: SettingsSidebarProps) {
   return (
     <SidebarSection title="Settings">
       {SETTINGS_SECTIONS.map((section) => (
@@ -16,6 +18,15 @@ export function SettingsSidebar({ sectionId, onNavigate }: SettingsSidebarProps)
           icon={section.icon}
           current={section.id === sectionId}
           onSelect={() => onNavigate(toSettingsRoute(section.id))}
+        />
+      ))}
+      {entries.map((entry) => (
+        <SidebarItem
+          key={entry.id}
+          label={entry.title}
+          icon={entry.icon}
+          current={entry.id === sectionId}
+          onSelect={() => onNavigate(toSettingsRoute(entry.id))}
         />
       ))}
     </SidebarSection>

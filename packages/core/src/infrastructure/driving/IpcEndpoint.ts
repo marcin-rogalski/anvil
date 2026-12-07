@@ -438,6 +438,7 @@ export class IpcEndpoint {
         isFirstParty: this.#isFirstParty(entry.directory),
         version: entry.version,
         views: entry.views === undefined ? undefined : [...entry.views],
+        settings: entry.settings === undefined ? undefined : [...entry.settings],
       });
     }
     return listings;
