@@ -34,7 +34,7 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
 - [x] Run integration: "Run now" (manual trigger via epic 09 usecase); run status live
       during execution (bus subscription over IPC); on completion, open the trace in the
       waterfall (log explorer's renderer, shared component — one definition of "waterfall")
-- [ ] Proposed-revision review: when an agent saves a flow (epic 16), the designer shows the
+- [x] Proposed-revision review: when an agent saves a flow (epic 16), the designer shows the
       proposal with diff-vs-current-head and the approve/reject actions route through the
       approval gate (epic 15) — the designer is the human's review surface for agent work
 - [x] Canvas UX states: empty (no flows), loading, error (invalid document — renders the

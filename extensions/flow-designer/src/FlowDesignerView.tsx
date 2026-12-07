@@ -17,6 +17,7 @@ import type { FactDto, Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger 
 import { useFacts } from '@anvil/sdk/react';
 import { filterFlows } from './canvasLayout';
 import type { FlowStatusFilter } from './canvasLayout';
+import { messageOf } from './errorMessage';
 import {
   addEdge,
   addNode,
@@ -32,6 +33,7 @@ import { FlowCanvas } from './FlowCanvas';
 import { FlowDiffSummary } from './FlowDiffSummary';
 import { FlowPalette } from './FlowPalette';
 import { NodeInspector } from './NodeInspector';
+import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
 import { TriggerEditor } from './TriggerEditor';
 import { triggerSummary } from './triggerEditing';
@@ -49,14 +51,12 @@ const statusTone: Record<FlowSummary['status'], 'success' | 'accent' | 'neutral'
 interface OpenFlow {
   readonly flowId: string;
   readonly revisionId: string;
+  readonly activeRevisionId: string | undefined;
   readonly readOnly: boolean;
   readonly dirty: boolean;
   readonly flow?: Flow | undefined;
   readonly error?: string | undefined;
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export function FlowDesignerView() {
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);
@@ -84,6 +84,7 @@ export function FlowDesignerView() {
   const [runError, setRunError] = useState<string | undefined>(undefined);
   const [lastTraceId, setLastTraceId] = useState<string | undefined>(undefined);
   const [waterfallOpen, setWaterfallOpen] = useState(false);
+  const [proposalReviewOpen, setProposalReviewOpen] = useState(false);
   const activeTraceRef = useRef<string | undefined>(undefined);
   // Placements the canvas should honour: a drop's position, until a drag or the derived
   // layout takes over. Ephemeral by design — the document carries no positions.
@@ -158,6 +159,15 @@ export function FlowDesignerView() {
 
   const refresh = (): void => setRefreshKey((key) => key + 1);
 
+  // The head moved — possibly its status too — so the listing is re-read and the flow
+  // reopened from the fresh summary rather than patched in place.
+  const reopenFlow = async (flowId: string): Promise<void> => {
+    const listing = await getIpcClient().invoke('flows.list', {});
+    setListings(listing.flows);
+    const summary = listing.flows.find((flow) => flow.flowId === flowId);
+    if (summary !== undefined) open(summary);
+  };
+
   const visible = useMemo(
     () => (listings === undefined ? [] : filterFlows(listings, { search, status })),
     [listings, search, status],
@@ -194,9 +204,11 @@ export function FlowDesignerView() {
     setRunError(undefined);
     setLastTraceId(undefined);
     setWaterfallOpen(false);
+    setProposalReviewOpen(false);
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
+      activeRevisionId: summary.activeRevisionId,
       readOnly: summary.status === 'proposed',
       dirty: false,
     });
@@ -389,14 +401,23 @@ export function FlowDesignerView() {
       setRevertError(undefined);
       setSelectedRevisionId(undefined);
       setSelectedDiff(undefined);
-      const listing = await getIpcClient().invoke('flows.list', {});
-      const summary = listing.flows.find((flow) => flow.flowId === flowId);
-      if (summary !== undefined) open(summary);
+      await reopenFlow(flowId);
     } catch (error: unknown) {
       setRevertError(messageOf(error));
     } finally {
       setReverting(false);
     }
+  };
+
+  // A decision lands before the panel hears of it: close the review, re-read the listing
+  // and reopen — the notice is gone once the head is active, and that is the feedback.
+  const handleProposalDecided = (): void => {
+    if (opened === undefined) return;
+    const flowId = opened.flowId;
+    setProposalReviewOpen(false);
+    void reopenFlow(flowId).catch((error: unknown) => {
+      setLoadError(messageOf(error));
+    });
   };
 
   const selectedNode =
@@ -493,6 +514,9 @@ export function FlowDesignerView() {
                 <p className="designer-notice" role="status">
                   <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
                   document as proposed; it fires only once a human activates it.
+                  <Button variant="secondary" onClick={() => setProposalReviewOpen(true)}>
+                    Review proposal
+                  </Button>
                 </p>
               ) : null}
               <div className="designer-trigger-bar">
@@ -653,6 +677,23 @@ export function FlowDesignerView() {
             })}
           </ol>
         )}
+      </Dialog>
+      <Dialog
+        open={proposalReviewOpen}
+        onClose={() => setProposalReviewOpen(false)}
+        title="Proposal review"
+        placement="side"
+      >
+        {opened?.readOnly && opened.flow !== undefined ? (
+          <ProposalReviewPanel
+            key={`${opened.flowId}:${opened.revisionId}`}
+            flowId={opened.flowId}
+            proposalRevisionId={opened.revisionId}
+            activeRevisionId={opened.activeRevisionId}
+            proposal={opened.flow}
+            onDecided={handleProposalDecided}
+          />
+        ) : null}
       </Dialog>
       <Dialog
         open={waterfallOpen && lastTraceId !== undefined}

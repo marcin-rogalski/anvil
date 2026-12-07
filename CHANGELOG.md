@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer reviews agent proposals (epic 17): a proposed flow's notice carries Review
+  proposal, which opens the pending activation approval — who proposed it, when it expires,
+  and the diff against the newest revision still marked active, the document the engine runs
+  today. Approve and reject route through `approvals.decide`, the same door the approvals
+  view uses; a decision closes the review and reopens the flow from a fresh listing, so the
+  notice disappearing is the feedback.
 - Agent flow saves now wait for a human (epic 17): `flows.save` over MCP stamps the
   caller's origin, and a gated agent save comes back with the id and expiry of a pending
   `flowRevision` approval a human decides. Nothing in the engine created that approval

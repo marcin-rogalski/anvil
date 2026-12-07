@@ -496,3 +496,36 @@
   font-size: var(--anvil-text-xs);
   font-family: var(--anvil-font-mono);
 }
+
+.designer-notice .anvil-button {
+  margin-left: auto;
+}
+
+.designer-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+}
+
+.designer-proposal-meta {
+  margin: 0;
+  font-size: var(--anvil-text-sm);
+  color: var(--anvil-fg-muted);
+}
+
+.designer-proposal-diff-label {
+  margin: 0;
+  font-size: var(--anvil-text-sm);
+  font-weight: 600;
+}
+
+.designer-proposal-empty {
+  margin: 0;
+  font-size: var(--anvil-text-sm);
+  color: var(--anvil-fg-muted);
+}
+
+.designer-proposal-actions {
+  display: flex;
+  gap: var(--anvil-space-2);
+}
