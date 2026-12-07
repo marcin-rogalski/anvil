@@ -25,6 +25,7 @@ export { StatusChip, type StatusTone } from './components/StatusChip/StatusChip'
 export { SurfaceHeader } from './components/SurfaceHeader/SurfaceHeader';
 export {
   SETTINGS_TAB_ID,
+  SURFACE_SHORTCUT_LIMIT,
   type SurfaceTab,
   SurfaceTabs,
 } from './components/SurfaceTabs/SurfaceTabs';

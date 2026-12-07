@@ -6,7 +6,8 @@ export type SurfaceTab = { id: string; label: string; icon?: IconName | undefine
 /** The id the settings segment reports; surface ids are namespaced, so it never collides. */
 export const SETTINGS_TAB_ID = 'settings';
 
-const SHORTCUT_LIMIT = 9;
+/** How many leading surface tabs a ⌘ digit reaches: ⌘1 to ⌘9. */
+export const SURFACE_SHORTCUT_LIMIT = 9;
 
 export function SurfaceTabs({
   tabs,
@@ -79,7 +80,7 @@ export function SurfaceTabs({
               data-tab-id={tab.id}
               aria-selected={isSelected}
               tabIndex={isSelected ? 0 : -1}
-              title={index < SHORTCUT_LIMIT ? `${tab.label} (⌘${index + 1})` : tab.label}
+              title={index < SURFACE_SHORTCUT_LIMIT ? `${tab.label} (⌘${index + 1})` : tab.label}
               className="anvil-surface-tab"
               onClick={() => onChange(tab.id)}
             >

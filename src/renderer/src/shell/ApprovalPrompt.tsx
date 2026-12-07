@@ -25,7 +25,8 @@ export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalProm
     (decidingApproval?.id === reviewedId ? decidingApproval : undefined);
 
   const putOff = (approvalId: string): void => {
-    setLaterIds((ids) => new Set(ids).add(approvalId));
+    const pendingIds = new Set(approvals.map((approval) => approval.id));
+    setLaterIds((ids) => new Set([...ids].filter((id) => pendingIds.has(id))).add(approvalId));
   };
 
   const closeReview = (): void => {

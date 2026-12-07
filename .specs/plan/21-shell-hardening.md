@@ -20,16 +20,16 @@ Electron once before its workers start.
       together and leaves no gutter
 - [ ] e2e: with more surfaces than the strip fits, the strip scrolls and the Settings gear
       stays pinned and clickable at its end
-- [ ] approval prompt: "Later" stops tracking an approval once it is no longer pending, so
+- [x] approval prompt: "Later" stops tracking an approval once it is no longer pending, so
       the set never grows past the pending list
-- [ ] one shortcut limit: `SurfaceTabs` and the shell's shortcut matcher read one exported
+- [x] one shortcut limit: `SurfaceTabs` and the shell's shortcut matcher read one exported
       constant
-- [ ] one region: a view's region has one source of truth between the manifest and
-      `defineView`; the other derives from it or is checked against it at load
-- [ ] tests: unit for the tabs keyboard, the threads sidebar and the prompt's pruning; the
-      two e2e journeys above
+- [x] one source for a view's label and placement: the manifest alone carries `title`,
+      `order`, `icon` and `region`; `defineView` takes the id and the components (ADR-0013)
+- [ ] tests: unit for the tabs keyboard and the threads sidebar; the two e2e journeys
+      above
 - [ ] docs: `docs/ui-shell.md` and the add-view recipe updated for the tabs pattern, the
-      chat sidebar and wherever the region is declared
+      chat sidebar and where a view's label and placement are declared
 
 ## Acceptance
 

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- A view's title, order, icon and region live in its manifest only (epic 21, ADR-0013,
+  proposed): `defineView` takes the id and the components, so the two halves cannot disagree.
+  The surface shortcut limit has one source, and the approval prompt forgets put-off requests
+  once they stop waiting.
 - The inspector's tabs work from the keyboard (epic 21): one Tab stop, arrows, Home and End
   move between them, and the drawer's panel is named by the tab it shows.
 - The e2e gate fetches the Electron binary once before Playwright starts its workers

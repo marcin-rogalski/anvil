@@ -1,11 +1,9 @@
-import { SETTINGS_TAB_ID } from '@anvil/ui';
+import { SETTINGS_TAB_ID, SURFACE_SHORTCUT_LIMIT } from '@anvil/ui';
 
 export type ShortcutKey = Pick<
   KeyboardEvent,
   'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
 >;
-
-const SURFACE_SHORTCUT_LIMIT = 9;
 
 export function findSurfaceIdFromShortcut(
   event: ShortcutKey,

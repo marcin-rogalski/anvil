@@ -31,42 +31,24 @@ export const viewContributionSchema = z.object({
 
 export type ViewContribution = z.infer<typeof viewContributionSchema>;
 
-export interface ViewDefinition extends ViewContribution {
-  readonly component: ComponentType;
-  readonly sidebar?: ComponentType | undefined;
-  readonly footer?: ReactNode | undefined;
-}
-
-export interface ViewDefinitionInput {
+/** The renderer half of a view; its label and placement come from the manifest contribution. */
+export interface ViewDefinition {
   readonly id: string;
-  readonly title: string;
-  readonly order: number;
-  readonly icon?: ViewIconName | undefined;
-  readonly region?: 'workspace' | 'inspector' | undefined;
   readonly component: ComponentType;
   readonly sidebar?: ComponentType | undefined;
   readonly footer?: ReactNode | undefined;
 }
 
 /**
- * A view an extension contributes to the shell: the manifest declares its tab or drawer
- * entry, the renderer bundle carries the component behind it.
+ * A view's component, which the renderer bundles from the extension's `./view` entry. The
+ * `id` pairs it with the manifest contribution of the same id.
  */
-export function defineView(input: ViewDefinitionInput): ViewDefinition {
-  const { id, title, order, icon, region, component, sidebar, footer } = input;
+export function defineView(input: ViewDefinition): ViewDefinition {
+  const { id, component, sidebar, footer } = input;
   if (!NAMESPACED_ID_PATTERN.test(id)) {
     throw new Error(
       `view "${id}" has an invalid id: expected a namespaced lowercase id like "log.explorer"`,
     );
-  }
-  if (title.length === 0) {
-    throw new Error(`view "${id}": title must not be empty`);
-  }
-  if (!Number.isInteger(order)) {
-    throw new Error(`view "${id}": order must be an integer`);
-  }
-  if (icon !== undefined && !VIEW_ICON_NAMES.includes(icon)) {
-    throw new Error(`view "${id}": icon "${icon}" is not a system icon name`);
   }
   const isComponent =
     typeof component === 'function' || (typeof component === 'object' && component !== null);
@@ -80,5 +62,5 @@ export function defineView(input: ViewDefinitionInput): ViewDefinition {
       throw new Error(`view "${id}": sidebar must be a React component`);
     }
   }
-  return { id, title, order, icon, region: region ?? 'workspace', component, sidebar, footer };
+  return { id, component, sidebar, footer };
 }

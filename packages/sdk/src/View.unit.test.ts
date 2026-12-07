@@ -5,54 +5,27 @@ const Panel = (): null => null;
 
 describe('defineView', () => {
   it('normalises a valid view', () => {
-    const view = defineView({
-      id: 'log.explorer',
-      title: 'Log explorer',
-      order: 2,
-      component: Panel,
-    });
+    const view = defineView({ id: 'log.explorer', component: Panel });
     expect(view.id).toBe('log.explorer');
-    expect(view.title).toBe('Log explorer');
-    expect(view.order).toBe(2);
     expect(view.component).toBe(Panel);
-    expect(view.icon).toBeUndefined();
+    expect(view.sidebar).toBeUndefined();
     expect(view.footer).toBeUndefined();
   });
 
   it('rejects an id that is not namespaced', () => {
-    expect(() =>
-      defineView({ id: 'explorer', title: 'Explorer', order: 1, component: Panel }),
-    ).toThrow(/invalid id/);
-  });
-
-  it('rejects an empty title', () => {
-    expect(() => defineView({ id: 'log.explorer', title: '', order: 1, component: Panel })).toThrow(
-      /title must not be empty/,
-    );
-  });
-
-  it('rejects a non-integer order', () => {
-    expect(() =>
-      defineView({ id: 'log.explorer', title: 'Explorer', order: 1.5, component: Panel }),
-    ).toThrow(/order must be an integer/);
-  });
-
-  it('rejects an icon that is not a system icon name', () => {
-    expect(() =>
-      defineView({
-        id: 'log.explorer',
-        title: 'Explorer',
-        order: 1,
-        icon: '🧾' as never,
-        component: Panel,
-      }),
-    ).toThrow(/not a system icon name/);
+    expect(() => defineView({ id: 'explorer', component: Panel })).toThrow(/invalid id/);
   });
 
   it('rejects a component that is not a component', () => {
+    expect(() => defineView({ id: 'log.explorer', component: 'Panel' as never })).toThrow(
+      /must be a React component/,
+    );
+  });
+
+  it('rejects a sidebar that is not a component', () => {
     expect(() =>
-      defineView({ id: 'log.explorer', title: 'Explorer', order: 1, component: 'Panel' as never }),
-    ).toThrow(/must be a React component/);
+      defineView({ id: 'log.explorer', component: Panel, sidebar: 'Threads' as never }),
+    ).toThrow(/sidebar must be a React component/);
   });
 });
 

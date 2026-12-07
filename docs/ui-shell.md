@@ -66,9 +66,10 @@ imports core internals.
 ## View API — the extension-author contract
 
 The manifest declares; the module renders. Each half is validated on its own, and a
-contribution whose id has no bundled component renders an ErrorState, never a crash. The shell
-places a view by its manifest: `region`, `icon` and `opensWide` are read from the contribution,
-and nothing checks them against the `defineView` copy.
+contribution whose id has no bundled component renders an ErrorState, never a crash. The
+manifest is the only source of a view's label and placement: `title`, `order`, `icon`,
+`region` and `opensWide` live there, and the module carries the same `id` and its components
+(ADR-0013).
 
 The manifest contribution — what the tab strip and the drawer are built from:
 
@@ -84,18 +85,15 @@ The component — `defineView` from `@anvil/sdk`, exported from the package's `.
 
 ```tsx
 export const chatView = defineView({
-  id: 'omlx.chat', // matches the manifest contribution — the two halves must agree
-  title: 'Chat',
-  order: 1,
-  icon: 'chat',
+  id: 'omlx.chat', // pairs the component with the manifest contribution of this id
   component: ChatPanel,
   sidebar: ThreadList, // optional; fills the sidebar slot while the tab is active
   footer: <StatusLine />, // optional; status chips in the shell's footer
 });
 ```
 
-- **Region.** `region: 'workspace'` (the default) makes the view a tab; `region: 'inspector'`
-  parks it in the inspector drawer. Engine views (log, approvals, flows) are inspector views.
+- **Region.** In the manifest, `region: 'workspace'` (the default) makes the view a tab;
+  `region: 'inspector'` parks it in the inspector drawer. Engine views (log, approvals, flows) are inspector views.
   `opensWide: true` widens the drawer whenever that inspector view is shown; the user can
   still narrow it. The flow designer sets it.
 - **Icon.** `icon` names a system icon from `VIEW_ICON_NAMES` in `@anvil/sdk`; the shell draws
