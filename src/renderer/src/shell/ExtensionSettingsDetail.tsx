@@ -4,6 +4,7 @@ import { getIpcClient } from '@anvil/sdk';
 import { ExtensionListingGate } from './ExtensionListingGate';
 import { SettingsForm } from './SettingsForm';
 import { toSettingsRoute } from './settingsSections';
+import { statusFrom } from './extensionStatus';
 import { toMessage, useExtensionListing } from './useExtensionListing';
 import './extensions.css';
 
@@ -33,10 +34,17 @@ export function ExtensionSettingsDetail({
 
   return (
     <ExtensionListingGate state={state} onRetry={refresh}>
-      {(entries) =>
-        entries.some((entry) => entry.extensionId === extensionId) ? (
+      {(entries) => {
+        const entry = entries.find((one) => one.extensionId === extensionId);
+        return entry !== undefined ? (
           <>
-            <SettingsForm key={extensionId} extensionId={extensionId} onSaved={goToList} />
+            {statusFrom(entry) === 'active' ? (
+              <SettingsForm key={extensionId} extensionId={extensionId} onSaved={goToList} />
+            ) : (
+              <p className="extensions-settings-unavailable">
+                Its settings appear once it is approved and loaded.
+              </p>
+            )}
             {revokeError === undefined ? null : (
               <p className="extensions-action-error" role="alert">
                 {revokeError}
@@ -45,7 +53,11 @@ export function ExtensionSettingsDetail({
             <SettingsDangerZone>
               <SettingsRow
                 label="Revoke approval"
-                help="Unloads the extension now. It stays on disk and asks for approval again on the next start."
+                help={
+                  entry.isFirstParty
+                    ? 'Unloads the extension now. It ships with Anvil, so it is approved again on the next start.'
+                    : 'Unloads the extension now. It stays on disk and asks for approval again on the next start.'
+                }
                 control={
                   <Button variant="danger" loading={isRevoking} onClick={revoke}>
                     {`Revoke ${extensionId}`}
@@ -59,8 +71,8 @@ export function ExtensionSettingsDetail({
             title="This extension is not installed"
             message={`No extension is listed as ${extensionId}.`}
           />
-        )
-      }
+        );
+      }}
     </ExtensionListingGate>
   );
 }

@@ -4,6 +4,7 @@ import { ipcChannels } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
 import { ElectronLoginItemStore } from './ElectronLoginItemStore';
+import { isOpenedAtLogin } from './openedAtLogin';
 import { startShell } from './shell';
 import type { CrashDetails, RunningShell } from './shell';
 import { createApplicationMenuTemplate } from './applicationMenu';
@@ -78,6 +79,8 @@ const createWindow = (settings: boolean): void => {
     height: 768,
     minWidth: 720,
     minHeight: 480,
+    // Shown once the first frame is painted, so a light theme never flashes the dark default.
+    show: false,
     // The renderer's header is the title bar; macOS keeps its traffic lights over it.
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
     webPreferences: {
@@ -88,11 +91,14 @@ const createWindow = (settings: boolean): void => {
     },
   });
   windows.add(window);
+  window.once('ready-to-show', () => window.show());
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   // The renderer restarts into an error state of its own making; the core never stopped.
   window.webContents.on('render-process-gone', (_event, details) => {
     if (window.isDestroyed()) return;
+    // A renderer that died before its first frame never fires ready-to-show.
+    window.show();
     shell?.recordCrash({ where: 'renderer', reason: details.reason, exitCode: details.exitCode });
     if (devServerUrl) {
       void window.loadURL(`${devServerUrl}#crashed`);
@@ -123,6 +129,7 @@ const showWindow = (settings: boolean): void => {
 };
 
 let shell: RunningShell | undefined;
+let hasStarted = false;
 let quitting = false;
 
 app.on('will-quit', (event) => {
@@ -172,8 +179,10 @@ app.on('window-all-closed', () => {
   })();
 });
 
-// A dock click on macOS reopens the window the tray left behind.
+// A dock click reopens the window; the first launch also activates, and until startup
+// settles startup decides the window, so a login launch stays in the menu bar.
 app.on('activate', () => {
+  if (!hasStarted) return;
   if (BrowserWindow.getAllWindows().length === 0) createWindow(false);
 });
 
@@ -221,5 +230,14 @@ void app.whenReady().then(async () => {
       .map((approval) => approval.id),
   );
   tray?.show(trayStatus.state);
-  createWindow(false);
+  // Opened at login, Anvil waits in the menu bar; without a tray there would be no way in.
+  const isQuietStart =
+    tray !== undefined &&
+    isOpenedAtLogin({
+      platform: process.platform,
+      loginItemSettings: app.getLoginItemSettings(),
+      argv: process.argv,
+    });
+  if (!isQuietStart) createWindow(false);
+  hasStarted = true;
 });

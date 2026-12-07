@@ -384,7 +384,25 @@ describe('ShellLayout', () => {
     await loadSystemStatus();
     await renderShell();
     expect(container.querySelector('.shell-footer-system')?.textContent).toBe(
-      'Listener stopped: port 43117 is in use1 waiting for approval',
+      '1 waiting for approvalListener stopped: port 43117 is in use',
     );
+  });
+
+  it('orders the footer chips as the mock does: approvals, the listening port, then MCP', async () => {
+    approvals = [pendingApproval];
+    systemStatus = {
+      state: 'listening',
+      port: 43117,
+      requestedPort: 43117,
+      isPortOverridden: false,
+      mcpAddress: 'http://127.0.0.1:43117/mcp',
+    };
+    await loadSystemStatus();
+    await renderShell();
+    expect(
+      [...container.querySelectorAll('.shell-footer-system .anvil-status-chip')].map(
+        (chip) => chip.textContent,
+      ),
+    ).toEqual(['1 waiting for approval', 'Listening on :43117', 'MCP ready']);
   });
 });

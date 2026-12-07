@@ -10,7 +10,7 @@ const COPIED_SHOWN_MS = 2000;
 const NOT_LISTENING_TEXT = 'Not listening';
 const INVALID_PORT_TEXT = 'A port is a whole number from 1 to 65535.';
 
-function parsePort(text: string): number | undefined {
+function findPortFromText(text: string): number | undefined {
   const trimmed = text.trim();
   if (!/^\d+$/.test(trimmed)) return undefined;
   const port = Number(trimmed);
@@ -37,13 +37,17 @@ export function ListenerSettings() {
 
   const commitPort = (): void => {
     if (draft === undefined) return;
-    const port = parsePort(draft);
+    const port = findPortFromText(draft);
     if (port === undefined) {
       setPortError(INVALID_PORT_TEXT);
       return;
     }
     setDraft(undefined);
-    if (port !== storedPort) saveAppPreferences({ listenerPort: port }, 'The port was not saved.');
+    // The stored port is retried when the listener is not on it, e.g. after the port was freed.
+    const isUnbound = status !== undefined && status.port !== port;
+    if (port !== storedPort || isUnbound) {
+      saveAppPreferences({ listenerPort: port }, 'The port was not saved.');
+    }
   };
 
   const copyAddress = (): void => {

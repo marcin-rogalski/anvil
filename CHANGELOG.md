@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Epic 22 audit fixes: an agent's preference proposal lists each change in the prompt and
+  the approvals view; every installed extension reaches Revoke; open at login starts in the
+  menu bar; the footer shows the bound port; the window shows only once painted.
 - Settings → Extensions lists each extension as a row with its state, origin and one action,
   and Configure opens `#settings/extensions/<id>` with its settings form and a danger zone
   to revoke (epic 22); the duplicate heading and the flows table left the page.

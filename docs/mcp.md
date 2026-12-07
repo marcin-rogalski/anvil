@@ -33,7 +33,7 @@ Approvals view.
   queries), `gated` (writes an agent may propose), `humanAlways` (destructive or
   irreversible) — lives in the approval config file (`ANVIL_APPROVAL_CONFIG`, default
   `<userData>/approval-config.json`). How long a proposal waits is not in that file: it is
-  the app preference `approvalExpiryMinutes` (default 60, or never), set in Settings →
+  the app preference `approvalExpiryMinutes` (default 60, at most a year, or never), set in Settings →
   Approvals. The map is the single source for "what needs a human": changing the boundary
   is a config edit, never a code edit. An operation the map does not name fails closed to
   `gated`, and a change to the map itself is gated.
@@ -57,7 +57,9 @@ Approvals view.
   edit — then an agent's decision completes the loop.
 - **The human door is the Approvals view** (`extensions/approvals`): the pending queue —
   subject, origin, age, expiry — with approve and reject, and for flow proposals a
-  structured diff against the document the engine runs today.
+  structured diff against the document the engine runs today. A preferences proposal lists
+  the fields it would change, as Settings words them; the approval DTO carries them as
+  `preferenceChanges`, the one part of a payload snapshot that crosses the wire.
 - Agent-authored flows arrive as `proposed` revisions and cannot fire until activated
   (`docs/flows.md`).
 

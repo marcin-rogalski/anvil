@@ -218,10 +218,10 @@ export function ShellLayout({
       <footer className="shell-footer">
         <div className="shell-footer-surface">{definition?.footer}</div>
         <div className="shell-footer-system">
-          <ListenerStatusChip />
           {pendingCount === 0 ? null : (
             <StatusChip tone="attention">{pendingCount} waiting for approval</StatusChip>
           )}
+          <ListenerStatusChip />
         </div>
       </footer>
     </div>

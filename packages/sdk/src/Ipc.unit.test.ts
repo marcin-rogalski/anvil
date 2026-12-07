@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createIpcClient, getIpcClient, setIpcClient } from './Ipc';
+import { createIpcClient, getIpcClient, ipcChannels, setIpcClient } from './Ipc';
 import type { RawIpcBridge } from './Ipc';
 
 type Listener = (payload: unknown) => void;
@@ -70,6 +70,45 @@ describe('createIpcClient', () => {
     deliver('facts.appended', { fact: validFact });
     expect(seen).toEqual([]);
     expect(listeners).toHaveLength(0);
+  });
+});
+
+describe('the preferences contract', () => {
+  const saveRequest = ipcChannels['preferences.save'].request;
+
+  it('accepts an approval expiry of a year and refuses a minute more', () => {
+    expect(saveRequest.safeParse({ changes: { approvalExpiryMinutes: 525_600 } }).success).toBe(
+      true,
+    );
+    expect(saveRequest.safeParse({ changes: { approvalExpiryMinutes: 525_601 } }).success).toBe(
+      false,
+    );
+  });
+
+  const approval = {
+    id: 'approval-1',
+    subject: { kind: 'operation', operationId: 'app.preferences.save' },
+    origin: { kind: 'agent', agentId: 'claude-code' },
+    requestedAt: '2026-12-07T07:44:18.204Z',
+    expiresAt: '2026-12-08T07:44:18.204Z',
+    expiresNever: false,
+    status: 'pending',
+    traceId: 'trace-1',
+  };
+  const listResponse = ipcChannels['approvals.list'].response;
+
+  it('lets an approval carry the preference changes it proposes, and only known ones', () => {
+    const carrying = { ...approval, preferenceChanges: { theme: 'light' } };
+    expect(listResponse.parse({ approvals: [carrying] }).approvals[0]?.preferenceChanges).toEqual({
+      theme: 'light',
+    });
+    expect(listResponse.parse({ approvals: [approval] }).approvals[0]).not.toHaveProperty(
+      'preferenceChanges',
+    );
+    expect(
+      listResponse.safeParse({ approvals: [{ ...approval, preferenceChanges: { fontSize: 14 } }] })
+        .success,
+    ).toBe(false);
   });
 });
 

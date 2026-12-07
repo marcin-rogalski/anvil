@@ -18,5 +18,12 @@ export function ListenerStatusChip() {
       </StatusChip>
     );
   }
-  return <StatusChip tone="success">MCP ready</StatusChip>;
+  return (
+    <>
+      <StatusChip tone="success">
+        Listening on <span className="shell-footer-port">:{status.port}</span>
+      </StatusChip>
+      <StatusChip tone="success">MCP ready</StatusChip>
+    </>
+  );
 }

@@ -148,6 +148,21 @@ describe('ListenerSettings', () => {
     expect(saves).toEqual([]);
   });
 
+  it.each([
+    ['stopped', { state: 'stopped', port: null, requestedPort: 5000, mcpAddress: null }],
+    ['listening on another port', { port: 43117, requestedPort: 5000 }],
+  ] as const)(
+    'saves the stored port again when the listener is %s, so a freed port can be retried',
+    async (_name, next) => {
+      stored = { ...DEFAULTS, listenerPort: 5000 };
+      await renderSettings(next);
+      await type(field('Port'), '500');
+      await type(field('Port'), '5000');
+      await pressEnter(field('Port'));
+      expect(saves).toEqual([{ listenerPort: 5000 }]);
+    },
+  );
+
   it.each(['0', '65536', '80.5', 'abc', ''])(
     'refuses %j with an inline error and saves nothing',
     async (value) => {

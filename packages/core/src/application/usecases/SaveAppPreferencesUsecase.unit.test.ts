@@ -78,7 +78,7 @@ function setup() {
   };
   const bus = new EventBus(recordEvent);
   const preferences = new GetAppPreferencesUsecase({ store, loginItems });
-  const gate = new ApprovalGateService({ config, requests, bus, preferences });
+  const gate = new ApprovalGateService({ config, requests, bus, preferenceStore: store });
   const usecase = new SaveAppPreferencesUsecase({
     store,
     loginItems,

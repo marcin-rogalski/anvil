@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ApprovalRequest } from './ApprovalRequest';
 
 export const appPreferencesSchema = z
   .object({
@@ -7,12 +8,14 @@ export const appPreferencesSchema = z
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),
     showApprovalPrompt: z.boolean(),
-    approvalExpiryMinutes: z.number().int().positive().nullable(),
+    approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
     listenerPort: z.number().int().min(1).max(65535),
   })
   .strict();
 
 export const appPreferenceChangesSchema = appPreferencesSchema.partial();
+
+export type AppPreferenceChanges = z.infer<typeof appPreferenceChangesSchema>;
 
 /**
  * The user's choices for the app itself, stored by the core. `openOnSurfaceId` null means the
@@ -30,3 +33,35 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   approvalExpiryMinutes: 60,
   listenerPort: 43117,
 };
+
+/** The defaults overlaid with every stored field that parses; `openAtLogin` is never stored. */
+export function calculateAppPreferencesFromStored(
+  stored: Readonly<Record<string, unknown>>,
+): AppPreferences {
+  const fieldSchemas = appPreferencesSchema.shape;
+  const preferences: Record<string, unknown> = { ...DEFAULT_APP_PREFERENCES };
+  for (const [name, value] of Object.entries(stored)) {
+    if (name === 'openAtLogin' || !Object.hasOwn(fieldSchemas, name)) {
+      continue;
+    }
+    const parsed = fieldSchemas[name as keyof AppPreferences].safeParse(value);
+    if (parsed.success) {
+      preferences[name] = parsed.data;
+    }
+  }
+  return preferences as AppPreferences;
+}
+
+/** The changes a pending app-preferences proposal froze, or undefined for any other approval. */
+export function findAppPreferenceChangesFromApproval(
+  approval: ApprovalRequest,
+): AppPreferenceChanges | undefined {
+  const { subject } = approval;
+  if (subject.kind !== 'operation' || subject.operationId !== 'app.preferences.save') {
+    return undefined;
+  }
+  const parsed = z
+    .object({ changes: appPreferenceChangesSchema })
+    .safeParse(approval.payloadSnapshot);
+  return parsed.success ? parsed.data.changes : undefined;
+}

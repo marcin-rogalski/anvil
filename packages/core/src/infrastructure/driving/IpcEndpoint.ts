@@ -38,7 +38,10 @@ import {
   type ApprovalRequest,
   type ApprovalSubject,
 } from '../../domain/ApprovalRequest';
-import type { AppPreferences } from '../../domain/AppPreferences';
+import {
+  findAppPreferenceChangesFromApproval,
+  type AppPreferences,
+} from '../../domain/AppPreferences';
 import type { Fact } from '../../domain/Fact';
 import { VIEW_SOURCE } from '../../domain/SourceRegistry';
 import type { EventBus } from '../../application/services/EventBus';
@@ -530,7 +533,7 @@ export class IpcEndpoint {
   }
 
   // The same rule as the fact DTO: the fields are chosen here, never carried by a spread —
-  // and the payload snapshot stays behind the bridge by design.
+  // and the payload snapshot stays behind the bridge, but for a preferences proposal's changes.
   #toApprovalDto(approval: ApprovalRequest): ApprovalDto {
     return {
       id: approval.id,
@@ -541,6 +544,24 @@ export class IpcEndpoint {
       expiresNever: isNeverExpiring(approval.expiresAt),
       status: approval.status,
       traceId: approval.traceId,
+      ...this.#toPreferenceChangesField(approval),
+    };
+  }
+
+  // The one place the snapshot crosses the bridge: a human must see the preferences they approve.
+  #toPreferenceChangesField(approval: ApprovalRequest): Pick<ApprovalDto, 'preferenceChanges'> {
+    const changes = findAppPreferenceChangesFromApproval(approval);
+    if (changes === undefined) return {};
+    return {
+      preferenceChanges: {
+        theme: changes.theme,
+        openOnSurfaceId: changes.openOnSurfaceId,
+        keepRunningWithWindowsClosed: changes.keepRunningWithWindowsClosed,
+        openAtLogin: changes.openAtLogin,
+        showApprovalPrompt: changes.showApprovalPrompt,
+        approvalExpiryMinutes: changes.approvalExpiryMinutes,
+        listenerPort: changes.listenerPort,
+      },
     };
   }
 

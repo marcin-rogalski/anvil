@@ -19,6 +19,11 @@
   font-size: var(--anvil-text-sm);
 }
 
+.extensions-settings-unavailable {
+  margin: 0 0 var(--anvil-space-4);
+  color: var(--anvil-fg-muted);
+}
+
 .extensions-mono {
   font-family: var(--anvil-font-mono);
   font-size: var(--anvil-text-sm);

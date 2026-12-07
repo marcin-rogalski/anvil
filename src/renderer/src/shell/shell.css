@@ -172,6 +172,11 @@
   margin-left: auto;
 }
 
+.shell-footer-port {
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+}
+
 /* The prompt floats over any surface, clear of the inspector when it is open. */
 .shell-body > .anvil-notice {
   position: absolute;
@@ -207,6 +212,12 @@
 
 .shell-approval-facts dd {
   margin: 0;
+}
+
+.shell-approval-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .shell-approval-subject {

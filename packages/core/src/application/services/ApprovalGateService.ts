@@ -6,12 +6,13 @@ import {
   type ApprovalRequest,
   type ApprovalSubject,
 } from '../../domain/ApprovalRequest';
+import { calculateAppPreferencesFromStored } from '../../domain/AppPreferences';
 import { classifyOperation, type OperationClass } from '../../domain/OperationClassMap';
 import { APPROVAL_EXPIRED, APPROVAL_PENDING } from '../../domain/FactType';
 import { APPROVAL_SOURCE } from '../../domain/SourceRegistry';
 import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
 import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
-import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
+import type { AppPreferenceStorePort } from '../ports/adapters/AppPreferenceStorePort';
 import type { EventBus } from './EventBus';
 
 export type GateDecision =
@@ -35,18 +36,18 @@ export class ApprovalGateService {
   readonly #config: ApprovalConfigPort;
   readonly #requests: ApprovalRequestStorePort;
   readonly #bus: EventBus;
-  readonly #preferences: GetAppPreferencesPort;
+  readonly #preferenceStore: AppPreferenceStorePort;
 
   constructor(deps: {
     config: ApprovalConfigPort;
     requests: ApprovalRequestStorePort;
     bus: EventBus;
-    preferences: GetAppPreferencesPort;
+    preferenceStore: AppPreferenceStorePort;
   }) {
     this.#config = deps.config;
     this.#requests = deps.requests;
     this.#bus = deps.bus;
-    this.#preferences = deps.preferences;
+    this.#preferenceStore = deps.preferenceStore;
   }
 
   async route(operationId: string, origin: ApprovalOrigin): Promise<GateDecision> {
@@ -60,7 +61,9 @@ export class ApprovalGateService {
 
   async propose(input: ProposeInput): Promise<ApprovalRequest> {
     const now = new Date();
-    const { approvalExpiryMinutes } = await this.#preferences.getAppPreferences();
+    const { approvalExpiryMinutes } = calculateAppPreferencesFromStored(
+      await this.#preferenceStore.get(),
+    );
     const request: ApprovalRequest = {
       id: randomUUID(),
       subject: input.subject,

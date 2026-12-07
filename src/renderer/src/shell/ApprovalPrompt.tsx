@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Dialog, Notice } from '@anvil/ui';
-import { getIpcClient } from '@anvil/sdk';
+import { describeAppPreferenceChanges, getIpcClient } from '@anvil/sdk';
 import type { ApprovalDto } from '@anvil/sdk';
 import { getApprovalWording, getRefusalMessage } from './approvalWording';
 
@@ -65,6 +65,10 @@ export function ApprovalPrompt({
 
   const promptWording = prompted === undefined ? undefined : getApprovalWording(prompted);
   const reviewWording = reviewed === undefined ? undefined : getApprovalWording(reviewed);
+  const changes =
+    reviewed?.preferenceChanges === undefined
+      ? []
+      : describeAppPreferenceChanges(reviewed.preferenceChanges);
 
   return (
     <>
@@ -125,6 +129,20 @@ export function ApprovalPrompt({
               <dd>{reviewWording.requester}</dd>
               <dt>Subject</dt>
               <dd className="shell-approval-subject">{reviewWording.subjectId}</dd>
+              {changes.length === 0 ? null : (
+                <>
+                  <dt>Changes</dt>
+                  <dd>
+                    <ul className="shell-approval-changes">
+                      {changes.map((change) => (
+                        <li key={change.label}>
+                          {change.label}: <strong>{change.value}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </>
+              )}
               <dt>Asked at</dt>
               <dd>{formatInstant(reviewed.requestedAt)}</dd>
               <dt>Expires</dt>

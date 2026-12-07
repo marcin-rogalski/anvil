@@ -11,58 +11,81 @@ async function holdPort(port: number): Promise<Server> {
   return server;
 }
 
+interface PreloadBridge {
+  invoke(channel: string, request: unknown): Promise<{ status: string }>;
+}
+
+function saveListenerPort(window: Page, port: number): Promise<{ status: string }> {
+  return window.evaluate(
+    (listenerPort) =>
+      (window as unknown as { anvil: PreloadBridge }).anvil.invoke('preferences.save', {
+        changes: { listenerPort },
+      }),
+    port,
+  );
+}
+
 async function setPort(window: Page, port: number): Promise<void> {
   const field = window.getByRole('textbox', { name: 'Port', exact: true });
   await field.fill(String(port));
   await field.press('Enter');
 }
 
-test('a port set in settings moves the listener, holds across a restart, and a busy port keeps the old one', async () => {
+test('a stored port is served after a restart, a port set in settings moves the listener, and a busy port keeps the old one', async () => {
   const home = makeHome();
   const portA = await freePort();
   const portB = await freePort();
+  const portC = await freePort();
   let held: Server | undefined;
   try {
-    const first = await launchAnvil(home, null);
+    // The environment pins the first run to an ephemeral port, so it never binds the default one.
+    const seeding = await launchAnvil(home, '0');
     try {
-      const window = await first.firstWindow();
-      await openSettingsSection(window, 'Listener and MCP');
-      await expect(window.getByRole('textbox', { name: 'Port', exact: true })).toBeEnabled({
+      const window = await seeding.firstWindow();
+      await expect(window.locator('html')).toHaveAttribute('data-theme', 'dark', {
         timeout: 15000,
       });
-      await setPort(window, portA);
-      await expect(window.getByRole('textbox', { name: 'MCP address', exact: true })).toHaveValue(
-        `http://127.0.0.1:${portA}/mcp`,
-      );
-      const answer = await fetch(`http://127.0.0.1:${portA}/`);
-      expect(answer.status).toBeGreaterThan(0);
+      const saved = await saveListenerPort(window, portA);
+      expect(saved.status).toBe('saved');
     } finally {
-      await first.close();
+      await seeding.close();
     }
 
-    const second = await launchAnvil(home, null);
+    const journey = await launchAnvil(home, null);
     try {
-      const window = await second.firstWindow();
+      const window = await journey.firstWindow();
       await expect(window.getByText('MCP ready', { exact: true })).toBeVisible({ timeout: 15000 });
+      await expect(
+        window.locator('.shell-footer-system').getByText(`Listening on :${portA}`, { exact: true }),
+      ).toBeVisible();
       await openSettingsSection(window, 'Listener and MCP');
       await expect(window.getByRole('textbox', { name: 'MCP address', exact: true })).toHaveValue(
         `http://127.0.0.1:${portA}/mcp`,
       );
+      const served = await fetch(`http://127.0.0.1:${portA}/`);
+      expect(served.status).toBeGreaterThan(0);
+
+      await setPort(window, portC);
+      await expect(window.getByRole('textbox', { name: 'MCP address', exact: true })).toHaveValue(
+        `http://127.0.0.1:${portC}/mcp`,
+      );
+      const moved = await fetch(`http://127.0.0.1:${portC}/`);
+      expect(moved.status).toBeGreaterThan(0);
 
       held = await holdPort(portB);
       await setPort(window, portB);
       await expect(
         window.getByRole('alert').filter({
-          hasText: `Port ${portB} is in use. The listener stays on ${portA}.`,
+          hasText: `Port ${portB} is in use. The listener stays on ${portC}.`,
         }),
       ).toBeVisible();
       await expect(window.getByRole('textbox', { name: 'MCP address', exact: true })).toHaveValue(
-        `http://127.0.0.1:${portA}/mcp`,
+        `http://127.0.0.1:${portC}/mcp`,
       );
-      const stillServing = await fetch(`http://127.0.0.1:${portA}/`);
+      const stillServing = await fetch(`http://127.0.0.1:${portC}/`);
       expect(stillServing.status).toBeGreaterThan(0);
     } finally {
-      await second.close();
+      await journey.close();
     }
   } finally {
     if (held !== undefined) {

@@ -1,3 +1,4 @@
+export * from './AppPreferenceChanges';
 export * from './Capability';
 export * from './EdgeCompatibility';
 export * from './CapabilityBus';

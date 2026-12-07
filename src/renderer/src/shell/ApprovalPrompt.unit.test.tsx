@@ -113,6 +113,27 @@ describe('ApprovalPrompt', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('lists the preference changes a proposal would make, worded as Settings words them', async () => {
+    await renderPrompt([
+      {
+        ...approval('a', 'app.preferences.save'),
+        subject: { kind: 'operation', operationId: 'app.preferences.save' },
+        preferenceChanges: { theme: 'light', approvalExpiryMinutes: null, listenerPort: 8080 },
+      },
+    ]);
+    await act(async () => button('Review the request').click());
+    const items = [...(dialog()?.querySelectorAll('.shell-approval-changes li') ?? [])].map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual(['Theme: Light', 'Expire a waiting request after: Never', 'Port: 8080']);
+  });
+
+  it('shows no Changes entry for an approval that carries no preference changes', async () => {
+    await renderPrompt([approval('a', 'morning-digest')]);
+    await act(async () => button('Review the request').click());
+    expect(dialog()?.textContent).not.toContain('Changes');
+  });
+
   it('keeps the dialog open with the reason when the core refuses the decision', async () => {
     invoke.mockResolvedValueOnce({ status: 'refused', reason: 'expired' });
     await renderPrompt([approval('a', 'morning-digest')]);

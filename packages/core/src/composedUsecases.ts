@@ -106,7 +106,7 @@ export function composedUsecases(driven: Driven): {
     config: driven.approvalConfig,
     requests: driven.approvalRequests,
     bus: eventBus,
-    preferences: getAppPreferences,
+    preferenceStore: driven.appPreferences,
   });
   const requestApproval = new RequestApprovalUsecase({ gate: approvalGate });
   const streamRegistry = new StreamRegistry(eventBus, driven.eventLog);

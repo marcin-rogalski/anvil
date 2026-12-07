@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Dialog, EmptyState, ErrorState, Spinner, Table, Tag } from '@anvil/ui';
-import { diffFlows, getEdgeKey, getIpcClient } from '@anvil/sdk';
+import { describeAppPreferenceChanges, diffFlows, getEdgeKey, getIpcClient } from '@anvil/sdk';
 import type { ApprovalDto, FlowDiff, FlowEdge, FlowNode } from '@anvil/sdk';
 import './approvals.css';
 
@@ -155,12 +155,29 @@ export function ApprovalsView() {
   const columns = [
     {
       header: 'Subject',
-      render: (approval: ApprovalDto) => (
-        <span className="approvals-subject">
-          <Tag tone="neutral">{subjectKindLabel[approval.subject.kind]}</Tag>
-          <span className="approvals-mono">{subjectIdOf(approval.subject)}</span>
-        </span>
-      ),
+      render: (approval: ApprovalDto) => {
+        const changes =
+          approval.preferenceChanges === undefined
+            ? []
+            : describeAppPreferenceChanges(approval.preferenceChanges);
+        return (
+          <span className="approvals-subject-cell">
+            <span className="approvals-subject">
+              <Tag tone="neutral">{subjectKindLabel[approval.subject.kind]}</Tag>
+              <span className="approvals-mono">{subjectIdOf(approval.subject)}</span>
+            </span>
+            {changes.length === 0 ? null : (
+              <ul className="approvals-changes" aria-label="Changes">
+                {changes.map((change) => (
+                  <li key={change.label}>
+                    {change.label}: <strong>{change.value}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </span>
+        );
+      },
     },
     {
       header: 'Origin',

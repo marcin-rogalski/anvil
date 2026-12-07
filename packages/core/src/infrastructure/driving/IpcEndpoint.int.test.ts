@@ -566,6 +566,34 @@ describe('IpcEndpoint', () => {
     expect(listed.approvals[0]).toMatchObject({ id: 'approval-never', expiresNever: true });
   });
 
+  it('shows a preferences proposal its changes, and no other approval its snapshot', async () => {
+    const proposal = (id: string, operationId: string, payloadSnapshot: unknown) =>
+      driven.approvalRequests.save({
+        id,
+        subject: { kind: 'operation', operationId },
+        origin: { kind: 'agent', agentId: 'agent-x' },
+        requestedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        status: 'pending',
+        payloadSnapshot,
+        traceId: `trace-${id}`,
+      });
+    await proposal('approval-prefs', 'app.preferences.save', {
+      changes: { theme: 'light', approvalExpiryMinutes: null },
+    });
+    await proposal('approval-garbled', 'app.preferences.save', { changes: { theme: 'sepia' } });
+    await proposal('approval-revoke', 'extension.revoke', { changes: { theme: 'light' } });
+
+    const listed = (await endpoint.handle('approvals.list', {})) as IpcResponse<'approvals.list'>;
+    const byId = (id: string) => listed.approvals.find((approval) => approval.id === id);
+    expect(byId('approval-prefs')?.preferenceChanges).toEqual({
+      theme: 'light',
+      approvalExpiryMinutes: null,
+    });
+    expect(byId('approval-garbled')).not.toHaveProperty('preferenceChanges');
+    expect(byId('approval-revoke')).not.toHaveProperty('preferenceChanges');
+  });
+
   it('round-trips a pending proposal over the bridge: list, decide, decide again', async () => {
     await driven.approvalRequests.save({
       id: 'approval-1',

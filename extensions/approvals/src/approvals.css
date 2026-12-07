@@ -43,6 +43,20 @@
   font-size: var(--anvil-text-sm);
 }
 
+.approvals-subject-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+}
+
+.approvals-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
 .approvals-subject {
   display: inline-flex;
   align-items: center;

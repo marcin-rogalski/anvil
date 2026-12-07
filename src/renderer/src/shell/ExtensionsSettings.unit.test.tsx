@@ -110,7 +110,7 @@ const tagOf = (row: HTMLElement): string | null | undefined =>
   row.querySelector('.anvil-tag')?.textContent;
 
 describe('ExtensionsSettings list', () => {
-  it('shows the status and the one action that fits it, per extension', async () => {
+  it('shows the status, the approval action that fits it, and Configure unless it is invalid', async () => {
     listing = [
       entry({ extensionId: 'a.active' }),
       entry({ extensionId: 'b.approved', loaded: false }),
@@ -127,9 +127,9 @@ describe('ExtensionsSettings list', () => {
     expect(tagOf(rowOf('a.active'))).toBe('active');
     expect(buttonLabelsIn(rowOf('a.active'))).toEqual(['Configure']);
     expect(tagOf(rowOf('b.approved'))).toBe('approved');
-    expect(buttonLabelsIn(rowOf('b.approved'))).toEqual(['Re-approve']);
+    expect(buttonLabelsIn(rowOf('b.approved'))).toEqual(['Re-approve', 'Configure']);
     expect(tagOf(rowOf('c.pending'))).toBe('pending');
-    expect(buttonLabelsIn(rowOf('c.pending'))).toEqual(['Approve']);
+    expect(buttonLabelsIn(rowOf('c.pending'))).toEqual(['Approve', 'Configure']);
     expect(tagOf(rowOf('d.invalid'))).toBe('invalid');
     expect(buttonLabelsIn(rowOf('d.invalid'))).toEqual([]);
   });
@@ -203,6 +203,44 @@ describe('ExtensionsSettings detail', () => {
       extensionId: 'a.active',
     });
     expect(container.querySelector<HTMLInputElement>('input')?.value).toBe('http://127.0.0.1:8080');
+  });
+
+  it.each([
+    ['approved but not loaded', { loaded: false }],
+    ['pending', { status: 'pending', loaded: false }],
+  ] as const)('offers Revoke, and no form, for an extension that is %s', async (_state, state) => {
+    listing = [entry({ extensionId: 'a.waiting', ...state })];
+    await renderDetail('a.waiting');
+    expect(container.textContent).toContain('Its settings appear once it is approved and loaded.');
+    expect(container.querySelector('input')).toBeNull();
+    expect(calls.some((call) => call.channel === 'extensions.settings.get')).toBe(false);
+    await act(async () => buttonNamed(container, 'Revoke a.waiting').click());
+    expect(calls.find((call) => call.channel === 'extensions.revoke')?.request).toEqual({
+      extensionId: 'a.waiting',
+    });
+  });
+
+  it('does not show the waiting line beside the form of an active extension', async () => {
+    listing = [entry({ extensionId: 'a.active' })];
+    await renderDetail('a.active');
+    expect(container.textContent).not.toContain('Its settings appear once');
+  });
+
+  it.each([
+    [
+      true,
+      'Unloads the extension now. It ships with Anvil, so it is approved again on the next start.',
+    ],
+    [
+      false,
+      'Unloads the extension now. It stays on disk and asks for approval again on the next start.',
+    ],
+  ])('words the revoke help for a first-party extension as %s', async (isFirstParty, help) => {
+    listing = [entry({ extensionId: 'a.active', isFirstParty })];
+    await renderDetail('a.active');
+    expect(
+      container.querySelector('.anvil-settings-danger-zone .anvil-settings-row-help')?.textContent,
+    ).toBe(help);
   });
 
   it('revokes the extension and returns to the list', async () => {

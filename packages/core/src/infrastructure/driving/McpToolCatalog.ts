@@ -11,7 +11,10 @@ import type {
   FlowRevision,
   FlowStorePort,
 } from '../../application/ports/adapters/FlowStorePort';
-import type { AppPreferences } from '../../domain/AppPreferences';
+import {
+  findAppPreferenceChangesFromApproval,
+  type AppPreferences,
+} from '../../domain/AppPreferences';
 import {
   isNeverExpiring,
   type ApprovalOrigin,
@@ -489,6 +492,26 @@ function toApprovalDto(approval: ApprovalRequest): ApprovalDto {
     expiresNever: isNeverExpiring(approval.expiresAt),
     status: approval.status,
     traceId: approval.traceId,
+    ...toPreferenceChangesField(approval),
+  };
+}
+
+// The one place the snapshot crosses the wire: a human must see the preferences they approve.
+function toPreferenceChangesField(
+  approval: ApprovalRequest,
+): Pick<ApprovalDto, 'preferenceChanges'> {
+  const changes = findAppPreferenceChangesFromApproval(approval);
+  if (changes === undefined) return {};
+  return {
+    preferenceChanges: {
+      theme: changes.theme,
+      openOnSurfaceId: changes.openOnSurfaceId,
+      keepRunningWithWindowsClosed: changes.keepRunningWithWindowsClosed,
+      openAtLogin: changes.openAtLogin,
+      showApprovalPrompt: changes.showApprovalPrompt,
+      approvalExpiryMinutes: changes.approvalExpiryMinutes,
+      listenerPort: changes.listenerPort,
+    },
   };
 }
 

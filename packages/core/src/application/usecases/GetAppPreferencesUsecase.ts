@@ -1,6 +1,5 @@
 import {
-  DEFAULT_APP_PREFERENCES,
-  appPreferencesSchema,
+  calculateAppPreferencesFromStored,
   type AppPreferences,
 } from '../../domain/AppPreferences';
 import type { AppPreferenceStorePort } from '../ports/adapters/AppPreferenceStorePort';
@@ -17,19 +16,7 @@ export class GetAppPreferencesUsecase implements GetAppPreferencesPort {
   }
 
   async getAppPreferences(): Promise<AppPreferences> {
-    const stored = await this.#store.get();
-    const fieldSchemas = appPreferencesSchema.shape;
-    const preferences: Record<string, unknown> = { ...DEFAULT_APP_PREFERENCES };
-    for (const [name, value] of Object.entries(stored)) {
-      if (name === 'openAtLogin' || !Object.hasOwn(fieldSchemas, name)) {
-        continue;
-      }
-      const parsed = fieldSchemas[name as keyof AppPreferences].safeParse(value);
-      if (parsed.success) {
-        preferences[name] = parsed.data;
-      }
-    }
-    preferences.openAtLogin = await this.#loginItems.getOpenAtLogin();
-    return preferences as AppPreferences;
+    const preferences = calculateAppPreferencesFromStored(await this.#store.get());
+    return { ...preferences, openAtLogin: await this.#loginItems.getOpenAtLogin() };
   }
 }

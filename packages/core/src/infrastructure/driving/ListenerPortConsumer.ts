@@ -15,9 +15,8 @@ export interface ListenerStatus {
 
 type ListenerControl = Pick<WebhookEndpoint, 'start' | 'stop' | 'moveTo' | 'boundPort'>;
 
-// The port-side trigger: the listener port preference is applied the moment its fact is
-// recorded, without a restart (ADR-0014). A port that cannot be bound never fails the app;
-// the status says so and the listener keeps whatever it already had.
+// Applies the listener port the moment its fact is recorded, without a restart (ADR-0014).
+// A port that cannot be bound never fails the app: the status says so.
 export class ListenerPortConsumer {
   private static readonly changedSchema = z.object({
     changes: z.object({ listenerPort: z.number().int().optional() }),

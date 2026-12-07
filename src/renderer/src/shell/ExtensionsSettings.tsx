@@ -98,7 +98,7 @@ function ExtensionsList({ onNavigate }: { onNavigate: (route: string) => void })
                             Re-approve
                           </Button>
                         ) : null}
-                        {status === 'active' ? (
+                        {status === 'invalid' ? null : (
                           <Button
                             variant="secondary"
                             size="sm"
@@ -106,7 +106,7 @@ function ExtensionsList({ onNavigate }: { onNavigate: (route: string) => void })
                           >
                             Configure
                           </Button>
-                        ) : null}
+                        )}
                       </>
                     }
                   />

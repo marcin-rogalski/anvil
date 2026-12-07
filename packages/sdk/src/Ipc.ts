@@ -36,7 +36,25 @@ const approvalOriginSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('agent'), agentId: z.string().min(1) }),
 ]);
 
-/** The wire form of a pending proposal; the payload snapshot never crosses the bridge. */
+/** The wire form of the app preferences; the core's domain schema is the same shape, and
+ * the sdk cannot import the core. */
+const appPreferencesSchema = z
+  .object({
+    theme: z.enum(['dark', 'light', 'high-contrast']),
+    openOnSurfaceId: z.string().min(1).nullable(),
+    keepRunningWithWindowsClosed: z.boolean(),
+    openAtLogin: z.boolean(),
+    showApprovalPrompt: z.boolean(),
+    approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
+    listenerPort: z.number().int().min(1).max(65535),
+  })
+  .strict();
+
+const appPreferenceChangesSchema = appPreferencesSchema.partial();
+
+/** The wire form of a pending proposal; the payload snapshot never crosses the bridge.
+ * `preferenceChanges` is the one exception: an app-preferences proposal shows what it would
+ * change, because a human cannot approve a change they cannot see. */
 const approvalSchema = z.object({
   id: z.string(),
   subject: approvalSubjectSchema,
@@ -46,6 +64,7 @@ const approvalSchema = z.object({
   expiresNever: z.boolean(),
   status: z.enum(['pending', 'approved', 'rejected', 'expired']),
   traceId: z.string(),
+  preferenceChanges: appPreferenceChangesSchema.optional(),
 });
 
 export type ApprovalDto = z.infer<typeof approvalSchema>;
@@ -61,21 +80,8 @@ const flowRevisionSummarySchema = z
   })
   .strict();
 
-/** The wire form of the app preferences; the core's domain schema is the same shape, and
- * the sdk cannot import the core. */
-const appPreferencesSchema = z
-  .object({
-    theme: z.enum(['dark', 'light', 'high-contrast']),
-    openOnSurfaceId: z.string().min(1).nullable(),
-    keepRunningWithWindowsClosed: z.boolean(),
-    openAtLogin: z.boolean(),
-    showApprovalPrompt: z.boolean(),
-    approvalExpiryMinutes: z.number().int().positive().nullable(),
-    listenerPort: z.number().int().min(1).max(65535),
-  })
-  .strict();
-
 export type AppPreferencesDto = z.infer<typeof appPreferencesSchema>;
+export type AppPreferenceChangesDto = z.infer<typeof appPreferenceChangesSchema>;
 
 /** The system status: the listener's state and the address an MCP client connects to,
  * which is null while the listener is stopped. */
@@ -190,7 +196,7 @@ export const ipcChannels = {
     response: z.object({ preferences: appPreferencesSchema }).strict(),
   },
   'preferences.save': {
-    request: z.object({ changes: appPreferencesSchema.partial() }).strict(),
+    request: z.object({ changes: appPreferenceChangesSchema }).strict(),
     response: z
       .object({
         status: z.enum(['saved', 'rejected', 'pending']),
@@ -361,8 +367,8 @@ export const ipcChannels = {
 /** Events the main process pushes to renderers; the payload schema validates both ends. */
 export const ipcEvents = {
   'facts.appended': z.object({ fact: factSchema }).strict(),
-  // One flush of the coalescing window: a burst of chunks is one event, in order.
   'system.statusChanged': systemStatusSchema,
+  // One flush of the coalescing window: a burst of chunks is one event, in order.
   'streams.chunk': z.object({ streamId: z.string().min(1), chunks: z.array(z.string()) }).strict(),
 } as const;
 

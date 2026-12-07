@@ -42,7 +42,9 @@ The app window frame is fixed by the shell, not by extensions:
   the main process when the last window closes: on, the core stays resident behind the tray;
   off, the app quits. Open at login (`openAtLogin`, default off) is not stored by the core: it
   is the operating system's login item, read and written through `LoginItemStorePort`, and
-  saving it fails with a message on a platform without one. Open on (`openOnSurfaceId`)
+  saving it fails with a message on a platform without one. A start the login item caused
+  opens no window: Anvil waits in the menu bar and the tray opens it (macOS reports the
+  cause; on Windows the login entry carries `--opened-at-login`). Open on (`openOnSurfaceId`)
   names the surface the window opens on; "The last surface" (null) opens the surface the
   window last showed, which the renderer keeps in its own `localStorage` and is not a
   preference. The opening surface is fixed at the first render: the stored surface if
@@ -56,7 +58,8 @@ The app window frame is fixed by the shell, not by extensions:
   that succeeds, so webhooks and MCP clients keep their door if the new port is busy. Then
   the section says "Port N is in use. The listener stays on M." (or "...The listener is
   stopped." when nothing is bound), and the stored port stays as asked, so the next start
-  tries it again. While `ANVIL_WEBHOOK_PORT` is set it wins: the field is disabled and says
+  tries it again; committing that same port while the listener is not on it saves again,
+  so a freed port can be retried without a restart. While `ANVIL_WEBHOOK_PORT` is set it wins: the field is disabled and says
   so. MCP address shows `http://127.0.0.1:<port>/mcp` read-only ("Not listening" when
   stopped) with a copy button that answers "Copied". Both the section and the footer chip
   read the system status: the `system.status` channel answers it, and `system.statusChanged`
@@ -65,25 +68,28 @@ The app window frame is fixed by the shell, not by extensions:
   Extensions is a list and a detail page. The list has one row per extension: its id, "Version
   V. First party." or "Version V. Dropped in." (the listing's `isFirstParty`, true when the
   extension's folder is under a first-party root), a status tag, and the one action that fits
-  the status: pending, Approve; approved but not loaded, Re-approve; active, Configure; invalid,
-  none, with the invalid reason in the help. Flows are not listed here; they live in the
+  the status: pending, Approve; approved but not loaded, Re-approve; Configure for every
+  status but invalid; invalid has no action, and its reason is in the help. Flows are not listed here; they live in the
   flow designer. The section reads the list when it opens, so a folder dropped in meanwhile
   appears the next time the section opens. Configure goes to `#settings/extensions/<extensionId>`,
   so back, and the tray, work from it: a back button "Extensions", the extension's id as the
-  page title, its settings form (saving returns to the list), and a danger zone whose
-  "Revoke <extensionId>" unloads the extension and returns to the list; the approval is asked
-  for again on the next start. An id the list does not hold shows "This extension is not
+  page title, its settings form while the extension is active (otherwise "Its settings appear
+  once it is approved and loaded."), and a danger zone whose "Revoke <extensionId>" unloads
+  the extension and returns to the list, so a pending or unloaded extension can be revoked
+  too; the approval is asked for again on the next start (a first-party extension is approved
+  again on its own). An id the list does not hold shows "This extension is not
   installed" with the back button.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
   tabs swaps the sidebar and the content together.
 - **Footer** — status chips, not navigation: the active view's `footer` on the left, the
-  system's chips on the right: the listener's state, then how many approvals wait. The
-  listener chip appears once the system status has loaded: "MCP ready" (success) while the
-  listener is on the port that was asked for; "Port N is in use; listening on M"
-  (attention) while it stays on the old port; "Listener stopped: port N is in use"
-  (danger, with an alert icon) when no port could be bound.
+  system's chips on the right: how many approvals wait, then the listener's. The listener
+  chips appear once the system status has loaded: "Listening on :N" (the port in mono) and
+  "MCP ready", both success, while the listener is on the port that was asked for; "Port N
+  is in use; listening on M" (attention) replaces both while it stays on the old port;
+  "Listener stopped: port N is in use" (danger, with an alert icon) when no port could be
+  bound.
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
   It slides over the content, lists the views whose contribution says `region: inspector`
   and ends with the shell's read-only extension registry; it widens to the sidebar line for
@@ -93,8 +99,10 @@ The app window frame is fixed by the shell, not by extensions:
 - **Approval prompt** — while an approval is pending, the header shows a shield with its
   count and a Notice floats over any surface: Later puts that request off, Review the request
   opens a dialog that approves or rejects it through `approvals.decide`. The prompt stands
-  clear of the inspector and hides while the inspector is widened. Its queue and history stay
-  in the inspector's Approvals view.
+  clear of the inspector and hides while the inspector is widened. A request to change the
+  app's preferences lists a "Changes" entry in the dialog (`preferenceChanges`, worded by the
+  sdk's `describeAppPreferenceChanges`), so a human sees what they approve. Its queue and
+  history stay in the inspector's Approvals view.
 
 **Implemented** (epics 14, 20 and 21): the frame, the tabs built from contributions, the
 settings surface, the sidebar and footer slots, the inspector drawer, the approval prompt and

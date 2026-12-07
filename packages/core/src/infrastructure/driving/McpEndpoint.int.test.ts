@@ -295,6 +295,11 @@ describe('McpEndpoint — gated preferences journey', () => {
     const proposed = await call('app.savePreferences', { changes: { theme: 'light' } });
     expect(proposed.status).toBe('pending');
 
+    const listed = await call('approvals.list', {});
+    expect(listed.approvals).toContainEqual(
+      expect.objectContaining({ id: proposed.approvalId, preferenceChanges: { theme: 'light' } }),
+    );
+
     const before = await call('app.getPreferences', {});
     expect(before.preferences).toMatchObject({ theme: 'dark' });
 

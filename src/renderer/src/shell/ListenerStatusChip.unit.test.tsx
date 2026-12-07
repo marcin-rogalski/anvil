@@ -26,6 +26,8 @@ async function renderChip(next: Partial<SystemStatusDto> = {}): Promise<void> {
 }
 
 const chip = (): HTMLElement | null => container.querySelector('.anvil-status-chip');
+const chipTexts = (): (string | null)[] =>
+  [...container.querySelectorAll('.anvil-status-chip')].map((one) => one.textContent);
 
 beforeEach(async () => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -57,26 +59,31 @@ describe('ListenerStatusChip', () => {
     expect(chip()).toBeNull();
   });
 
-  it('says MCP is ready while the listener is on the port that was asked for', async () => {
+  it('shows the port and that MCP is ready, as two success chips, while listening on the port asked for', async () => {
     await renderChip();
-    expect(chip()?.textContent).toBe('MCP ready');
-    expect(chip()?.getAttribute('data-tone')).toBe('success');
+    expect(chipTexts()).toEqual(['Listening on :43117', 'MCP ready']);
+    expect(
+      [...container.querySelectorAll('.anvil-status-chip')].map((one) =>
+        one.getAttribute('data-tone'),
+      ),
+    ).toEqual(['success', 'success']);
+    expect(container.querySelector('.shell-footer-port')?.textContent).toBe(':43117');
   });
 
-  it('says MCP is ready for an ephemeral port the environment asked for', async () => {
+  it('names the bound port for an ephemeral port the environment asked for', async () => {
     await renderChip({ requestedPort: 0, port: 51234, isPortOverridden: true });
-    expect(chip()?.textContent).toBe('MCP ready');
+    expect(chipTexts()).toEqual(['Listening on :51234', 'MCP ready']);
   });
 
   it('warns that the asked-for port is in use while listening on another', async () => {
     await renderChip({ requestedPort: 5000 });
-    expect(chip()?.textContent).toBe('Port 5000 is in use; listening on 43117');
+    expect(chipTexts()).toEqual(['Port 5000 is in use; listening on 43117']);
     expect(chip()?.getAttribute('data-tone')).toBe('attention');
   });
 
   it('names the failure, with an alert icon, when the listener is stopped', async () => {
     await renderChip({ state: 'stopped', port: null, mcpAddress: null });
-    expect(chip()?.textContent).toBe('Listener stopped: port 43117 is in use');
+    expect(chipTexts()).toEqual(['Listener stopped: port 43117 is in use']);
     expect(chip()?.getAttribute('data-tone')).toBe('danger');
     expect(chip()?.querySelector('svg')).not.toBeNull();
   });

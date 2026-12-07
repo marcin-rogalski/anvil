@@ -41,8 +41,7 @@ export class HttpListener {
     this.#server = await this.#bind(this.#port, handle);
   }
 
-  /** Binds the new port with the same handler, and only then closes the old server: a
-   * port that cannot be bound throws and leaves the old one serving untouched. */
+  // Binds first and closes the old server after, so a busy port leaves the old one serving.
   async moveTo(port: number): Promise<void> {
     const handle = this.#handle;
     if (handle === undefined) {
