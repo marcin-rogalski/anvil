@@ -10,6 +10,7 @@ directories:
 files:
   - out/**
   - extensions/**
+  - build/tray/**
   - "!**/*.test.*"
   - "!**/*.map"
   # The sdk ships as the JS bundle the package step built: Node will not type-strip the

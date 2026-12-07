@@ -11,11 +11,15 @@ import './shell.css';
 
 type Listing = IpcResponse<'extensions.list'>['extensions'];
 
-export function ShellLayout() {
+export interface ShellLayoutProps {
+  readonly settings: boolean;
+  readonly onNavigate: (route: string) => void;
+}
+
+export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const [showingSettings, setShowingSettings] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -34,13 +38,13 @@ export function ShellLayout() {
 
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
-  const definition = showingSettings
+  const definition = settings
     ? undefined
     : selected === undefined
       ? undefined
       : viewDefinitionFor(selected.id);
   const ViewComponent = definition?.component;
-  const isSelected = (entry: MenuEntry): boolean => !showingSettings && entry.id === selected?.id;
+  const isSelected = (entry: MenuEntry): boolean => !settings && entry.id === selected?.id;
 
   return (
     <div className="shell">
@@ -54,7 +58,7 @@ export function ShellLayout() {
                 aria-current={isSelected(entry) ? 'page' : undefined}
                 onClick={() => {
                   setSelectedId(entry.id);
-                  setShowingSettings(false);
+                  onNavigate('');
                 }}
               >
                 {entry.menuIcon === undefined ? null : (
@@ -70,9 +74,9 @@ export function ShellLayout() {
         <div className="shell-menu-bottom">
           <button
             type="button"
-            className={showingSettings ? 'shell-menu-item is-selected' : 'shell-menu-item'}
-            aria-current={showingSettings ? 'page' : undefined}
-            onClick={() => setShowingSettings((current) => !current)}
+            className={settings ? 'shell-menu-item is-selected' : 'shell-menu-item'}
+            aria-current={settings ? 'page' : undefined}
+            onClick={() => onNavigate(settings ? '' : 'settings')}
           >
             <span>Settings</span>
           </button>
@@ -80,7 +84,7 @@ export function ShellLayout() {
       </nav>
       <main className="shell-content">
         <div className="shell-view">
-          {showingSettings ? (
+          {settings ? (
             <ExtensionsView />
           ) : loadError !== undefined ? (
             <ErrorState title="The shell could not load the view list" message={loadError} />

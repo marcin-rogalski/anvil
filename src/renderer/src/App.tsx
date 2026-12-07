@@ -19,5 +19,9 @@ export function App() {
     return <GalleryRoute />;
   }
 
-  return <ShellLayout />;
+  const navigate = (next: string): void => {
+    window.location.hash = next;
+  };
+
+  return <ShellLayout settings={route === 'settings'} onNavigate={navigate} />;
 }

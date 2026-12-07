@@ -5,11 +5,18 @@ import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
 import { startShell } from './shell';
 import type { RunningShell } from './shell';
+import { createTray } from './tray';
+import type { TrayHandle } from './tray';
+import { TrayStatus } from './trayStatus';
 
 const windows = new Set<BrowserWindow>();
+const trayStatus = new TrayStatus();
+let tray: TrayHandle | undefined;
 
 const pushEvent = (event: IpcEventName, payload: IpcEventPayload<IpcEventName>): void => {
   if ('fact' in payload) {
+    trayStatus.record(payload.fact);
+    tray?.show(trayStatus.state);
     const notification = notificationFrom(payload.fact);
     if (notification !== undefined) {
       new Notification(notification);
@@ -57,7 +64,7 @@ function resolvePaths(): {
   };
 }
 
-const createWindow = (): void => {
+const createWindow = (settings: boolean): void => {
   const window = new BrowserWindow({
     width: 1024,
     height: 768,
@@ -72,10 +79,25 @@ const createWindow = (): void => {
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   if (devServerUrl) {
-    void window.loadURL(devServerUrl);
+    void window.loadURL(`${devServerUrl}${settings ? '#settings' : ''}`);
   } else {
-    void window.loadFile(`${app.getAppPath()}/out/renderer/index.html`);
+    void window.loadFile(
+      `${app.getAppPath()}/out/renderer/index.html`,
+      settings ? { hash: 'settings' } : undefined,
+    );
   }
+};
+
+// Reopening reattaches to the core that never stopped; only the window was ever closed.
+const showWindow = (settings: boolean): void => {
+  const existing = [...windows].find((window) => !window.isDestroyed());
+  if (existing === undefined) {
+    createWindow(settings);
+    return;
+  }
+  existing.show();
+  existing.focus();
+  if (settings) void existing.webContents.executeJavaScript('window.location.hash = "settings"');
 };
 
 let shell: RunningShell | undefined;
@@ -88,14 +110,20 @@ app.on('will-quit', (event) => {
   void shell?.stop().finally(() => app.exit(0));
 });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+// Closing every window hides the UI, never the core: the tray keeps the log, the
+// listener, the scheduler and the MCP mount resident, and quitting is the tray's job.
+app.on('window-all-closed', () => {});
+
+// A dock click on macOS reopens the window the tray left behind.
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow(false);
 });
 
 void app.whenReady().then(async () => {
+  let running: RunningShell;
   try {
     const paths = resolvePaths();
-    shell = await startShell({
+    running = await startShell({
       ...paths,
       // The asar cannot change, so a packaged shell watches only what a user can drop into.
       watchRoots: app.isPackaged ? [paths.externalRoot] : undefined,
@@ -106,10 +134,30 @@ void app.whenReady().then(async () => {
     app.exit(1);
     return;
   }
+  shell = running;
   // Registered before the first window exists, so a renderer that loads immediately
   // never invokes a channel main has not taken yet.
   for (const channel of Object.keys(ipcChannels)) {
     ipcMain.handle(channel, (_event, request) => shell?.handle(channel, request));
   }
-  createWindow();
+  try {
+    tray = createTray({
+      open: () => showWindow(false),
+      settings: () => showWindow(true),
+      quit: () => app.quit(),
+    });
+  } catch (error) {
+    console.error('tray: not created:', error);
+  }
+  // Approvals proposed before this start never crossed the event bus; the store does.
+  const approvals = ipcChannels['approvals.list'].response.parse(
+    await running.handle('approvals.list', {}),
+  );
+  trayStatus.seedPendingApprovals(
+    approvals.approvals
+      .filter((approval) => approval.status === 'pending')
+      .map((approval) => approval.id),
+  );
+  tray?.show(trayStatus.state);
+  createWindow(false);
 });

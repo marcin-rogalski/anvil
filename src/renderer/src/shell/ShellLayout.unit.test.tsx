@@ -6,9 +6,14 @@ import { ShellLayout } from './ShellLayout';
 // so what renders here is the shell's chrome and its loading state.
 describe('ShellLayout', () => {
   it('renders the menu, the settings button and the loading state', () => {
-    const markup = renderToStaticMarkup(<ShellLayout />);
+    const markup = renderToStaticMarkup(<ShellLayout settings={false} onNavigate={() => {}} />);
     expect(markup).toContain('aria-label="Views"');
     expect(markup).toContain('Settings');
     expect(markup).toContain('aria-label="Loading views"');
+  });
+
+  it('shows the settings panel when the route asks for it', () => {
+    const markup = renderToStaticMarkup(<ShellLayout settings onNavigate={() => {}} />);
+    expect(markup).toContain('aria-label="Loading extensions"');
   });
 });
