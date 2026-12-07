@@ -1,6 +1,7 @@
 import { defineCapability } from '@anvil/sdk';
 import type { Flow, FlowNode, RegisteredCapability } from '@anvil/sdk';
 import { z } from 'zod';
+import type { ZodType } from 'zod';
 import { describe, expect, it } from 'vitest';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 import { FlowGraphService } from './FlowGraphService';
@@ -31,12 +32,15 @@ class FakeRegistry implements CapabilityRegistryPort {
   }
 }
 
-const stub = (id: string): RegisteredCapability =>
+const stub = (
+  id: string,
+  shape: { input?: ZodType; output?: ZodType } = {},
+): RegisteredCapability =>
   defineCapability({
     id,
     description: `Stub capability ${id}.`,
-    input: z.object({}),
-    output: z.object({}),
+    input: shape.input ?? z.object({ x: z.unknown() }),
+    output: shape.output ?? z.object({}),
     run: () => ({}),
   });
 
@@ -94,6 +98,37 @@ describe('FlowGraphService', () => {
     expect(service('test.capability').findProblem(flow)).toBe(
       'edge references undeclared node "ghost"',
     );
+  });
+
+  it('rejects an edge whose value clashes with the declared input', () => {
+    const registry = new FakeRegistry();
+    registry.register(stub('test.producer', { output: z.object({ value: z.string() }) }));
+    registry.register(stub('test.consumer', { input: z.object({ count: z.number() }) }));
+    const flow = graph(
+      [node('a', { capability: 'test.producer' }), node('b', { capability: 'test.consumer' })],
+      [{ from: { node: 'a', output: 'value' }, to: { node: 'b', input: 'count' } }],
+    );
+    expect(new FlowGraphService({ registry }).findProblem(flow)).toContain(
+      'node "a" delivers string',
+    );
+  });
+
+  it('rejects an edge to a field the consumer does not declare', () => {
+    const flow = graph(
+      [node('a'), node('b')],
+      [{ from: { node: 'a' }, to: { node: 'b', input: 'nope' } }],
+    );
+    expect(service('test.capability').findProblem(flow)).toContain(
+      'node "b" declares no input "nope"',
+    );
+  });
+
+  it('passes an edge touching a binding node: its capability resolves at runtime', () => {
+    const flow = graph(
+      [node('a'), node('b', { capability: undefined, binding: '$input.modelRef' })],
+      [{ from: { node: 'a' }, to: { node: 'b', input: 'x' } }],
+    );
+    expect(service('test.capability').findProblem(flow)).toBeUndefined();
   });
 
   it('rejects a consumed key no node provides', () => {

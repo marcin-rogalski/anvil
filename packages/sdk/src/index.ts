@@ -1,4 +1,5 @@
 export * from './Capability';
+export * from './EdgeCompatibility';
 export * from './CapabilityBus';
 export * from './CapabilityStreams';
 export * from './CallContext';

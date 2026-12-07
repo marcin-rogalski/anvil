@@ -54,6 +54,11 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     extensionFolder: driven.extensionFolder,
     listApprovals: usecases.listApprovals,
     decideApproval: usecases.decideApproval,
+    saveFlow: usecases.saveFlow,
+    startFlowRun: usecases.startFlowRun,
+    cancelRun: usecases.cancelRun,
+    revertToRevision: usecases.revertToRevision,
+    capabilityRegistry: driven.capabilityRegistry,
     flowStore: driven.flowStore,
     config: {
       firstPartyRoots: [input.firstPartyRoot],

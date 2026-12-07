@@ -1303,11 +1303,11 @@ describe('the event-log hexagon', () => {
         defineCapability({
           id: 'test.slowNode',
           description: 'Takes long enough to be interrupted.',
-          input: z.object({}),
-          output: z.object({ ok: z.literal(true) }),
-          run: async (): Promise<{ ok: true }> => {
+          input: z.object({ message: z.string() }),
+          output: z.object({ ok: z.literal(true), message: z.string() }),
+          run: async (input: { message: string }): Promise<{ ok: true; message: string }> => {
             await new Promise((resolve) => setTimeout(resolve, 150));
-            return { ok: true };
+            return { ok: true, message: input.message };
           },
         }),
       );
@@ -1321,8 +1321,8 @@ describe('the event-log hexagon', () => {
           { id: 'never', capability: 'system.echo', params: { text: 'y' } },
         ],
         edges: [
-          { from: { node: 'fast' }, to: { node: 'slow', input: 'text' } },
-          { from: { node: 'slow' }, to: { node: 'never', input: 'text' } },
+          { from: { node: 'fast', output: 'echoed' }, to: { node: 'slow', input: 'message' } },
+          { from: { node: 'slow', output: 'message' }, to: { node: 'never', input: 'text' } },
         ],
       });
       if (saved.status === 'rejected') {

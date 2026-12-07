@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { IpcResponse } from '@anvil/sdk';
+import type { Flow, IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RecordEventInput } from '../../application/ports/usecases/RecordEventPort';
 import { composedDriven } from '../../composedDriven';
@@ -50,6 +50,16 @@ export default defineExtension({
   );
 }
 
+function designerFlow(flowId: string, name: string): Flow {
+  return {
+    id: flowId,
+    name,
+    trigger: { kind: 'manual' },
+    nodes: [{ id: 'echo', capability: 'system.echo', params: { text: name } }],
+    edges: [],
+  };
+}
+
 describe('IpcEndpoint', () => {
   let directory: string;
   let driven: ReturnType<typeof composedDriven>;
@@ -75,6 +85,11 @@ describe('IpcEndpoint', () => {
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
+      saveFlow: usecases.saveFlow,
+      startFlowRun: usecases.startFlowRun,
+      cancelRun: usecases.cancelRun,
+      revertToRevision: usecases.revertToRevision,
+      capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
@@ -234,6 +249,11 @@ describe('IpcEndpoint', () => {
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
+      saveFlow: usecases.saveFlow,
+      startFlowRun: usecases.startFlowRun,
+      cancelRun: usecases.cancelRun,
+      revertToRevision: usecases.revertToRevision,
+      capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
@@ -368,6 +388,90 @@ describe('IpcEndpoint', () => {
       revisionId: 'rev-ghost',
     })) as IpcResponse<'flows.getRevision'>;
     expect(unknown).toEqual({ status: 'rejected', reason: 'unknownRevision' });
+  });
+
+  it('lists the registry with its schemas serialised for the forms', async () => {
+    const listed = (await endpoint.handle(
+      'capabilities.list',
+      {},
+    )) as IpcResponse<'capabilities.list'>;
+    const echo = listed.capabilities.find((capability) => capability.id === 'system.echo');
+    expect(echo?.description.length).toBeGreaterThan(0);
+    expect(echo?.permissions).toEqual([]);
+    expect(echo?.inputSchema).toMatchObject({ type: 'object' });
+    expect(echo?.outputSchema).toMatchObject({ type: 'object' });
+  });
+
+  it('saves to the active head, runs the flow, and reads the revision history', async () => {
+    const flow: Flow = designerFlow('designer.hello', 'Hello');
+    const saved = (await endpoint.handle('flows.save', { flow })) as IpcResponse<'flows.save'>;
+    expect(saved.status).toBe('saved');
+    expect(saved.revision).toMatchObject({ status: 'active', author: 'human' });
+
+    const ran = (await endpoint.handle('flows.run', {
+      flowId: 'designer.hello',
+    })) as IpcResponse<'flows.run'>;
+    expect(ran.status).toBe('completed');
+    expect(typeof ran.runId).toBe('string');
+    expect(typeof ran.traceId).toBe('string');
+
+    const history = (await endpoint.handle('flows.listRevisions', {
+      flowId: 'designer.hello',
+    })) as IpcResponse<'flows.listRevisions'>;
+    expect(history.revisions).toEqual([
+      expect.objectContaining({
+        revisionId: saved.revision?.revisionId,
+        status: 'active',
+        author: 'human',
+      }),
+    ]);
+  });
+
+  it('refuses a save whose edge types clash, naming both nodes', async () => {
+    const flow: Flow = {
+      id: 'designer.clash',
+      name: 'Clash',
+      trigger: { kind: 'manual' },
+      nodes: [
+        { id: 'echo', capability: 'system.echo', params: { text: 'x' } },
+        { id: 'again', capability: 'system.echo' },
+      ],
+      edges: [{ from: { node: 'echo' }, to: { node: 'again', input: 'text' } }],
+    };
+    const saved = (await endpoint.handle('flows.save', { flow })) as IpcResponse<'flows.save'>;
+    expect(saved.status).toBe('rejected');
+    expect(saved.reason).toContain('delivers object');
+  });
+
+  it('reverts the head to an older revision', async () => {
+    const first = (await endpoint.handle('flows.save', {
+      flow: designerFlow('designer.revert', 'First'),
+    })) as IpcResponse<'flows.save'>;
+    const second = (await endpoint.handle('flows.save', {
+      flow: designerFlow('designer.revert', 'Second'),
+    })) as IpcResponse<'flows.save'>;
+    expect(second.status).toBe('saved');
+
+    const reverted = (await endpoint.handle('flows.revert', {
+      revisionId: first.revision?.revisionId,
+    })) as IpcResponse<'flows.revert'>;
+    expect(reverted.status).toBe('reverted');
+
+    const listed = (await endpoint.handle('flows.list', {})) as IpcResponse<'flows.list'>;
+    expect(listed.flows).toContainEqual(
+      expect.objectContaining({
+        flowId: 'designer.revert',
+        activeRevisionId: first.revision?.revisionId,
+      }),
+    );
+  });
+
+  it('refuses to cancel an unknown run', async () => {
+    const cancelled = (await endpoint.handle('flows.cancel', {
+      runId: 'ghost',
+      reason: 'stop',
+    })) as IpcResponse<'flows.cancel'>;
+    expect(cancelled).toEqual({ status: 'rejected', reason: 'unknownRun' });
   });
 
   it('refuses unknown channels and malformed requests', async () => {

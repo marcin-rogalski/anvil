@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The flow designer's foundation (epic 17): one shared edge-type comparison —
+  `findEdgeTypeProblem` in the sdk — is the type check at design time, at save and at run
+  start, so a designer refusal and a runtime failure cannot drift apart; a binding node's
+  edges pass, its capability resolving only at runtime. Six IPC channels open the
+  designer's data path: `flows.save` (the bridge is the human surface, so a save lands on
+  the active head), `flows.run`, `flows.cancel`, `flows.listRevisions`, `flows.revert`, and
+  `capabilities.list` with the schemas serialised for the forms and the edge check.
 - The agent decision executes what it approved (epic 16): `DecideApprovalUsecase` ran the
   frozen action under the decider's origin, so a decision by a freed class map re-proposed
   the action — an approval of an approval that never executed, and the tool still answered

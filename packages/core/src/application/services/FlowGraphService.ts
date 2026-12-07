@@ -1,5 +1,6 @@
-import { BINDING_PATTERN } from '@anvil/sdk';
-import type { Flow, FlowNode } from '@anvil/sdk';
+import { z } from 'zod';
+import { BINDING_PATTERN, findEdgeTypeProblem } from '@anvil/sdk';
+import type { Flow, FlowEdge, FlowNode, JsonSchemaFragment } from '@anvil/sdk';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 
 export class FlowGraphService {
@@ -27,12 +28,17 @@ export class FlowGraphService {
         return `node "${node.id}" references unknown capability "${node.capability}"`;
       }
     }
+    const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
     for (const edge of flow.edges) {
       if (!nodeIds.has(edge.from.node)) {
         return `edge references undeclared node "${edge.from.node}"`;
       }
       if (!nodeIds.has(edge.to.node)) {
         return `edge references undeclared node "${edge.to.node}"`;
+      }
+      const typeProblem = this.#edgeTypeProblem(nodesById, edge);
+      if (typeProblem !== undefined) {
+        return typeProblem;
       }
     }
     const provided = new Set<string>();
@@ -52,6 +58,29 @@ export class FlowGraphService {
       return 'the graph has a cycle; its nodes have no dependency order';
     }
     return undefined;
+  }
+
+  // A binding node resolves its capability at runtime, so its edges prove nothing here;
+  // the designer pre-validates a connection with this same comparison over these schemas.
+  #edgeTypeProblem(nodesById: Map<string, FlowNode>, edge: FlowEdge): string | undefined {
+    const fromCapabilityId = nodesById.get(edge.from.node)?.capability;
+    const toCapabilityId = nodesById.get(edge.to.node)?.capability;
+    if (fromCapabilityId === undefined || toCapabilityId === undefined) {
+      return undefined;
+    }
+    const produced = this.#registry.get(fromCapabilityId)?.descriptor.outputSchema;
+    const consumed = this.#registry.get(toCapabilityId)?.descriptor.inputSchema;
+    if (produced === undefined || consumed === undefined) {
+      return undefined;
+    }
+    return findEdgeTypeProblem({
+      produced: z.toJSONSchema(produced) as JsonSchemaFragment,
+      producedField: edge.from.output,
+      consumed: z.toJSONSchema(consumed) as JsonSchemaFragment,
+      consumedField: edge.to.input,
+      fromLabel: `node "${edge.from.node}"`,
+      toLabel: `node "${edge.to.node}"`,
+    });
   }
 
   // The nodes in dependency order, or undefined when the edges admit none.

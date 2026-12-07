@@ -4,17 +4,22 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { ipcChannels } from '@anvil/sdk';
 import type { ApprovalDto, FactDto, IpcChannelName, IpcRequest, IpcResponse } from '@anvil/sdk';
+import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
-import type { FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
+import type { FlowRevision, FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
 import type { ApproveExtensionPort } from '../../application/ports/usecases/ApproveExtensionPort';
+import type { CancelRunPort } from '../../application/ports/usecases/CancelRunPort';
 import type { DecideApprovalPort } from '../../application/ports/usecases/DecideApprovalPort';
 import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
 import type { ListApprovalsPort } from '../../application/ports/usecases/ListApprovalsPort';
 import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPort';
 import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
+import type { RevertToRevisionPort } from '../../application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
+import type { SaveFlowPort } from '../../application/ports/usecases/SaveFlowPort';
+import type { StartFlowRunPort } from '../../application/ports/usecases/StartFlowRunPort';
 import type {
   ApprovalOrigin,
   ApprovalRequest,
@@ -30,6 +35,7 @@ export interface IpcEndpointConfig {
 }
 
 type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
+type RevisionListing = IpcResponse<'flows.listRevisions'>['revisions'][number];
 
 /** The renderer's driving surface: one typed channel per question, validated at the edge
  * against the same contracts the client holds, over the same usecases MCP will translate. */
@@ -44,6 +50,11 @@ export class IpcEndpoint {
   readonly #extensionFolder: ExtensionFolderPort;
   readonly #listApprovals: ListApprovalsPort;
   readonly #decideApproval: DecideApprovalPort;
+  readonly #saveFlow: SaveFlowPort;
+  readonly #startFlowRun: StartFlowRunPort;
+  readonly #cancelRun: CancelRunPort;
+  readonly #revertToRevision: RevertToRevisionPort;
+  readonly #capabilityRegistry: CapabilityRegistryPort;
   readonly #flowStore: FlowStorePort;
   readonly #config: IpcEndpointConfig;
 
@@ -58,6 +69,11 @@ export class IpcEndpoint {
     extensionFolder: ExtensionFolderPort;
     listApprovals: ListApprovalsPort;
     decideApproval: DecideApprovalPort;
+    saveFlow: SaveFlowPort;
+    startFlowRun: StartFlowRunPort;
+    cancelRun: CancelRunPort;
+    revertToRevision: RevertToRevisionPort;
+    capabilityRegistry: CapabilityRegistryPort;
     flowStore: FlowStorePort;
     config: IpcEndpointConfig;
   }) {
@@ -71,6 +87,11 @@ export class IpcEndpoint {
     this.#extensionFolder = deps.extensionFolder;
     this.#listApprovals = deps.listApprovals;
     this.#decideApproval = deps.decideApproval;
+    this.#saveFlow = deps.saveFlow;
+    this.#startFlowRun = deps.startFlowRun;
+    this.#cancelRun = deps.cancelRun;
+    this.#revertToRevision = deps.revertToRevision;
+    this.#capabilityRegistry = deps.capabilityRegistry;
     this.#flowStore = deps.flowStore;
     this.#config = deps.config;
   }
@@ -185,6 +206,68 @@ export class IpcEndpoint {
           },
         };
       }
+      case 'flows.save': {
+        const input = request as IpcRequest<'flows.save'>;
+        // The bridge is the human surface: a save here lands on the active head.
+        const result = await this.#saveFlow.saveFlow({
+          flow: input.flow,
+          author: 'human',
+          traceId: randomUUID(),
+        });
+        if (result.status === 'rejected') {
+          return { status: 'rejected', reason: result.reason };
+        }
+        return { status: result.status, revision: this.#toRevisionSummary(result.revision) };
+      }
+      case 'flows.run': {
+        const input = request as IpcRequest<'flows.run'>;
+        const result = await this.#startFlowRun.startFlowRun({ flowId: input.flowId });
+        if (result.status === 'rejected') {
+          return { status: 'rejected', reason: result.reason };
+        }
+        return {
+          status: result.status,
+          error: result.status === 'failed' ? result.error : undefined,
+          runId: result.run.runId,
+          traceId: result.run.traceId,
+        };
+      }
+      case 'flows.cancel': {
+        const input = request as IpcRequest<'flows.cancel'>;
+        const result = await this.#cancelRun.cancelRun({
+          runId: input.runId,
+          reason: input.reason,
+        });
+        return result.status === 'rejected'
+          ? { status: 'rejected', reason: result.reason }
+          : { status: 'cancelled' };
+      }
+      case 'flows.listRevisions': {
+        const input = request as IpcRequest<'flows.listRevisions'>;
+        const revisions = await this.#flowStore.listRevisions(input.flowId);
+        return { revisions: revisions.map((revision) => this.#toRevisionSummary(revision)) };
+      }
+      case 'flows.revert': {
+        const input = request as IpcRequest<'flows.revert'>;
+        const result = await this.#revertToRevision.revertToRevision({
+          revisionId: input.revisionId,
+          traceId: randomUUID(),
+        });
+        return result.status === 'rejected'
+          ? { status: 'rejected', reason: result.reason }
+          : { status: 'reverted' };
+      }
+      case 'capabilities.list': {
+        return {
+          capabilities: this.#capabilityRegistry.list().map((capability) => ({
+            id: capability.descriptor.id,
+            description: capability.descriptor.description,
+            permissions: [...capability.descriptor.permissions],
+            inputSchema: z.toJSONSchema(capability.descriptor.inputSchema),
+            outputSchema: z.toJSONSchema(capability.descriptor.outputSchema),
+          })),
+        };
+      }
       case 'approvals.list': {
         const result = await this.#listApprovals.listApprovals();
         return { approvals: result.approvals.map((approval) => this.#toApprovalDto(approval)) };
@@ -277,6 +360,15 @@ export class IpcEndpoint {
 
   #toOriginDto(origin: ApprovalOrigin): ApprovalDto['origin'] {
     return origin.kind === 'agent' ? { kind: 'agent', agentId: origin.agentId } : { kind: 'human' };
+  }
+
+  #toRevisionSummary(revision: FlowRevision): RevisionListing {
+    return {
+      revisionId: revision.revisionId,
+      status: revision.status,
+      author: revision.author,
+      createdAt: revision.createdAt,
+    };
   }
 
   static #knownChannelOrThrow(channel: string): IpcChannelName {

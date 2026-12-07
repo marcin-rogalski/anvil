@@ -36,7 +36,10 @@ interface FlowEdge {
 
 Edges carry the primary data between nodes; the blackboard
 (`docs/capabilities.md`) carries lazily-resolved run state. A node's declared `provides` /
-`consumes` are validated against the graph before the run starts.
+`consumes` are validated against the graph before the run starts, and an edge's types are
+checked against the capability schemas by one shared comparison — the designer refuses an
+incompatible connection when it is drawn, and the same check runs on every save and inside
+every run, so a design-time refusal and a runtime failure cannot drift apart.
 
 **Dynamic binding** is what makes one flow serve many providers: the `provider.chat` node's
 capability id is resolved _at runtime_ from a value on an edge or in `params`. The engine
@@ -60,8 +63,9 @@ same flow.
    → `node.started` / `node.finished` / `node.failed` bracket the invocation under the run's
    trace.
 5. Edges deliver the producing node's output — or one named field of it — under the field the
-   edge names; a node with no inbound edge receives its `params` alone. The gate's input
-   validation is the runtime type check.
+   edge names; a node with no inbound edge receives its `params` alone. The shared
+   `findEdgeTypeProblem` comparison is the type check at design time, at save and at run
+   start; the gate's input validation stays the last authority at invocation.
 6. Terminal: `flow.run.completed`, `flow.run.failed` or `flow.run.cancelled`. The log
    explorer renders any trace as a waterfall — observability for complex workflows falls out
    of the trace fields, with no extra instrumentation.

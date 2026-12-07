@@ -49,6 +49,17 @@ const approvalSchema = z.object({
 
 export type ApprovalDto = z.infer<typeof approvalSchema>;
 
+/** The wire form of a flow revision summary: a pointer, never the content — the history
+ * list stays small and the document crosses the bridge only when one revision is asked for. */
+const flowRevisionSummarySchema = z
+  .object({
+    revisionId: z.string().min(1),
+    status: z.enum(['active', 'proposed']),
+    author: z.enum(['agent', 'human']),
+    createdAt: z.string(),
+  })
+  .strict();
+
 /** Typed channel contracts, imported by both sides of the bridge: the endpoint validates
  * requests in and responses out; the client validates responses in (ADR-0007 — MCP will
  * translate the same usecases, so these schemas stay the single source). */
@@ -158,6 +169,64 @@ export const ipcChannels = {
           .strict()
           .optional(),
         reason: z.string().optional(),
+      })
+      .strict(),
+  },
+  'flows.save': {
+    request: z.object({ flow: flowSchema }).strict(),
+    response: z
+      .object({
+        status: z.enum(['saved', 'noop', 'rejected']),
+        reason: z.string().optional(),
+        revision: flowRevisionSummarySchema.optional(),
+      })
+      .strict(),
+  },
+  'flows.run': {
+    request: z.object({ flowId: z.string().min(1) }).strict(),
+    response: z
+      .object({
+        status: z.enum(['completed', 'failed', 'cancelled', 'rejected']),
+        reason: z.string().optional(),
+        error: z.string().optional(),
+        runId: z.string().optional(),
+        traceId: z.string().optional(),
+      })
+      .strict(),
+  },
+  'flows.cancel': {
+    request: z.object({ runId: z.string().min(1), reason: z.string().min(1).optional() }).strict(),
+    response: z
+      .object({ status: z.enum(['cancelled', 'rejected']), reason: z.string().optional() })
+      .strict(),
+  },
+  'flows.listRevisions': {
+    request: z.object({ flowId: z.string().min(1) }).strict(),
+    response: z.object({ revisions: z.array(flowRevisionSummarySchema) }).strict(),
+  },
+  'flows.revert': {
+    request: z.object({ revisionId: z.string().min(1) }).strict(),
+    response: z
+      .object({ status: z.enum(['reverted', 'rejected']), reason: z.string().optional() })
+      .strict(),
+  },
+  'capabilities.list': {
+    request: z.object({}).strict(),
+    response: z
+      .object({
+        capabilities: z.array(
+          z
+            .object({
+              id: z.string().min(1),
+              description: z.string(),
+              permissions: z.array(z.string()),
+              // A zod schema does not cross the bridge: the forms and the edge check
+              // consume the serialised JSON Schema, the same conversion the MCP surface uses.
+              inputSchema: z.unknown(),
+              outputSchema: z.unknown(),
+            })
+            .strict(),
+        ),
       })
       .strict(),
   },
