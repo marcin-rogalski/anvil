@@ -1122,10 +1122,6 @@
 }
 
 /* drawer: a raised panel that slides over the content from the right */
-.anvil-drawer:focus {
-  outline: none;
-}
-
 .anvil-drawer {
   display: flex;
   flex-direction: column;
@@ -1137,6 +1133,10 @@
   background: var(--anvil-raised);
   box-shadow: var(--anvil-shadow-raised);
   color: var(--anvil-fg);
+}
+
+.anvil-drawer:focus {
+  outline: none;
 }
 
 .anvil-drawer[data-wide] {
