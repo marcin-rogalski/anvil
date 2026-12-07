@@ -6,3 +6,4 @@ export * from './ExtensionFolderPort';
 export * from './LoginItemStorePort';
 export * from './ProjectionCheckpointStorePort';
 export * from './SettingsStorePort';
+export * from './SystemStatusPort';

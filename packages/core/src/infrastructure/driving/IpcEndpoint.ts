@@ -11,11 +11,11 @@ import type {
   IpcEventPayload,
   IpcRequest,
   IpcResponse,
-  SystemStatusDto,
 } from '@anvil/sdk';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
 import type { FlowRevision, FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
+import type { SystemStatusPort } from '../../application/ports/adapters/SystemStatusPort';
 import type { ApproveExtensionPort } from '../../application/ports/usecases/ApproveExtensionPort';
 import type { CancelRunPort } from '../../application/ports/usecases/CancelRunPort';
 import type { DecideApprovalPort } from '../../application/ports/usecases/DecideApprovalPort';
@@ -60,11 +60,6 @@ export interface IpcEndpointConfig {
   readonly externalRoots: readonly string[];
 }
 
-/** What the window asks of the running app that is no usecase: where the listener stands. */
-export interface SystemStatusSource {
-  getSystemStatus(): SystemStatusDto;
-}
-
 type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
 type RevisionListing = IpcResponse<'flows.listRevisions'>['revisions'][number];
 
@@ -97,7 +92,7 @@ export class IpcEndpoint {
   readonly #invokeCapability: InvokeCapabilityPort;
   readonly #streams: StreamRegistry;
   readonly #onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
-  readonly #systemStatus: SystemStatusSource;
+  readonly #systemStatus: SystemStatusPort;
   readonly #forwards = new Map<string, StreamForward>();
   readonly #config: IpcEndpointConfig;
 
@@ -124,7 +119,7 @@ export class IpcEndpoint {
     invokeCapability: InvokeCapabilityPort;
     streams: StreamRegistry;
     onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
-    systemStatus: SystemStatusSource;
+    systemStatus: SystemStatusPort;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
