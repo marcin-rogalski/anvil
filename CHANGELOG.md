@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The context builder extension (epic 18): `anvil.context` contributes `context.build` —
+  it reads the selected model's profile from the `model.selected` fact, pulls the session,
+  thread tail and memory layers through the blackboard, orders them fixed-prefix-first, and
+  fits them to the profile's budget before emitting `context.built`. The per-model layer
+  toggles are settings data keyed by exact model id: profile-driven switching with zero
+  name-based inference.
 - The log answers for the latest rows (epic 18): the query port and `ctx.listFacts` take an
   `order` — `desc` reads latest-first, so "the active model's profile" is one bounded query
   instead of a walk to the end of the log. Before, every read was oldest-first and a

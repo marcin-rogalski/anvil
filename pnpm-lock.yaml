@@ -281,6 +281,12 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  extensions/context:
+    dependencies:
+      '@anvil/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
   extensions/flow-designer:
     dependencies:
       '@anvil/sdk':

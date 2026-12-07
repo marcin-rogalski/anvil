@@ -1,0 +1,11 @@
+{
+  "id": "anvil.context",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["context.build"],
+    "factTypes": [
+      { "type": "context.built", "description": "The context plan a turn was built with." }
+    ]
+  }
+}
