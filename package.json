@@ -2,7 +2,7 @@
   "name": "anvil",
   "productName": "Anvil",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "packageManager": "pnpm@12.26.0",
   "main": "./out/main/index.js",
   "type": "module",

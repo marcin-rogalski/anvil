@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- v0.1.0: the first packaged release — `.dmg`, tray residency, crash honesty and the smoke
+  gate together close epic 19; the release checklist in `.specs/workflow.md` is the procedure.
 - The README states v1 and how to install (epic 19): the status line, install/run and release
   instructions, and the update posture — v1 updates by manual reinstall, no auto-update
   machinery, adding it later is additive.
