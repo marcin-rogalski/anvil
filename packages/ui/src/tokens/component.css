@@ -1139,6 +1139,19 @@
   outline: none;
 }
 
+/* Slides in from the right edge; reduced motion gets the panel without the move. */
+@media (prefers-reduced-motion: no-preference) {
+  .anvil-drawer {
+    animation: anvil-drawer-slide-in 160ms ease-out;
+  }
+}
+
+@keyframes anvil-drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
 .anvil-drawer[data-wide] {
   width: calc(100% - var(--anvil-sidebar-width));
 }
