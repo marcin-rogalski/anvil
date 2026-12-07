@@ -3,20 +3,12 @@ import { Button, Dialog, EmptyState, ErrorState, Spinner, Table, Tag } from '@an
 import type { TagTone } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
-import { statusFrom } from './extensionStatus';
-import type { ExtensionStatus } from './extensionStatus';
+import { extensionStatusTone, statusFrom } from './extensionStatus';
 import { SettingsForm } from './SettingsForm';
 import './extensions.css';
 
 type ExtensionEntry = IpcResponse<'extensions.list'>['extensions'][number];
 type FlowEntry = IpcResponse<'flows.list'>['flows'][number];
-
-const statusTone: Record<ExtensionStatus, TagTone> = {
-  active: 'success',
-  approved: 'accent',
-  pending: 'neutral',
-  invalid: 'danger',
-};
 
 const flowTone: Record<FlowEntry['status'], TagTone> = {
   active: 'success',
@@ -102,7 +94,7 @@ export function ExtensionsView() {
         const status = statusFrom(entry);
         return (
           <span className="extensions-status">
-            <Tag tone={statusTone[status]}>{status}</Tag>
+            <Tag tone={extensionStatusTone[status]}>{status}</Tag>
             {entry.invalidReason === undefined ? null : (
               <span className="extensions-reason">{entry.invalidReason}</span>
             )}

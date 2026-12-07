@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
-import { EmptyState, ErrorState, SETTINGS_TAB_ID, Spinner, SurfaceTabs } from '@anvil/ui';
+import {
+  EmptyState,
+  ErrorState,
+  IconButton,
+  SETTINGS_TAB_ID,
+  Spinner,
+  SurfaceTabs,
+} from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
 import { ExtensionsView } from './ExtensionsView';
+import { InspectorDrawer } from './InspectorDrawer';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
-import { findSurfaceIdFromShortcut } from './surfaceShortcut';
+import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
 import './shell.css';
@@ -24,6 +32,7 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -41,7 +50,9 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   }, []);
 
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
-  const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
+  const surfaces = entries.filter((entry) => entry.region === 'workspace');
+  const inspectorViews = entries.filter((entry) => entry.region === 'inspector');
+  const selected = surfaces.find((entry) => entry.id === selectedId) ?? surfaces[0];
   const definition =
     settings || selected === undefined ? undefined : viewDefinitionFor(selected.id);
   const activeTabId = settings ? SETTINGS_TAB_ID : (selected?.id ?? '');
@@ -59,7 +70,12 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      const id = findSurfaceIdFromShortcut(event, entries);
+      if (isInspectorShortcut(event)) {
+        event.preventDefault();
+        setInspectorOpen((open) => !open);
+        return;
+      }
+      const id = findSurfaceIdFromShortcut(event, surfaces);
       if (id === undefined) return;
       event.preventDefault();
       selectSurface(id);
@@ -75,10 +91,19 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
           <strong>Anvil</strong>
           <span>{settings ? 'Settings' : selected?.title}</span>
         </p>
+        <div className="shell-actions">
+          <IconButton
+            icon="inspector"
+            label="Inspector"
+            shortcut="⌥⌘I"
+            pressed={inspectorOpen}
+            onClick={() => setInspectorOpen((open) => !open)}
+          />
+        </div>
       </header>
       <div className="shell-strip">
         <SurfaceTabs
-          tabs={entries.map((entry) => ({ id: entry.id, label: entry.title }))}
+          tabs={surfaces.map((entry) => ({ id: entry.id, label: entry.title }))}
           value={activeTabId}
           onChange={selectSurface}
         />
@@ -120,6 +145,11 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
             )}
           </div>
         </main>
+        <InspectorDrawer
+          open={inspectorOpen}
+          views={inspectorViews}
+          onClose={() => setInspectorOpen(false)}
+        />
       </div>
       <footer className="shell-footer">
         <div className="shell-footer-surface">{definition?.footer}</div>

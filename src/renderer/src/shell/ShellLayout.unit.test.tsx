@@ -16,6 +16,7 @@ vi.mock('./viewRegistry', () => ({
         footer: <span>model ready</span>,
       },
       'demo.notes': { id: 'demo.notes', component: () => <p>notes content</p> },
+      'demo.log': { id: 'demo.log', component: () => <p>log panel</p> },
     })[id],
 }));
 
@@ -29,6 +30,7 @@ const listing = {
       views: [
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
         { id: 'demo.notes', title: 'Notes', order: 2, region: 'workspace' },
+        { id: 'demo.log', title: 'Log', order: 3, region: 'inspector' },
       ],
     },
   ],
@@ -114,5 +116,32 @@ describe('ShellLayout', () => {
     });
     expect(tab('demo.notes').getAttribute('aria-selected')).toBe('true');
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toBe('notes content');
+  });
+
+  it('keeps the inspector closed until asked, then holds the inspector-region views', async () => {
+    await renderShell();
+    expect(container.querySelector('[data-tab-id="demo.log"]')).toBeNull();
+    expect(container.querySelector('aside[aria-label="Inspector"]')).toBeNull();
+    const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="Inspector"]');
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => toggle?.click());
+    const drawer = container.querySelector('aside[aria-label="Inspector"]');
+    expect(drawer?.textContent).toContain('log panel');
+    expect(
+      [...(drawer?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent),
+    ).toEqual(['Log', 'Extensions']);
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('toggles the inspector with ⌥⌘I', async () => {
+    await renderShell();
+    const press = () =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ˆ', code: 'KeyI', metaKey: true, altKey: true }),
+      );
+    await act(async () => press());
+    expect(container.querySelector('aside[aria-label="Inspector"]')).not.toBeNull();
+    await act(async () => press());
+    expect(container.querySelector('aside[aria-label="Inspector"]')).toBeNull();
   });
 });

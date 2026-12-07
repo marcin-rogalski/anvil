@@ -135,3 +135,23 @@
   gap: var(--anvil-space-4);
   min-width: 0;
 }
+
+.shell-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-1);
+  margin-left: auto;
+}
+
+/* The inspector slides over the content; the frame around it stays put. */
+.shell-body {
+  position: relative;
+}
+
+.shell-body > .anvil-drawer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}

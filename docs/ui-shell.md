@@ -35,6 +35,11 @@ The app window frame is fixed by the shell, not by extensions:
 - **Content** — the active view's React component, in the raised work surface. Switching
   tabs swaps the sidebar and the content together.
 - **Footer** — status chips, not navigation: the active view's `footer` on the left.
+- **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
+  It slides over the content, lists the views whose contribution says `region: inspector`
+  and ends with the shell's read-only extension registry; it widens to the sidebar line for
+  views that need room. The app menu moves DevTools to `⌥⌘J`, because Electron's default
+  menu claims `⌥⌘I`.
 
 **Implemented** (epics 14 and 20): the frame, the tabs built from contributions, the settings
 surface, the sidebar and footer slots and the IPC data path all ship, and the e2e journeys walk

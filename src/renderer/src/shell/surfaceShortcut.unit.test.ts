@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findSurfaceIdFromShortcut } from './surfaceShortcut';
+import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 
 const surfaces = [{ id: 'chat' }, { id: 'sensor-notes' }];
 const command = (key: string) => ({
   key,
+  code: `Key${key.toUpperCase()}`,
   metaKey: true,
   ctrlKey: false,
   altKey: false,
@@ -34,5 +35,16 @@ describe('findSurfaceIdFromShortcut', () => {
     expect(
       findSurfaceIdFromShortcut({ ...command('1'), shiftKey: true }, surfaces),
     ).toBeUndefined();
+  });
+});
+
+describe('isInspectorShortcut', () => {
+  it('matches ⌥⌘I by the physical key, whatever character ⌥ produced', () => {
+    expect(isInspectorShortcut({ ...command('ˆ'), code: 'KeyI', altKey: true })).toBe(true);
+  });
+
+  it('does not match ⌘I or ⌥⌘ with another key', () => {
+    expect(isInspectorShortcut({ ...command('i'), code: 'KeyI' })).toBe(false);
+    expect(isInspectorShortcut({ ...command('j'), code: 'KeyJ', altKey: true })).toBe(false);
   });
 });

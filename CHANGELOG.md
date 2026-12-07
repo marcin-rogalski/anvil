@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The inspector drawer opens over the content (epic 20): the header button and `⌥⌘I` toggle
+  it, it lists the `inspector`-region views plus a read-only extension registry, and it
+  widens on demand; DevTools moves to `⌥⌘J` so the menu no longer swallows the shortcut.
 - The shell is the surface frame (epic 20): the header is the macOS title bar, views are tabs
   in the centred pill with the Settings gear last (`⌘1`–`⌘9`, `⌘,`), and the active view fills
   the sidebar, content and footer slots together; the flat left menu is gone.

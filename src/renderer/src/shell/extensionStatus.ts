@@ -1,4 +1,5 @@
 import type { IpcResponse } from '@anvil/sdk';
+import type { TagTone } from '@anvil/ui';
 
 type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
 
@@ -10,3 +11,10 @@ export function statusFrom(entry: ExtensionListing): ExtensionStatus {
   if (entry.status === 'approved') return entry.loaded ? 'active' : 'approved';
   return entry.status;
 }
+
+export const extensionStatusTone: Record<ExtensionStatus, TagTone> = {
+  active: 'success',
+  approved: 'accent',
+  pending: 'neutral',
+  invalid: 'danger',
+};

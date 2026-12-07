@@ -2,7 +2,7 @@ import { SETTINGS_TAB_ID } from '@anvil/ui';
 
 export type ShortcutKey = Pick<
   KeyboardEvent,
-  'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
+  'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
 >;
 
 const SURFACE_SHORTCUT_LIMIT = 9;
@@ -18,4 +18,11 @@ export function findSurfaceIdFromShortcut(
     return undefined;
   }
   return surfaces[position - 1]?.id;
+}
+
+// ⌥ rewrites event.key on macOS (⌥I types ˆ), so the physical key decides.
+export function isInspectorShortcut(event: ShortcutKey): boolean {
+  return (
+    event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey && event.code === 'KeyI'
+  );
 }

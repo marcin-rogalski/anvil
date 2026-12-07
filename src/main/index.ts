@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Notification } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electron';
 import { ipcChannels } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
 import { startShell } from './shell';
 import type { CrashDetails, RunningShell } from './shell';
+import { createApplicationMenuTemplate } from './applicationMenu';
 import { createTray } from './tray';
 import type { TrayHandle } from './tray';
 import { TrayStatus } from './trayStatus';
@@ -155,6 +156,9 @@ app.on('activate', () => {
 });
 
 void app.whenReady().then(async () => {
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate()));
+  }
   let running: RunningShell;
   try {
     const paths = resolvePaths();
