@@ -188,6 +188,9 @@ importers:
       '@anvil/approvals':
         specifier: workspace:*
         version: link:extensions/approvals
+      '@anvil/chat':
+        specifier: workspace:*
+        version: link:extensions/chat
       '@anvil/core':
         specifier: workspace:*
         version: link:packages/core
@@ -286,6 +289,22 @@ importers:
       '@anvil/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+
+  extensions/chat:
+    dependencies:
+      '@anvil/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@anvil/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   extensions/context:
     dependencies:

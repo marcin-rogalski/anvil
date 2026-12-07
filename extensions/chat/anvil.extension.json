@@ -1,0 +1,16 @@
+{
+  "id": "anvil.chat",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [],
+    "views": [{ "id": "anvil.chat.thread", "title": "Chat", "order": 4, "menuIcon": "💬" }],
+    "factTypes": [
+      { "type": "chat.prompt", "description": "The user's message in a conversation thread." },
+      {
+        "type": "model.selected",
+        "description": "The context profile of the model the user chose."
+      }
+    ]
+  }
+}

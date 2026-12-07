@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The chat view (epic 18): `anvil.chat` contributes the conversation surface — the message
+  list is a projection of the log (a prompt is a user message, a completed reply an
+  assistant one), the model dropdown is fed by direct capability invocations with the
+  choice recorded as a `model.selected` fact, sending records `chat.prompt`, and the reply
+  streams live over `streams.attach` with an honest partial when a turn is stopped or
+  fails. The stop button cancels the run whose trace named the reply stream, so a
+  concurrent run cannot borrow it.
 - The assistant extension (epic 18): `anvil.assistant` contributes `session.info` and
   `reply.complete` and ships the `agent.turn` flow as a document — a `chat.prompt` trigger
   runs session gathering, context building, the model-routed provider call and the durable

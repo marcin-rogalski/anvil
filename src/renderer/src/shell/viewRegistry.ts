@@ -1,5 +1,6 @@
 import type { ViewDefinition } from '@anvil/sdk';
 import { approvalsView } from '@anvil/approvals/view';
+import { chatView } from '@anvil/chat/view';
 import { flowDesignerView } from '@anvil/flow-designer/view';
 import { logExplorerView } from '@anvil/log-explorer/view';
 
@@ -10,6 +11,7 @@ const firstPartyViews: readonly ViewDefinition[] = [
   logExplorerView,
   approvalsView,
   flowDesignerView,
+  chatView,
 ];
 
 export function viewDefinitionFor(id: string): ViewDefinition | undefined {

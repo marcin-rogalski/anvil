@@ -1,0 +1,70 @@
+/* The chat's own surface — semantic tokens only, so it switches modes with the shell.
+   Layout, not components: every control comes from @anvil/ui. */
+.chat-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  min-width: 0;
+  height: 100%;
+}
+
+.chat-title {
+  margin: 0;
+  font-size: var(--anvil-text-lg);
+}
+
+.chat-header {
+  display: flex;
+  align-items: end;
+  gap: var(--anvil-space-3);
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--anvil-space-2);
+}
+
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  max-width: 70%;
+  padding: var(--anvil-space-3);
+  background: var(--anvil-panel);
+  border: 1px solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+}
+
+.chat-user {
+  align-self: flex-end;
+}
+
+.chat-assistant {
+  align-self: flex-start;
+}
+
+.chat-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat-time {
+  font-size: var(--anvil-text-xs);
+  color: var(--anvil-fg-muted);
+}
+
+.chat-failure {
+  margin: 0;
+  color: var(--anvil-danger);
+}
+
+.chat-composer {
+  display: flex;
+  align-items: end;
+  gap: var(--anvil-space-3);
+}
