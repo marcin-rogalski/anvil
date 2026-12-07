@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The e2e gate fetches the Electron binary once before Playwright starts its workers
+  (epic 21): a fresh worktree's first run no longer fails every test while workers race to
+  unpack it.
 - Quitting no longer hangs after an extension file changes: the watcher's stop waits for a
   revalidation already running before the database closes, and an error during quit logs to
   stderr instead of opening a crash dialog that nobody can dismiss.

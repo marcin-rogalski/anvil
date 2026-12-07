@@ -37,7 +37,8 @@ equivalent (`.specs/workflow.md`):
 5. `vitest run` — unit + contract tests; every port gets contract tests against its
    real adapters as it lands.
 6. `playwright test` — e2e journeys against the built app (chat turn, webhook→flow,
-   cron→flow, approval round-trip arrive with their epics).
+   cron→flow, approval round-trip arrive with their epics). The gate builds the app and
+   fetches the Electron binary once before any worker starts.
 7. `awaiting-backend` — specs in `tests/e2e/awaiting-backend/` must stay red; a spec
    that turns green or is empty fails the gate.
 8. `knip` — zero unused exports or files. Root dependencies the bundle externalizes are

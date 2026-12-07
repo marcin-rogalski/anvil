@@ -9,7 +9,7 @@ Electron once before its workers start.
 
 ## Tasks
 
-- [ ] e2e gate: `.scripts/e2e.mjs` resolves the Electron binary once before Playwright starts
+- [x] e2e gate: `.scripts/e2e.mjs` resolves the Electron binary once before Playwright starts
       its workers, so parallel workers stop racing its lazy download; a fresh worktree's
       first `make e2e` passes with no manual copy
 - [ ] inspector tabs: `Tabs` follows the WAI-ARIA tabs pattern: roving tabindex, arrow,
