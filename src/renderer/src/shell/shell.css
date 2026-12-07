@@ -157,6 +157,13 @@
   position: relative;
 }
 
+/* While the sheet is open the frame steps back: blur and dim what it floats over. */
+.shell:has(> .shell-body > .anvil-drawer) > .shell-footer,
+.shell:has(> .shell-body > .anvil-drawer) .shell-sidebar,
+.shell:has(> .shell-body > .anvil-drawer) .shell-view {
+  filter: blur(3px) brightness(0.75);
+}
+
 /* The sheet runs a little past the content row so it reads floating over the frame. */
 .shell-body > .anvil-drawer {
   position: absolute;

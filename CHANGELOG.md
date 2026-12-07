@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- While the inspector sheet is open, the content, the sidebar and the footer blur and dim
+  behind it (floating-sheet epic).
 - The inspector sheet floats: it runs a touch past the content row and carries a per-theme
   sheet shadow (floating-sheet epic).
 - The inspector sheet slides in from the right edge (floating-sheet epic); under

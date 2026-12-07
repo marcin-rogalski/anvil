@@ -43,3 +43,23 @@ test('the sheet floats a little taller than the content beneath it', async () =>
     disposeHome(home);
   }
 });
+
+test('the frame blurs and dims while the sheet is open', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      const footer = window.locator('.shell-footer');
+      await expect(footer).toHaveCSS('filter', 'none');
+      await openInspectorView(window, 'Log explorer');
+      await expect(footer).toHaveCSS('filter', /blur/);
+      await window.getByRole('button', { name: 'Close the inspector', exact: true }).click();
+      await expect(footer).toHaveCSS('filter', 'none');
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});
