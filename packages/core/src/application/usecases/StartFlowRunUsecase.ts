@@ -26,6 +26,7 @@ import { Blackboard } from '../services/Blackboard';
 import type { EventBus } from '../services/EventBus';
 import type { FlowGraphService } from '../services/FlowGraphService';
 import type { RunRegistry } from '../services/RunRegistry';
+import type { StreamRegistry } from '../services/StreamRegistry';
 
 interface RunIdentity {
   readonly runId: string;
@@ -61,6 +62,7 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
   readonly #bus: EventBus;
   readonly #runs: RunRegistry;
   readonly #invoke: InvokeCapabilityPort;
+  readonly #streams: StreamRegistry;
 
   constructor(deps: {
     store: FlowStorePort;
@@ -68,12 +70,14 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
     bus: EventBus;
     runs: RunRegistry;
     invokeCapability: InvokeCapabilityPort;
+    streams: StreamRegistry;
   }) {
     this.#store = deps.store;
     this.#graph = deps.graph;
     this.#bus = deps.bus;
     this.#runs = deps.runs;
     this.#invoke = deps.invokeCapability;
+    this.#streams = deps.streams;
   }
 
   async startFlowRun(input: StartFlowRunInput): Promise<StartFlowRunResult> {
@@ -128,12 +132,25 @@ export class StartFlowRunUsecase implements StartFlowRunPort {
       triggerFact: input.fact,
       lastCompletedNodeId: undefined,
     };
+    // Streams die with the run that owns them: the registry writes each terminal fact with
+    // the partial that arrived, while the producer's own IO stops through ctx.signal.
+    controller.signal.addEventListener('abort', () => {
+      const raw = controller.signal.reason;
+      const reason = typeof raw === 'string' && raw !== '' ? raw : 'run cancelled';
+      void this.#streams.cancelStreamsForTrace(identity.traceId, reason).catch((error: unknown) => {
+        console.error("anvil: cancelling a run's streams failed", error);
+      });
+    });
     for (const node of order) {
       if (controller.signal.aborted) {
         return this.#closeCancelled(execution);
       }
       const outcome = await this.#runNode(execution, node);
       if (outcome.status === 'failed') {
+        if (controller.signal.aborted) {
+          // A cancellation racing the node wins: the run is dead by decision, not failure.
+          return this.#closeCancelled(execution);
+        }
         return this.#closeFailed(identity, node.id, outcome.error);
       }
       execution.outputs.set(node.id, outcome.output);

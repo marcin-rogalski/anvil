@@ -102,6 +102,16 @@ export class StreamRegistry {
     return this.#emitTerminal(state, { kind: 'aborted', partial: state.text, reason });
   }
 
+  /** Cancels every stream a trace still has open; terminated ones are ignored, none throw. */
+  async cancelStreamsForTrace(traceId: string, reason: string): Promise<void> {
+    for (const state of [...this.#streams.values()]) {
+      if (state.meta.traceId !== traceId || state.terminal !== undefined) {
+        continue;
+      }
+      await this.cancelStream(state.streamId, reason);
+    }
+  }
+
   abortSignalFor(streamId: string): AbortSignal | undefined {
     return this.#streams.get(streamId)?.controller.signal;
   }

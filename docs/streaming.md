@@ -56,11 +56,13 @@ reference, exactly like large payloads do.
 
 ## Cancellation
 
-Stop propagates engine → stream directly: cancelling a run calls the registry's
-`cancelStream(streamId, reason)`, which aborts the producer's `AbortSignal` — the capability
-observes it and stops pushing — records `stream.aborted` with the partial text that arrived,
-and closes every attached iterable. The view renders what arrived. A `critical`-priority
-interrupt uses the same path (see `docs/triggers.md` and the flow cancellation rules).
+Stop propagates engine → stream directly: cancelling a run aborts its controller, and the
+engine's abort watcher calls the registry's `cancelStreamsForTrace(runTraceId, reason)` —
+every stream the trace still has open gets its terminal `stream.aborted` with the partial
+text that arrived, and every attached iterable closes. The producer's own IO stops through
+the run's signal on `ctx.signal`. The view renders what arrived. A node failure racing the
+cancellation closes the run as cancelled, never as failed. A `critical`-priority interrupt
+uses the same path (see `docs/triggers.md` and the flow cancellation rules).
 
 ## Why not the alternatives
 

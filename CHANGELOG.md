@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Cancelling a run stops its streams (epic 18): a cancelled run now terminates every stream
+  it still has open with `stream.aborted` carrying the partial text that arrived, and a node
+  failure racing the cancellation closes the run as cancelled, never as failed. Before, a
+  stopped stream never reached a terminal fact — the log showed dead runs and the view had
+  nothing honest to render.
 - Views invoke capabilities directly (epic 18): a new `capabilities.invoke` IPC channel is
   the direct surface the docs promised — the chat view's model dropdown calls
   `provider.list_models` through it, no flow involved. The endpoint pins a fresh trace and

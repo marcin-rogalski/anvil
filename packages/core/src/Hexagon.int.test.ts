@@ -324,6 +324,45 @@ describe('the event-log hexagon', () => {
       });
     });
 
+    it('cancels every open stream for one trace and leaves the rest alone', async () => {
+      const first = await usecases.streamRegistry.openStream({
+        traceId: 'trace-multi',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+      const second = await usecases.streamRegistry.openStream({
+        traceId: 'trace-multi',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+      const foreign = await usecases.streamRegistry.openStream({
+        traceId: 'trace-other',
+        kind: 'reply',
+        openedBy: 'provider.chat',
+      });
+      first.push('partial');
+
+      await usecases.streamRegistry.cancelStreamsForTrace('trace-multi', 'run cancelled');
+      await foreign.close({ kind: 'completed', text: 'fine' });
+
+      const aborted = await driven.eventLog.query({ types: ['stream.aborted'] });
+      expect(aborted).toHaveLength(2);
+      expect(aborted[0]?.payload).toMatchObject({
+        streamId: first.streamId,
+        partial: 'partial',
+        reason: 'run cancelled',
+      });
+      expect(aborted[1]?.payload).toMatchObject({ streamId: second.streamId, partial: '' });
+      const completed = await driven.eventLog.query({ types: ['stream.completed'] });
+      expect(completed).toHaveLength(1);
+      expect(completed[0]?.payload).toMatchObject({ streamId: foreign.streamId, text: 'fine' });
+
+      // Cancelling the same trace again touches nothing: every stream already terminated.
+      await usecases.streamRegistry.cancelStreamsForTrace('trace-multi', 'again');
+      const abortedAgain = await driven.eventLog.query({ types: ['stream.aborted'] });
+      expect(abortedAgain).toHaveLength(2);
+    });
+
     it('reports an open stream as incomplete until it reaches a terminal', async () => {
       const handle = await usecases.streamRegistry.openStream({
         traceId: 'trace-dead',
@@ -1424,6 +1463,85 @@ describe('the event-log hexagon', () => {
         reason: 'test stop',
         lastCompletedNodeId: 'slow',
       });
+    });
+
+    it('cancelling a run aborts its open streams and closes the run, not the failure', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.streamingNode',
+          description: 'Streams text, then fails when its signal aborts.',
+          input: z.object({}),
+          output: z.object({ ok: z.literal(true) }),
+          run: async (_input, ctx): Promise<{ ok: true }> => {
+            const stream = await ctx.openStream({ kind: 'reply' });
+            stream.push('hello ');
+            stream.push('world');
+            await new Promise((_resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error('stream node timed out')), 3_000);
+              ctx.signal.addEventListener(
+                'abort',
+                () => {
+                  clearTimeout(timer);
+                  reject(new Error('producer aborted'));
+                },
+                { once: true },
+              );
+            });
+            return { ok: true };
+          },
+        }),
+      );
+      const saved = await save({
+        id: 'engine.streamCancel',
+        name: 'Stream cancel',
+        trigger: { kind: 'manual' },
+        nodes: [{ id: 'stream', capability: 'test.streamingNode' }],
+        edges: [],
+      });
+      if (saved.status === 'rejected') {
+        throw new Error(`expected the save to succeed, got "${saved.reason}"`);
+      }
+      const runPromise = usecases.startFlowRun.startFlowRun({ flowId: 'engine.streamCancel' });
+      // Wait until the stream is actually open, so cancellation lands mid-stream.
+      let opened = false;
+      for (let attempt = 0; attempt < 100 && !opened; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        opened = (await driven.eventLog.query({ types: ['stream.started'] })).length > 0;
+      }
+      if (!opened) {
+        throw new Error('the stream never opened');
+      }
+      const [started] = await driven.eventLog.query({ types: ['flow.run.started'] });
+      const runId = field(started?.payload, 'runId');
+      if (typeof runId !== 'string') {
+        throw new Error('the run never started');
+      }
+      const cancel = await usecases.cancelRun.cancelRun({ runId, reason: 'stop pressed' });
+      expect(cancel.status).toBe('cancelled');
+      const result = await runPromise;
+      if (result.status !== 'cancelled') {
+        throw new Error(`expected the run to be cancelled, got "${result.status}"`);
+      }
+      // The terminal fact is written by the abort watcher, a promise away from the close.
+      let abortedFacts: Fact[] = [];
+      for (let attempt = 0; attempt < 100 && abortedFacts.length === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        abortedFacts = await driven.eventLog.query({
+          traceId: result.run.traceId,
+          types: ['stream.aborted'],
+        });
+      }
+      expect(abortedFacts).toHaveLength(1);
+      expect(abortedFacts[0]?.payload).toMatchObject({
+        kind: 'reply',
+        partial: 'hello world',
+        reason: 'stop pressed',
+      });
+      const cancelled = await driven.eventLog.query({
+        traceId: result.run.traceId,
+        types: ['flow.run.cancelled'],
+      });
+      expect(cancelled[0]?.payload).toMatchObject({ reason: 'stop pressed' });
     });
 
     it('rejects a run of an unknown flow or one without an active head', async () => {

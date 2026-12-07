@@ -173,6 +173,7 @@ export function composedUsecases(driven: Driven): {
       bus: eventBus,
       runs: runRegistry,
       invokeCapability,
+      streams: streamRegistry,
     }),
     cancelRun: new CancelRunUsecase({ runs: runRegistry }),
     runs: runRegistry,
