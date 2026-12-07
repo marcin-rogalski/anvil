@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Extensions can be switched on and off from their list row: the switch unloads an approved
+  extension and keeps its approval, and loading skips switched-off extensions; the row's
+  Revoke takes the approval away. Configure and the per-extension settings page are gone —
+  contributed settings sections replaced them (settings-and-extensions epic).
 - The settings sidebar divides the app's sections from the contributed ones with a hairline
   (settings-and-extensions epic).
 - Extensions contribute settings sections: `contributions.settings` in the manifest lists

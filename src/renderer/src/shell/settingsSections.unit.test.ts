@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIRST_SETTINGS_SECTION,
-  findExtensionIdFromRoute,
   findSettingsSectionIdFromRoute,
-  toExtensionSettingsRoute,
   toSettingsRoute,
 } from './settingsSections';
 
@@ -28,24 +26,5 @@ describe('findSettingsSectionIdFromRoute', () => {
 describe('FIRST_SETTINGS_SECTION', () => {
   it('names the General section the stale-route fallback lands on', () => {
     expect(FIRST_SETTINGS_SECTION.id).toBe('general');
-  });
-});
-
-describe('findExtensionIdFromRoute', () => {
-  it('reads the extension id the route names', () => {
-    expect(findExtensionIdFromRoute('settings/extensions/demo.provider')).toBe('demo.provider');
-  });
-
-  it('decodes the id, so what toExtensionSettingsRoute writes comes back', () => {
-    expect(findExtensionIdFromRoute(toExtensionSettingsRoute('weird id/ü'))).toBe('weird id/ü');
-  });
-
-  it('answers nothing for the list, another section, a malformed id or a longer route', () => {
-    expect(findExtensionIdFromRoute('settings/extensions')).toBeUndefined();
-    expect(findExtensionIdFromRoute('settings/extensions/')).toBeUndefined();
-    expect(findExtensionIdFromRoute('settings/listener/demo.provider')).toBeUndefined();
-    expect(findExtensionIdFromRoute('settings/extensions/%E0%A4%A')).toBeUndefined();
-    expect(findExtensionIdFromRoute('settings/extensions/a/b')).toBeUndefined();
-    expect(findExtensionIdFromRoute('gallery/extensions/demo.provider')).toBeUndefined();
   });
 });

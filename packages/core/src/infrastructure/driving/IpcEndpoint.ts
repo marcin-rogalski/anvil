@@ -14,6 +14,7 @@ import type {
 } from '@anvil/sdk';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
+import type { ExtensionEnabledStorePort } from '../../application/ports/adapters/ExtensionEnabledStorePort';
 import type { FlowRevision, FlowStorePort } from '../../application/ports/adapters/FlowStorePort';
 import type { SystemStatusPort } from '../../application/ports/adapters/SystemStatusPort';
 import type { ApproveExtensionPort } from '../../application/ports/usecases/ApproveExtensionPort';
@@ -28,6 +29,7 @@ import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPo
 import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
 import type { RevertToRevisionPort } from '../../application/ports/usecases/RevertToRevisionPort';
 import type { RevokeExtensionPort } from '../../application/ports/usecases/RevokeExtensionPort';
+import type { SetExtensionEnabledPort } from '../../application/ports/usecases/SetExtensionEnabledPort';
 import type { SaveAppPreferencesPort } from '../../application/ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from '../../application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from '../../application/ports/usecases/SaveFlowPort';
@@ -75,6 +77,8 @@ export class IpcEndpoint {
   readonly #discoverExtensions: DiscoverExtensionsPort;
   readonly #approveExtension: ApproveExtensionPort;
   readonly #revokeExtension: RevokeExtensionPort;
+  readonly #setExtensionEnabled: SetExtensionEnabledPort;
+  readonly #extensionEnabled: ExtensionEnabledStorePort;
   readonly #getExtensionSettings: GetExtensionSettingsPort;
   readonly #saveExtensionSettings: SaveExtensionSettingsPort;
   readonly #getAppPreferences: GetAppPreferencesPort;
@@ -102,6 +106,8 @@ export class IpcEndpoint {
     discoverExtensions: DiscoverExtensionsPort;
     approveExtension: ApproveExtensionPort;
     revokeExtension: RevokeExtensionPort;
+    setExtensionEnabled: SetExtensionEnabledPort;
+    extensionEnabled: ExtensionEnabledStorePort;
     getExtensionSettings: GetExtensionSettingsPort;
     saveExtensionSettings: SaveExtensionSettingsPort;
     getAppPreferences: GetAppPreferencesPort;
@@ -127,6 +133,8 @@ export class IpcEndpoint {
     this.#discoverExtensions = deps.discoverExtensions;
     this.#approveExtension = deps.approveExtension;
     this.#revokeExtension = deps.revokeExtension;
+    this.#setExtensionEnabled = deps.setExtensionEnabled;
+    this.#extensionEnabled = deps.extensionEnabled;
     this.#getExtensionSettings = deps.getExtensionSettings;
     this.#saveExtensionSettings = deps.saveExtensionSettings;
     this.#getAppPreferences = deps.getAppPreferences;
@@ -216,6 +224,18 @@ export class IpcEndpoint {
         return result.status === 'rejected'
           ? { status: 'rejected', reason: result.reason }
           : { status: 'approved' };
+      }
+      case 'extensions.set-enabled': {
+        const input = request as IpcRequest<'extensions.set-enabled'>;
+        const result = await this.#setExtensionEnabled.setExtensionEnabled({
+          extensionId: input.extensionId,
+          directory: input.directory,
+          enabled: input.enabled,
+          traceId: randomUUID(),
+        });
+        return result.status === 'rejected'
+          ? { status: 'rejected', reason: result.reason }
+          : { status: result.status, wasLoaded: result.wasLoaded };
       }
       case 'extensions.revoke': {
         const input = request as IpcRequest<'extensions.revoke'>;
@@ -435,6 +455,7 @@ export class IpcEndpoint {
         status: entry.status,
         invalidReason: entry.invalidReason,
         loaded: loaded !== undefined,
+        enabled: (await this.#extensionEnabled.get(entry.extensionId)) ?? true,
         isFirstParty: this.#isFirstParty(entry.directory),
         version: entry.version,
         views: entry.views === undefined ? undefined : [...entry.views],

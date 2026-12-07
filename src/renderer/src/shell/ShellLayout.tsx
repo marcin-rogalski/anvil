@@ -38,15 +38,10 @@ const titleBar = globalThis.navigator?.userAgent.includes('Macintosh') ? 'inset'
 
 export interface ShellLayoutProps {
   readonly settingsSectionId?: string | undefined;
-  readonly settingsExtensionId?: string | undefined;
   readonly onNavigate: (route: string) => void;
 }
 
-export function ShellLayout({
-  settingsSectionId,
-  settingsExtensionId,
-  onNavigate,
-}: ShellLayoutProps) {
+export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps) {
   const settings = settingsSectionId !== undefined;
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
@@ -65,18 +60,27 @@ export function ShellLayout({
   const waitingLabel =
     pendingCount === 1 ? '1 approval is waiting' : `${pendingCount} approvals are waiting`;
 
+  // The menu follows the gate: an extension fact (approval, revocation, switch) reloads
+  // the listing, so a surface leaves the strip the moment its extension does.
   useEffect(() => {
     let live = true;
-    getIpcClient()
-      .invoke('extensions.list', {})
-      .then((response) => {
-        if (live) setListing(response.extensions);
-      })
-      .catch((error: unknown) => {
-        if (live) setLoadError(error instanceof Error ? error.message : String(error));
-      });
+    const reload = (): void => {
+      getIpcClient()
+        .invoke('extensions.list', {})
+        .then((response) => {
+          if (live) setListing(response.extensions);
+        })
+        .catch((error: unknown) => {
+          if (live) setLoadError(error instanceof Error ? error.message : String(error));
+        });
+    };
+    reload();
+    const unsubscribe = getIpcClient().on('facts.appended', ({ fact }) => {
+      if (fact.type.startsWith('extension.')) reload();
+    });
     return () => {
       live = false;
+      unsubscribe();
     };
   }, []);
 
@@ -211,12 +215,7 @@ export function ShellLayout({
               resolvedSettings === undefined ? (
                 <Spinner label="Loading settings sections" />
               ) : (
-                <SettingsView
-                  section={resolvedSettings}
-                  extensionId={settingsExtensionId}
-                  surfaces={surfaces}
-                  onNavigate={onNavigate}
-                />
+                <SettingsView section={resolvedSettings} surfaces={surfaces} />
               )
             ) : loadError !== undefined ? (
               <ErrorState title="The shell could not load the view list" message={loadError} />

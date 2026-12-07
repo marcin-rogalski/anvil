@@ -17,6 +17,8 @@ import {
   EXTENSION_LOADED,
   EXTENSION_LOAD_REJECTED,
   EXTENSION_REVOKED,
+  EXTENSION_ENABLED,
+  EXTENSION_DISABLED,
   FLOW_ACTIVATED,
   FLOW_DEACTIVATED,
   FLOW_REJECTED,
@@ -71,6 +73,7 @@ import { MemoryLoginItemStore } from './infrastructure/driven/MemoryLoginItemSto
 import { SqliteAppPreferenceStore } from './infrastructure/driven/SqliteAppPreferenceStore';
 import { SqliteApprovalRequestStore } from './infrastructure/driven/SqliteApprovalRequestStore';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
+import { SqliteExtensionEnabledStore } from './infrastructure/driven/SqliteExtensionEnabledStore';
 import { SqliteEventLog } from './infrastructure/driven/SqliteEventLog';
 import { SqliteFlowStore } from './infrastructure/driven/SqliteFlowStore';
 import { SqliteProjectionCheckpointStore } from './infrastructure/driven/SqliteProjectionCheckpointStore';
@@ -119,6 +122,8 @@ export function composedDriven(
     NODE_FAILED,
     EXTENSION_APPROVED,
     EXTENSION_REVOKED,
+    EXTENSION_ENABLED,
+    EXTENSION_DISABLED,
     EXTENSION_LOADED,
     EXTENSION_LOAD_REJECTED,
     EXTENSION_INVALID,
@@ -170,6 +175,7 @@ export function composedDriven(
     flowStore: new SqliteFlowStore(db),
     checkpoints: new SqliteProjectionCheckpointStore(db),
     approvals,
+    extensionEnabled: new SqliteExtensionEnabledStore(db),
     settings: new SqliteSettingsStore(db),
     appPreferences,
     loginItems: loginItems ?? new MemoryLoginItemStore(),

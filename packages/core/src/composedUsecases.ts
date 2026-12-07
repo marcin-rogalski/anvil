@@ -1,5 +1,6 @@
 import type { ActivateRevisionPort } from './application/ports/usecases/ActivateRevisionPort';
 import type { ApproveExtensionPort } from './application/ports/usecases/ApproveExtensionPort';
+import type { SetExtensionEnabledPort } from './application/ports/usecases/SetExtensionEnabledPort';
 import type { CancelRunPort } from './application/ports/usecases/CancelRunPort';
 import type { DecideApprovalPort } from './application/ports/usecases/DecideApprovalPort';
 import type { DeactivateExtensionPort } from './application/ports/usecases/DeactivateExtensionPort';
@@ -31,6 +32,7 @@ import { StreamRegistry } from './application/services/StreamRegistry';
 import { TriggerMatcher } from './application/services/TriggerMatcher';
 import { ActivateRevisionUsecase } from './application/usecases/ActivateRevisionUsecase';
 import { ApproveExtensionUsecase } from './application/usecases/ApproveExtensionUsecase';
+import { SetExtensionEnabledUsecase } from './application/usecases/SetExtensionEnabledUsecase';
 import { CancelRunUsecase } from './application/usecases/CancelRunUsecase';
 import { DecideApprovalUsecase } from './application/usecases/DecideApprovalUsecase';
 import { DeactivateExtensionUsecase } from './application/usecases/DeactivateExtensionUsecase';
@@ -82,6 +84,7 @@ export function composedUsecases(driven: Driven): {
   deactivateExtension: DeactivateExtensionPort;
   revalidateExtension: RevalidateExtensionPort;
   revokeExtension: RevokeExtensionPort;
+  setExtensionEnabled: SetExtensionEnabledPort;
   getExtensionSettings: GetExtensionSettingsPort;
   saveExtensionSettings: SaveExtensionSettingsPort;
   getAppPreferences: GetAppPreferencesPort;
@@ -149,6 +152,13 @@ export function composedUsecases(driven: Driven): {
     approvals: driven.approvals,
     bus: eventBus,
   });
+  const setExtensionEnabled = new SetExtensionEnabledUsecase({
+    folder: driven.extensionFolder,
+    approvals: driven.approvals,
+    enabled: driven.extensionEnabled,
+    deactivate: deactivateExtension,
+    bus: eventBus,
+  });
   const saveExtensionSettings = new SaveExtensionSettingsUsecase({
     folder: driven.extensionFolder,
     settings: driven.settings,
@@ -210,6 +220,7 @@ export function composedUsecases(driven: Driven): {
     approveExtension: new ApproveExtensionUsecase({
       folder: driven.extensionFolder,
       approvals: driven.approvals,
+      enabled: driven.extensionEnabled,
       bus: eventBus,
       saveFlow,
     }),
@@ -220,6 +231,7 @@ export function composedUsecases(driven: Driven): {
       deactivate: deactivateExtension,
     }),
     revokeExtension,
+    setExtensionEnabled,
     getExtensionSettings,
     saveExtensionSettings,
     getAppPreferences,

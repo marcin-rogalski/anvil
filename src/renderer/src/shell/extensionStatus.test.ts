@@ -9,6 +9,7 @@ const entry = (overrides: Partial<Entry>): Entry => ({
   directory: '/tmp/demo',
   status: 'pending',
   loaded: false,
+  enabled: true,
   isFirstParty: false,
   ...overrides,
 });

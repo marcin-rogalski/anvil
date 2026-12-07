@@ -101,6 +101,8 @@ describe('IpcEndpoint', () => {
       discoverExtensions: usecases.discoverExtensions,
       approveExtension: usecases.approveExtension,
       revokeExtension: usecases.revokeExtension,
+      setExtensionEnabled: usecases.setExtensionEnabled,
+      extensionEnabled: driven.extensionEnabled,
       getExtensionSettings: usecases.getExtensionSettings,
       saveExtensionSettings: usecases.saveExtensionSettings,
       getAppPreferences: usecases.getAppPreferences,
@@ -298,6 +300,48 @@ describe('IpcEndpoint', () => {
     expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
   });
 
+  it('switches an approved extension off and on over the bridge', async () => {
+    const extensionDirectory = join(externalRoot, 'demo');
+    writeExtensionFixture(extensionDirectory);
+    await endpoint.handle('extensions.approve', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+    });
+    const on = (await endpoint.handle('extensions.list', {})) as IpcResponse<'extensions.list'>;
+    expect(on.extensions[0]).toMatchObject({ enabled: true, loaded: true });
+
+    const disabled = (await endpoint.handle('extensions.set-enabled', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+      enabled: false,
+    })) as IpcResponse<'extensions.set-enabled'>;
+    expect(disabled).toEqual({ status: 'disabled', wasLoaded: true });
+
+    const off = (await endpoint.handle('extensions.list', {})) as IpcResponse<'extensions.list'>;
+    expect(off.extensions[0]).toMatchObject({ enabled: false, loaded: false });
+
+    const enabled = (await endpoint.handle('extensions.set-enabled', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+      enabled: true,
+    })) as IpcResponse<'extensions.set-enabled'>;
+    expect(enabled).toEqual({ status: 'enabled', wasLoaded: true });
+
+    const backOn = (await endpoint.handle('extensions.list', {})) as IpcResponse<'extensions.list'>;
+    expect(backOn.extensions[0]).toMatchObject({ enabled: true, loaded: true });
+  });
+
+  it('rejects switching an extension that is not approved', async () => {
+    const extensionDirectory = join(externalRoot, 'demo');
+    writeExtensionFixture(extensionDirectory);
+    const refused = (await endpoint.handle('extensions.set-enabled', {
+      extensionId: 'demo.extension',
+      directory: extensionDirectory,
+      enabled: false,
+    })) as IpcResponse<'extensions.set-enabled'>;
+    expect(refused).toEqual({ status: 'rejected', reason: 'notApproved' });
+  });
+
   it('marks an extension under a first-party root as first party', async () => {
     writeExtensionFixture(join(firstPartyRoot, 'bundled'));
     const response = (await endpoint.handle(
@@ -361,6 +405,8 @@ describe('IpcEndpoint', () => {
       discoverExtensions: usecases.discoverExtensions,
       approveExtension: usecases.approveExtension,
       revokeExtension: usecases.revokeExtension,
+      setExtensionEnabled: usecases.setExtensionEnabled,
+      extensionEnabled: driven.extensionEnabled,
       getExtensionSettings: usecases.getExtensionSettings,
       saveExtensionSettings: {
         async saveExtensionSettings() {
@@ -472,6 +518,8 @@ describe('IpcEndpoint', () => {
       discoverExtensions: usecases.discoverExtensions,
       approveExtension: usecases.approveExtension,
       revokeExtension: usecases.revokeExtension,
+      setExtensionEnabled: usecases.setExtensionEnabled,
+      extensionEnabled: driven.extensionEnabled,
       getExtensionSettings: usecases.getExtensionSettings,
       saveExtensionSettings: usecases.saveExtensionSettings,
       getAppPreferences: usecases.getAppPreferences,

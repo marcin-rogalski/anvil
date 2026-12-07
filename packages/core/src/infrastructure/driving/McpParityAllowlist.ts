@@ -20,6 +20,8 @@ export const MCP_PARITY_ALLOWLIST: Readonly<Partial<Record<DrivingPortName, stri
     'the filesystem watcher drives revalidation (ExtensionChangeConsumer); an agent re-scan would race it',
   revokeExtension:
     'humanAlways and destructive: v1 keeps revocation at the settings UI and the approval proposal path, never a direct agent tool',
+  setExtensionEnabled:
+    'switching an extension off is the human use surface; an agent never switches itself or its peers off, and the approval it keeps is the gate the tools answer to',
   requestApproval:
     'the gate itself is not a tool: agents propose through the gated tools (flows.save, extensions.saveSettings), whose subjects and snapshots the usecases build',
 };

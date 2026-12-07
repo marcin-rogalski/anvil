@@ -108,7 +108,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // Two capabilities from the palette: the first carries the id the second binds to.
     const paletteEntry = window.getByRole('button', { name: /demo\.echo/ });
     await paletteEntry.click();
-    await window.getByLabel('Text').fill('demo.echo');
+    // The label carries a required "*", and an extension switch's name contains "text"
+    // inside "context", so the field is named by role and prefix.
+    await window.getByRole('textbox', { name: /^Text/ }).fill('demo.echo');
     // The inspector's schema form commits its fields on submit; the toolbar Save writes
     // the document, so without this click the node keeps its default empty params.
     await window

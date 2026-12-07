@@ -147,6 +147,7 @@ export const ipcChannels = {
               status: z.enum(['invalid', 'pending', 'approved']),
               invalidReason: z.string().optional(),
               loaded: z.boolean(),
+              enabled: z.boolean(),
               isFirstParty: z.boolean(),
               version: z.string().optional(),
               views: z.array(viewContributionSchema).optional(),
@@ -166,6 +167,22 @@ export const ipcChannels = {
   'extensions.revoke': {
     request: z.object({ extensionId: z.string().min(1) }).strict(),
     response: z.object({ status: z.literal('revoked'), wasLoaded: z.boolean() }).strict(),
+  },
+  'extensions.set-enabled': {
+    request: z
+      .object({
+        extensionId: z.string().min(1),
+        directory: z.string().min(1),
+        enabled: z.boolean(),
+      })
+      .strict(),
+    response: z
+      .object({
+        status: z.enum(['enabled', 'disabled', 'rejected']),
+        reason: z.string().optional(),
+        wasLoaded: z.boolean().optional(),
+      })
+      .strict(),
   },
   'extensions.settings.get': {
     request: z.object({ extensionId: z.string().min(1) }).strict(),

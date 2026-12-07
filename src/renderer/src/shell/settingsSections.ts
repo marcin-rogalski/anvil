@@ -58,21 +58,6 @@ export function toSettingsRoute(sectionId: string): string {
   return `${SETTINGS_ROUTE}/${sectionId}`;
 }
 
-export function toExtensionSettingsRoute(extensionId: string): string {
-  return `${toSettingsRoute('extensions')}/${encodeURIComponent(extensionId)}`;
-}
-
-export function findExtensionIdFromRoute(route: string): string | undefined {
-  const [head, sectionId, encodedId, ...rest] = route.split('/');
-  if (head !== SETTINGS_ROUTE || sectionId !== 'extensions') return undefined;
-  if (encodedId === undefined || encodedId === '' || rest.length > 0) return undefined;
-  try {
-    return decodeURIComponent(encodedId);
-  } catch {
-    return undefined;
-  }
-}
-
 // A settings route names its section by id alone; which contributed sections exist is
 // the listing's answer, so only the shell resolves the id to a section. The tray and
 // ⌘, open the bare route, which lands on the first app section.

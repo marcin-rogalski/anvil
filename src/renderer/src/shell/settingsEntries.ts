@@ -12,7 +12,7 @@ export interface SettingsEntry {
 // settings sections appear, ordered as their authors set them, id as the tie-break.
 export function settingsEntriesFrom(extensions: readonly ExtensionListing[]): SettingsEntry[] {
   return extensions
-    .filter((entry) => entry.status === 'approved')
+    .filter((entry) => entry.status === 'approved' && entry.enabled)
     .flatMap((entry) =>
       (entry.settings ?? []).map((contribution) => ({
         contribution,

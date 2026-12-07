@@ -73,16 +73,9 @@ test('a dropped-in extension is approved through the UI and becomes active', asy
     // Active means loaded: the module imported at runtime and its capability registered.
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // Configure opens the extension's own page; revoking there returns to the list,
-    // where the extension asks for approval again.
-    await row.getByRole('button', { name: 'Configure', exact: true }).click();
-    await expect(
-      window.getByRole('heading', { level: 1, name: 'demo.extension', exact: true }),
-    ).toBeVisible();
-    await window.getByRole('button', { name: 'Revoke demo.extension', exact: true }).click();
-    await expect(
-      window.getByRole('heading', { level: 1, name: 'Extensions', exact: true }),
-    ).toBeVisible();
+    // Revoke sits on the row now: it takes the approval away and the extension asks for
+    // approval again, in the same list.
+    await row.getByRole('button', { name: 'Revoke', exact: true }).click();
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
   } finally {
     await app.close();

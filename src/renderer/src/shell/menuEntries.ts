@@ -10,7 +10,7 @@ export interface MenuEntry extends ViewContribution {
 // contributions appear, ordered as their authors set them, id as the tie-break.
 export function menuEntriesFrom(extensions: readonly ExtensionListing[]): MenuEntry[] {
   return extensions
-    .filter((entry) => entry.status === 'approved')
+    .filter((entry) => entry.status === 'approved' && entry.enabled)
     .flatMap((entry) =>
       (entry.views ?? []).map((view) => ({
         id: view.id,

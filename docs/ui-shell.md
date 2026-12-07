@@ -70,21 +70,17 @@ The app window frame is fixed by the shell, not by extensions:
   read the system status: the `system.status` channel answers it, and `system.statusChanged`
   pushes each change to the window. The status is the live listener's, not a fact, and it
   is not a usecase: it belongs to the window alone.
-  Extensions is a list and a detail page. The list has one expandable row per extension: its
-  id as the title, a status tag and the actions that fit the status at the right — pending,
-  Approve; approved but not loaded, Re-approve; Configure for every status but invalid;
-  invalid has no action — and a description collapsed until the row is opened: "Version
-  V. First party." or "Version V. Dropped in." (the listing's `isFirstParty`, true when the
-  extension's folder is under a first-party root), plus the invalid reason. Flows are not listed here; they live in the
-  flow designer. The section reads the list when it opens, so a folder dropped in meanwhile
-  appears the next time the section opens. Configure goes to `#settings/extensions/<extensionId>`,
-  so back, and the tray, work from it: a back button "Extensions", the extension's id as the
-  page title, its settings form while the extension is active (otherwise "Its settings appear
-  once it is approved and loaded."), and a danger zone whose "Revoke <extensionId>" unloads
-  the extension and returns to the list, so a pending or unloaded extension can be revoked
-  too; the approval is asked for again on the next start (a first-party extension is approved
-  again on its own). An id the list does not hold shows "This extension is not
-  installed" with the back button.
+  Extensions is a list. Each extension has one expandable row: its id as the title, a status
+  tag and the controls that fit the status at the right — pending, Approve; approved, an
+  on/off switch and Revoke; invalid, nothing — and a description collapsed until the row is
+  opened: "Version V. First party." or "Version V. Dropped in." (the listing's
+  `isFirstParty`, true when the extension's folder is under a first-party root), plus the
+  invalid reason. The switch turns the extension on or off without touching its approval:
+  off unloads it — capabilities leave the registry and its surfaces leave the strip — on
+  loads it again. Revoke takes the approval away; it is asked for again on the next start (a
+  first-party extension is approved again on its own). Flows are not listed here; they live
+  in the flow designer. The section reads the list when it opens, so a folder dropped in
+  meanwhile appears the next time the section opens.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
@@ -207,8 +203,9 @@ settings surface renders them automatically:
   `jsonSchema` mode. The save usecase validates; its rejection reason
   (`notLoaded`, `noSettingsSchema`, `invalidSettings`) is the only error the form shows.
   Field-level client errors are deferred (epic 14 deviations).
-- The form is the body of an extension's own settings page (`#settings/extensions/<extensionId>`). The app-level sections, the
-  listener port among them, are the shell's own and read app preferences (ADR-0014).
+- The form is the body of an extension's contributed settings section when the extension
+  ships no settings component of its own. The app-level sections, the listener port among
+  them, are the shell's own and read app preferences (ADR-0014).
 - A **settings section** contributed through the manifest's `contributions.settings` appears
   in the sidebar of an approved extension, ordered by the contribution's `order`. The shell
   renders the bundled settings component when the renderer bundles one, and the same
@@ -308,7 +305,7 @@ system notification (`docs/mcp.md`).
 | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `log-explorer`  | shipped — `extensions/log-explorer`; inspector                                                        | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                |
 | `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface |
-| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/pin, enable/disable, configure                                                                                                                                          |
+| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                   |
 | `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                              |
 | `chat`          | shipped — `extensions/chat`; workspace surface                                                        | conversation surface with a thread sidebar; emits `chat.prompt`, attaches to reply streams                                                                                      |
 | `flow-designer` | shipped — `extensions/flow-designer`; inspector, opened wide                                          | the canvas: React Flow (xyflow) editor over flow documents; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall                     |

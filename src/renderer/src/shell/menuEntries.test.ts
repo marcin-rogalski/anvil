@@ -8,12 +8,24 @@ const listing = (
   directory: `/tmp/${overrides.extensionId}`,
   status: 'approved',
   loaded: true,
+  enabled: true,
   isFirstParty: true,
   version: '1.0.0',
   ...overrides,
 });
 
 describe('menuEntriesFrom', () => {
+  it('takes no views from a switched-off extension', () => {
+    const entries = menuEntriesFrom([
+      listing({
+        extensionId: 'ext.off',
+        enabled: false,
+        views: [{ id: 'ext.off.view', title: 'Off', order: 1, region: 'workspace' }],
+      }),
+    ]);
+    expect(entries).toEqual([]);
+  });
+
   it('takes the views of approved extensions only', () => {
     const entries = menuEntriesFrom([
       listing({

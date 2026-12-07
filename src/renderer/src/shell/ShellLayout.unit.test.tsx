@@ -31,6 +31,7 @@ const listing = {
       directory: '/extensions/demo',
       status: 'approved',
       loaded: true,
+      enabled: true,
       isFirstParty: true,
       views: [
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
@@ -178,17 +179,16 @@ describe('ShellLayout', () => {
     expect(markup).toContain('Loading settings sections');
   });
 
-  it('titles an extension route with the extension id and keeps Extensions current', async () => {
+  it('keeps Extensions current on the extensions section route', async () => {
     await act(async () => {
       root.render(
         <ShellLayout
-          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions/demo.provider')}
-          settingsExtensionId="demo.provider"
+          settingsSectionId={findSettingsSectionIdFromRoute('settings/extensions')}
           onNavigate={vi.fn()}
         />,
       );
     });
-    expect(container.querySelector('h1')?.textContent).toBe('demo.provider');
+    expect(container.querySelector('h1')?.textContent).toBe('Extensions');
     expect(
       container.querySelector('aside[aria-label="Settings sidebar"] [aria-current="true"]')
         ?.textContent,

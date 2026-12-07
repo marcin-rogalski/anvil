@@ -84,6 +84,8 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     discoverExtensions: usecases.discoverExtensions,
     approveExtension: usecases.approveExtension,
     revokeExtension: usecases.revokeExtension,
+    setExtensionEnabled: usecases.setExtensionEnabled,
+    extensionEnabled: driven.extensionEnabled,
     getExtensionSettings: usecases.getExtensionSettings,
     saveExtensionSettings: usecases.saveExtensionSettings,
     getAppPreferences: usecases.getAppPreferences,
@@ -193,6 +195,8 @@ async function loadInstalledExtensions(
       continue;
     }
     if (entry.status !== 'approved') continue;
+    // Switched-off extensions stay approved but stay unloaded until they are switched on.
+    if (((await driven.extensionEnabled.get(entry.extensionId)) ?? true) === false) continue;
     if ((await driven.extensionFolder.getLoaded(entry.extensionId)) === undefined) {
       // load re-verifies the approval's hashes; a refusal means the folder changed
       // underneath it, and discovery will keep showing that until a human re-approves.

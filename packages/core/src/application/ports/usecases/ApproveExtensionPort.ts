@@ -2,7 +2,8 @@ import type { FolderLoadResult } from '../adapters/ExtensionFolderPort';
 
 /**
  * Pins an extension folder's exact bytes as approved, then loads them. The approval stands
- * even when the load is refused; the result says which happened.
+ * even when the load is refused; the result says which happened. Loading is skipped while
+ * the extension is switched off, and the result carries no load then.
  */
 export interface ApproveExtensionPort {
   approveExtension(input: ApproveExtensionInput): Promise<ApproveExtensionResult>;
@@ -18,4 +19,4 @@ export interface ApproveExtensionInput {
 
 export type ApproveExtensionResult =
   | { readonly status: 'rejected'; readonly reason: string }
-  | { readonly status: 'approved'; readonly load: FolderLoadResult };
+  | { readonly status: 'approved'; readonly load: FolderLoadResult | undefined };

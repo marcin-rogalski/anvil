@@ -4,7 +4,7 @@ import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
 import { useAppPreferences } from './shell/appPreferences';
 import { useEffectiveTheme } from './useEffectiveTheme';
-import { findExtensionIdFromRoute, findSettingsSectionIdFromRoute } from './shell/settingsSections';
+import { findSettingsSectionIdFromRoute } from './shell/settingsSections';
 
 function currentRoute(): string {
   return window.location.hash.replace(/^#/, '');
@@ -63,7 +63,6 @@ export function App() {
     <ThemeProvider theme={theme}>
       <ShellLayout
         settingsSectionId={findSettingsSectionIdFromRoute(route)}
-        settingsExtensionId={findExtensionIdFromRoute(route)}
         onNavigate={navigate}
       />
     </ThemeProvider>
