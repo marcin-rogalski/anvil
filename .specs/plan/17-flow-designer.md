@@ -43,8 +43,9 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
       edge-validation behavior in canvas (component tests); trigger-form per kind; diff
       correctness on seeded revision pairs; e2e journey — create flow from palette →
       configure nodes → wire edges → save → run now → waterfall shows the run
-- [ ] Performance smoke: 200-node flow document renders and pans (canvas virtualization if
-      needed — decision recorded)
+- [x] Performance smoke: 200-node flow document renders and pans (canvas virtualization if
+      needed — decision recorded: not needed at 200 nodes, the smoke proves it; the spec's
+      header carries the decision and the day virtualization becomes a proposal)
 - [ ] Docs: designer documented as a view (no special status); the diff/review workflow
       described in `docs/flows.md`
 
