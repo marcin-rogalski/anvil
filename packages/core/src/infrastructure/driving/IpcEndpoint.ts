@@ -12,6 +12,7 @@ import type { CancelRunPort } from '../../application/ports/usecases/CancelRunPo
 import type { DecideApprovalPort } from '../../application/ports/usecases/DecideApprovalPort';
 import type { DiscoverExtensionsPort } from '../../application/ports/usecases/DiscoverExtensionsPort';
 import type { GetExtensionSettingsPort } from '../../application/ports/usecases/GetExtensionSettingsPort';
+import type { InvokeCapabilityPort } from '../../application/ports/usecases/InvokeCapabilityPort';
 import type { ListApprovalsPort } from '../../application/ports/usecases/ListApprovalsPort';
 import type { ListFactsPort } from '../../application/ports/usecases/ListFactsPort';
 import type { ListFlowsPort } from '../../application/ports/usecases/ListFlowsPort';
@@ -59,6 +60,7 @@ export class IpcEndpoint {
   readonly #capabilityRegistry: CapabilityRegistryPort;
   readonly #flowStore: FlowStorePort;
   readonly #eventBus: EventBus;
+  readonly #invokeCapability: InvokeCapabilityPort;
   readonly #config: IpcEndpointConfig;
 
   constructor(deps: {
@@ -79,6 +81,7 @@ export class IpcEndpoint {
     capabilityRegistry: CapabilityRegistryPort;
     flowStore: FlowStorePort;
     eventBus: EventBus;
+    invokeCapability: InvokeCapabilityPort;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
@@ -98,6 +101,7 @@ export class IpcEndpoint {
     this.#capabilityRegistry = deps.capabilityRegistry;
     this.#flowStore = deps.flowStore;
     this.#eventBus = deps.eventBus;
+    this.#invokeCapability = deps.invokeCapability;
     this.#config = deps.config;
   }
 
@@ -292,6 +296,24 @@ export class IpcEndpoint {
             outputSchema: z.toJSONSchema(capability.descriptor.outputSchema),
           })),
         };
+      }
+      case 'capabilities.invoke': {
+        const input = request as IpcRequest<'capabilities.invoke'>;
+        // A direct invocation is nobody's run: the endpoint pins a fresh trace and grants
+        // no permissions, the same stance the MCP surface takes.
+        const result = await this.#invokeCapability.invokeCapability({
+          capabilityId: input.capabilityId,
+          input: input.input,
+          traceId: randomUUID(),
+          grantedPermissions: [],
+        });
+        if (result.status === 'invoked') {
+          return { status: result.status, output: result.output };
+        }
+        if (result.status === 'rejected') {
+          return { status: result.status, reason: result.reason };
+        }
+        return { status: result.status, error: result.error };
       }
       case 'approvals.list': {
         const result = await this.#listApprovals.listApprovals();

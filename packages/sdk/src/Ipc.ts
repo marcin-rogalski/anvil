@@ -250,6 +250,24 @@ export const ipcChannels = {
       })
       .strict(),
   },
+  // The direct invocation surface: the endpoint pins a fresh trace and grants no
+  // permissions, mirroring the MCP tool's mapping of the gate's three outcomes.
+  'capabilities.invoke': {
+    request: z
+      .object({
+        capabilityId: z.string().min(1),
+        input: z.unknown(),
+      })
+      .strict(),
+    response: z
+      .object({
+        status: z.enum(['invoked', 'rejected', 'failed']),
+        output: z.unknown().optional(),
+        reason: z.enum(['unknownCapability', 'invalidInput', 'missingPermission']).optional(),
+        error: z.string().optional(),
+      })
+      .strict(),
+  },
   'approvals.list': {
     request: z.object({}).strict(),
     response: z.object({ approvals: z.array(approvalSchema) }).strict(),

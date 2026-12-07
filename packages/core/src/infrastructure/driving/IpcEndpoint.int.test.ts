@@ -92,6 +92,7 @@ describe('IpcEndpoint', () => {
       capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
       eventBus: usecases.eventBus,
+      invokeCapability: usecases.invokeCapability,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
   });
@@ -182,6 +183,20 @@ describe('IpcEndpoint', () => {
     expect(refusal.status).toBe('rejected');
     expect(refusal.reason).toBe('unknownType');
     expect(refusal.rejection?.type).toBe('log.typeRejected');
+  });
+
+  it('invokes a capability directly: the output crosses, an unknown id refuses', async () => {
+    const response = (await endpoint.handle('capabilities.invoke', {
+      capabilityId: 'system.echo',
+      input: { text: 'hello' },
+    })) as IpcResponse<'capabilities.invoke'>;
+    expect(response).toEqual({ status: 'invoked', output: { echoed: 'hello' } });
+
+    const unknown = (await endpoint.handle('capabilities.invoke', {
+      capabilityId: 'no.such',
+      input: {},
+    })) as IpcResponse<'capabilities.invoke'>;
+    expect(unknown).toEqual({ status: 'rejected', reason: 'unknownCapability' });
   });
 
   it('lists, approves and revokes a dropped-in extension over the bridge', async () => {
@@ -293,6 +308,7 @@ describe('IpcEndpoint', () => {
       capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
       eventBus: usecases.eventBus,
+      invokeCapability: usecases.invokeCapability,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('extensions.settings.save', {

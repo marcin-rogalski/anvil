@@ -61,6 +61,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     capabilityRegistry: driven.capabilityRegistry,
     flowStore: driven.flowStore,
     eventBus: usecases.eventBus,
+    invokeCapability: usecases.invokeCapability,
     config: {
       firstPartyRoots: [input.firstPartyRoot],
       externalRoots: [input.externalRoot],

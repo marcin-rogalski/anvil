@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Views invoke capabilities directly (epic 18): a new `capabilities.invoke` IPC channel is
+  the direct surface the docs promised — the chat view's model dropdown calls
+  `provider.list_models` through it, no flow involved. The endpoint pins a fresh trace and
+  grants no permissions, the same stance the MCP surface takes.
 - Views can write to the log (epic 18): a new `facts.record` IPC channel lets a view append
   a fact under the registered source `view`, through the bus — so the fact, or the rejection
   that stands in for it, reaches every window's live tail like any other. Without the door a
