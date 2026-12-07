@@ -55,6 +55,19 @@ export function GeneralSettings({ surfaces }: { surfaces: readonly MenuEntry[] }
         }
       />
       <SettingsRow
+        label="Start minimized"
+        help="Starts Anvil into the menu bar without a window; the tray opens it."
+        control={
+          <Toggle
+            ariaLabel="Start minimized"
+            checked={preferences?.startMinimized ?? false}
+            onChange={(checked) =>
+              saveAppPreferences({ startMinimized: checked }, 'Starting minimized was not saved.')
+            }
+          />
+        }
+      />
+      <SettingsRow
         label="Open on"
         help="The surface the window shows when it opens."
         control={

@@ -39,14 +39,16 @@ The app window frame is fixed by the shell, not by extensions:
   `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
   sets the theme on every surface, extensions' included — Follow system, Dark, Light or
   High contrast, with Follow system resolving dark or light from the OS and following OS
-  changes. General holds three rows. Keep
+  changes. General holds four rows. Keep
   running with every window closed (`keepRunningWithWindowsClosed`, default on) is read by
   the main process when the last window closes: on, the core stays resident behind the tray;
   off, the app quits. Open at login (`openAtLogin`, default off) is not stored by the core: it
   is the operating system's login item, read and written through `LoginItemStorePort`, and
   saving it fails with a message on a platform without one. A start the login item caused
   opens no window: Anvil waits in the menu bar and the tray opens it (macOS reports the
-  cause; on Windows the login entry carries `--opened-at-login`). Open on (`openOnSurfaceId`)
+  cause; on Windows the login entry carries `--opened-at-login`). Start minimized
+  (`startMinimized`, default off) makes every start quiet the same way, until the tray
+  opens a window. Open on (`openOnSurfaceId`)
   names the surface the window opens on; "The last surface" (null) opens the surface the
   window last showed, which the renderer keeps in its own `localStorage` and is not a
   preference. The opening surface is fixed at the first render: the stored surface if

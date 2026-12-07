@@ -411,6 +411,7 @@ describe('IpcEndpoint', () => {
         openOnSurfaceId: null,
         keepRunningWithWindowsClosed: true,
         openAtLogin: false,
+        startMinimized: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
         listenerPort: 43117,

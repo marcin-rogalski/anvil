@@ -37,6 +37,9 @@ export function describeAppPreferenceChanges(
   if (changes.openAtLogin !== undefined) {
     lines.push({ label: 'Open at login', value: toOnOff(changes.openAtLogin) });
   }
+  if (changes.startMinimized !== undefined) {
+    lines.push({ label: 'Start minimized', value: toOnOff(changes.startMinimized) });
+  }
   if (changes.openOnSurfaceId !== undefined) {
     lines.push({ label: 'Open on', value: changes.openOnSurfaceId ?? 'The last surface' });
   }

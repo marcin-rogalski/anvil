@@ -36,6 +36,12 @@ describe('describeAppPreferenceChanges', () => {
     expect(describeAppPreferenceChanges({ theme })).toEqual([{ label: 'Theme', value }]);
   });
 
+  it('words the start minimized choice', () => {
+    expect(describeAppPreferenceChanges({ startMinimized: true })).toEqual([
+      { label: 'Start minimized', value: 'On' },
+    ]);
+  });
+
   it.each([
     [60, '1 hour'],
     [1440, '24 hours'],

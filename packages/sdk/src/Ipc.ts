@@ -44,6 +44,7 @@ const appPreferencesSchema = z
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),
+    startMinimized: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
     listenerPort: z.number().int().min(1).max(65535),
