@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The message log follows a streaming reply to its tail unless the reader has scrolled up
+  into the history (chat follow-ups epic).
 - A chat turn outlives the chat view: the turn's state, its log subscriptions and its stream
   attachment live in a store outside the component, so switching surfaces mid-reply keeps the
   streaming bubble and its stop button (chat follow-ups epic).

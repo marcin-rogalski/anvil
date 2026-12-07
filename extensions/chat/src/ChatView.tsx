@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getIpcClient, z } from '@anvil/sdk';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
 import { listThreads } from './threadList';
@@ -20,6 +20,9 @@ const modelListSchema = z.object({ models: z.array(profileSchema) });
 
 type Profile = z.infer<typeof profileSchema>;
 
+// The log follows its tail unless the reader has scrolled up into the history.
+const TAIL_SLACK_PX = 80;
+
 function toFailureText(error: string | undefined, reason: string | undefined): string {
   return error ?? reason ?? 'the call failed';
 }
@@ -32,6 +35,8 @@ export function ChatView() {
   const [selectedModel, setSelectedModel] = useState('');
   const [selected, setSelected] = useState<Profile | undefined>(undefined);
   const [actionError, setActionError] = useState<string | undefined>(undefined);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const isAtTailRef = useRef(true);
 
   const { facts, loading: factsLoading, error: factsError } = useChatFacts();
   const { turn, turnThreadId } = useTurn();
@@ -78,6 +83,22 @@ export function ChatView() {
       }
     })();
   }, []);
+
+  // The tail follows new messages and streamed text only while the reader sits there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are the values whose change means new content arrived; the DOM is read through the ref
+  useEffect(() => {
+    const messagesEl = messagesRef.current;
+    if (messagesEl !== null && isAtTailRef.current) {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  }, [messages.length, turn.text, turn.outcome]);
+
+  const rememberScroll = (): void => {
+    const messagesEl = messagesRef.current;
+    if (messagesEl === null) return;
+    isAtTailRef.current =
+      messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight <= TAIL_SLACK_PX;
+  };
 
   const chooseModel = async (model: string) => {
     const client = getIpcClient();
@@ -157,7 +178,13 @@ export function ChatView() {
       {factsError !== undefined ? (
         <ErrorState title="The thread could not be read" message={factsError} />
       ) : (
-        <div className="chat-messages" role="log" aria-label="Messages">
+        <div
+          className="chat-messages"
+          role="log"
+          aria-label="Messages"
+          ref={messagesRef}
+          onScroll={rememberScroll}
+        >
           {factsLoading && messages.length === 0 ? (
             <Spinner label="Loading messages" />
           ) : messages.length === 0 && !showBubble ? (
