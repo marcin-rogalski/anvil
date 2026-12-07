@@ -26,6 +26,8 @@ import type {
   ApprovalSubject,
 } from '../../domain/ApprovalRequest';
 import type { Fact } from '../../domain/Fact';
+import { VIEW_SOURCE } from '../../domain/SourceRegistry';
+import type { EventBus } from '../../application/services/EventBus';
 
 export interface IpcEndpointConfig {
   /** Shipped with the app; the shell approves these at startup without a human. */
@@ -56,6 +58,7 @@ export class IpcEndpoint {
   readonly #revertToRevision: RevertToRevisionPort;
   readonly #capabilityRegistry: CapabilityRegistryPort;
   readonly #flowStore: FlowStorePort;
+  readonly #eventBus: EventBus;
   readonly #config: IpcEndpointConfig;
 
   constructor(deps: {
@@ -75,6 +78,7 @@ export class IpcEndpoint {
     revertToRevision: RevertToRevisionPort;
     capabilityRegistry: CapabilityRegistryPort;
     flowStore: FlowStorePort;
+    eventBus: EventBus;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
@@ -93,6 +97,7 @@ export class IpcEndpoint {
     this.#revertToRevision = deps.revertToRevision;
     this.#capabilityRegistry = deps.capabilityRegistry;
     this.#flowStore = deps.flowStore;
+    this.#eventBus = deps.eventBus;
     this.#config = deps.config;
   }
 
@@ -116,6 +121,25 @@ export class IpcEndpoint {
         return {
           facts: result.facts.map((fact) => this.#toFactDto(fact)),
           hasMore: result.hasMore,
+        };
+      }
+      case 'facts.record': {
+        const input = request as IpcRequest<'facts.record'>;
+        // Through the bus, so the fact — recorded or rejected — reaches the renderer's
+        // live tail like every other; the endpoint pins the source the view writes as.
+        const result = await this.#eventBus.emit({
+          type: input.type,
+          source: VIEW_SOURCE,
+          traceId: input.traceId,
+          payload: input.payload,
+        });
+        if (result.status === 'recorded') {
+          return { status: 'recorded', fact: this.#toFactDto(result.fact) };
+        }
+        return {
+          status: 'rejected',
+          reason: result.reason,
+          rejection: this.#toFactDto(result.rejection),
         };
       }
       case 'extensions.list': {

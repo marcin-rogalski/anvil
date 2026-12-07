@@ -7,7 +7,7 @@ import type { RecordEventInput } from '../../application/ports/usecases/RecordEv
 import { composedDriven } from '../../composedDriven';
 import { composedUsecases } from '../../composedUsecases';
 import { SYSTEM_PING } from '../../domain/FactType';
-import { SYSTEM_SOURCE } from '../../domain/SourceRegistry';
+import { SYSTEM_SOURCE, VIEW_SOURCE } from '../../domain/SourceRegistry';
 import { IpcEndpoint } from './IpcEndpoint';
 
 const MANIFEST_NAME = 'anvil.extension.json';
@@ -91,6 +91,7 @@ describe('IpcEndpoint', () => {
       revertToRevision: usecases.revertToRevision,
       capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
+      eventBus: usecases.eventBus,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
   });
@@ -145,6 +146,42 @@ describe('IpcEndpoint', () => {
     expect(next.facts).toHaveLength(1);
     expect(next.facts[0]?.id).not.toBe(last?.id);
     expect(next.hasMore).toBe(false);
+  });
+
+  it('round-trips facts.record: the view source lands, the bus carries it, refusals come back', async () => {
+    const seenTypes: string[] = [];
+    const unsubscribe = usecases.eventBus.subscribe({}, (message) => {
+      if ('fact' in message) seenTypes.push(message.fact.type);
+    });
+    const response = (await endpoint.handle('facts.record', {
+      type: SYSTEM_PING.type,
+      payload: { note: 'from the view' },
+      traceId: 'trace-view',
+    })) as IpcResponse<'facts.record'>;
+
+    expect(response.status).toBe('recorded');
+    expect(response.fact).toMatchObject({
+      type: SYSTEM_PING.type,
+      source: VIEW_SOURCE,
+      traceId: 'trace-view',
+      payload: { note: 'from the view' },
+    });
+    expect(response.fact?.seq).toBeGreaterThan(0);
+    unsubscribe();
+    expect(seenTypes).toContain(SYSTEM_PING.type);
+
+    const listed = await listFacts({ traceId: 'trace-view' });
+    expect(listed.facts).toHaveLength(1);
+    expect(listed.facts[0]?.source).toBe(VIEW_SOURCE);
+
+    const refusal = (await endpoint.handle('facts.record', {
+      type: 'not.registered',
+      payload: {},
+      traceId: 'trace-view',
+    })) as IpcResponse<'facts.record'>;
+    expect(refusal.status).toBe('rejected');
+    expect(refusal.reason).toBe('unknownType');
+    expect(refusal.rejection?.type).toBe('log.typeRejected');
   });
 
   it('lists, approves and revokes a dropped-in extension over the bridge', async () => {
@@ -255,6 +292,7 @@ describe('IpcEndpoint', () => {
       revertToRevision: usecases.revertToRevision,
       capabilityRegistry: driven.capabilityRegistry,
       flowStore: driven.flowStore,
+      eventBus: usecases.eventBus,
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('extensions.settings.save', {

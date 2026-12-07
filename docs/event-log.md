@@ -58,7 +58,10 @@ cascade.
 ## Writing: one gate
 
 All appends go through a single usecase (`RecordEventUsecase` → `EventLogPort.append`).
-There is no direct table access from extensions or views. At the gate:
+There is no direct table access from extensions or views. The renderer's door is the same
+gate: `facts.record` over IPC writes through the bus under the registered source `view`, so
+a recorded fact — or the rejection that stands in for it — reaches the renderer's live tail
+like every other fact. At the gate:
 
 - **Type registry** — every `type` must be declared (by an extension's manifest or shipped
   flows), with a description and default priority. Unknown type → the fact is refused and a

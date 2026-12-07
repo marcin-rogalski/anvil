@@ -55,6 +55,7 @@ import {
   SCHEDULER_SOURCE,
   STREAM_SOURCE,
   SYSTEM_SOURCE,
+  VIEW_SOURCE,
   WEBHOOK_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
@@ -136,6 +137,7 @@ export function composedDriven(
   sourceRegistry.register(SCHEDULER_SOURCE);
   sourceRegistry.register(STREAM_SOURCE);
   sourceRegistry.register(SYSTEM_SOURCE);
+  sourceRegistry.register(VIEW_SOURCE);
   sourceRegistry.register(WEBHOOK_SOURCE);
   const capabilityRegistry = new InMemoryCapabilityRegistry();
   capabilityRegistry.register(SYSTEM_ECHO);

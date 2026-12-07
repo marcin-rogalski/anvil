@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Views can write to the log (epic 18): a new `facts.record` IPC channel lets a view append
+  a fact under the registered source `view`, through the bus — so the fact, or the rejection
+  that stands in for it, reaches every window's live tail like any other. Without the door a
+  view could only read; the chat prompt had no path into the log at all.
 - Capabilities see the trigger fact and can query the log (epic 18): the call context now
   carries `triggerFact` — the fact whose arrival started the run — and a read-only
   `listFacts` query over the event log, and the engine hands the trigger fact to every node

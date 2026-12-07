@@ -78,6 +78,25 @@ export const ipcChannels = {
       .strict(),
     response: z.object({ facts: z.array(factSchema), hasMore: z.boolean() }).strict(),
   },
+  // The renderer's write door into the log: the endpoint pins the source, the caller owns
+  // the trace. A refusal comes back as a result with the rejection fact, never a throw.
+  'facts.record': {
+    request: z
+      .object({
+        type: z.string().min(1),
+        payload: z.unknown(),
+        traceId: z.string().min(1),
+      })
+      .strict(),
+    response: z
+      .object({
+        status: z.enum(['recorded', 'rejected']),
+        reason: z.enum(['unknownType', 'unknownSource', 'invalidPayload']).optional(),
+        fact: factSchema.optional(),
+        rejection: factSchema.optional(),
+      })
+      .strict(),
+  },
   'extensions.list': {
     request: z.object({}).strict(),
     response: z

@@ -8,6 +8,7 @@ export const MCP_SOURCE = 'mcp';
 export const SCHEDULER_SOURCE = 'scheduler';
 export const STREAM_SOURCE = 'stream';
 export const SYSTEM_SOURCE = 'system';
+export const VIEW_SOURCE = 'view';
 export const WEBHOOK_SOURCE = 'webhook';
 
 export class SourceRegistrationError extends Error {
