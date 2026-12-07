@@ -20,12 +20,16 @@ type Profile = z.infer<typeof profileSchema>;
 
 const MESSAGE_TYPES = ['chat.prompt', 'reply.completed'];
 
+// One conversation per install: a stable thread keeps the log's history across restarts
+// and lets an outside sender post into it.
+const THREAD_ID = 'chat';
+
 function toFailureText(error: string | undefined, reason: string | undefined): string {
   return error ?? reason ?? 'the call failed';
 }
 
 export function ChatView() {
-  const [threadId] = useState(() => crypto.randomUUID());
+  const threadId = THREAD_ID;
   const [draft, setDraft] = useState('');
   const [profiles, setProfiles] = useState<readonly Profile[]>([]);
   const [modelsLoading, setModelsLoading] = useState(true);

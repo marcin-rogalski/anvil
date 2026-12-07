@@ -159,6 +159,14 @@ describe('startShell', () => {
     expect(turn?.status).toBe('active');
   });
 
+  it('installs the sensor intake flow active at startup', async () => {
+    const running = await startAgainstRepository();
+
+    const listed = (await running.handle('flows.list', {})) as IpcResponse<'flows.list'>;
+    const sensor = listed.flows.find((flow) => flow.flowId === 'sensor.note');
+    expect(sensor?.status).toBe('active');
+  });
+
   it('serves the startup facts over facts.list', async () => {
     writeExtensionFixture(join(firstPartyRoot, 'demo.extension'));
     const running = await start();

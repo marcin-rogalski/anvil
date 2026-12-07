@@ -1,0 +1,25 @@
+{
+  "id": "anvil.sensors",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["sensor.record"],
+    "factTypes": [
+      { "type": "sensor.note", "description": "A note an external system posted into a thread." }
+    ],
+    "flows": [
+      {
+        "id": "sensor.note",
+        "name": "Sensor note intake",
+        "trigger": {
+          "kind": "http",
+          "method": "POST",
+          "path": "/hooks/sensor-note",
+          "body": { "note": "string", "threadId": "string" }
+        },
+        "nodes": [{ "id": "record", "capability": "sensor.record" }],
+        "edges": []
+      }
+    ]
+  }
+}

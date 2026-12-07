@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The webhook intake proof (epic 18): `anvil.sensors` contributes `sensor.record` and the
+  `sensor.note` flow — a POST to `/hooks/sensor-note` has its body validated at the edge,
+  and the flow's node lands the note as a fact in the thread the sender named. The chat's
+  thread is now a stable id, so the conversation survives a restart and an outside sender
+  can post into it.
 - The chat view (epic 18): `anvil.chat` contributes the conversation surface — the message
   list is a projection of the log (a prompt is a user message, a completed reply an
   assistant one), the model dropdown is fed by direct capability invocations with the
