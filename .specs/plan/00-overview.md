@@ -29,6 +29,8 @@ dependency; numbers suggest execution order but dependencies rule.
 | 18  | [Chat & providers](18-chat-providers.md)            | E proof        | 06, 07, 09–11, 14, 16 | The capstone: chat over real providers with streaming, end-to-end               |
 | 19  | [Distribution](19-distribution.md)                  | E proof        | 18                    | Packaged app, tray residency, local install, release smoke                      |
 | 20  | [Surface shell](20-surface-shell.md)                | F product      | 14, 19                | System shell frame; surface slots; inspector drawer; approvals as notifications |
+| 21  | [Shell hardening](21-shell-hardening.md)            | F product      | 20                    | Keyboard-complete inspector tabs; chat threads sidebar; e2e Electron install    |
+| 22  | [App settings](22-app-settings.md)                  | F product      | 15, 16, 20            | Settings sections that persist; listener and MCP status chips                   |
 
 ## Dependency graph
 
@@ -52,6 +54,8 @@ dependency; numbers suggest execution order but dependencies rule.
               18 ◀── 06,07,09–11,14,16
               19 ◀── 18
               20 ◀── 14,19
+              21 ◀── 20
+              22 ◀── 15,16,20
 ```
 
 ## Working agreement
