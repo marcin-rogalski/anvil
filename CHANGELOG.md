@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The chat journeys run end to end (epic 18): four e2e specs against the built app — select a
+  model and stream a reply, stop a turn and keep the partial, post a webhook note into the log,
+  and switch the model to switch the next turn's bound capability. The oMLX provider answers a
+  local stub server, never a third party, and the binding proof uses a fixture provider whose two
+  models answer through two capabilities.
 - A run now carries its trigger fact's trace (epic 18): the waterfall of one trace shows the
   whole turn — the prompt and every node it drove — instead of splitting them across two
   traces. Runs started without a trigger (manual, MCP, IPC) still get a fresh trace.

@@ -1,0 +1,88 @@
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import {
+  disposeHome,
+  factField,
+  launchAnvil,
+  makeHome,
+  queryFacts,
+  seedOmlxSettings,
+  startStubOmlx,
+  turnTraceOf,
+} from './chatHarness';
+
+test('the chat journey selects a model, streams a reply and shows the turn in the log', async () => {
+  // Launch, a stubbed provider and a full turn: the 30s default cannot hold them.
+  test.setTimeout(180_000);
+  const home = makeHome();
+  // A slow drip: the stop button stays enabled for seconds, wide enough to observe.
+  const stub = await startStubOmlx({
+    chunks: ['ALPHA ', 'BETA omega', ' gamma', ' delta', ' epsilon'],
+    chunkDelayMs: 700,
+  });
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await expect(window.getByRole('button', { name: 'Chat', exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+    seedOmlxSettings(join(home, 'anvil.db'), stub.baseUrl);
+
+    await window.getByRole('button', { name: 'Chat', exact: true }).click();
+    await window.getByLabel('Model', { exact: true }).selectOption({ label: 'stub-full' });
+    await window.getByPlaceholder('Write a message…').fill('hello stub');
+    await window.getByRole('button', { name: 'Send', exact: true }).click();
+
+    // The first chunk lands while the turn is still open: the stream renders live.
+    const bubble = window.locator('.chat-message.chat-assistant').last();
+    await expect(bubble).toContainText('ALPHA', { timeout: 15000 });
+    await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
+
+    // The finished reply is a fact the thread folds into the conversation.
+    await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled({
+      timeout: 15000,
+    });
+    const messages = window.getByRole('log', { name: 'Messages' });
+    await expect(messages.locator('.chat-user').last()).toContainText('hello stub');
+    await expect(messages.locator('.chat-assistant').last()).toContainText(
+      'ALPHA BETA omega gamma delta epsilon',
+    );
+
+    // The stub received the planned messages, not the view's words alone.
+    expect(stub.chatRequests[0]?.model).toBe('stub-full');
+    expect(stub.chatRequests[0]?.messages.some((message) => message.content === 'hello stub')).toBe(
+      true,
+    );
+
+    // One turn is one waterfall: the prompt opens it and the run fills it.
+    const dbPath = join(home, 'anvil.db');
+    const trace = turnTraceOf(dbPath, 'hello stub');
+    await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+    await window.getByLabel('Trace', { exact: true }).fill(trace);
+    const waterfall = window.locator('.anvil-trace-waterfall');
+    await expect(waterfall).toBeVisible({ timeout: 10000 });
+    const rows = await waterfall.locator('.anvil-trace-row-type').allTextContents();
+    expect(rows[0]).toBe('chat.prompt');
+    expect(rows.filter((row) => row === 'node.started')).toHaveLength(4);
+    expect(rows).toContain('reply.completed');
+    expect(rows.at(-1)).toBe('flow.run.completed');
+
+    const facts = queryFacts(dbPath).filter((fact) => fact.traceId === trace);
+    expect(
+      facts
+        .filter((fact) => fact.type === 'node.started')
+        .map((fact) => factField(fact.payload, 'nodeId')),
+    ).toEqual(['session', 'context', 'provider', 'reply']);
+    expect(
+      facts
+        .filter((fact) => fact.type === 'capability.invoked')
+        .map((fact) => factField(fact.payload, 'capabilityId')),
+    ).toEqual(['session.info', 'context.build', 'provider.chat', 'reply.complete']);
+    // The bounded-log claim holds in the real path: two stream facts, not one per chunk.
+    expect(facts.filter((fact) => fact.type.startsWith('stream.'))).toHaveLength(2);
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
