@@ -258,7 +258,8 @@ describe('FilesystemExtensionFolder', () => {
 
     const result = await folder.load({ extensionId: 'demo.extension', directory });
 
-    expect(result).toEqual({ status: 'refused', reason: 'importFailed' });
+    expect(result).toMatchObject({ status: 'refused', reason: 'importFailed' });
+    expect(result).toHaveProperty('detail');
   });
 
   it('refuses a capability whose permission the manifest did not grant', async () => {

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The installed app loads its extensions (epic 19): the sdk runtime bundle inlines zod, so
+  the loader resolves it outside the asar instead of escaping the bundle — from /Applications
+  every import failed. `install-local` copies with `ditto`; refused imports log their error.
 - v0.1.0: the first packaged release — `.dmg`, tray residency, crash honesty and the smoke
   gate together close epic 19; the release checklist in `.specs/workflow.md` is the procedure.
 - The README states v1 and how to install (epic 19): the status line, install/run and release

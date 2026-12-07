@@ -180,7 +180,9 @@ async function loadInstalledExtensions(
       });
       if (loaded.status === 'refused') {
         console.error(
-          `shell: approved extension not loaded: ${entry.extensionId}: ${loaded.reason}`,
+          `shell: approved extension not loaded: ${entry.extensionId}: ${loaded.reason}${
+            loaded.detail === undefined ? '' : ` (${loaded.detail})`
+          }`,
         );
         continue;
       }

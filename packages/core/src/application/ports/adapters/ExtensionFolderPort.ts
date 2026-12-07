@@ -36,7 +36,12 @@ export interface FolderReadRefusal {
 
 export type FolderLoadResult =
   | { readonly status: 'loaded'; readonly definition: ExtensionDefinition }
-  | { readonly status: 'refused'; readonly reason: string };
+  | {
+      readonly status: 'refused';
+      readonly reason: string;
+      // The underlying error where one exists, so a refusal is debuggable in the field.
+      readonly detail?: string | undefined;
+    };
 
 export interface LoadedExtension {
   readonly extensionId: string;

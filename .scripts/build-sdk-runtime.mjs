@@ -1,6 +1,5 @@
-// The packaged app puts the sdk under node_modules, where Node refuses to type-strip
-// TypeScript; the extension loader's import hook needs a JS module to resolve to. This
-// step bundles the sdk for that hook; dev keeps resolving the TypeScript source.
+// The packaged sdk lands outside the asar, where Node refuses to type-strip TypeScript and
+// no ancestor offers a resolvable zod: the bundle inlines it. Dev resolves the TS source.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -12,7 +11,6 @@ await build({
   bundle: true,
   format: 'esm',
   platform: 'neutral',
-  external: ['zod'],
 });
 const sdk = JSON.parse(readFileSync('packages/sdk/package.json', 'utf8'));
 writeFileSync(

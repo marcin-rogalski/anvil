@@ -91,8 +91,12 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
       FilesystemExtensionFolder.#registerSdkHooks();
       const moduleUrl = `data:text/javascript;base64,${bytes.module.toString('base64')}`;
       imported = (await import(moduleUrl)).default;
-    } catch {
-      return { status: 'refused', reason: 'importFailed' };
+    } catch (error) {
+      return {
+        status: 'refused',
+        reason: 'importFailed',
+        detail: error instanceof Error ? error.message : String(error),
+      };
     }
     let definition: ExtensionDefinition;
     try {

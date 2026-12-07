@@ -56,9 +56,14 @@ failure this epic exists to prevent).
 - **Data locations** — the two-start probe over one profile: `anvil.db` and `extensions/`
   appear on the first start, the second start answers the webhook and finds the flows
   active from persisted state; `docs/ui-shell.md` pins the paths.
-- **Smoke** — `make smoke` reports zero failures against the packaged app: window, shell,
-  webhook 202, MCP `tools/list`, `sensor.record` read back through `capabilities.list`,
-  log rows, one `schedule.fired`, and a clean grep for build-machine paths.
+- **Smoke** — `make smoke` reports zero failures against the packaged app — both the build
+  directory and the copy installed in `/Applications`: window, shell, webhook 202, MCP
+  `tools/list`, `sensor.record` read back through `capabilities.list`, log rows, one
+  `schedule.fired`, and a clean grep for build-machine paths. The installed run exposed two
+  packaging faults: the sdk runtime bundle resolved its external zod by walking out of the
+  app bundle, so only a checkout's `node_modules` answered and `/Applications` loaded no
+  extensions; the bundle now inlines zod. `install-local` copies with `ditto` because
+  `cpSync` resolves the framework symlinks into absolute paths back into the build tree.
 - **Targets and checklist** — `make smoke`, `make install-local`, `make release`; the
   checklist lives in `.specs/workflow.md` under "Release checklist".
 - **Update posture** — README status line and install section; `publish: null` in
