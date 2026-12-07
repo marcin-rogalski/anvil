@@ -9,6 +9,12 @@ export interface FactTypeDescriptor {
   readonly payloadSchema?: ZodType;
 }
 
+export const APP_CRASHED: FactTypeDescriptor = {
+  type: 'app.crashed',
+  description: 'A process crashed: the fact names where it crashed and carries its stack.',
+  defaultPriority: 'critical',
+};
+
 export const SYSTEM_PING: FactTypeDescriptor = {
   type: 'system.ping',
   description: 'A source reported alive; appended on startup and on schedule ticks.',

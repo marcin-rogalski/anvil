@@ -5,6 +5,7 @@ import {
   APPROVAL_EXPIRED,
   APPROVAL_PENDING,
   APPROVAL_REJECTED,
+  APP_CRASHED,
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
   CAPABILITY_FAILED,
@@ -82,6 +83,7 @@ export function composedDriven(
   const db = new SqliteDatabase(dbPath);
   const typeRegistry = new FactTypeRegistry();
   for (const descriptor of [
+    APP_CRASHED,
     SYSTEM_PING,
     LOG_TYPE_REJECTED,
     LOG_SOURCE_REJECTED,

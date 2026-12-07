@@ -1,10 +1,10 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, Notification } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Notification } from 'electron';
 import { ipcChannels } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
 import { startShell } from './shell';
-import type { RunningShell } from './shell';
+import type { CrashDetails, RunningShell } from './shell';
 import { createTray } from './tray';
 import type { TrayHandle } from './tray';
 import { TrayStatus } from './trayStatus';
@@ -78,6 +78,16 @@ const createWindow = (settings: boolean): void => {
   windows.add(window);
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
+  // The renderer restarts into an error state of its own making; the core never stopped.
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (window.isDestroyed()) return;
+    shell?.recordCrash({ where: 'renderer', reason: details.reason, exitCode: details.exitCode });
+    if (devServerUrl) {
+      void window.loadURL(`${devServerUrl}#crashed`);
+    } else {
+      void window.loadFile(`${app.getAppPath()}/out/renderer/index.html`, { hash: 'crashed' });
+    }
+  });
   if (devServerUrl) {
     void window.loadURL(`${devServerUrl}${settings ? '#settings' : ''}`);
   } else {
@@ -109,6 +119,27 @@ app.on('will-quit', (event) => {
   event.preventDefault();
   void shell?.stop().finally(() => app.exit(0));
 });
+
+// A crash the user cannot see is a silent zombie: the fact lands in the log and the
+// dialog names the failure, and the core keeps serving until the user decides.
+const reportCrash = (details: CrashDetails): void => {
+  shell?.recordCrash(details);
+  dialog.showErrorBox(
+    'Anvil crashed',
+    `${details.message ?? details.reason ?? 'unknown error'}\n${details.stack ?? ''}`,
+  );
+};
+
+process.on('uncaughtException', (error) =>
+  reportCrash({ where: 'main', message: error.message, stack: error.stack }),
+);
+process.on('unhandledRejection', (reason) =>
+  reportCrash({
+    where: 'main',
+    message: reason instanceof Error ? reason.message : String(reason),
+    stack: reason instanceof Error ? reason.stack : undefined,
+  }),
+);
 
 // Closing every window hides the UI, never the core: the tray keeps the log, the
 // listener, the scheduler and the MCP mount resident, and quitting is the tray's job.

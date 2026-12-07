@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Crash honesty (epic 19): an uncaught main-process error shows a dialog and records an
+  `app.crashed` fact — critical, under the system source — carrying the stack; a crashed
+  renderer restarts into an error state whose Reload reopens the shell, and the fact names
+  the reason and exit code. A probe killed the packaged app's renderer and read the fact
+  back from the log.
 - Where the app keeps its data is documented (epic 19): the fact log, the user's extension
   folder and the optional config files under the per-user application directory, created
   idempotently on first run. A two-start probe over one profile proved the second run reopens

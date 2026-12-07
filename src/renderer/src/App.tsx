@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button, ErrorState } from '@anvil/ui';
 import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
 
@@ -17,6 +18,35 @@ export function App() {
 
   if (route === 'gallery') {
     return <GalleryRoute />;
+  }
+
+  if (route === 'crashed') {
+    return (
+      <main
+        style={{
+          display: 'grid',
+          placeItems: 'center',
+          alignContent: 'center',
+          gap: '16px',
+          minHeight: '100vh',
+        }}
+      >
+        <ErrorState
+          title="The view crashed"
+          message="The renderer process ended. The log, the flows and the listeners kept running."
+          hint="The crash is recorded in the log as app.crashed."
+        />
+        <Button
+          variant="primary"
+          onClick={() => {
+            window.location.hash = '';
+            window.location.reload();
+          }}
+        >
+          Reload
+        </Button>
+      </main>
+    );
   }
 
   const navigate = (next: string): void => {

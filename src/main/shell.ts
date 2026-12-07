@@ -4,6 +4,8 @@ import { sep } from 'node:path';
 import { factSchema } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import {
+  APP_CRASHED,
+  SYSTEM_SOURCE,
   composedDriven,
   composedDriving,
   composedUsecases,
@@ -11,6 +13,14 @@ import {
   IpcEndpoint,
   McpEndpoint,
 } from '@anvil/core';
+
+export interface CrashDetails {
+  readonly where: 'main' | 'renderer';
+  readonly message?: string | undefined;
+  readonly stack?: string | undefined;
+  readonly reason?: string | undefined;
+  readonly exitCode?: number | undefined;
+}
 
 export interface StartShellInput {
   readonly dbPath: string;
@@ -34,6 +44,8 @@ export interface StartShellInput {
 
 export interface RunningShell {
   handle(channel: string, request: unknown): Promise<unknown>;
+  /** Records an app.crashed fact under the system source: a crash is not a view's to write. */
+  recordCrash(details: CrashDetails): void;
   stop(): Promise<void>;
 }
 
@@ -106,6 +118,16 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
 
   return {
     handle: (channel, request) => endpoint.handle(channel, request),
+    recordCrash: (details) => {
+      void usecases.eventBus
+        .emit({
+          type: APP_CRASHED.type,
+          source: SYSTEM_SOURCE,
+          traceId: randomUUID(),
+          payload: details,
+        })
+        .catch((error: unknown) => console.error('shell: crash fact not recorded:', error));
+    },
     stop: async () => {
       unsubscribe();
       watcher.stop();

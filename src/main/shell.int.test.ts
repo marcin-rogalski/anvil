@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXTENSION_APPROVED } from '@anvil/core';
+import { APP_CRASHED, EXTENSION_APPROVED } from '@anvil/core';
 import type { IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startShell } from './shell';
@@ -179,5 +179,19 @@ describe('startShell', () => {
       expect(fact.type).toBe(EXTENSION_APPROVED.type);
     }
     expect(page.hasMore).toBe(false);
+  });
+
+  it('records an app.crashed fact under the system source when told of a crash', async () => {
+    const running = await start();
+    running.recordCrash({ where: 'main', message: 'boom', stack: 'boom\n    at somewhere' });
+
+    const page = (await running.handle('facts.list', {
+      types: [APP_CRASHED.type],
+    })) as IpcResponse<'facts.list'>;
+    expect(page.facts).toHaveLength(1);
+    expect(page.facts[0]?.source).toBe('system');
+    expect(page.facts[0]?.priority).toBe('critical');
+    expect(page.facts[0]?.payload).toMatchObject({ where: 'main', message: 'boom' });
+    expect(pushedFacts.map((fact) => fact.type)).toContain(APP_CRASHED.type);
   });
 });
