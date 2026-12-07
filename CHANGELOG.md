@@ -9,6 +9,15 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer edits (epic 17): a capability palette — grouped by namespace, each entry
+  carrying its description and input summary — drops nodes onto the canvas, and the
+  inspector edits the selected node: `SchemaForm` parameters from the capability's input
+  schema minus the inputs edges already supply, a binding-mode toggle for dynamic-binding
+  nodes (the expression editor documents the two sources the engine actually resolves,
+  `$input.*` and `$fact.*`), and the provides/consumes blackboard editors with a
+  not-provided-anywhere warning. Node placement is ephemeral: the document carries no
+  positions, so the canvas keeps dragged and dropped placements as view state and re-derives
+  the layout when the graph shape changes.
 - The flow designer opens (epic 17): a first-party view lists every flow — head status,
   search, status filter — and draws the head document's graph on an `@xyflow/react`
   canvas, nodes laid out left to right by dependency depth because flow documents carry

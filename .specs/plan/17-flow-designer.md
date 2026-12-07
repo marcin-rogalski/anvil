@@ -10,12 +10,12 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
 
 ## Tasks
 
-- [ ] `extensions/flow-designer`: view registration (epic 14 contract); canvas via
+- [x] `extensions/flow-designer`: view registration (epic 14 contract); canvas via
       react-flow; flow list sidebar (search, status filter: active/proposed/inactive)
-- [ ] Node palette: grouped by capability id namespace; each entry shows description +
+- [x] Node palette: grouped by capability id namespace; each entry shows description +
       input schema summary (from `CapabilityDescriptor`, epic 07); drag-to-canvas creates a
       node with default params
-- [ ] Node editing: parameter panel rendered by `SchemaForm` (epic 13) from the bound
+- [x] Node editing: parameter panel rendered by `SchemaForm` (epic 13) from the bound
       capability's input schema (minus edge-supplied inputs); binding mode toggle for
       dynamic-binding nodes (expression editor with the resolution source documented —
       `$input.*`, `$fact.*`, `$params.*`); provides/consumes editor (blackboard declaration)
@@ -37,7 +37,7 @@ engine knows it exists. Doc: `docs/ui-shell.md`, `docs/flows.md`.
 - [ ] Proposed-revision review: when an agent saves a flow (epic 16), the designer shows the
       proposal with diff-vs-current-head and the approve/reject actions route through the
       approval gate (epic 15) — the designer is the human's review surface for agent work
-- [ ] Canvas UX states: empty (no flows), loading, error (invalid document — renders the
+- [x] Canvas UX states: empty (no flows), loading, error (invalid document — renders the
       parse failure, never a white screen), read-only (proposed under review)
 - [ ] Tests: schema-comparison helper unit matrix (compatible/incompatible/partial);
       edge-validation behavior in canvas (component tests); trigger-form per kind; diff
