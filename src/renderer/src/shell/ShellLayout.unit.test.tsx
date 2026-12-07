@@ -36,7 +36,7 @@ const listing = {
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
         { id: 'demo.notes', title: 'Notes', order: 2, region: 'workspace' },
         { id: 'demo.log', title: 'Log', order: 3, region: 'inspector' },
-        { id: 'demo.canvas', title: 'Canvas', order: 4, region: 'inspector', opensWide: true },
+        { id: 'demo.canvas', title: 'Canvas', order: 4, region: 'inspector' },
       ],
     },
   ],
@@ -320,23 +320,6 @@ describe('ShellLayout', () => {
       showApprovalPrompt = true;
       await loadAppPreferences();
     }
-  });
-
-  it('widens the inspector for a view that opens wide, and narrows it for one that does not', async () => {
-    await renderShell();
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Inspector"]')?.click(),
-    );
-    const drawer = () => container.querySelector('aside[aria-label="Inspector"]');
-    expect(drawer()?.hasAttribute('data-wide')).toBe(false);
-    const inspectorTab = (label: string) =>
-      [...(drawer()?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].find(
-        (tab) => tab.textContent === label,
-      );
-    await act(async () => inspectorTab('Canvas')?.click());
-    expect(drawer()?.hasAttribute('data-wide')).toBe(true);
-    await act(async () => inspectorTab('Log')?.click());
-    expect(drawer()?.hasAttribute('data-wide')).toBe(false);
   });
 
   it('leaves the frame alone while a modal dialog holds the keyboard', async () => {

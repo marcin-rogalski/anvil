@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Drawer, ErrorState, getTabIdForPanel, Tabs } from '@anvil/ui';
 import { ExtensionRegistryPanel } from './ExtensionRegistryPanel';
 import type { MenuEntry } from './menuEntries';
@@ -17,18 +17,12 @@ export function InspectorDrawer({
   views: readonly MenuEntry[];
   onClose: () => void;
 }) {
-  const [isWide, setIsWide] = useState(false);
   const [panelId, setPanelId] = useState<string | undefined>(undefined);
   const panels = [
     ...views.map((view) => ({ id: view.id, label: view.title })),
     { id: REGISTRY_PANEL_ID, label: 'Extensions' },
   ];
   const activeId = panels.find((panel) => panel.id === panelId)?.id ?? panels[0]?.id ?? '';
-  const opensWide = views.find((view) => view.id === activeId)?.opensWide === true;
-
-  useEffect(() => {
-    if (open) setIsWide(opensWide);
-  }, [open, opensWide]);
   const ViewComponent =
     activeId === REGISTRY_PANEL_ID ? undefined : viewDefinitionFor(activeId)?.component;
 
@@ -37,8 +31,6 @@ export function InspectorDrawer({
       open={open}
       title="Inspector"
       onClose={onClose}
-      wide={isWide}
-      onWideChange={setIsWide}
       tabs={
         <Tabs
           ariaLabel="Inspector views"

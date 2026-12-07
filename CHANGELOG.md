@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The inspector sheet resizes by dragging its inner edge or stepping it with the keyboard,
+  stopping short of the full frame; the wide mode that covered it is gone (floating-sheet epic).
 - While the inspector sheet is open, the content, the sidebar and the footer blur and dim
   behind it (floating-sheet epic).
 - The inspector sheet floats: it runs a touch past the content row and carries a per-theme

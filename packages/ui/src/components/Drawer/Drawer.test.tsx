@@ -89,22 +89,17 @@ describe('Drawer', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('offers widening only when the caller handles it, and reports the toggle', async () => {
-    const onWideChange = vi.fn();
-    const { rerender } = render(
+  it('resizes in steps from the keyboard at its inner edge', async () => {
+    render(
       <Drawer open title="Inspector" onClose={() => {}}>
         Body
       </Drawer>,
     );
-    expect(screen.queryByRole('button', { name: 'Widen the inspector' })).toBeNull();
-    rerender(
-      <Drawer open title="Inspector" onClose={() => {}} wide={false} onWideChange={onWideChange}>
-        Body
-      </Drawer>,
-    );
-    const widen = screen.getByRole('button', { name: 'Widen the inspector' });
-    expect(widen).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(widen);
-    expect(onWideChange).toHaveBeenCalledWith(true);
+    const separator = screen.getByRole('separator');
+    separator.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(separator).toHaveAttribute('aria-valuenow', '392');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(separator).toHaveAttribute('aria-valuenow', '360');
   });
 });

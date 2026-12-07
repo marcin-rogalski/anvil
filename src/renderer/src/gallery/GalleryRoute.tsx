@@ -99,7 +99,6 @@ export function GalleryRoute() {
   const [search, setSearch] = useState('');
   const [surface, setSurface] = useState('chat');
   const [thread, setThread] = useState('digest');
-  const [drawerWide, setDrawerWide] = useState(false);
   const [inspectorTab, setInspectorTab] = useState('log');
   const [density, setDensity] = useState('comfortable');
 
@@ -303,8 +302,6 @@ export function GalleryRoute() {
               open
               title="Inspector"
               onClose={() => {}}
-              wide={drawerWide}
-              onWideChange={setDrawerWide}
               tabs={
                 <Tabs
                   ariaLabel="Inspector views"

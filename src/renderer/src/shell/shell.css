@@ -197,11 +197,6 @@
   right: calc(var(--anvil-drawer-width) + var(--anvil-space-4));
 }
 
-/* A widened inspector leaves no room beside it; the header badge and footer chip remain. */
-.shell-body:has(> .anvil-drawer[data-wide]) > .anvil-notice {
-  display: none;
-}
-
 .shell-approval-lead {
   margin: 0 0 var(--anvil-space-4);
   color: var(--anvil-fg-muted);

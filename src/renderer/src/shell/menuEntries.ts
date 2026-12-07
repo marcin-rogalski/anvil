@@ -18,7 +18,6 @@ export function menuEntriesFrom(extensions: readonly ExtensionListing[]): MenuEn
         order: view.order,
         icon: view.icon,
         region: view.region,
-        opensWide: view.opensWide,
         extensionId: entry.extensionId,
       })),
     )

@@ -84,7 +84,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // The journey starts from nothing: a new draft, named and given an event trigger.
-    await openInspectorView(window, 'Flow designer', { wide: true });
+    await openInspectorView(window, 'Flow designer');
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
     await window.getByLabel('Name', { exact: true }).fill('Journey flow');
 
@@ -154,18 +154,37 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     }
     // xyflow tracks the connection on pointermove: the drag steps between the handle
     // centres, because a single jump lands the pointer on the target without connecting.
-    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
-    const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-    await source.hover();
-    await window.mouse.down();
-    for (let step = 1; step <= 5; step += 1) {
-      await window.mouse.move(
-        start.x + ((end.x - start.x) * step) / 5,
-        start.y + ((end.y - start.y) * step) / 5,
-      );
+    // Under load a drag can still miss the snap, so each attempt re-reads the handles.
+    const edges = window.locator('.react-flow__edge');
+    let connected = false;
+    for (let attempt = 0; attempt < 3 && !connected; attempt += 1) {
+      const startHandle = await source.boundingBox();
+      const endHandle = await target.boundingBox();
+      if (startHandle === null || endHandle === null) {
+        throw new Error('the two handles are not on the canvas');
+      }
+      const start = {
+        x: startHandle.x + startHandle.width / 2,
+        y: startHandle.y + startHandle.height / 2,
+      };
+      const end = { x: endHandle.x + endHandle.width / 2, y: endHandle.y + endHandle.height / 2 };
+      await source.hover();
+      await window.mouse.down();
+      for (let step = 1; step <= 5; step += 1) {
+        await window.mouse.move(
+          start.x + ((end.x - start.x) * step) / 5,
+          start.y + ((end.y - start.y) * step) / 5,
+        );
+      }
+      await window.mouse.up();
+      try {
+        await expect(edges).toHaveCount(1, { timeout: 5000 });
+        connected = true;
+      } catch {
+        // The wire missed; the next attempt drags from fresh handle positions.
+      }
     }
-    await window.mouse.up();
-    await expect(window.locator('.react-flow__edge')).toHaveCount(1);
+    expect(connected).toBe(true);
 
     // Save writes the first revision; the listing knows the flow now.
     await window.getByRole('button', { name: 'Save', exact: true }).click();

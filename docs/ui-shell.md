@@ -94,8 +94,8 @@ The app window frame is fixed by the shell, not by extensions:
   It slides over the content, floats a touch taller than the content row on its sheet
   shadow, lists the views whose contribution says `region: inspector` and ends with the
   shell's read-only extension registry; while it is open the content, the sidebar and the
-  footer blur and dim behind it; it widens to the sidebar line for
-  views that need room. Its tabs take one Tab stop: arrows, Home and End move between them,
+  footer blur and dim behind it; it resizes by dragging its inner edge,
+  stopping short of the full frame; the keyboard steps it in 32px. Its tabs take one Tab stop: arrows, Home and End move between them,
   and the panel below is named by the tab it shows. The app menu moves DevTools to `⌥⌘J`,
   because Electron's default menu claims `⌥⌘I`.
 - **Approval prompt** — while an approval is pending, the header shows a shield with its
@@ -125,7 +125,7 @@ imports core internals.
 The manifest declares; the module renders. Each half is validated on its own, and a
 contribution whose id has no bundled component renders an ErrorState, never a crash. The
 manifest is the only source of a view's label and placement: `title`, `order`, `icon`,
-`region` and `opensWide` live there, and the module carries the same `id` and its components
+`region` lives there, and the module carries the same `id` and its components
 (ADR-0013).
 
 The manifest contribution — what the tab strip and the drawer are built from:
@@ -151,8 +151,6 @@ export const chatView = defineView({
 
 - **Region.** In the manifest, `region: 'workspace'` (the default) makes the view a tab;
   `region: 'inspector'` parks it in the inspector drawer. Engine views (log, approvals, flows) are inspector views.
-  `opensWide: true` widens the drawer whenever that inspector view is shown; the user can
-  still narrow it. The flow designer sets it.
 - **Icon.** `icon` names a system icon from `VIEW_ICON_NAMES` in `@anvil/sdk`; the shell draws
   it, so every theme stays consistent. A manifest still carrying the retired `menuIcon` key
   parses, and the key is dropped (ADR-0012).

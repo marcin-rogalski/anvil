@@ -44,6 +44,46 @@ test('the sheet floats a little taller than the content beneath it', async () =>
   }
 });
 
+test('the sheet resizes by dragging its inner edge, and stops short of the whole frame', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      await openInspectorView(window, 'Log explorer');
+      const sheet = window.getByRole('complementary', { name: 'Inspector', exact: true });
+      const dragHandle = async (targetX: number) => {
+        const handle = await sheet
+          .getByRole('separator', { name: 'Resize the inspector', exact: true })
+          .boundingBox();
+        const box = await sheet.boundingBox();
+        if (handle === null || box === null) throw new Error('the sheet or its handle has no box');
+        await window.mouse.move(handle.x + handle.width / 2, box.y + 40);
+        await window.mouse.down();
+        await window.mouse.move(targetX, box.y + 40, { steps: 8 });
+        await window.mouse.up();
+      };
+      const before = await sheet.boundingBox();
+      const handle = await sheet
+        .getByRole('separator', { name: 'Resize the inspector', exact: true })
+        .boundingBox();
+      if (before === null || handle === null) throw new Error('the sheet or its handle has no box');
+      await dragHandle(handle.x - 200);
+      const after = await sheet.boundingBox();
+      expect(before !== null && after !== null && after.width - before.width > 100).toBe(true);
+
+      await dragHandle(40);
+      const capped = await sheet.boundingBox();
+      const body = await window.locator('.shell-body').boundingBox();
+      expect(capped !== null && body !== null && capped.width < body.width * 0.8).toBe(true);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});
+
 test('the frame blurs and dims while the sheet is open', async () => {
   const home = makeHome();
   try {

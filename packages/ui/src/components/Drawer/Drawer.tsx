@@ -1,24 +1,38 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { IconButton } from '../IconButton/IconButton';
+
+// The sheet stops short of the whole frame: a drag never covers more than three
+// quarters of the body, and never less than the width its content needs.
+const MAX_WIDTH_RATIO = 0.75;
+const MIN_WIDTH_PX = 360;
+const KEYBOARD_STEP_PX = 32;
+
+const clampWidth = (width: number, min: number, max: number): number =>
+  Math.min(Math.max(width, min), max);
 
 export function Drawer({
   open,
   title,
   onClose,
-  wide = false,
-  onWideChange,
   tabs,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
-  wide?: boolean | undefined;
-  onWideChange?: ((wide: boolean) => void) | undefined;
   tabs?: ReactNode | undefined;
   children: ReactNode;
 }) {
   const drawerRef = useRef<HTMLElement>(null);
+  const [widthPx, setWidthPx] = useState<number | undefined>(undefined);
+  const [maxWidthPx, setMaxWidthPx] = useState(Number.POSITIVE_INFINITY);
 
   // Focus moves in so Escape reaches the drawer, and returns to the opener on close.
   useEffect(() => {
@@ -27,6 +41,64 @@ export function Drawer({
     drawerRef.current?.focus();
     return () => opener?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const bodyWidth = drawerRef.current?.parentElement?.clientWidth ?? 0;
+      const max =
+        bodyWidth > 0
+          ? Math.max(Math.floor(bodyWidth * MAX_WIDTH_RATIO), MIN_WIDTH_PX)
+          : Number.POSITIVE_INFINITY;
+      setMaxWidthPx(max);
+      setWidthPx(
+        (width) =>
+          width ??
+          clampWidth(
+            Math.round(drawerRef.current?.getBoundingClientRect().width ?? 0),
+            MIN_WIDTH_PX,
+            max,
+          ),
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [open]);
+
+  // The approval notice sits clear of the sheet, so the sheet publishes its width.
+  useEffect(() => {
+    if (widthPx === undefined) return;
+    drawerRef.current?.parentElement?.style.setProperty('--anvil-drawer-width', `${widthPx}px`);
+  }, [widthPx]);
+
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const startX = event.clientX;
+    const startWidth = drawerRef.current?.getBoundingClientRect().width ?? 0;
+    event.preventDefault();
+    const move = (pointer: globalThis.PointerEvent) => {
+      setWidthPx(clampWidth(startWidth + (startX - pointer.clientX), MIN_WIDTH_PX, maxWidthPx));
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+  };
+
+  const stepWidth = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step =
+      event.key === 'ArrowLeft'
+        ? KEYBOARD_STEP_PX
+        : event.key === 'ArrowRight'
+          ? -KEYBOARD_STEP_PX
+          : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    setWidthPx(clampWidth((widthPx ?? MIN_WIDTH_PX) + step, MIN_WIDTH_PX, maxWidthPx));
+  };
 
   if (!open) return null;
   const closeOnEscape = (event: KeyboardEvent) => {
@@ -42,19 +114,21 @@ export function Drawer({
       tabIndex={-1}
       className="anvil-drawer"
       aria-label={title}
-      data-wide={wide ? true : undefined}
+      style={widthPx === undefined ? undefined : { width: widthPx }}
       onKeyDown={closeOnEscape}
     >
+      <hr
+        aria-orientation="vertical"
+        aria-label={`Resize the ${title.toLowerCase()}`}
+        aria-valuemin={MIN_WIDTH_PX}
+        aria-valuemax={Number.isFinite(maxWidthPx) ? maxWidthPx : undefined}
+        aria-valuenow={widthPx}
+        tabIndex={0}
+        onPointerDown={startDrag}
+        onKeyDown={stepWidth}
+      />
       <div className="anvil-drawer-header">
         <h2 className="anvil-drawer-title">{title}</h2>
-        {onWideChange === undefined ? null : (
-          <IconButton
-            icon="expand"
-            label={`Widen the ${title.toLowerCase()}`}
-            pressed={wide}
-            onClick={() => onWideChange(!wide)}
-          />
-        )}
         <IconButton
           icon="close"
           label={`Close the ${title.toLowerCase()}`}

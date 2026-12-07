@@ -53,7 +53,7 @@ test('the canvas renders and pans a 200-node flow', async () => {
     // The app owns the schema: seed once the shell has started.
     seedProposedFlow(join(home, 'anvil.db'), 'rev-perf-smoke', smokeFlow());
 
-    await openInspectorView(window, 'Flow designer', { wide: true });
+    await openInspectorView(window, 'Flow designer');
     await window.getByRole('button', { name: /Perf smoke/ }).click();
 
     // The render budget: every node of the chain appears within ten seconds of opening.
