@@ -278,6 +278,7 @@ describe('IpcEndpoint', () => {
       extensionId: 'demo.extension',
       status: 'pending',
       loaded: false,
+      isFirstParty: false,
       version: '1.0.0',
       views: [{ id: 'demo.extension.panel', title: 'Demo panel', order: 1 }],
     });
@@ -295,6 +296,16 @@ describe('IpcEndpoint', () => {
       extensionId: 'demo.extension',
     })) as IpcResponse<'extensions.revoke'>;
     expect(revoked).toEqual({ status: 'revoked', wasLoaded: true });
+  });
+
+  it('marks an extension under a first-party root as first party', async () => {
+    writeExtensionFixture(join(firstPartyRoot, 'bundled'));
+    const response = (await endpoint.handle(
+      'extensions.list',
+      {},
+    )) as IpcResponse<'extensions.list'>;
+    expect(response.extensions).toHaveLength(1);
+    expect(response.extensions[0]).toMatchObject({ isFirstParty: true });
   });
 
   it('refuses an approval whose folder does not exist', async () => {

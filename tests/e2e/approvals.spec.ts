@@ -8,7 +8,6 @@ import type { ElectronApplication } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { seedProposedFlow } from './seedProposedFlow';
 import { openInspectorView } from './inspector';
-import { openSettingsSection } from './settings';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
@@ -130,10 +129,12 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
     await window.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(window.getByText('No pending approvals', { exact: true })).toBeVisible();
 
-    // The head never moved: the settings surface still shows the flow as proposed.
-    await openSettingsSection(window, 'Extensions');
+    // The head never moved: the flow designer still lists the flow as proposed.
+    await openInspectorView(window, 'Flow designer');
     await expect(
-      window.locator('table[aria-label="Flows"]').getByText('proposed', { exact: true }),
+      window
+        .getByRole('list', { name: 'Flows', exact: true })
+        .getByText('proposed', { exact: true }),
     ).toBeVisible();
 
     // The decision is a fact; the activation never happened.

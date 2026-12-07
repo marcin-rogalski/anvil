@@ -8,6 +8,7 @@ const listing = (
   directory: `/tmp/${overrides.extensionId}`,
   status: 'approved',
   loaded: true,
+  isFirstParty: true,
   version: '1.0.0',
   ...overrides,
 });

@@ -140,6 +140,7 @@ export const ipcChannels = {
               status: z.enum(['invalid', 'pending', 'approved']),
               invalidReason: z.string().optional(),
               loaded: z.boolean(),
+              isFirstParty: z.boolean(),
               version: z.string().optional(),
               views: z.array(viewContributionSchema).optional(),
             })

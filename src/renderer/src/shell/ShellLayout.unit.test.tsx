@@ -31,6 +31,7 @@ const listing = {
       directory: '/extensions/demo',
       status: 'approved',
       loaded: true,
+      isFirstParty: true,
       views: [
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
         { id: 'demo.notes', title: 'Notes', order: 2, region: 'workspace' },
@@ -124,7 +125,7 @@ describe('ShellLayout', () => {
     });
     expect(tab('settings').getAttribute('aria-selected')).toBe('true');
     expect(container.querySelector('h1')?.textContent).toBe('Extensions');
-    expect(container.querySelector('[aria-label="Loading extensions"]')).not.toBeNull();
+    expect(container.querySelector('.anvil-settings-row-label')?.textContent).toBe('demo.provider');
     const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
     const items = [...(sidebar?.querySelectorAll('.anvil-sidebar-item') ?? [])];
     expect(items.map((item) => item.textContent)).toEqual([
@@ -137,6 +138,23 @@ describe('ShellLayout', () => {
     expect(items[4]?.getAttribute('aria-current')).toBe('true');
     await act(async () => (items[1] as HTMLButtonElement).click());
     expect(onNavigate).toHaveBeenLastCalledWith('settings/appearance');
+  });
+
+  it('titles an extension route with the extension id and keeps Extensions current', async () => {
+    await act(async () => {
+      root.render(
+        <ShellLayout
+          settingsSection={findSettingsSectionFromRoute('settings/extensions/demo.provider')}
+          settingsExtensionId="demo.provider"
+          onNavigate={vi.fn()}
+        />,
+      );
+    });
+    expect(container.querySelector('h1')?.textContent).toBe('demo.provider');
+    expect(
+      container.querySelector('aside[aria-label="Settings sidebar"] [aria-current="true"]')
+        ?.textContent,
+    ).toBe('Extensions');
   });
 
   it('lands on the first surface with its sidebar, content and footer chips', async () => {

@@ -33,10 +33,15 @@ const titleBar = globalThis.navigator?.userAgent.includes('Macintosh') ? 'inset'
 
 export interface ShellLayoutProps {
   readonly settingsSection: SettingsSection | undefined;
+  readonly settingsExtensionId?: string | undefined;
   readonly onNavigate: (route: string) => void;
 }
 
-export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
+export function ShellLayout({
+  settingsSection,
+  settingsExtensionId,
+  onNavigate,
+}: ShellLayoutProps) {
   const settings = settingsSection !== undefined;
   const [listing, setListing] = useState<Listing | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
@@ -171,7 +176,12 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
             aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
           >
             {settingsSection !== undefined ? (
-              <SettingsView section={settingsSection} surfaces={surfaces} />
+              <SettingsView
+                section={settingsSection}
+                extensionId={settingsExtensionId}
+                surfaces={surfaces}
+                onNavigate={onNavigate}
+              />
             ) : loadError !== undefined ? (
               <ErrorState title="The shell could not load the view list" message={loadError} />
             ) : listing === undefined ? (

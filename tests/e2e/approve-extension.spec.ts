@@ -57,15 +57,30 @@ test('a dropped-in extension is approved through the UI and becomes active', asy
     await openSettingsSection(window, 'Extensions');
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
 
-    // The drop happens while the surface is open: Refresh is how a human notices it.
+    // The drop happens while the section is open: leaving it and coming back is how a
+    // human notices it, because the section reads the list when it opens.
     dropExtension(externalRoot);
-    await window.getByRole('button', { name: 'Refresh', exact: true }).click();
-    const row = window.getByRole('row', { name: /demo\.extension/ });
+    await openSettingsSection(window, 'General');
+    await openSettingsSection(window, 'Extensions');
+    const row = window.locator('.anvil-settings-row').filter({ hasText: 'demo.extension' });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(row.getByText('Version 1.0.0. Dropped in.', { exact: true })).toBeVisible();
 
     await row.getByRole('button', { name: 'Approve', exact: true }).click();
     // Active means loaded: the module imported at runtime and its capability registered.
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
+
+    // Configure opens the extension's own page; revoking there returns to the list,
+    // where the extension asks for approval again.
+    await row.getByRole('button', { name: 'Configure', exact: true }).click();
+    await expect(
+      window.getByRole('heading', { level: 1, name: 'demo.extension', exact: true }),
+    ).toBeVisible();
+    await window.getByRole('button', { name: 'Revoke demo.extension', exact: true }).click();
+    await expect(
+      window.getByRole('heading', { level: 1, name: 'Extensions', exact: true }),
+    ).toBeVisible();
+    await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

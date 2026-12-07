@@ -3,7 +3,7 @@ import { Button, ErrorState, ThemeProvider } from '@anvil/ui';
 import { GalleryRoute } from './gallery/GalleryRoute';
 import { ShellLayout } from './shell/ShellLayout';
 import { useAppPreferences } from './shell/appPreferences';
-import { findSettingsSectionFromRoute } from './shell/settingsSections';
+import { findExtensionIdFromRoute, findSettingsSectionFromRoute } from './shell/settingsSections';
 
 function currentRoute(): string {
   return window.location.hash.replace(/^#/, '');
@@ -59,7 +59,11 @@ export function App() {
   // The gallery switches themes itself, so the stored theme wraps only the app's routes.
   return (
     <ThemeProvider theme={theme}>
-      <ShellLayout settingsSection={findSettingsSectionFromRoute(route)} onNavigate={navigate} />
+      <ShellLayout
+        settingsSection={findSettingsSectionFromRoute(route)}
+        settingsExtensionId={findExtensionIdFromRoute(route)}
+        onNavigate={navigate}
+      />
     </ThemeProvider>
   );
 }

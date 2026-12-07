@@ -1,16 +1,20 @@
 import { type ReactNode, useId } from 'react';
+import { Icon } from '../Icon/Icon';
 
 export function SettingsPage({
   title,
   lead,
+  back,
   children,
 }: {
   title: string;
   lead?: string | undefined;
+  back?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="anvil-settings-page">
+      {back}
       <h1 className="anvil-settings-page-title">{title}</h1>
       {lead === undefined ? null : <p className="anvil-settings-page-lead">{lead}</p>}
       {children}
@@ -46,7 +50,7 @@ export function SettingsRow({
   help,
   control,
 }: {
-  label: string;
+  label: ReactNode;
   help?: string | undefined;
   control: ReactNode;
 }) {
@@ -57,4 +61,17 @@ export function SettingsRow({
       <div className="anvil-settings-row-control">{control}</div>
     </div>
   );
+}
+
+export function SettingsBackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="anvil-settings-back" onClick={onClick}>
+      <Icon name="back" size={14} />
+      {label}
+    </button>
+  );
+}
+
+export function SettingsDangerZone({ children }: { children: ReactNode }) {
+  return <div className="anvil-settings-danger-zone">{children}</div>;
 }

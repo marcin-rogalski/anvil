@@ -34,8 +34,7 @@ The app window frame is fixed by the shell, not by extensions:
   open the shell-provided settings surface on General. Its sidebar lists five sections:
   General, Appearance, Approvals, Listener and MCP, and Extensions. The route carries the
   section (`#settings/<section>`); the bare `#settings`, which the tray opens, lands on
-  General. Extensions holds the extensions list with approve / re-approve / revoke,
-  per-extension settings forms, and the flows list (below). Where app preferences live:
+  General. Extensions lists each extension (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each
   `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
   sets the theme on every surface, extensions' included. General holds three rows. Keep
@@ -63,6 +62,18 @@ The app window frame is fixed by the shell, not by extensions:
   read the system status: the `system.status` channel answers it, and `system.statusChanged`
   pushes each change to the window. The status is the live listener's, not a fact, and it
   is not a usecase: it belongs to the window alone.
+  Extensions is a list and a detail page. The list has one row per extension: its id, "Version
+  V. First party." or "Version V. Dropped in." (the listing's `isFirstParty`, true when the
+  extension's folder is under a first-party root), a status tag, and the one action that fits
+  the status: pending, Approve; approved but not loaded, Re-approve; active, Configure; invalid,
+  none, with the invalid reason in the help. Flows are not listed here; they live in the
+  flow designer. The section reads the list when it opens, so a folder dropped in meanwhile
+  appears the next time the section opens. Configure goes to `#settings/extensions/<extensionId>`,
+  so back, and the tray, work from it: a back button "Extensions", the extension's id as the
+  page title, its settings form (saving returns to the list), and a danger zone whose
+  "Revoke <extensionId>" unloads the extension and returns to the list; the approval is asked
+  for again on the next start. An id the list does not hold shows "This extension is not
+  installed" with the back button.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
@@ -180,7 +191,7 @@ settings surface renders them automatically:
   `jsonSchema` mode. The save usecase validates; its rejection reason
   (`notLoaded`, `noSettingsSchema`, `invalidSettings`) is the only error the form shows.
   Field-level client errors are deferred (epic 14 deviations).
-- The form opens per-extension from the settings surface. The app-level sections, the
+- The form is the body of an extension's own settings page (`#settings/extensions/<extensionId>`). The app-level sections, the
   listener port among them, are the shell's own and read app preferences (ADR-0014).
 - The _same renderer_ powers node-parameter forms in the flow designer — one mechanism,
   two consumers, zero per-extension UI code for configuration.

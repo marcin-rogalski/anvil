@@ -20,14 +20,14 @@ keeps across restarts, plus footer chips that show the listener and MCP state.
       which the approval gate reads
 - [x] Listener and MCP: the port, where a change restarts the listener, and the MCP address
       with a copy action
-- [ ] Extensions: each extension with its state and a Configure action into its settings
+- [x] Extensions: each extension with its state and a Configure action into its settings
       form; revoking sits in a danger zone
 - [x] system status: a channel reports the listener's and the MCP mount's state, with an
       event on change; the footer's system side shows them as chips
-- [ ] MCP parity: every new driving port is exposed over MCP or allowlisted with a reason
-- [ ] tests: unit for each section and the status chips; e2e that a changed theme and a
+- [x] MCP parity: every new driving port is exposed over MCP or allowlisted with a reason
+- [x] tests: unit for each section and the status chips; e2e that a changed theme and a
       changed port survive a restart
-- [ ] docs: `docs/ui-shell.md` settings section, the glossary for any new noun, and the
+- [x] docs: `docs/ui-shell.md` settings section, the glossary for any new noun, and the
       changelog
 
 ## Acceptance

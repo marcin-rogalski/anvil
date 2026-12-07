@@ -45,10 +45,9 @@ test('settings opens the extensions surface', async () => {
   try {
     const window = await app.firstWindow();
     await openSettingsSection(window, 'Extensions');
-    // The hermetic roots hold nothing, so the surface shows both empty states —
-    // proof the gear works, the fetches cross the bridge and the view renders.
+    // The hermetic roots hold nothing, so the section shows its empty state —
+    // proof the gear works, the fetch crosses the bridge and the view renders.
     await expect(window.getByText('No extensions installed', { exact: true })).toBeVisible();
-    await expect(window.getByText('No flows are saved yet.', { exact: true })).toBeVisible();
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

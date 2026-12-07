@@ -1233,6 +1233,26 @@
   gap: var(--anvil-space-2);
 }
 
+.anvil-settings-danger-zone {
+  margin-top: var(--anvil-space-8);
+  padding-top: var(--anvil-space-4);
+  border-top: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.anvil-settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 var(--anvil-space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--anvil-accent);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .anvil-choices {
   display: flex;
   flex-direction: column;

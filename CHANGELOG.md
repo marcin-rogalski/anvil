@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings → Extensions lists each extension as a row with its state, origin and one action,
+  and Configure opens `#settings/extensions/<id>` with its settings form and a danger zone
+  to revoke (epic 22); the duplicate heading and the flows table left the page.
 - Settings → Listener and MCP moves the port without a restart and copies the MCP address
   (epic 22, ADR-0014): a busy port keeps the old socket, a busy start no longer fails the
   shell, and a `system.status` channel feeds the footer's listener chip.

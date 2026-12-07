@@ -48,6 +48,21 @@ export function toSettingsRoute(sectionId: SettingsSectionId): string {
   return `${SETTINGS_ROUTE}/${sectionId}`;
 }
 
+export function toExtensionSettingsRoute(extensionId: string): string {
+  return `${toSettingsRoute('extensions')}/${encodeURIComponent(extensionId)}`;
+}
+
+export function findExtensionIdFromRoute(route: string): string | undefined {
+  const [head, sectionId, encodedId, ...rest] = route.split('/');
+  if (head !== SETTINGS_ROUTE || sectionId !== 'extensions') return undefined;
+  if (encodedId === undefined || encodedId === '' || rest.length > 0) return undefined;
+  try {
+    return decodeURIComponent(encodedId);
+  } catch {
+    return undefined;
+  }
+}
+
 // The tray and ⌘, open the bare route, and a section the app no longer has still lands
 // in settings, on its first section.
 export function findSettingsSectionFromRoute(route: string): SettingsSection | undefined {

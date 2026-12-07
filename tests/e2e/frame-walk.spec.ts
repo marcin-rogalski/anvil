@@ -58,7 +58,9 @@ test('the frame lands on the first surface, swaps its sidebar and keeps the engi
     await expect(
       settingsSidebar.getByRole('button', { name: 'Extensions', exact: true }),
     ).toHaveAttribute('aria-current', 'true');
-    await expect(window.locator('table[aria-label="Flows"]')).toBeVisible();
+    await expect(
+      window.getByRole('heading', { level: 1, name: 'Extensions', exact: true }),
+    ).toBeVisible();
     await window.keyboard.press('Meta+Digit1');
     await expect(chat).toHaveAttribute('aria-selected', 'true');
     await expect(composer).toBeVisible();

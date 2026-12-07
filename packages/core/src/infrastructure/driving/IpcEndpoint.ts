@@ -437,6 +437,7 @@ export class IpcEndpoint {
         status: entry.status,
         invalidReason: entry.invalidReason,
         loaded: loaded !== undefined,
+        isFirstParty: this.#isFirstParty(entry.directory),
         version: entry.version,
         views: entry.views === undefined ? undefined : [...entry.views],
       });
@@ -444,11 +445,14 @@ export class IpcEndpoint {
     return listings;
   }
 
-  #originOf(directory: string): 'first-party' | 'external' {
-    const underFirstParty = this.#config.firstPartyRoots.some(
+  #isFirstParty(directory: string): boolean {
+    return this.#config.firstPartyRoots.some(
       (root) => directory === root || directory.startsWith(`${root}${sep}`),
     );
-    return underFirstParty ? 'first-party' : 'external';
+  }
+
+  #originOf(directory: string): 'first-party' | 'external' {
+    return this.#isFirstParty(directory) ? 'first-party' : 'external';
   }
 
   async #attachStream(streamId: string, fromSeq?: number): Promise<IpcResponse<'streams.attach'>> {
