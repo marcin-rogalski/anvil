@@ -130,6 +130,23 @@ describe('startShell', () => {
     expect(extensions[0]?.loaded).toBe(true);
   });
 
+  it('leaves a switched-off extension unloaded across a restart', async () => {
+    writeExtensionFixture(join(firstPartyRoot, 'demo.extension'));
+    const first = await start();
+    await first.handle('extensions.set-enabled', {
+      extensionId: 'demo.extension',
+      directory: join(firstPartyRoot, 'demo.extension'),
+      enabled: false,
+    });
+    await first.stop();
+    shell = undefined;
+
+    const second = await start();
+    const extensions = await listExtensions(second);
+    expect(extensions[0]?.enabled).toBe(false);
+    expect(extensions[0]?.loaded).toBe(false);
+  });
+
   const startAgainstRepository = async (): Promise<RunningShell> => {
     shell = await startShell({
       dbPath,
