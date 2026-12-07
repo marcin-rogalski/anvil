@@ -11,6 +11,9 @@ detail, this file keeps the digest.
 
 - General gains a Start minimized toggle: with it on, every start waits in the menu bar
   without a window until the tray opens one (settings-and-extensions epic).
+- The extensions list rows expand: the id as the title, status and actions at the right, and
+  the version and provenance line collapsed until the row is opened (settings-and-extensions
+  epic).
 - Appearance offers Follow system: the theme resolves dark or light from the OS and follows
   OS changes; agent proposals word the choice as "Follow system" (settings-and-extensions epic).
 - Shrinking the window while the sheet is open pulls the sheet back inside the frame

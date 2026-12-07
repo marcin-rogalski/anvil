@@ -78,7 +78,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     });
 
     await openSettingsSection(window, 'Extensions');
-    const row = window.locator('.anvil-settings-row').filter({ hasText: 'demo.extension' });
+    const row = window.locator('.anvil-expandable-row').filter({ hasText: 'demo.extension' });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
     await row.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });

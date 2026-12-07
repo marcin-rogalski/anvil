@@ -62,8 +62,11 @@ test('a dropped-in extension is approved through the UI and becomes active', asy
     dropExtension(externalRoot);
     await openSettingsSection(window, 'General');
     await openSettingsSection(window, 'Extensions');
-    const row = window.locator('.anvil-settings-row').filter({ hasText: 'demo.extension' });
+    const row = window.locator('.anvil-expandable-row').filter({ hasText: 'demo.extension' });
     await expect(row.getByText('pending', { exact: true })).toBeVisible({ timeout: 10000 });
+    // The provenance line stays collapsed until the row is opened.
+    await expect(row.getByText('Version 1.0.0. Dropped in.', { exact: true })).toBeHidden();
+    await row.getByRole('button', { name: 'demo.extension', exact: true }).click();
     await expect(row.getByText('Version 1.0.0. Dropped in.', { exact: true })).toBeVisible();
 
     await row.getByRole('button', { name: 'Approve', exact: true }).click();

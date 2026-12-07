@@ -87,15 +87,17 @@ async function renderDetail(extensionId: string): Promise<void> {
 }
 
 const rowOf = (extensionId: string): HTMLElement => {
-  const found = [...container.querySelectorAll<HTMLElement>('.anvil-settings-row')].find(
-    (row) => row.querySelector('.anvil-settings-row-label')?.textContent === extensionId,
+  const found = [...container.querySelectorAll<HTMLElement>('.anvil-expandable-row')].find(
+    (row) => row.querySelector('.anvil-expandable-row-title')?.textContent === extensionId,
   );
   if (found === undefined) throw new Error(`no row for ${extensionId}`);
   return found;
 };
 
 const buttonLabelsIn = (row: HTMLElement): string[] =>
-  [...row.querySelectorAll('button')].map((button) => button.textContent ?? '');
+  [...row.querySelectorAll<HTMLElement>('.anvil-expandable-row-meta button')].map(
+    (button) => button.textContent ?? '',
+  );
 
 const buttonNamed = (scope: ParentNode, name: string): HTMLButtonElement => {
   const found = [...scope.querySelectorAll('button')].find((button) => button.textContent === name);
@@ -103,8 +105,13 @@ const buttonNamed = (scope: ParentNode, name: string): HTMLButtonElement => {
   return found;
 };
 
-const helpOf = (row: HTMLElement): string | null | undefined =>
-  row.querySelector('.anvil-settings-row-help')?.textContent;
+// The description stays collapsed until the row is opened, so reading it opens it first.
+const helpOf = async (row: HTMLElement): Promise<string | null | undefined> => {
+  const toggle = row.querySelector<HTMLButtonElement>('.anvil-expandable-row-toggle');
+  if (toggle === null) throw new Error('the row has no toggle');
+  await act(async () => toggle.click());
+  return row.querySelector('.anvil-expandable-row-description')?.textContent;
+};
 
 const tagOf = (row: HTMLElement): string | null | undefined =>
   row.querySelector('.anvil-tag')?.textContent;
@@ -147,9 +154,9 @@ describe('ExtensionsSettings list', () => {
       }),
     ];
     await renderList();
-    expect(helpOf(rowOf('first.party'))).toBe('Version 1.2.0. First party.');
-    expect(helpOf(rowOf('dropped.in'))).toBe('Version 0.3.0. Dropped in.');
-    expect(helpOf(rowOf('broken.one'))).toBe('Dropped in. manifestInvalid');
+    expect(await helpOf(rowOf('first.party'))).toBe('Version 1.2.0. First party.');
+    expect(await helpOf(rowOf('dropped.in'))).toBe('Version 0.3.0. Dropped in.');
+    expect(await helpOf(rowOf('broken.one'))).toBe('Dropped in. manifestInvalid');
   });
 
   it('shows the empty state when nothing is installed', async () => {

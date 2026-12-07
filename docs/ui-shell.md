@@ -69,11 +69,12 @@ The app window frame is fixed by the shell, not by extensions:
   read the system status: the `system.status` channel answers it, and `system.statusChanged`
   pushes each change to the window. The status is the live listener's, not a fact, and it
   is not a usecase: it belongs to the window alone.
-  Extensions is a list and a detail page. The list has one row per extension: its id, "Version
+  Extensions is a list and a detail page. The list has one expandable row per extension: its
+  id as the title, a status tag and the actions that fit the status at the right — pending,
+  Approve; approved but not loaded, Re-approve; Configure for every status but invalid;
+  invalid has no action — and a description collapsed until the row is opened: "Version
   V. First party." or "Version V. Dropped in." (the listing's `isFirstParty`, true when the
-  extension's folder is under a first-party root), a status tag, and the one action that fits
-  the status: pending, Approve; approved but not loaded, Re-approve; Configure for every
-  status but invalid; invalid has no action, and its reason is in the help. Flows are not listed here; they live in the
+  extension's folder is under a first-party root), plus the invalid reason. Flows are not listed here; they live in the
   flow designer. The section reads the list when it opens, so a folder dropped in meanwhile
   appears the next time the section opens. Configure goes to `#settings/extensions/<extensionId>`,
   so back, and the tray, work from it: a back button "Extensions", the extension's id as the

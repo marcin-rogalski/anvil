@@ -125,7 +125,9 @@ describe('ShellLayout', () => {
     });
     expect(tab('settings').getAttribute('aria-selected')).toBe('true');
     expect(container.querySelector('h1')?.textContent).toBe('Extensions');
-    expect(container.querySelector('.anvil-settings-row-label')?.textContent).toBe('demo.provider');
+    expect(container.querySelector('.anvil-expandable-row-title')?.textContent).toBe(
+      'demo.provider',
+    );
     const sidebar = container.querySelector('aside[aria-label="Settings sidebar"]');
     const items = [...(sidebar?.querySelectorAll('.anvil-sidebar-item') ?? [])];
     expect(items.map((item) => item.textContent)).toEqual([

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, EmptyState, SettingsGroup, SettingsRow, Tag } from '@anvil/ui';
+import { Button, EmptyState, ExpandableRow, SettingsGroup, Tag } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import { ExtensionListingGate } from './ExtensionListingGate';
 import { ExtensionSettingsDetail } from './ExtensionSettingsDetail';
@@ -77,13 +77,13 @@ function ExtensionsList({ onNavigate }: { onNavigate: (route: string) => void })
                 const status = statusFrom(entry);
                 const isBusy = busyId === entry.extensionId;
                 return (
-                  <SettingsRow
+                  <ExpandableRow
                     key={entry.extensionId}
-                    label={<span className="extensions-mono">{entry.extensionId}</span>}
-                    help={getHelpFromEntry(entry)}
-                    control={
+                    title={<span className="extensions-mono">{entry.extensionId}</span>}
+                    description={getHelpFromEntry(entry)}
+                    meta={<Tag tone={extensionStatusTone[status]}>{status}</Tag>}
+                    actions={
                       <>
-                        <Tag tone={extensionStatusTone[status]}>{status}</Tag>
                         {status === 'pending' ? (
                           <Button variant="primary" loading={isBusy} onClick={() => approve(entry)}>
                             Approve
