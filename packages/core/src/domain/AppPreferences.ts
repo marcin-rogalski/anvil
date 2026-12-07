@@ -3,7 +3,7 @@ import type { ApprovalRequest } from './ApprovalRequest';
 
 export const appPreferencesSchema = z
   .object({
-    theme: z.enum(['dark', 'light', 'high-contrast']),
+    theme: z.enum(['system', 'dark', 'light', 'high-contrast']),
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),
@@ -18,8 +18,9 @@ export const appPreferenceChangesSchema = appPreferencesSchema.partial();
 export type AppPreferenceChanges = z.infer<typeof appPreferenceChangesSchema>;
 
 /**
- * The user's choices for the app itself, stored by the core. `openOnSurfaceId` null means the
- * surface the window last showed; `approvalExpiryMinutes` null means a proposal never expires.
+ * The user's choices for the app itself, stored by the core. `theme` 'system' resolves to dark
+ * or light from the OS and follows OS changes; `openOnSurfaceId` null means the surface the
+ * window last showed; `approvalExpiryMinutes` null means a proposal never expires.
  * `openAtLogin` lives with the operating system, never in the store.
  */
 export type AppPreferences = z.infer<typeof appPreferencesSchema>;

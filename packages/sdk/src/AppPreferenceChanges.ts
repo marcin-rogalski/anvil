@@ -1,6 +1,7 @@
 import type { AppPreferenceChangesDto, AppPreferencesDto } from './Ipc';
 
 const THEME_LABELS: Readonly<Record<AppPreferencesDto['theme'], string>> = {
+  system: 'Follow system',
   dark: 'Dark',
   light: 'Light',
   'high-contrast': 'High contrast',

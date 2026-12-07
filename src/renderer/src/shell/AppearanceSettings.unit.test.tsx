@@ -82,6 +82,20 @@ describe('AppearanceSettings', () => {
     expect(radio('Dark').checked).toBe(true);
   });
 
+  it('offers Follow system and saves it as the system choice', async () => {
+    await act(async () => radio('Follow system').click());
+    expect(saves).toEqual([{ theme: 'system' }]);
+    expect(radio('Follow system').checked).toBe(true);
+  });
+
+  it('checks the stored Follow system choice', async () => {
+    stored = { ...stored, theme: 'system' };
+    await act(async () => {
+      for (const handler of pushHandlers) handler({ fact: changedFact });
+    });
+    expect(radio('Follow system').checked).toBe(true);
+  });
+
   it('saves the chosen theme and shows it as chosen', async () => {
     await act(async () => radio('Light').click());
     expect(saves).toEqual([{ theme: 'light' }]);

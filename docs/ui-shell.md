@@ -37,7 +37,9 @@ The app window frame is fixed by the shell, not by extensions:
   General. Extensions lists each extension (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each
   `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
-  sets the theme on every surface, extensions' included. General holds three rows. Keep
+  sets the theme on every surface, extensions' included — Follow system, Dark, Light or
+  High contrast, with Follow system resolving dark or light from the OS and following OS
+  changes. General holds three rows. Keep
   running with every window closed (`keepRunningWithWindowsClosed`, default on) is read by
   the main process when the last window closes: on, the core stays resident behind the tray;
   off, the app quits. Open at login (`openAtLogin`, default off) is not stored by the core: it
@@ -251,7 +253,10 @@ names a primitive or an undeclared token.
 
 **Modes.** `ThemeProvider` sets `data-theme` on the document element. Dark is the `:root`
 default (`:root, [data-theme="dark"]`), so the first paint is dark with no flash before
-React mounts; `[data-theme="light"]` and `[data-theme="high-contrast"]` override.
+React mounts; `[data-theme="light"]` and `[data-theme="high-contrast"]` override. The design
+system knows only the three concrete modes: the stored theme may also be `system`, which the
+renderer resolves against `prefers-color-scheme` (`useEffectiveTheme`) and re-resolves when
+the OS changes.
 High-contrast is real, not nominal: pure black and white (the one deliberate exception to
 the no-pure-black rule), 2px borders, a 3px focus ring, taller controls and a yellow focus
 colour — checked by the contrast gate like every other mode.

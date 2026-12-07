@@ -40,7 +40,7 @@ const approvalOriginSchema = z.discriminatedUnion('kind', [
  * the sdk cannot import the core. */
 const appPreferencesSchema = z
   .object({
-    theme: z.enum(['dark', 'light', 'high-contrast']),
+    theme: z.enum(['system', 'dark', 'light', 'high-contrast']),
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
     openAtLogin: z.boolean(),

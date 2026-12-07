@@ -31,6 +31,7 @@ describe('describeAppPreferenceChanges', () => {
   it.each([
     ['dark', 'Dark'],
     ['light', 'Light'],
+    ['system', 'Follow system'],
   ] as const)('words the %s theme as %s', (theme, value) => {
     expect(describeAppPreferenceChanges({ theme })).toEqual([{ label: 'Theme', value }]);
   });
