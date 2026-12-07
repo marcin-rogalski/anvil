@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The app icon is an anvil: the refined horned silhouette drawn as two separate white lines,
+  body and horn, on a blue gradient tile, and the menu-bar silhouette follows the same shape
+  (icon refresh).
 - Message times read as times, with the formatting the thread sidebar already uses, instead
   of the log's raw instants (chat follow-ups epic).
 - The message log follows a streaming reply to its tail unless the reader has scrolled up

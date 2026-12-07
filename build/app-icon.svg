@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Anvil</title>
+  <defs>
+    <linearGradient id="tile" x1="180" y1="60" x2="860" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4FA3FF"/>
+      <stop offset="0.5" stop-color="#1F63E6"/>
+      <stop offset="1" stop-color="#2B2FB8"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="512" y1="0" x2="512" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#tile)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#sheen)"/>
+  <rect x="2" y="2" width="1020" height="1020" rx="226" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="4"/>
+  <!-- two separate parts: the body and the horn, closed off by the vertical seam -->
+  <path d="M350,320 L860,320 C895,320 905,345 890,370 C860,422 750,442 668,468
+           C636,488 618,522 622,562 C626,602 648,628 676,640 C696,650 706,670 706,692
+           C706,702 700,708 690,708 L600,708 C576,708 566,680 552,662 C536,642 488,642 472,662
+           C458,680 448,708 424,708 L334,708 C324,708 318,702 318,692 C318,670 328,650 348,640
+           C376,628 398,602 402,562 C406,522 388,488 350,468 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M350,340 L180,340 C150,340 138,362 140,388 C142,416 162,436 194,446
+           C246,462 300,468 350,468 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
