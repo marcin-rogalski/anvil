@@ -92,6 +92,9 @@ const createWindow = (settings: boolean): void => {
   });
   windows.add(window);
   window.once('ready-to-show', () => window.show());
+  // ready-to-show is known to go missing; a finished or failed load must never leave it hidden.
+  window.webContents.once('did-finish-load', () => window.show());
+  window.webContents.once('did-fail-load', () => window.show());
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   // The renderer restarts into an error state of its own making; the core never stopped.
@@ -221,14 +224,18 @@ void app.whenReady().then(async () => {
     console.error('tray: not created:', error);
   }
   // Approvals proposed before this start never crossed the event bus; the store does.
-  const approvals = ipcChannels['approvals.list'].response.parse(
-    await running.handle('approvals.list', {}),
-  );
-  trayStatus.seedPendingApprovals(
-    approvals.approvals
-      .filter((approval) => approval.status === 'pending')
-      .map((approval) => approval.id),
-  );
+  try {
+    const approvals = ipcChannels['approvals.list'].response.parse(
+      await running.handle('approvals.list', {}),
+    );
+    trayStatus.seedPendingApprovals(
+      approvals.approvals
+        .filter((approval) => approval.status === 'pending')
+        .map((approval) => approval.id),
+    );
+  } catch (error) {
+    console.error('tray: pending approvals not seeded:', error);
+  }
   tray?.show(trayStatus.state);
   // Opened at login, Anvil waits in the menu bar; without a tray there would be no way in.
   const isQuietStart =
