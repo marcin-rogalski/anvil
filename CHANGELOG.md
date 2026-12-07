@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The Flow designer opens in the built app (epic 17): its extension folder now ships the
+  runtime module discovery requires. Without it the folder classified invalid, the menu
+  never listed the designer, and the view stayed unreachable outside development.
 - The designer creates flows (epic 17): New flow opens a draft — a generated namespaced id,
   an editable name, a manual trigger, an empty graph — which lives only in the workspace
   until Save writes its first revision. The document header carries the name and the id; the
