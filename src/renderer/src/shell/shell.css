@@ -157,6 +157,12 @@
   position: relative;
 }
 
+/* A hidden sheet waits off-screen to the right; clip keeps that wait from giving the
+   window a horizontal scroll the frame could pan along. */
+.shell {
+  overflow: clip;
+}
+
 /* While the sheet is open the frame steps back: blur and dim everything it floats over,
    the header included. A closing sheet is excluded so the scrim fades out with its swipe. */
 .shell:has(> .shell-body > .anvil-drawer:not([data-closing])) > .shell-header,

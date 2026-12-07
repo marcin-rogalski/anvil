@@ -10,6 +10,13 @@ test('the inspector sheet slides in, and reduced motion skips the slide', async 
       const window = await app.firstWindow();
       await openInspectorView(window, 'Log explorer');
       const sheet = window.getByRole('complementary', { name: 'Inspector', exact: true });
+      // Mid-swipe the sheet waits off-screen to the right; that wait must not give the
+      // document a horizontal scroll, or focusing it pans the whole frame sideways.
+      const overflow = await window.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
       await expect(sheet).toHaveCSS('animation-name', 'anvil-drawer-slide-in');
 
       // Closing swipes out before the sheet leaves the frame.

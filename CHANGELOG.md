@@ -10,8 +10,8 @@ detail, this file keeps the digest.
 ### 2026-12-08
 
 - The inspector sheet swipes in from the right and swipes out on close, while the blur over
-  the rest of the frame eases in and out with it; reduced motion gets both without the move
-  (panel motion).
+  the rest of the frame eases in and out with it; the frame itself stays put, and reduced
+  motion gets both without the move (panel motion).
 - The chat stack is dropped: the chat, omlx-provider, assistant and context extensions are
   gone; the shell lands on an empty frame with the engine in the inspector, and clicking the
   Settings tab again leaves settings (chat drop).

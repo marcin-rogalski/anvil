@@ -63,11 +63,13 @@ export function Drawer({
   };
 
   // Focus moves in so Escape reaches the drawer, and returns to the opener on close.
+  // preventScroll: the sheet waits off-screen to the right, and a plain focus would pan
+  // the whole frame sideways to reveal it.
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    drawerRef.current?.focus();
-    return () => opener?.focus();
+    drawerRef.current?.focus({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
