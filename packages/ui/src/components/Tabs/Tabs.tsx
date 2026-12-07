@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useRef } from 'react';
+import { Icon, type IconName } from '../Icon/Icon';
 
-export type Tab = { id: string; label: string };
+export type Tab = { id: string; label: string; icon?: IconName | undefined };
 
 /** The id a tab carries when `Tabs` is given `panelId`; the panel names it in `aria-labelledby`. */
 export function getTabIdForPanel(panelId: string, tabId: string): string {
@@ -68,6 +69,7 @@ export function Tabs({
             data-selected={isSelected ? true : undefined}
             onClick={() => onChange(tab.id)}
           >
+            {tab.icon === undefined ? null : <Icon name={tab.icon} />}
             {tab.label}
           </button>
         );

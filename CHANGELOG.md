@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The inspector sheet's tabs draw the icon each view's extension declares; the Extensions
+  tab carries none (floating-sheet epic).
 - The sheet never narrows below its 440px floor, and every inspector view fits at it: log
   timestamps stack date over time, long type and trace tokens ellipsize with the full value
   in the title, and drawer tables run dense cells that no long token can stretch

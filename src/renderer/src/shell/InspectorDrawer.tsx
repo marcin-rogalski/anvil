@@ -19,7 +19,7 @@ export function InspectorDrawer({
 }) {
   const [panelId, setPanelId] = useState<string | undefined>(undefined);
   const panels = [
-    ...views.map((view) => ({ id: view.id, label: view.title })),
+    ...views.map((view) => ({ id: view.id, label: view.title, icon: view.icon })),
     { id: REGISTRY_PANEL_ID, label: 'Extensions' },
   ];
   const activeId = panels.find((panel) => panel.id === panelId)?.id ?? panels[0]?.id ?? '';

@@ -115,6 +115,35 @@ test('no inspector view scrolls horizontally at the minimum width', async () => 
   }
 });
 
+test('every inspector view tab carries the icon its extension declares', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      await openInspectorView(window, 'Log explorer');
+      const sheet = window.getByRole('complementary', { name: 'Inspector', exact: true });
+      const declared: ReadonlyArray<readonly [string, string]> = [
+        ['Log explorer', 'log'],
+        ['Approvals', 'shield'],
+        ['Flow designer', 'flow'],
+      ];
+      for (const [title, icon] of declared) {
+        await expect(
+          sheet.getByRole('tab', { name: title, exact: true }).locator(`svg[data-icon="${icon}"]`),
+        ).toBeVisible();
+      }
+      await expect(
+        sheet.getByRole('tab', { name: 'Extensions', exact: true }).locator('svg'),
+      ).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});
+
 test('the frame blurs and dims while the sheet is open', async () => {
   const home = makeHome();
   try {

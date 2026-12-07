@@ -30,6 +30,22 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('aria-selected', 'false');
   });
 
+  it('draws the icon a tab carries before its label', () => {
+    render(
+      <Tabs
+        tabs={[
+          { id: 'facts', label: 'Facts', icon: 'log' },
+          { id: 'runs', label: 'Runs' },
+        ]}
+        value="facts"
+        onChange={() => {}}
+      />,
+    );
+    const facts = screen.getByRole('tab', { name: 'Facts' });
+    expect(facts.querySelector('svg[data-icon="log"]')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Runs' }).querySelector('svg')).toBeNull();
+  });
+
   it('selects through onChange', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));

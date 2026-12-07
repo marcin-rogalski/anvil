@@ -35,7 +35,7 @@ const listing = {
       views: [
         { id: 'demo.chat', title: 'Chat', order: 1, region: 'workspace' },
         { id: 'demo.notes', title: 'Notes', order: 2, region: 'workspace' },
-        { id: 'demo.log', title: 'Log', order: 3, region: 'inspector' },
+        { id: 'demo.log', title: 'Log', order: 3, region: 'inspector', icon: 'log' },
         { id: 'demo.canvas', title: 'Canvas', order: 4, region: 'inspector' },
       ],
     },
@@ -256,6 +256,8 @@ describe('ShellLayout', () => {
     expect(
       [...(drawer?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent),
     ).toEqual(['Log', 'Canvas', 'Extensions']);
+    expect(drawer?.querySelector('[data-tab-id="demo.log"] svg[data-icon="log"]')).not.toBeNull();
+    expect(drawer?.querySelector('[data-tab-id="demo.canvas"] svg')).toBeNull();
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
   });
 

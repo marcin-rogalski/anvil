@@ -92,8 +92,9 @@ The app window frame is fixed by the shell, not by extensions:
   bound.
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
   It slides over the content, floats a touch taller than the content row on its sheet
-  shadow, lists the views whose contribution says `region: inspector` and ends with the
-  shell's read-only extension registry; while it is open the content, the sidebar and the
+  shadow, lists the views whose contribution says `region: inspector`, each tab drawing the
+  icon the view declares, and ends with the shell's read-only extension registry; while it
+  is open the content, the sidebar and the
   footer blur and dim behind it; it resizes by dragging its inner edge,
   stopping short of the full frame and never narrower than its 440px floor, so no view
   scrolls sideways inside it; the keyboard steps it in 32px. Its tabs take one Tab stop: arrows, Home and End move between them,
