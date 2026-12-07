@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Input } from './Input';
 
 function Harness(props: { error?: string }) {
@@ -43,5 +43,25 @@ describe('Input', () => {
   it('renders disabled', () => {
     render(<Input label="Name" value="" onChange={() => {}} disabled />);
     expect(screen.getByLabelText('Name')).toBeDisabled();
+  });
+
+  it('renders read-only, still focusable and selectable', () => {
+    render(<Input label="Address" value="http://127.0.0.1:1/mcp" onChange={() => {}} readOnly />);
+    expect(screen.getByLabelText('Address')).toHaveAttribute('readonly');
+  });
+
+  it('commits on Enter and on blur, never per keystroke', async () => {
+    const onCommit = vi.fn();
+    render(
+      <Input label="Port" value="" onChange={() => {}} onCommit={onCommit} inputMode="numeric" />,
+    );
+    const input = screen.getByLabelText('Port');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    await userEvent.type(input, '12');
+    expect(onCommit).not.toHaveBeenCalled();
+    await userEvent.type(input, '{Enter}');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    await userEvent.tab();
+    expect(onCommit).toHaveBeenCalledTimes(2);
   });
 });

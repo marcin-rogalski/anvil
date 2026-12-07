@@ -9,12 +9,13 @@ export class HttpListener {
   static readonly defaultPort = 43117;
   static readonly defaultMaxBodyBytes = 1_048_576;
 
-  readonly #port: number;
   readonly #maxBodyBytes: number;
   readonly #mounts = new Map<
     string,
     (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
   >();
+  #port: number;
+  #handle: ((request: WebhookRequestDto) => Promise<WebhookResponseDto>) | undefined;
   #server: Server | undefined;
 
   constructor(deps: { port?: number | undefined; maxBodyBytes?: number | undefined }) {
@@ -35,16 +36,28 @@ export class HttpListener {
     if (this.#server !== undefined) {
       throw new Error('the listener is already started');
     }
-    const server = createServer((request, response) => {
-      void this.#serve(handle, request, response);
-    });
-    await new Promise<void>((resolve, reject) => {
-      // The reject stays attached for the server's life: a later socket error lands on
-      // an already-settled promise instead of crashing the process.
-      server.once('error', reject);
-      server.listen(this.#port, '127.0.0.1', () => resolve());
-    });
-    this.#server = server;
+    // Kept before the bind so a listener whose first bind failed can still moveTo a free port.
+    this.#handle = handle;
+    this.#server = await this.#bind(this.#port, handle);
+  }
+
+  /** Binds the new port with the same handler, and only then closes the old server: a
+   * port that cannot be bound throws and leaves the old one serving untouched. */
+  async moveTo(port: number): Promise<void> {
+    const handle = this.#handle;
+    if (handle === undefined) {
+      throw new Error('the listener has not been started');
+    }
+    const previous = this.#server;
+    if (previous !== undefined && port === this.boundPort) {
+      return;
+    }
+    const next = await this.#bind(port, handle);
+    this.#port = port;
+    this.#server = next;
+    if (previous !== undefined) {
+      await this.#close(previous);
+    }
   }
 
   async stop(): Promise<void> {
@@ -53,10 +66,8 @@ export class HttpListener {
       return;
     }
     this.#server = undefined;
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-      server.closeAllConnections();
-    });
+    this.#handle = undefined;
+    await this.#close(server);
   }
 
   get boundPort(): number {
@@ -65,6 +76,29 @@ export class HttpListener {
       throw new Error('the listener is not started');
     }
     return address.port;
+  }
+
+  async #bind(
+    port: number,
+    handle: (request: WebhookRequestDto) => Promise<WebhookResponseDto>,
+  ): Promise<Server> {
+    const server = createServer((request, response) => {
+      void this.#serve(handle, request, response);
+    });
+    await new Promise<void>((resolve, reject) => {
+      // The reject stays attached for the server's life: a later socket error lands on
+      // an already-settled promise instead of crashing the process.
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => resolve());
+    });
+    return server;
+  }
+
+  #close(server: Server): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
   }
 
   async #serve(

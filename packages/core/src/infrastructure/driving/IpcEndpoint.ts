@@ -11,6 +11,7 @@ import type {
   IpcEventPayload,
   IpcRequest,
   IpcResponse,
+  SystemStatusDto,
 } from '@anvil/sdk';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
 import type { ExtensionFolderPort } from '../../application/ports/adapters/ExtensionFolderPort';
@@ -56,6 +57,11 @@ export interface IpcEndpointConfig {
   readonly externalRoots: readonly string[];
 }
 
+/** What the window asks of the running app that is no usecase: where the listener stands. */
+export interface SystemStatusSource {
+  getSystemStatus(): SystemStatusDto;
+}
+
 type ExtensionListing = IpcResponse<'extensions.list'>['extensions'][number];
 type RevisionListing = IpcResponse<'flows.listRevisions'>['revisions'][number];
 
@@ -88,6 +94,7 @@ export class IpcEndpoint {
   readonly #invokeCapability: InvokeCapabilityPort;
   readonly #streams: StreamRegistry;
   readonly #onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
+  readonly #systemStatus: SystemStatusSource;
   readonly #forwards = new Map<string, StreamForward>();
   readonly #config: IpcEndpointConfig;
 
@@ -114,6 +121,7 @@ export class IpcEndpoint {
     invokeCapability: InvokeCapabilityPort;
     streams: StreamRegistry;
     onChunk: (chunk: IpcEventPayload<'streams.chunk'>) => void;
+    systemStatus: SystemStatusSource;
     config: IpcEndpointConfig;
   }) {
     this.#listFacts = deps.listFacts;
@@ -138,6 +146,7 @@ export class IpcEndpoint {
     this.#invokeCapability = deps.invokeCapability;
     this.#streams = deps.streams;
     this.#onChunk = deps.onChunk;
+    this.#systemStatus = deps.systemStatus;
     this.#config = deps.config;
   }
 
@@ -276,6 +285,16 @@ export class IpcEndpoint {
           return { status: 'rejected', reason: result.reason };
         }
         return { status: 'saved', preferences: this.#toAppPreferencesDto(result.preferences) };
+      }
+      case 'system.status': {
+        const status = this.#systemStatus.getSystemStatus();
+        return {
+          state: status.state,
+          port: status.port,
+          requestedPort: status.requestedPort,
+          isPortOverridden: status.isPortOverridden,
+          mcpAddress: status.mcpAddress,
+        };
       }
       case 'flows.getRevision': {
         const input = request as IpcRequest<'flows.getRevision'>;

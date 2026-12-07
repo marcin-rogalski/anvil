@@ -12,6 +12,7 @@ import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
 import { ApprovalPrompt } from './ApprovalPrompt';
 import { InspectorDrawer } from './InspectorDrawer';
+import { ListenerStatusChip } from './ListenerStatusChip';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
 import { SettingsSidebar } from './SettingsSidebar';
@@ -207,6 +208,7 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
       <footer className="shell-footer">
         <div className="shell-footer-surface">{definition?.footer}</div>
         <div className="shell-footer-system">
+          <ListenerStatusChip />
           {pendingCount === 0 ? null : (
             <StatusChip tone="attention">{pendingCount} waiting for approval</StatusChip>
           )}

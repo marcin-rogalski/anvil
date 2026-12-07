@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import { factSchema } from '@anvil/sdk';
-import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
+import type { IpcEventName, IpcEventPayload, SystemStatusDto } from '@anvil/sdk';
 import {
   APP_CRASHED,
   SYSTEM_SOURCE,
@@ -13,7 +13,7 @@ import {
   IpcEndpoint,
   McpEndpoint,
 } from '@anvil/core';
-import type { LoginItemStorePort } from '@anvil/core';
+import type { ListenerStatus, LoginItemStorePort } from '@anvil/core';
 
 export interface CrashDetails {
   readonly where: 'main' | 'renderer';
@@ -38,6 +38,7 @@ export interface StartShellInput {
   readonly interruptPolicyPath?: string | undefined;
   /** The operating system's open-at-login record; headless runs keep it in memory. */
   readonly loginItems?: LoginItemStorePort | undefined;
+  /** When set, it wins over the stored listener port and Settings cannot move it. */
   readonly webhookPort?: number | undefined;
   /** When set, the /mcp mount demands this bearer token; the loopback default is none. */
   readonly mcpToken?: string | undefined;
@@ -68,7 +69,13 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   );
   await driven.approvalExpiryMigration.run();
   const usecases = composedUsecases(driven);
-  const driving = composedDriving(usecases, driven, { webhookPort: input.webhookPort });
+  const preferences = await usecases.getAppPreferences.getAppPreferences();
+  const driving = composedDriving(usecases, driven, {
+    webhookPort: input.webhookPort ?? preferences.listenerPort,
+    isWebhookPortOverridden: input.webhookPort !== undefined,
+    onListenerStatusChange: (status) =>
+      input.onEvent('system.statusChanged', toSystemStatus(status)),
+  });
   const roots = [input.firstPartyRoot, input.externalRoot];
 
   const endpoint = new IpcEndpoint({
@@ -94,6 +101,9 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     invokeCapability: usecases.invokeCapability,
     streams: usecases.streamRegistry,
     onChunk: (payload) => input.onEvent('streams.chunk', payload),
+    systemStatus: {
+      getSystemStatus: () => toSystemStatus(driving.listenerPortConsumer.getStatus()),
+    },
     config: {
       firstPartyRoots: [input.firstPartyRoot],
       externalRoots: [input.externalRoot],
@@ -120,7 +130,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
 
   await loadInstalledExtensions(driven, usecases, input.firstPartyRoot, roots);
 
-  await driving.webhook.start();
+  await driving.listenerPortConsumer.start();
   await driving.scheduleConsumer.start();
   const watcher = new ExtensionChangeConsumer({
     revalidate: usecases.revalidateExtension,
@@ -144,7 +154,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
       // A revalidation in flight still reads the approval store, so it drains before the close.
       await watcher.stop();
       await mcp.stop();
-      await driving.webhook.stop();
+      await driving.listenerPortConsumer.stop();
       await driving.scheduleConsumer.stop();
       driven.db.close();
     },
@@ -228,6 +238,19 @@ async function convergeFirstPartyFlows(
       }
     }
   }
+}
+
+function toSystemStatus(status: ListenerStatus): SystemStatusDto {
+  return {
+    state: status.state,
+    port: status.port,
+    requestedPort: status.requestedPort,
+    isPortOverridden: status.isPortOverridden,
+    mcpAddress:
+      status.state === 'listening' && status.port !== null
+        ? `http://127.0.0.1:${status.port}/mcp`
+        : null,
+  };
 }
 
 function isUnder(root: string, directory: string): boolean {

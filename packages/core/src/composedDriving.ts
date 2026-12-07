@@ -1,6 +1,8 @@
 import type { composedDriven } from './composedDriven';
 import type { composedUsecases } from './composedUsecases';
 import { FactConsumer } from './infrastructure/driving/FactConsumer';
+import { ListenerPortConsumer } from './infrastructure/driving/ListenerPortConsumer';
+import type { ListenerStatus } from './infrastructure/driving/ListenerPortConsumer';
 import { RunInterruptConsumer } from './infrastructure/driving/RunInterruptConsumer';
 import { ScheduleConsumer } from './infrastructure/driving/ScheduleConsumer';
 import { WebhookEndpoint } from './infrastructure/driving/WebhookEndpoint';
@@ -12,6 +14,9 @@ type Driven = ReturnType<typeof composedDriven>;
 
 export interface DrivingConfig {
   readonly webhookPort?: number | undefined;
+  /** True when something outside the preferences, such as an environment variable, fixed the port. */
+  readonly isWebhookPortOverridden?: boolean | undefined;
+  readonly onListenerStatusChange?: ((status: ListenerStatus) => void) | undefined;
   readonly webhookMaxBodyBytes?: number | undefined;
   readonly scheduleMissedGraceMs?: number | undefined;
 }
@@ -21,10 +26,11 @@ export interface Driving {
   readonly runInterruptConsumer: RunInterruptConsumer;
   readonly webhook: WebhookEndpoint;
   readonly webhookListener: HttpListener;
+  readonly listenerPortConsumer: ListenerPortConsumer;
   readonly scheduleConsumer: ScheduleConsumer;
 }
 
-// Nothing here starts listening or ticking: the shell starts the webhook and the
+// Nothing here starts listening or ticking: the shell starts the listener and the
 // scheduler with the app and keeps them for the main process's lifetime, tests start
 // and stop them themselves.
 export function composedDriving(
@@ -41,6 +47,13 @@ export function composedDriving(
     bus: usecases.eventBus,
     startFlowRun: usecases.startFlowRun,
     listener,
+  });
+  const listenerPortConsumer = new ListenerPortConsumer({
+    webhook,
+    bus: usecases.eventBus,
+    requestedPort: config.webhookPort ?? HttpListener.defaultPort,
+    isPortOverridden: config.isWebhookPortOverridden ?? false,
+    onStatusChange: config.onListenerStatusChange ?? (() => undefined),
   });
   const scheduleConsumer = new ScheduleConsumer({
     store: driven.flowStore,
@@ -64,6 +77,7 @@ export function composedDriving(
     }),
     webhook,
     webhookListener: listener,
+    listenerPortConsumer,
     scheduleConsumer,
   };
 }

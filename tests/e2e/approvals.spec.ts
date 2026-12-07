@@ -159,7 +159,9 @@ test('a waiting approval prompts over the surface and is decided from the prompt
     );
     const indicator = window.getByRole('button', { name: '1 approval is waiting', exact: true });
     await expect(indicator).toBeVisible();
-    await expect(window.locator('.shell-footer-system')).toHaveText('1 waiting for approval');
+    await expect(
+      window.locator('.shell-footer-system').getByText('1 waiting for approval', { exact: true }),
+    ).toBeVisible();
 
     await prompt.getByRole('button', { name: 'Review the request', exact: true }).click();
     const dialog = window.getByRole('dialog', {

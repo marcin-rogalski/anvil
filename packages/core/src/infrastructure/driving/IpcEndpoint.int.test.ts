@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Flow, IpcEventPayload, IpcResponse } from '@anvil/sdk';
+import type { Flow, IpcEventPayload, IpcResponse, SystemStatusDto } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RecordEventInput } from '../../application/ports/usecases/RecordEventPort';
 import { composedDriven } from '../../composedDriven';
@@ -79,6 +79,7 @@ describe('IpcEndpoint', () => {
   let firstPartyRoot: string;
   let externalRoot: string;
   let chunkEvents: IpcEventPayload<'streams.chunk'>[];
+  let systemStatus: SystemStatusDto;
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'anvil-ipc-'));
@@ -87,6 +88,13 @@ describe('IpcEndpoint', () => {
     driven = composedDriven(join(directory, 'anvil.db'));
     usecases = composedUsecases(driven);
     chunkEvents = [];
+    systemStatus = {
+      state: 'listening',
+      port: 43117,
+      requestedPort: 43117,
+      isPortOverridden: false,
+      mcpAddress: 'http://127.0.0.1:43117/mcp',
+    };
     endpoint = new IpcEndpoint({
       listFacts: usecases.listFacts,
       listFlows: usecases.listFlows,
@@ -110,6 +118,7 @@ describe('IpcEndpoint', () => {
       invokeCapability: usecases.invokeCapability,
       streams: usecases.streamRegistry,
       onChunk: (chunk) => chunkEvents.push(chunk),
+      systemStatus: { getSystemStatus: () => systemStatus },
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
   });
@@ -366,6 +375,7 @@ describe('IpcEndpoint', () => {
       invokeCapability: usecases.invokeCapability,
       streams: usecases.streamRegistry,
       onChunk: () => undefined,
+      systemStatus: { getSystemStatus: () => systemStatus },
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('extensions.settings.save', {
@@ -417,6 +427,19 @@ describe('IpcEndpoint', () => {
     });
   });
 
+  it('answers the system status from its source, field by field', async () => {
+    expect(await endpoint.handle('system.status', {})).toEqual(systemStatus);
+    systemStatus = {
+      state: 'stopped',
+      port: null,
+      requestedPort: 43117,
+      isPortOverridden: true,
+      mcpAddress: null,
+    };
+    expect(await endpoint.handle('system.status', {})).toEqual(systemStatus);
+    await expect(endpoint.handle('system.status', { extra: 1 })).rejects.toThrow(/request refused/);
+  });
+
   it('refuses invalid or empty preference changes without a throw', async () => {
     const empty = (await endpoint.handle('preferences.save', {
       changes: {},
@@ -462,6 +485,7 @@ describe('IpcEndpoint', () => {
       invokeCapability: usecases.invokeCapability,
       streams: usecases.streamRegistry,
       onChunk: () => undefined,
+      systemStatus: { getSystemStatus: () => systemStatus },
       config: { firstPartyRoots: [firstPartyRoot], externalRoots: [externalRoot] },
     });
     const response = (await pendingEndpoint.handle('preferences.save', {

@@ -19,7 +19,10 @@ export function Input({
   type = 'text',
   placeholder,
   disabled = false,
+  readOnly = false,
   required = false,
+  inputMode,
+  onCommit,
   id: providedId,
   ariaLabel,
 }: {
@@ -31,7 +34,11 @@ export function Input({
   type?: InputType | undefined;
   placeholder?: string | undefined;
   disabled?: boolean | undefined;
+  readOnly?: boolean | undefined;
   required?: boolean | undefined;
+  inputMode?: 'text' | 'numeric' | undefined;
+  /** Fires when the user leaves the field or presses Enter: the moment to save, not each keystroke. */
+  onCommit?: (() => void) | undefined;
   id?: string | undefined;
   ariaLabel?: string | undefined;
 }) {
@@ -46,12 +53,22 @@ export function Input({
         value={value}
         placeholder={placeholder}
         disabled={disabled}
+        readOnly={readOnly}
+        inputMode={inputMode}
         required={required}
         aria-required={required || undefined}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={getDescribedBy(id, description, error)}
         aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
+        onKeyDown={
+          onCommit === undefined
+            ? undefined
+            : (event) => {
+                if (event.key === 'Enter') onCommit();
+              }
+        }
       />
     </Field>
   );

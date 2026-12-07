@@ -1,10 +1,12 @@
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_CRASHED, EXTENSION_APPROVED } from '@anvil/core';
-import type { IpcResponse } from '@anvil/sdk';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { IpcEventPayload, IpcResponse } from '@anvil/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startShell } from './shell';
 import type { RunningShell } from './shell';
 
@@ -193,5 +195,95 @@ describe('startShell', () => {
     expect(page.facts[0]?.priority).toBe('critical');
     expect(page.facts[0]?.payload).toMatchObject({ where: 'main', message: 'boom' });
     expect(pushedFacts.map((fact) => fact.type)).toContain(APP_CRASHED.type);
+  });
+
+  describe('the listener port', () => {
+    const holders: ReturnType<typeof createServer>[] = [];
+
+    const bindLoopbackPort = async (): Promise<number> => {
+      const server = createServer();
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      holders.push(server);
+      const address = server.address();
+      if (address === null || typeof address === 'string') throw new Error('no port bound');
+      return address.port;
+    };
+
+    const releasePort = async (port: number): Promise<void> => {
+      const held = holders.find((server) => {
+        const address = server.address();
+        return address !== null && typeof address !== 'string' && address.port === port;
+      });
+      await new Promise<void>((resolve) => held?.close(() => resolve()));
+    };
+
+    afterEach(async () => {
+      await Promise.all(
+        holders
+          .splice(0)
+          .map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
+      );
+    });
+
+    const readStatus = async (running: RunningShell): Promise<IpcResponse<'system.status'>> =>
+      (await running.handle('system.status', {})) as IpcResponse<'system.status'>;
+
+    it('starts with the listener stopped when the stored port is busy', async () => {
+      const busyPort = await bindLoopbackPort();
+      const first = await start();
+      await first.handle('preferences.save', { changes: { listenerPort: busyPort } });
+      await first.stop();
+      shell = undefined;
+      const statusEvents: IpcEventPayload<'system.statusChanged'>[] = [];
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        shell = await startShell({
+          dbPath,
+          firstPartyRoot,
+          externalRoot,
+          onEvent: (event, payload) => {
+            if (event === 'system.statusChanged') {
+              statusEvents.push(payload as IpcEventPayload<'system.statusChanged'>);
+            }
+          },
+        });
+
+        expect(await readStatus(shell)).toEqual({
+          state: 'stopped',
+          port: null,
+          requestedPort: busyPort,
+          isPortOverridden: false,
+          mcpAddress: null,
+        });
+
+        const freePort = await bindLoopbackPort();
+        await releasePort(freePort);
+        await shell.handle('preferences.save', { changes: { listenerPort: freePort } });
+        await vi.waitFor(async () => expect((await readStatus(shell!)).state).toBe('listening'));
+        expect(await readStatus(shell)).toEqual({
+          state: 'listening',
+          port: freePort,
+          requestedPort: freePort,
+          isPortOverridden: false,
+          mcpAddress: `http://127.0.0.1:${freePort}/mcp`,
+        });
+        expect(statusEvents.at(-1)?.mcpAddress).toBe(`http://127.0.0.1:${freePort}/mcp`);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('lets the environment port win over the stored one', async () => {
+      const running = await start();
+      const status = await readStatus(running);
+
+      expect(status.isPortOverridden).toBe(true);
+      expect(status.state).toBe('listening');
+      expect(status.port).toBeGreaterThan(0);
+      expect(status.requestedPort).toBe(0);
+      expect(status.mcpAddress).toBe(`http://127.0.0.1:${status.port}/mcp`);
+    });
   });
 });

@@ -117,21 +117,26 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
+// A null webhookPort leaves the port to the stored preference: the variable is dropped
+// from the inherited environment too, or an outer ANVIL_WEBHOOK_PORT would pin it.
 export const launchAnvil = async (
   home: string,
-  webhookPort: string,
+  webhookPort: string | null,
   firstParty?: string,
-): Promise<ElectronApplication> =>
-  electron.launch({
-    args: ['.'],
-    env: {
-      ...process.env,
-      ANVIL_DB_PATH: join(home, 'anvil.db'),
-      ANVIL_FIRST_PARTY_EXTENSIONS: firstParty ?? repoExtensions,
-      ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
-      ANVIL_WEBHOOK_PORT: webhookPort,
-    },
-  });
+): Promise<ElectronApplication> => {
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    ANVIL_DB_PATH: join(home, 'anvil.db'),
+    ANVIL_FIRST_PARTY_EXTENSIONS: firstParty ?? repoExtensions,
+    ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
+  };
+  if (webhookPort === null) {
+    delete env.ANVIL_WEBHOOK_PORT;
+  } else {
+    env.ANVIL_WEBHOOK_PORT = webhookPort;
+  }
+  return electron.launch({ args: ['.'], env: env as Record<string, string> });
+};
 
 export const makeHome = (): string => mkdtempSync(join(tmpdir(), 'anvil-chat-'));
 

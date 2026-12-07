@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import type { WebhookRequestDto } from '../dtos/WebhookRequestDto';
 import { HttpListener } from './HttpListener';
@@ -153,5 +155,87 @@ describe('HttpListener', () => {
     } finally {
       await listener.stop();
     }
+  });
+
+  describe('moveTo', () => {
+    async function holdPort(): Promise<{ server: Server; port: number }> {
+      const server = createServer();
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      const address = server.address();
+      if (address === null || typeof address === 'string') throw new Error('no port bound');
+      return { server, port: address.port };
+    }
+
+    async function pickFreePort(): Promise<number> {
+      const { server, port } = await holdPort();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      return port;
+    }
+
+    it('serves on the new port with the same handler and refuses the old one', async () => {
+      const listener = new HttpListener({ port: 0 });
+      await listener.start(async () => ({ status: 202 }));
+      listener.mount('/mcp', (_request, response) => {
+        response.writeHead(200);
+        response.end('raw');
+      });
+      const oldPort = listener.boundPort;
+      const newPort = await pickFreePort();
+      try {
+        await listener.moveTo(newPort);
+        expect(listener.boundPort).toBe(newPort);
+        expect((await fetch(`http://127.0.0.1:${newPort}/hooks/echo`)).status).toBe(202);
+        expect(await (await fetch(`http://127.0.0.1:${newPort}/mcp`)).text()).toBe('raw');
+        await expect(fetch(`http://127.0.0.1:${oldPort}/hooks/echo`)).rejects.toThrow();
+      } finally {
+        await listener.stop();
+      }
+    });
+
+    it('throws for a busy port and keeps serving on the old one', async () => {
+      const listener = new HttpListener({ port: 0 });
+      await listener.start(async () => ({ status: 202 }));
+      const oldPort = listener.boundPort;
+      const { server, port: busyPort } = await holdPort();
+      try {
+        await expect(listener.moveTo(busyPort)).rejects.toThrow();
+        expect(listener.boundPort).toBe(oldPort);
+        expect((await fetch(`http://127.0.0.1:${oldPort}/hooks/echo`)).status).toBe(202);
+      } finally {
+        await listener.stop();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+
+    it('starts a listener whose first bind failed', async () => {
+      const { server, port: busyPort } = await holdPort();
+      const listener = new HttpListener({ port: busyPort });
+      try {
+        await expect(listener.start(async () => ({ status: 202 }))).rejects.toThrow();
+        const newPort = await pickFreePort();
+        await listener.moveTo(newPort);
+        expect(listener.boundPort).toBe(newPort);
+        expect((await fetch(`http://127.0.0.1:${newPort}/hooks/echo`)).status).toBe(202);
+      } finally {
+        await listener.stop();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+
+    it('does nothing when asked for the port it already serves', async () => {
+      const listener = new HttpListener({ port: 0 });
+      await listener.start(async () => ({ status: 202 }));
+      try {
+        await listener.moveTo(listener.boundPort);
+        expect((await fetch(`http://127.0.0.1:${listener.boundPort}/x`)).status).toBe(202);
+      } finally {
+        await listener.stop();
+      }
+    });
+
+    it('refuses to move a listener that was never started', async () => {
+      await expect(new HttpListener({ port: 0 }).moveTo(1)).rejects.toThrow('not been started');
+    });
   });
 });

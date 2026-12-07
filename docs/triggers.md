@@ -66,7 +66,7 @@ path is observable instead of silently dropped.
    route hit the rejection path. "Disable = off" is deliberate — a 404 should never be a
    surprise.
 3. **One localhost listener.** The app binds `127.0.0.1` on a single port — default 43117,
-   configurable — and extensions never own a port (ADR-0006). Webhooks carry no auth in v1:
+   set in Settings → Listener and MCP (`ANVIL_WEBHOOK_PORT` wins) — and extensions never own a port (ADR-0006). Webhooks carry no auth in v1:
    the bind is localhost-only, and a shared secret is a declared header schema, not enforced
    by default. The MCP server mounts on the same listener at `/mcp` and adds its own
    optional bearer token (`docs/mcp.md`).

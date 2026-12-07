@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAppPreferences } from './appPreferences';
 import { ShellLayout } from './ShellLayout';
 import { findSettingsSectionFromRoute } from './settingsSections';
+import { loadSystemStatus } from './systemStatus';
 
 vi.mock('./viewRegistry', () => ({
   viewDefinitionFor: (id: string) =>
@@ -57,6 +58,7 @@ let approvals: unknown[];
 let showApprovalPrompt: boolean;
 let openOnSurfaceId: string | null;
 let factHandlers: ((payload: unknown) => void)[];
+let systemStatus: unknown;
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -68,6 +70,7 @@ beforeEach(() => {
   setIpcClient({
     invoke: async (channel: string) => {
       if (channel === 'approvals.list') return { approvals };
+      if (channel === 'system.status') return systemStatus;
       if (channel === 'preferences.get')
         return { preferences: { showApprovalPrompt, openOnSurfaceId } };
       return listing;
@@ -348,5 +351,22 @@ describe('ShellLayout', () => {
     const labelId = panel?.getAttribute('aria-labelledby') ?? '';
     expect(document.getElementById(labelId)?.textContent).toBe('Log');
     expect(panel?.textContent).toBe('log panel');
+  });
+
+  // Last: the status is module state, so every footer test after it would carry the chip.
+  it('puts the listener chip on the footer beside the approval chip once the status loads', async () => {
+    approvals = [pendingApproval];
+    systemStatus = {
+      state: 'stopped',
+      port: null,
+      requestedPort: 43117,
+      isPortOverridden: false,
+      mcpAddress: null,
+    };
+    await loadSystemStatus();
+    await renderShell();
+    expect(container.querySelector('.shell-footer-system')?.textContent).toBe(
+      'Listener stopped: port 43117 is in use1 waiting for approval',
+    );
   });
 });

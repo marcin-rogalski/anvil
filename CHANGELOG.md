@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings → Listener and MCP moves the port without a restart and copies the MCP address
+  (epic 22, ADR-0014): a busy port keeps the old socket, a busy start no longer fails the
+  shell, and a `system.status` channel feeds the footer's listener chip.
 - Settings → General keeps Anvil running with every window closed or quits with the last
   one, opens it at login through the OS, and picks the surface the window opens on, the last
   one by default (epic 22). Tests that redirect the database now get their own `userData`.

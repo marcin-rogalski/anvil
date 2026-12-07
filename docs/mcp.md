@@ -101,6 +101,14 @@ rest with 401. The token gates the door, not the operations — what an agent ma
 the class map's decision, whatever its origin. `.mcp.json.example` at the repository root
 is the committed client config: point an MCP client at `http://127.0.0.1:43117/mcp`.
 
+The address follows the listener port. The port is the `listenerPort` app preference, set in
+Settings → Listener and MCP, which shows the live address with a copy button and moves the
+listener without a restart (ADR-0014); `ANVIL_WEBHOOK_PORT`, when set, wins over the
+preference. A port that cannot be bound never fails the start: the listener stays on the old
+port, or stays stopped, and the window says so. The status behind that (`system.status`,
+pushed as `system.statusChanged`) is a window-only channel, not a usecase, so it adds no
+driving port and parity is unaffected: an MCP client that can call is already connected.
+
 ## The allowlist policy
 
 `MCP_PARITY_ALLOWLIST` names the driving ports that deliberately have no tool, each with

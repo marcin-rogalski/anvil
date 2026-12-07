@@ -75,6 +75,16 @@ export class WebhookEndpoint {
     await this.#listener.stop();
   }
 
+  /** Rebinds the listener to another port; a port that cannot be bound throws and the
+   * current one keeps serving. */
+  async moveTo(port: number): Promise<void> {
+    await this.#listener.moveTo(port);
+  }
+
+  get boundPort(): number {
+    return this.#listener.boundPort;
+  }
+
   async #handle(request: WebhookRequestDto): Promise<WebhookResponseDto> {
     const route = this.#routes.get(`${request.method} ${request.path}`);
     if (route === undefined) {

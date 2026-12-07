@@ -18,11 +18,11 @@ keeps across restarts, plus footer chips that show the listener and MCP state.
       across restarts
 - [x] Approvals: show or hide the in-window prompt, and the expiry of a waiting request,
       which the approval gate reads
-- [ ] Listener and MCP: the port, where a change restarts the listener, and the MCP address
+- [x] Listener and MCP: the port, where a change restarts the listener, and the MCP address
       with a copy action
 - [ ] Extensions: each extension with its state and a Configure action into its settings
       form; revoking sits in a danger zone
-- [ ] system status: a channel reports the listener's and the MCP mount's state, with an
+- [x] system status: a channel reports the listener's and the MCP mount's state, with an
       event on change; the footer's system side shows them as chips
 - [ ] MCP parity: every new driving port is exposed over MCP or allowlisted with a reason
 - [ ] tests: unit for each section and the status chips; e2e that a changed theme and a

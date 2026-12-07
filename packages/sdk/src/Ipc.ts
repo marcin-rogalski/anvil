@@ -77,6 +77,20 @@ const appPreferencesSchema = z
 
 export type AppPreferencesDto = z.infer<typeof appPreferencesSchema>;
 
+/** The system status: the listener's state and the address an MCP client connects to,
+ * which is null while the listener is stopped. */
+const systemStatusSchema = z
+  .object({
+    state: z.enum(['listening', 'stopped']),
+    port: z.number().int().min(0).max(65535).nullable(),
+    requestedPort: z.number().int().min(0).max(65535),
+    isPortOverridden: z.boolean(),
+    mcpAddress: z.string().min(1).nullable(),
+  })
+  .strict();
+
+export type SystemStatusDto = z.infer<typeof systemStatusSchema>;
+
 /** Typed channel contracts, imported by both sides of the bridge: the endpoint validates
  * requests in and responses out; the client validates responses in (ADR-0007 — MCP will
  * translate the same usecases, so these schemas stay the single source). */
@@ -185,6 +199,10 @@ export const ipcChannels = {
         expiresAt: z.string().optional(),
       })
       .strict(),
+  },
+  'system.status': {
+    request: z.object({}).strict(),
+    response: systemStatusSchema,
   },
   'flows.list': {
     request: z.object({}).strict(),
@@ -343,6 +361,7 @@ export const ipcChannels = {
 export const ipcEvents = {
   'facts.appended': z.object({ fact: factSchema }).strict(),
   // One flush of the coalescing window: a burst of chunks is one event, in order.
+  'system.statusChanged': systemStatusSchema,
   'streams.chunk': z.object({ streamId: z.string().min(1), chunks: z.array(z.string()) }).strict(),
 } as const;
 

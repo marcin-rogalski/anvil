@@ -49,12 +49,30 @@ The app window frame is fixed by the shell, not by extensions:
   preference. The opening surface is fixed at the first render: the stored surface if
   it is listed, else the last one shown, else the first. A later change in Settings does not
   move the surface under the user.
+
+  Listener and MCP is one group. Port (`listenerPort`, default 43117) saves on Enter or
+  when the field loses focus, never per keystroke; anything but a whole number from 1 to
+  65535 shows an inline error and is not saved. A saved port moves the listener at once,
+  without a restart: the core binds the new port first and closes the old one only when
+  that succeeds, so webhooks and MCP clients keep their door if the new port is busy. Then
+  the section says "Port N is in use. The listener stays on M." (or "...The listener is
+  stopped." when nothing is bound), and the stored port stays as asked, so the next start
+  tries it again. While `ANVIL_WEBHOOK_PORT` is set it wins: the field is disabled and says
+  so. MCP address shows `http://127.0.0.1:<port>/mcp` read-only ("Not listening" when
+  stopped) with a copy button that answers "Copied". Both the section and the footer chip
+  read the system status: the `system.status` channel answers it, and `system.statusChanged`
+  pushes each change to the window. The status is the live listener's, not a fact, and it
+  is not a usecase: it belongs to the window alone.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
   tabs swaps the sidebar and the content together.
 - **Footer** — status chips, not navigation: the active view's `footer` on the left, the
-  system's chips on the right (how many approvals wait).
+  system's chips on the right: the listener's state, then how many approvals wait. The
+  listener chip appears once the system status has loaded: "MCP ready" (success) while the
+  listener is on the port that was asked for; "Port N is in use; listening on M"
+  (attention) while it stays on the old port; "Listener stopped: port N is in use"
+  (danger, with an alert icon) when no port could be bound.
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
   It slides over the content, lists the views whose contribution says `region: inspector`
   and ends with the shell's read-only extension registry; it widens to the sidebar line for
@@ -162,8 +180,8 @@ settings surface renders them automatically:
   `jsonSchema` mode. The save usecase validates; its rejection reason
   (`notLoaded`, `noSettingsSchema`, `invalidSettings`) is the only error the form shows.
   Field-level client errors are deferred (epic 14 deviations).
-- The form opens per-extension from the settings surface. The app-level section (listener
-  port, defaults) is deferred: the webhook port stays env-driven.
+- The form opens per-extension from the settings surface. The app-level sections, the
+  listener port among them, are the shell's own and read app preferences (ADR-0014).
 - The _same renderer_ powers node-parameter forms in the flow designer — one mechanism,
   two consumers, zero per-extension UI code for configuration.
 - Settings are stored per extension instance; values are validated against the schema on
