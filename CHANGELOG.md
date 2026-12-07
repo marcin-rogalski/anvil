@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- ADR-0011 and epic 20 open the shell frame (decision): workspace surfaces become tabs under
+  the header, each surface fills the sidebar, content and footer slots; the engine moves to an
+  inspector drawer and approvals become notifications. Epic 20 carries the rebuild.
 - The installed app loads its extensions (epic 19): the sdk runtime bundle inlines zod, so
   the loader resolves it outside the asar instead of escaping the bundle — from /Applications
   every import failed. `install-local` copies with `ditto`; refused imports log their error.

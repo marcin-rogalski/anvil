@@ -41,3 +41,4 @@ new ADR that supersedes the old one and says why.
 | 0008 | One zod schema per capability: the single source of truth | Accepted |
 | 0009 | The desktop shell lives at the repository root `src/`     | Accepted |
 | 0010 | Lint on TypeScript 7 via Biome; boundary gate deferred    | Accepted |
+| 0011 | Shell frame: tabs, per-surface slots, inspector drawer    | Accepted |
