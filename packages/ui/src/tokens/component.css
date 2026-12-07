@@ -1131,7 +1131,7 @@
   border-left: var(--anvil-border-width) solid var(--anvil-border);
   border-top-left-radius: var(--anvil-radius-lg);
   background: var(--anvil-raised);
-  box-shadow: var(--anvil-shadow-raised);
+  box-shadow: var(--anvil-shadow-sheet);
   color: var(--anvil-fg);
 }
 

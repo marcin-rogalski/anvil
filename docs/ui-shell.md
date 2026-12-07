@@ -91,8 +91,9 @@ The app window frame is fixed by the shell, not by extensions:
   "Listener stopped: port N is in use" (danger, with an alert icon) when no port could be
   bound.
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
-  It slides over the content, lists the views whose contribution says `region: inspector`
-  and ends with the shell's read-only extension registry; it widens to the sidebar line for
+  It slides over the content, floats a touch taller than the content row on its sheet
+  shadow, lists the views whose contribution says `region: inspector` and ends with the
+  shell's read-only extension registry; it widens to the sidebar line for
   views that need room. Its tabs take one Tab stop: arrows, Home and End move between them,
   and the panel below is named by the tab it shows. The app menu moves DevTools to `⌥⌘J`,
   because Electron's default menu claims `⌥⌘I`.

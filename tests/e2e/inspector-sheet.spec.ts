@@ -23,3 +23,23 @@ test('the inspector sheet slides in, and reduced motion skips the slide', async 
     disposeHome(home);
   }
 });
+
+test('the sheet floats a little taller than the content beneath it', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      await openInspectorView(window, 'Log explorer');
+      const sheet = await window
+        .getByRole('complementary', { name: 'Inspector', exact: true })
+        .boundingBox();
+      const body = await window.locator('.shell-body').boundingBox();
+      expect(sheet !== null && body !== null && sheet.height > body.height).toBe(true);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});

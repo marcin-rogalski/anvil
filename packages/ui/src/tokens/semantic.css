@@ -32,6 +32,7 @@
   --anvil-attention-fg: #1f1600;
   /* Dark elevation is a lighter surface, not a shadow. */
   --anvil-shadow-raised: none;
+  --anvil-shadow-sheet: 0 16px 40px rgba(0, 0, 0, 0.5);
 
   /* scale roles */
   --anvil-space-1: 4px;
@@ -93,6 +94,7 @@
   --anvil-attention: var(--anvil-amber-700);
   --anvil-attention-fg: #ffffff;
   --anvil-shadow-raised: 0 1px 2px rgba(20, 20, 24, 0.06), 0 8px 24px rgba(20, 20, 24, 0.1);
+  --anvil-shadow-sheet: 0 1px 2px rgba(20, 20, 24, 0.06), 0 12px 32px rgba(20, 20, 24, 0.16);
 }
 
 /* High contrast: maximum contrast by design — pure black and white are the
@@ -128,4 +130,5 @@
   --anvil-attention: #ffd84d;
   --anvil-attention-fg: #000000;
   --anvil-shadow-raised: none;
+  --anvil-shadow-sheet: none;
 }

@@ -157,12 +157,13 @@
   position: relative;
 }
 
+/* The sheet runs a little past the content row so it reads floating over the frame. */
 .shell-body > .anvil-drawer {
   position: absolute;
   z-index: 5;
   top: 0;
   right: 0;
-  bottom: 0;
+  bottom: calc(-1 * var(--anvil-space-3));
 }
 
 .shell-footer-system {

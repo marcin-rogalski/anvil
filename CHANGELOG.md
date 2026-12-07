@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The inspector sheet floats: it runs a touch past the content row and carries a per-theme
+  sheet shadow (floating-sheet epic).
 - The inspector sheet slides in from the right edge (floating-sheet epic); under
   `prefers-reduced-motion: reduce` it appears without the move.
 - Epic 22 audit fixes: an agent's preference proposal lists each change in the prompt and
