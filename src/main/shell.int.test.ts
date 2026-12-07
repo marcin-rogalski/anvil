@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { EXTENSION_APPROVED } from '@anvil/core';
 import type { IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,6 +40,8 @@ export default defineExtension({
 `,
   );
 }
+
+const repositoryExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
 
 describe('startShell', () => {
   let directory: string;
@@ -123,6 +126,24 @@ describe('startShell', () => {
     const extensions = await listExtensions(second);
     expect(extensions[0]?.status).toBe('approved');
     expect(extensions[0]?.loaded).toBe(true);
+  });
+
+  it('loads every shipped first-party extension from the repository', async () => {
+    shell = await startShell({
+      dbPath,
+      firstPartyRoot: repositoryExtensions,
+      externalRoot: join(directory, 'external'),
+      webhookPort: 0,
+      onEvent: () => {},
+    });
+
+    const extensions = await listExtensions(shell);
+    expect(extensions.length).toBeGreaterThan(0);
+    for (const entry of extensions) {
+      expect(entry.status).toBe('approved');
+      expect(entry.loaded).toBe(true);
+    }
+    expect(extensions.map((entry) => entry.extensionId)).toContain('omlx.provider');
   });
 
   it('serves the startup facts over facts.list', async () => {

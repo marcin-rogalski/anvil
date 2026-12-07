@@ -38,15 +38,14 @@ export default defineExtension({
 ```
 
 ```json
-// The manifest (anvil.extension.json) — the declarative half discovery reads:
+// The manifest (anvil.extension.json) — the declarative half discovery reads; this is
+// the omlx.provider extension as it ships:
 {
-  "id": "omlx-provider",
-  "version": "1.2.0",
+  "id": "omlx.provider",
+  "version": "1.0.0",
   "api": "^1",
-  "permissions": ["net.local", "log.emit"],
   "contributions": {
-    "capabilities": ["provider.list_models", "provider.chat"],
-    "views": [{ "id": "omlx.chat", "title": "Chat", "order": 1 }]
+    "capabilities": ["provider.listModels", "provider.describeModel", "provider.chat"]
   }
 }
 ```
@@ -119,7 +118,7 @@ Properties that matter:
 
 1. **Direct** — a view, another extension, or an MCP tool calls one capability through
    `InvokeCapabilityPort`. No flow involved. Example: the chat view's model dropdown calls
-   `provider.list_models` and renders the result.
+   `provider.listModels` and renders the result.
 2. **Orchestrated** — a flow chains capabilities as nodes (`docs/flows.md`).
 
 Both surfaces go through the same registry, the same validation, the same approval gate.

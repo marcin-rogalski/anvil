@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The omlx provider extension (epic 18): `omlx.provider` contributes the first provider
+  capabilities — `provider.listModels` and `provider.describeModel` return the served
+  models as context profiles, and `provider.chat` streams a completion through the stream
+  registry: deltas pushed, `completed`/`failed` closed by the producer, cancellation left
+  to the registry. Settings carry the base URL with a local default. Capability ids are
+  camelCase — the shared id pattern forbids the plan's underscores.
 - Capabilities read their extension's settings (epic 18): `ctx.settings` carries the owning
   extension's saved option values, validated against its schema on every read; the folder
   stamps each registered capability with the extension that declared it. Nothing saved reads
@@ -26,7 +32,7 @@ detail, this file keeps the digest.
   nothing honest to render.
 - Views invoke capabilities directly (epic 18): a new `capabilities.invoke` IPC channel is
   the direct surface the docs promised — the chat view's model dropdown calls
-  `provider.list_models` through it, no flow involved. The endpoint pins a fresh trace and
+  `provider.listModels` through it, no flow involved. The endpoint pins a fresh trace and
   grants no permissions, the same stance the MCP surface takes.
 - Views can write to the log (epic 18): a new `facts.record` IPC channel lets a view append
   a fact under the registered source `view`, through the bus — so the fact, or the rejection
