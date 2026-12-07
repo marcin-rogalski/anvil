@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { getIpcClient, z } from '@anvil/sdk';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
-import { applyTurn, initialTurn, turnEventOf, type TurnState } from './turnTracking';
 import { listThreads } from './threadList';
 import { toMessages } from './threadMessages';
 import { getActiveThreadId, useChosenThreadId } from './threadSelection';
+import { abandonTurn, startTurn, stopTurn, useTurn } from './turnStore';
 import { useChatFacts } from './useChatFacts';
 import './chat.css';
 
@@ -31,12 +31,10 @@ export function ChatView() {
   const [modelsError, setModelsError] = useState<string | undefined>(undefined);
   const [selectedModel, setSelectedModel] = useState('');
   const [selected, setSelected] = useState<Profile | undefined>(undefined);
-  const [turn, setTurn] = useState<TurnState>(initialTurn);
-  // Undefined while the turn came from elsewhere: then it shows in whichever thread is open.
-  const [turnThreadId, setTurnThreadId] = useState<string | undefined>(undefined);
   const [actionError, setActionError] = useState<string | undefined>(undefined);
 
   const { facts, loading: factsLoading, error: factsError } = useChatFacts();
+  const { turn, turnThreadId } = useTurn();
   const threadId = getActiveThreadId(useChosenThreadId(), listThreads(facts));
   const messages = toMessages(facts, threadId);
 
@@ -81,34 +79,6 @@ export function ChatView() {
     })();
   }, []);
 
-  useEffect(() => {
-    const client = getIpcClient();
-    const stopFacts = client.on('facts.appended', ({ fact }) => {
-      const event = turnEventOf(fact);
-      if (event !== undefined) {
-        setTurn((current) => applyTurn(current, event));
-      }
-    });
-    const stopChunks = client.on('streams.chunk', ({ streamId, chunks }) => {
-      setTurn((current) => applyTurn(current, { kind: 'chunks', streamId, text: chunks.join('') }));
-    });
-    return () => {
-      stopFacts();
-      stopChunks();
-    };
-  }, []);
-
-  // Attach while the turn streams; the streamId clearing on a terminal fact runs the
-  // cleanup, so a finished stream is detached.
-  useEffect(() => {
-    const streamId = turn.streamId;
-    if (streamId === undefined) return;
-    void getIpcClient().invoke('streams.attach', { streamId });
-    return () => {
-      void getIpcClient().invoke('streams.detach', { streamId });
-    };
-  }, [turn.streamId]);
-
   const chooseModel = async (model: string) => {
     const client = getIpcClient();
     const described = await client.invoke('capabilities.invoke', {
@@ -142,27 +112,18 @@ export function ChatView() {
     setActionError(undefined);
     // The turn opens before the record lands: the run's facts can arrive the moment the
     // prompt is in the log, and an idle turn would drop them.
-    setTurn({ ...initialTurn(), active: true });
-    setTurnThreadId(threadId);
+    startTurn(threadId);
     const result = await getIpcClient().invoke('facts.record', {
       type: 'chat.prompt',
       payload: { text, threadId, modelRef: selected.modelRef },
       traceId: crypto.randomUUID(),
     });
     if (result.status !== 'recorded') {
-      setTurn(initialTurn());
+      abandonTurn();
       setActionError(`the prompt was not recorded: ${result.reason ?? 'unknown'}`);
       return;
     }
     setDraft('');
-  };
-
-  const stop = () => {
-    if (turn.runId === undefined) return;
-    void getIpcClient().invoke('flows.cancel', {
-      runId: turn.runId,
-      reason: 'stopped from the chat view',
-    });
   };
 
   const isTurnHere = turnThreadId === undefined || turnThreadId === threadId;
@@ -184,7 +145,7 @@ export function ChatView() {
         />
         <Button
           variant="secondary"
-          onClick={stop}
+          onClick={stopTurn}
           disabled={!turn.active || turn.runId === undefined}
         >
           Stop

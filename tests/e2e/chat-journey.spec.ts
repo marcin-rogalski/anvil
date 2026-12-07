@@ -19,7 +19,7 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
   // A slow drip: the stop button stays enabled for seconds, wide enough to observe.
   const stub = await startStubOmlx({
     chunks: ['ALPHA ', 'BETA omega', ' gamma', ' delta', ' epsilon'],
-    chunkDelayMs: 700,
+    chunkDelayMs: 900,
   });
   const app = await launchAnvil(home, '0');
   try {
@@ -38,6 +38,13 @@ test('the chat journey selects a model, streams a reply and shows the turn in th
     // The first chunk lands while the turn is still open: the stream renders live.
     const bubble = window.locator('.chat-message.chat-assistant').last();
     await expect(bubble).toContainText('ALPHA', { timeout: 15000 });
+    await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
+
+    // The turn lives outside the view: Settings unmounts the chat surface, and coming
+    // back keeps the stream and its stop button alive.
+    await window.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await window.getByRole('tab', { name: 'Chat', exact: true }).click();
+    await expect(bubble).toContainText('ALPHA');
     await expect(window.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
 
     // The finished reply is a fact the thread folds into the conversation.

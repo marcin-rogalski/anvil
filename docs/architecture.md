@@ -109,8 +109,9 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
    capability id is resolved at runtime from `modelRef`, the capability id the selected
    profile carries — no wiring names a provider.
 4. The provider capability opens a stream (the registry records `stream.started` on the run's
-   trace), pushes chunks as signals on `stream:<id>`, and the chat view renders them live by
-   attaching through the IPC bridge (`streams.attach`).
+   trace), pushes chunks as signals on `stream:<id>`, and the chat extension renders them live:
+   its turn store attaches through the IPC bridge (`streams.attach`) and keeps the attachment
+   while the turn is open, so the stream and its stop button survive switching surfaces.
 5. On completion the provider closes the stream (`stream.completed` carries the text) and
    `reply.complete` appends `reply.completed` to the log; the turn's facts close the trace.
    The exchange stays bounded: two stream facts per turn, never one per chunk.

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- A chat turn outlives the chat view: the turn's state, its log subscriptions and its stream
+  attachment live in a store outside the component, so switching surfaces mid-reply keeps the
+  streaming bubble and its stop button (chat follow-ups epic).
 - Extensions can be switched on and off from their list row: the switch unloads an approved
   extension and keeps its approval, and loading skips switched-off extensions; the row's
   Revoke takes the approval away. Configure and the per-extension settings page are gone —
