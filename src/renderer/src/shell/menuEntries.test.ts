@@ -17,12 +17,12 @@ describe('menuEntriesFrom', () => {
     const entries = menuEntriesFrom([
       listing({
         extensionId: 'log.explorer',
-        views: [{ id: 'log.explorer.view', title: 'Log', order: 1 }],
+        views: [{ id: 'log.explorer.view', title: 'Log', order: 1, region: 'workspace' }],
       }),
       listing({
         extensionId: 'ext.pending',
         status: 'pending',
-        views: [{ id: 'ext.pending.view', title: 'Pending', order: 1 }],
+        views: [{ id: 'ext.pending.view', title: 'Pending', order: 1, region: 'workspace' }],
       }),
       listing({ extensionId: 'ext.invalid', status: 'invalid' }),
     ]);
@@ -34,18 +34,18 @@ describe('menuEntriesFrom', () => {
     const entries = menuEntriesFrom([
       listing({
         extensionId: 'beta.ext',
-        views: [{ id: 'beta.view', title: 'Beta', order: 2 }],
+        views: [{ id: 'beta.view', title: 'Beta', order: 2, region: 'workspace' }],
       }),
       listing({
         extensionId: 'alpha.ext',
         views: [
-          { id: 'alpha.late', title: 'Late', order: 5 },
-          { id: 'alpha.early', title: 'Early', order: 1 },
+          { id: 'alpha.late', title: 'Late', order: 5, region: 'workspace' },
+          { id: 'alpha.early', title: 'Early', order: 1, region: 'workspace' },
         ],
       }),
       listing({
         extensionId: 'gamma.ext',
-        views: [{ id: 'gamma.view', title: 'Gamma', order: 2 }],
+        views: [{ id: 'gamma.view', title: 'Gamma', order: 2, region: 'workspace' }],
       }),
     ]);
     expect(entries.map((entry) => entry.id)).toEqual([

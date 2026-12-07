@@ -8,7 +8,7 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
 
 ## Tasks
 
-- [ ] sdk manifest: a view contribution gains `region` (`workspace` | `inspector`, default
+- [x] sdk manifest: a view contribution gains `region` (`workspace` | `inspector`, default
       `workspace`) plus optional `sidebar` and `footer` fields; schema, types and the loader's
       view registration carry them
 - [ ] shell frame: header, tab strip (horizontal, scrolls on overflow, Settings gear pinned at

@@ -96,7 +96,12 @@ describe('extensionManifestSchema', () => {
   it('parses a full manifest', () => {
     const parsed = extensionManifestSchema.parse(manifest);
     expect(parsed.contributions.capabilities).toEqual(['demo.echo']);
-    expect(parsed.contributions.views?.[0]).toEqual({ id: 'demo.chat', title: 'Chat', order: 1 });
+    expect(parsed.contributions.views?.[0]).toEqual({
+      id: 'demo.chat',
+      title: 'Chat',
+      order: 1,
+      region: 'workspace',
+    });
     expect(parsed.contributions.flows?.[0]?.id).toBe('demo.flow');
     expect(parsed.contributions.factTypes?.[0]?.type).toBe('demo.answered');
   });

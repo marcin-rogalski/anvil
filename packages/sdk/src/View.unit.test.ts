@@ -64,7 +64,13 @@ describe('viewContributionSchema', () => {
       order: 3,
       menuIcon: '🧾',
     });
-    expect(parsed).toEqual({ id: 'log.explorer', title: 'Log explorer', order: 3, menuIcon: '🧾' });
+    expect(parsed).toEqual({
+      id: 'log.explorer',
+      title: 'Log explorer',
+      order: 3,
+      menuIcon: '🧾',
+      region: 'workspace',
+    });
   });
 
   it('rejects a contribution without an order', () => {
