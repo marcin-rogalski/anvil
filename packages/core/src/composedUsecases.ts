@@ -100,11 +100,16 @@ export function composedUsecases(driven: Driven): {
   const requestApproval = new RequestApprovalUsecase({ gate: approvalGate });
   const streamRegistry = new StreamRegistry(eventBus, driven.eventLog);
   const triggerMatcher = new TriggerMatcher({ store: driven.flowStore });
+  const getExtensionSettings = new GetExtensionSettingsUsecase({
+    folder: driven.extensionFolder,
+    settings: driven.settings,
+  });
   const invokeCapability = new InvokeCapabilityUsecase({
     registry: driven.capabilityRegistry,
     bus: eventBus,
     streams: streamRegistry,
     eventLog: driven.eventLog,
+    settings: getExtensionSettings,
   });
   const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
   const runRegistry = new RunRegistry();
@@ -196,10 +201,7 @@ export function composedUsecases(driven: Driven): {
       deactivate: deactivateExtension,
     }),
     revokeExtension,
-    getExtensionSettings: new GetExtensionSettingsUsecase({
-      folder: driven.extensionFolder,
-      settings: driven.settings,
-    }),
+    getExtensionSettings,
     saveExtensionSettings,
     requestApproval,
     decideApproval,

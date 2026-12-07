@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Capabilities read their extension's settings (epic 18): `ctx.settings` carries the owning
+  extension's saved option values, validated against its schema on every read; the folder
+  stamps each registered capability with the extension that declared it. Nothing saved reads
+  as `undefined`, and a capability's own parse then fails loudly. Before, settings had no
+  path into a run — a provider capability could not learn its base URL.
 - Stream chunks reach the view (epic 18): `streams.attach`/`streams.detach` channels and
   `streams.chunk` events — the shell's single fact push generalized into any renderer
   event, and the bridge coalesces chunks on a 50 ms window so a burst is one event. The

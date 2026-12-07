@@ -12,6 +12,7 @@ import { CAPABILITY_FAILED, CAPABILITY_INVOKED, CAPABILITY_REJECTED } from '../.
 import { CAPABILITY_SOURCE } from '../../domain/SourceRegistry';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 import type { EventLogPort } from '../ports/adapters/EventLogPort';
+import type { GetExtensionSettingsPort } from '../ports/usecases/GetExtensionSettingsPort';
 import type {
   InvokeCapabilityInput,
   InvokeCapabilityPort,
@@ -27,17 +28,20 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
   readonly #bus: EventBus;
   readonly #streams: StreamRegistry;
   readonly #eventLog: EventLogPort;
+  readonly #settings: GetExtensionSettingsPort;
 
   constructor(deps: {
     registry: CapabilityRegistryPort;
     bus: EventBus;
     streams: StreamRegistry;
     eventLog: EventLogPort;
+    settings: GetExtensionSettingsPort;
   }) {
     this.#registry = deps.registry;
     this.#bus = deps.bus;
     this.#streams = deps.streams;
     this.#eventLog = deps.eventLog;
+    this.#settings = deps.settings;
   }
 
   async invokeCapability(input: InvokeCapabilityInput): Promise<InvokeCapabilityResult> {
@@ -55,7 +59,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
       }
     }
 
-    const ctx = this.#contextFor(capability, input);
+    const ctx = await this.#contextFor(capability, input);
     let output: unknown;
     try {
       output = await capability.run(parsedInput.data, ctx);
@@ -81,14 +85,22 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     return { status: 'invoked', output: parsedOutput.data };
   }
 
-  #contextFor(capability: RegisteredCapability, input: InvokeCapabilityInput): CallContext {
+  async #contextFor(
+    capability: RegisteredCapability,
+    input: InvokeCapabilityInput,
+  ): Promise<CallContext> {
     const blackboard = input.blackboard ?? new Blackboard();
     const capabilityId = capability.descriptor.id;
+    const settings =
+      capability.extensionId === undefined
+        ? undefined
+        : await this.#resolveSettings(capability.extensionId);
     return {
       traceId: input.traceId,
       capabilityId,
       triggerFact: input.triggerFact === undefined ? undefined : this.#toFactDto(input.triggerFact),
       signal: input.signal ?? new AbortController().signal,
+      settings,
       emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
       broadcast: (signal) => {
         this.#bus.broadcast({ topic: signal.topic, payload: signal.payload });
@@ -115,6 +127,13 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
       get: (key) => blackboard.get(key),
       logger: this.#loggerFor(capabilityId, input.traceId),
     };
+  }
+
+  // A refused lookup reads as none saved: the capability's own parse fails loudly, so the
+  // gate adds no rejection reason for a missing option bag.
+  async #resolveSettings(extensionId: string): Promise<unknown> {
+    const result = await this.#settings.getExtensionSettings({ extensionId });
+    return result.status === 'ok' ? result.values : undefined;
   }
 
   // Field by field, never spread: a fact grows fields for the domain's reasons alone, and

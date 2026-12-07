@@ -4,7 +4,8 @@ import type { FactDto } from './Ipc';
 
 /**
  * The only surface a capability sees inside a run: the trace and trigger fact it acts
- * under, a read-only log query, the run's blackboard, the bus and streams, a logger.
+ * under, a read-only log query, the run's blackboard, the bus and streams, its
+ * extension's settings, a logger.
  */
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
@@ -13,6 +14,8 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly triggerFact: FactDto | undefined;
   /** Fires when the enclosing run is cancelled; a long invocation observes it. */
   readonly signal: AbortSignal;
+  /** The owning extension's saved settings; undefined when none are saved. */
+  readonly settings: unknown;
   /** Queries the event log; facts come back in log order, bounded by the query. */
   listFacts(query: FactQuery): Promise<FactDto[]>;
   /** Registers a lazy value resolved at most once per run. */

@@ -157,6 +157,7 @@ describe('FilesystemExtensionFolder', () => {
       'demo.echo',
     ]);
     expect(registry.get('demo.echo')).toBeDefined();
+    expect(registry.get('demo.echo')?.extensionId).toBe('demo.extension');
     const loaded = await folder.getLoaded('demo.extension');
     expect(loaded?.directory).toBe(directory);
   });

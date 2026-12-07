@@ -21,6 +21,8 @@ export interface RegisteredCapability {
   readonly run: CapabilityRun;
   readonly provides: readonly string[];
   readonly consumes: readonly string[];
+  /** The extension that registered it; a built-in capability carries none. */
+  readonly extensionId?: string | undefined;
 }
 
 export interface CapabilityDefinitionInput<TInput extends ZodType, TOutput extends ZodType> {

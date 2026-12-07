@@ -134,6 +134,7 @@ blackboard carries lazily-resolved capabilities:
 ```ts
 ctx.triggerFact; // the fact that triggered the run — absent on direct invocations
 await ctx.listFacts({ types, after, limit }); // read-only log query, log order
+ctx.settings; // the owning extension's saved settings, or undefined
 ctx.provide('session', loadSessionInfo); // register a lazy, cacheable getter
 ctx.use('session'); // resolve once, cache for the run
 ctx.use('memoryHits'); // expensive pulls happen at most once
@@ -146,6 +147,12 @@ A capability reads the log through `ctx.listFacts` — the same keyset query the
 (`after` is the last seq seen, never an offset) — and sees the fact that triggered its run
 through `ctx.triggerFact`. The log tail a blackboard getter pulls is one of these two doors;
 the getter caches what either returns for the run.
+
+An extension's saved settings reach its capabilities on `ctx.settings`. The folder stamps
+every capability it registers with the extension that declared it; the gate re-reads the
+values on every invocation, validated against the module's schema, so a settings change
+takes effect on the next call. Nothing saved reads as `undefined` — a capability parses
+with its own schema and fails loudly when the option bag is missing.
 
 - A capability **declares what it provides and what it consumes**; the engine validates the
   declaration before the run starts. A missing provider is a run-error fact, not a crash

@@ -1961,6 +1961,94 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       expect(await driven.eventLog.query({ types: ['capability.rejected'] })).toHaveLength(1);
     });
 
+    const settingsExtensionOf = (root: string): string => {
+      mkdirSync(root, { recursive: true });
+      const userDirectory = mkdtempSync(join(root, 'demo-settings-'));
+      writeFileSync(
+        join(userDirectory, 'anvil.extension.json'),
+        manifestOf('demo.settings', ['demo.settings.read']),
+      );
+      writeFileSync(
+        join(userDirectory, 'index.js'),
+        `import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+const schema = z.object({ baseUrl: z.string() });
+
+const capability = defineCapability({
+  id: 'demo.settings.read',
+  description: 'Reads the saved settings.',
+  input: z.object({}),
+  output: z.object({ baseUrl: z.string() }),
+  run: (_input, ctx) => ({ baseUrl: schema.parse(ctx.settings).baseUrl }),
+});
+
+export default defineExtension({
+  id: 'demo.settings',
+  version: '1.0.0',
+  api: '^1',
+  settings: schema,
+  capabilities: [capability],
+});
+`,
+      );
+      return userDirectory;
+    };
+
+    it('hands a capability its extension saved settings', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = settingsExtensionOf(root);
+
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.settings',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const saved = await usecases.saveExtensionSettings.saveExtensionSettings({
+        extensionId: 'demo.settings',
+        values: { baseUrl: 'http://127.0.0.1:9911' },
+      });
+      expect(saved).toEqual({ status: 'saved' });
+
+      const invoked = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'demo.settings.read',
+        input: {},
+        traceId: 'trace-ext',
+        grantedPermissions: [],
+      });
+      expect(invoked).toEqual({
+        status: 'invoked',
+        output: { baseUrl: 'http://127.0.0.1:9911' },
+      });
+    });
+
+    it('fails a capability that parses settings nobody saved', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = settingsExtensionOf(root);
+
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.settings',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'external',
+      });
+      if (approved.status !== 'approved' || approved.load.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+
+      const invoked = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'demo.settings.read',
+        input: {},
+        traceId: 'trace-ext',
+        grantedPermissions: [],
+      });
+      expect(invoked.status).toBe('failed');
+    });
+
     it('returns an extension to pending when any byte changes', async () => {
       const root = join(directory, 'user-extensions');
       const userDirectory = dropExtension(root, 'demo.alter', 'demo.alter.echo');

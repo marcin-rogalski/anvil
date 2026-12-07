@@ -130,7 +130,7 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
       }
     }
     for (const capability of definition.capabilities) {
-      this.#capabilityRegistry.register(capability);
+      this.#capabilityRegistry.register({ ...capability, extensionId: input.extensionId });
     }
     for (const contribution of declaredFactTypes) {
       this.#factTypeRegistry.register({
