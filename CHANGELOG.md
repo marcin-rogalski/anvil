@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- A pending approval prompts in the window (epic 20): the header shows a shield with the
+  count, the footer a "waiting for approval" chip, and a Notice over any surface opens a
+  dialog that approves or rejects the request. Portalled dialogs now take the app's type.
 - The engine lives in the inspector (epic 20): log explorer, approvals and flow designer
   declare `region: inspector`, chat stays the one workspace surface, and the drawer no longer
   closes when Escape dismisses a dialog opened inside it. ADR-0012: a view's `icon` is a

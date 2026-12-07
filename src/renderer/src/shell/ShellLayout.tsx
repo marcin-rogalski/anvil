@@ -5,15 +5,18 @@ import {
   IconButton,
   SETTINGS_TAB_ID,
   Spinner,
+  StatusChip,
   SurfaceTabs,
 } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
+import { ApprovalPrompt } from './ApprovalPrompt';
 import { ExtensionsView } from './ExtensionsView';
 import { InspectorDrawer } from './InspectorDrawer';
 import { menuEntriesFrom } from './menuEntries';
 import type { MenuEntry } from './menuEntries';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
+import { usePendingApprovals } from './usePendingApprovals';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
 import './shell.css';
@@ -33,6 +36,11 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [reviewedApprovalId, setReviewedApprovalId] = useState<string | undefined>(undefined);
+  const pendingApprovals = usePendingApprovals();
+  const pendingCount = pendingApprovals.length;
+  const waitingLabel =
+    pendingCount === 1 ? '1 approval is waiting' : `${pendingCount} approvals are waiting`;
 
   useEffect(() => {
     let live = true;
@@ -92,6 +100,14 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
           <span>{settings ? 'Settings' : selected?.title}</span>
         </p>
         <div className="shell-actions">
+          {pendingCount === 0 ? null : (
+            <IconButton
+              icon="shield"
+              label={waitingLabel}
+              badge={pendingCount}
+              onClick={() => setReviewedApprovalId(pendingApprovals[0]?.id)}
+            />
+          )}
           <IconButton
             icon="inspector"
             label="Inspector"
@@ -150,9 +166,19 @@ export function ShellLayout({ settings, onNavigate }: ShellLayoutProps) {
           views={inspectorViews}
           onClose={() => setInspectorOpen(false)}
         />
+        <ApprovalPrompt
+          approvals={pendingApprovals}
+          reviewedId={reviewedApprovalId}
+          onReview={setReviewedApprovalId}
+        />
       </div>
       <footer className="shell-footer">
         <div className="shell-footer-surface">{definition?.footer}</div>
+        <div className="shell-footer-system">
+          {pendingCount === 0 ? null : (
+            <StatusChip tone="attention">{pendingCount} waiting for approval</StatusChip>
+          )}
+        </div>
       </footer>
     </div>
   );

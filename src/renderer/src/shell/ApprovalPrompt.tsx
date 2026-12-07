@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { Button, Dialog, Notice } from '@anvil/ui';
+import { getIpcClient } from '@anvil/sdk';
+import type { ApprovalDto } from '@anvil/sdk';
+import { getApprovalWording } from './approvalWording';
+
+export interface ApprovalPromptProps {
+  readonly approvals: readonly ApprovalDto[];
+  readonly reviewedId: string | undefined;
+  readonly onReview: (approvalId: string | undefined) => void;
+}
+
+const formatInstant = (instant: string): string => new Date(instant).toLocaleString();
+
+export function ApprovalPrompt({ approvals, reviewedId, onReview }: ApprovalPromptProps) {
+  const [laterIds, setLaterIds] = useState<ReadonlySet<string>>(new Set());
+  const [isDeciding, setIsDeciding] = useState(false);
+  const [decideError, setDecideError] = useState<string | undefined>(undefined);
+
+  const prompted = approvals.find((approval) => !laterIds.has(approval.id));
+  const reviewed = approvals.find((approval) => approval.id === reviewedId);
+
+  const putOff = (approvalId: string): void => {
+    setLaterIds((ids) => new Set(ids).add(approvalId));
+  };
+
+  const closeReview = (): void => {
+    if (reviewed !== undefined) putOff(reviewed.id);
+    setDecideError(undefined);
+    onReview(undefined);
+  };
+
+  const decide = (approval: ApprovalDto, decision: 'approve' | 'reject'): void => {
+    setIsDeciding(true);
+    setDecideError(undefined);
+    getIpcClient()
+      .invoke('approvals.decide', { approvalId: approval.id, decision })
+      .then((response) => {
+        if (response.status === 'refused') {
+          setDecideError(response.reason ?? 'The decision was refused.');
+          return;
+        }
+        onReview(undefined);
+      })
+      .catch((error: unknown) => {
+        setDecideError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => setIsDeciding(false));
+  };
+
+  const promptWording = prompted === undefined ? undefined : getApprovalWording(prompted);
+  const reviewWording = reviewed === undefined ? undefined : getApprovalWording(reviewed);
+
+  return (
+    <>
+      {prompted === undefined || promptWording === undefined || reviewed !== undefined ? null : (
+        <Notice
+          title={promptWording.headline}
+          body={promptWording.summary}
+          actions={
+            <>
+              <Button variant="ghost" size="sm" onClick={() => putOff(prompted.id)}>
+                Later
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => onReview(prompted.id)}>
+                Review the request
+              </Button>
+            </>
+          }
+        />
+      )}
+      <Dialog
+        open={reviewed !== undefined}
+        title={reviewWording?.question ?? ''}
+        onClose={closeReview}
+        footer={
+          reviewed === undefined || reviewWording === undefined ? undefined : (
+            <>
+              <span className="shell-approval-reject">
+                <Button
+                  variant="danger"
+                  disabled={isDeciding}
+                  onClick={() => decide(reviewed, 'reject')}
+                >
+                  Reject
+                </Button>
+              </span>
+              <Button variant="ghost" disabled={isDeciding} onClick={closeReview}>
+                Decide later
+              </Button>
+              <Button
+                variant="primary"
+                loading={isDeciding}
+                onClick={() => decide(reviewed, 'approve')}
+              >
+                {reviewWording.approveLabel}
+              </Button>
+            </>
+          )
+        }
+      >
+        {reviewed === undefined || reviewWording === undefined ? null : (
+          <>
+            <p className="shell-approval-lead">{reviewWording.consequence}</p>
+            <dl className="shell-approval-facts">
+              <dt>Requested by</dt>
+              <dd>{reviewWording.requester}</dd>
+              <dt>Subject</dt>
+              <dd className="shell-approval-subject">{reviewWording.subjectId}</dd>
+              <dt>Asked at</dt>
+              <dd>{formatInstant(reviewed.requestedAt)}</dd>
+              <dt>Expires</dt>
+              <dd>{formatInstant(reviewed.expiresAt)}</dd>
+            </dl>
+            {decideError === undefined ? null : (
+              <p className="shell-approval-error" role="alert">
+                {decideError}
+              </p>
+            )}
+          </>
+        )}
+      </Dialog>
+    </>
+  );
+}

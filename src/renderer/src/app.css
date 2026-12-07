@@ -2,4 +2,9 @@
 body {
   margin: 0;
   background: var(--anvil-chrome);
+  /* Dialogs portal to the body, outside the shell that sets the type. */
+  color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui);
+  font-size: var(--anvil-text-md);
+  line-height: 1.45;
 }

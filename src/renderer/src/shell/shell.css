@@ -155,3 +155,67 @@
   right: 0;
   bottom: 0;
 }
+
+.shell-footer-system {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-4);
+  margin-left: auto;
+}
+
+/* The prompt floats over any surface, clear of the inspector when it is open. */
+.shell-body > .anvil-notice {
+  position: absolute;
+  z-index: 6;
+  right: var(--anvil-space-5);
+  bottom: var(--anvil-space-4);
+}
+
+.shell-body:has(> .anvil-drawer) > .anvil-notice {
+  right: calc(var(--anvil-drawer-width) + var(--anvil-space-4));
+}
+
+/* A widened inspector leaves no room beside it; the header badge and footer chip remain. */
+.shell-body:has(> .anvil-drawer[data-wide]) > .anvil-notice {
+  display: none;
+}
+
+.shell-approval-lead {
+  margin: 0 0 var(--anvil-space-4);
+  color: var(--anvil-fg-muted);
+}
+
+.shell-approval-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--anvil-space-2) var(--anvil-space-4);
+  margin: 0;
+}
+
+.shell-approval-facts dt {
+  color: var(--anvil-fg-muted);
+}
+
+.shell-approval-facts dd {
+  margin: 0;
+}
+
+.shell-approval-subject {
+  font-family: var(--anvil-font-mono);
+}
+
+.shell-approval-error {
+  margin: var(--anvil-space-4) 0 0;
+  color: var(--anvil-danger);
+}
+
+.shell-approval-reject {
+  margin-right: auto;
+}
+
+/* The views were built for the padded content area; the drawer body is full-bleed. */
+.shell-inspector-view {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--anvil-space-4);
+}

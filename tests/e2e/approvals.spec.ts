@@ -143,3 +143,36 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
     await closeApp(seeded);
   }
 });
+
+test('a waiting approval prompts over the surface and is decided from the prompt', async () => {
+  const seeded = await launchAndPropose('rev-e2e-prompt');
+  try {
+    const window = await seeded.app.firstWindow();
+    // The test agent writes from its own process, past the app's bus: reload to list it.
+    await window.reload();
+    const prompt = window
+      .getByRole('status')
+      .filter({ hasText: 'An agent is waiting for your decision' });
+    await expect(prompt).toContainText(
+      'e2e-agent wants to save and activate the flow “demo.e2e-flow”.',
+    );
+    const indicator = window.getByRole('button', { name: '1 approval is waiting', exact: true });
+    await expect(indicator).toBeVisible();
+    await expect(window.locator('.shell-footer-system')).toHaveText('1 waiting for approval');
+
+    await prompt.getByRole('button', { name: 'Review the request', exact: true }).click();
+    const dialog = window.getByRole('dialog', {
+      name: 'Save the flow “demo.e2e-flow”?',
+      exact: true,
+    });
+    await dialog.getByRole('button', { name: 'Approve and activate', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(prompt).toBeHidden();
+    await expect(indicator).toBeHidden();
+
+    await openInspectorView(window, 'Log explorer');
+    await expect(window.getByText('flow.activated', { exact: true }).first()).toBeVisible();
+  } finally {
+    await closeApp(seeded);
+  }
+});

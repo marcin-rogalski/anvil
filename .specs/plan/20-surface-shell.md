@@ -24,7 +24,7 @@ footer slots, the engine moved to an inspector drawer, and approvals surfaced as
 - [x] inspector drawer: off by default, toggled by a deliberate affordance (toolbar button and
       shortcut); lists the inspector-region views and holds log explorer, approval history,
       flow designer and the extension registry
-- [ ] approvals as notifications: a pending approval raises the tray state and an in-product
+- [x] approvals as notifications: a pending approval raises the tray state and an in-product
       prompt with a Decide action; the Approvals nav tab is removed and its queue/history move
       to the inspector
 - [x] migrate first-party extensions: introspection views declare `region: inspector`, product

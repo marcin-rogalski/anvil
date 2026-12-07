@@ -36,13 +36,25 @@ const listing = {
   ],
 };
 
+const pendingApproval = {
+  id: 'approval-1',
+  subject: { kind: 'flowRevision', flowId: 'morning-digest', revisionId: 'rev-1' },
+  origin: { kind: 'agent', agentId: 'claude-code' },
+  requestedAt: '2026-12-07T07:44:18.204Z',
+  expiresAt: '2026-12-08T07:44:18.204Z',
+  status: 'pending',
+  traceId: 'trace-1',
+};
+
 let container: HTMLDivElement;
 let root: Root;
+let approvals: unknown[];
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  approvals = [];
   setIpcClient({
-    invoke: async () => listing,
+    invoke: async (channel: string) => (channel === 'approvals.list' ? { approvals } : listing),
     on: () => () => {},
   } as unknown as IpcBridge);
   container = document.createElement('div');
@@ -143,5 +155,20 @@ describe('ShellLayout', () => {
     expect(container.querySelector('aside[aria-label="Inspector"]')).not.toBeNull();
     await act(async () => press());
     expect(container.querySelector('aside[aria-label="Inspector"]')).toBeNull();
+  });
+
+  it('marks a waiting approval in the header and the footer, and nowhere when none waits', async () => {
+    await renderShell();
+    expect(container.querySelector('button[aria-label$="waiting"]')).toBeNull();
+    expect(container.querySelector('.shell-footer-system')?.textContent).toBe('');
+    act(() => root.unmount());
+    root = createRoot(container);
+    approvals = [pendingApproval];
+    await renderShell();
+    const indicator = container.querySelector('button[aria-label="1 approval is waiting"]');
+    expect(indicator?.textContent).toBe('1');
+    expect(container.querySelector('.shell-footer-system')?.textContent).toBe(
+      '1 waiting for approval',
+    );
   });
 });

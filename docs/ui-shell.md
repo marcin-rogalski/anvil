@@ -17,7 +17,7 @@ The app window frame is fixed by the shell, not by extensions:
 │ (surface │            content (surface)                    │
 │ optional)│                                                 │
 ├──────────┴─────────────────────────────────────────────────┤
-│ footer: the surface's chips on the left                    │
+│ footer: surface chips left, system chips right             │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -34,12 +34,18 @@ The app window frame is fixed by the shell, not by extensions:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
   tabs swaps the sidebar and the content together.
-- **Footer** — status chips, not navigation: the active view's `footer` on the left.
+- **Footer** — status chips, not navigation: the active view's `footer` on the left, the
+  system's chips on the right (how many approvals wait).
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
   It slides over the content, lists the views whose contribution says `region: inspector`
   and ends with the shell's read-only extension registry; it widens to the sidebar line for
   views that need room. The app menu moves DevTools to `⌥⌘J`, because Electron's default
   menu claims `⌥⌘I`.
+- **Approval prompt** — while an approval is pending, the header shows a shield with its
+  count and a Notice floats over any surface: Later puts that request off, Review the request
+  opens a dialog that approves or rejects it through `approvals.decide`. The prompt stands
+  clear of the inspector and hides while the inspector is widened. Its queue and history stay
+  in the inspector's Approvals view.
 
 **Implemented** (epics 14 and 20): the frame, the tabs built from contributions, the settings
 surface, the sidebar and footer slots and the IPC data path all ship, and the e2e journeys walk
@@ -211,9 +217,9 @@ live forms, with a light/dark/high-contrast switcher — the visual-assessment s
 default route keeps the scaffold and links to it.
 
 Calm by default: few notifications, few badges; the log explorer and waterfall carry the
-"what is happening" burden instead of popups. The one exception is the gate: a `critical`
-pending approval fires a system notification (`docs/mcp.md`) — the only shape loud enough
-to warrant one.
+"what is happening" burden instead of popups. The one exception is the gate: a pending
+approval raises the tray state and the in-window prompt, and a `critical` one also fires a
+system notification (`docs/mcp.md`).
 
 ## Views — shipped, shell-provided, planned
 

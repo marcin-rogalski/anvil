@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { act, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { setIpcClient, type ApprovalDto, type IpcBridge } from '@anvil/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApprovalPrompt } from './ApprovalPrompt';
+
+const approval = (id: string, flowId: string): ApprovalDto => ({
+  id,
+  subject: { kind: 'flowRevision', flowId, revisionId: `rev-${id}` },
+  origin: { kind: 'agent', agentId: 'claude-code' },
+  requestedAt: '2026-12-07T07:44:18.204Z',
+  expiresAt: '2026-12-08T07:44:18.204Z',
+  status: 'pending',
+  traceId: `trace-${id}`,
+});
+
+let container: HTMLDivElement;
+let root: Root;
+let invoke: ReturnType<typeof vi.fn>;
+
+function Harness({ approvals }: { approvals: readonly ApprovalDto[] }) {
+  const [reviewedId, setReviewedId] = useState<string | undefined>(undefined);
+  return <ApprovalPrompt approvals={approvals} reviewedId={reviewedId} onReview={setReviewedId} />;
+}
+
+beforeEach(() => {
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  invoke = vi.fn(async () => ({ status: 'decided' }));
+  setIpcClient({ invoke, on: () => () => {} } as unknown as IpcBridge);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function renderPrompt(approvals: readonly ApprovalDto[]): Promise<void> {
+  await act(async () => root.render(<Harness approvals={approvals} />));
+}
+
+function button(name: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll('button')].find((b) => b.textContent === name);
+  if (found === undefined) throw new Error(`no button ${name}`);
+  return found;
+}
+
+const notice = () => document.querySelector('.anvil-notice');
+const dialog = () => document.querySelector('[role="dialog"]');
+
+describe('ApprovalPrompt', () => {
+  it('shows nothing while no approval waits', async () => {
+    await renderPrompt([]);
+    expect(notice()).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it('prompts for the first waiting approval, and Later moves on to the next', async () => {
+    await renderPrompt([approval('a', 'morning-digest'), approval('b', 'evening-digest')]);
+    expect(notice()?.textContent).toContain(
+      'claude-code wants to save and activate the flow “morning-digest”.',
+    );
+    await act(async () => button('Later').click());
+    expect(notice()?.textContent).toContain('“evening-digest”');
+    await act(async () => button('Later').click());
+    expect(notice()).toBeNull();
+  });
+
+  it('reviews the request in a dialog and approves it through the core', async () => {
+    await renderPrompt([approval('a', 'morning-digest')]);
+    await act(async () => button('Review the request').click());
+    expect(notice()).toBeNull();
+    expect(dialog()?.textContent).toContain('Save the flow “morning-digest”?');
+    expect(dialog()?.textContent).toContain('claude-code, an agent');
+    await act(async () => button('Approve and activate').click());
+    expect(invoke).toHaveBeenCalledWith('approvals.decide', {
+      approvalId: 'a',
+      decision: 'approve',
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  it('keeps the dialog open with the reason when the core refuses the decision', async () => {
+    invoke.mockResolvedValueOnce({ status: 'refused', reason: 'the proposal expired' });
+    await renderPrompt([approval('a', 'morning-digest')]);
+    await act(async () => button('Review the request').click());
+    await act(async () => button('Reject').click());
+    expect(invoke).toHaveBeenCalledWith('approvals.decide', {
+      approvalId: 'a',
+      decision: 'reject',
+    });
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('the proposal expired');
+  });
+
+  it('closes the dialog on Decide later without prompting again for that request', async () => {
+    await renderPrompt([approval('a', 'morning-digest')]);
+    await act(async () => button('Review the request').click());
+    await act(async () => button('Decide later').click());
+    expect(dialog()).toBeNull();
+    expect(notice()).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});

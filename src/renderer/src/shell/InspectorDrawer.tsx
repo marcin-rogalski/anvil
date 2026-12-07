@@ -41,18 +41,20 @@ export function InspectorDrawer({
         <Tabs ariaLabel="Inspector views" tabs={panels} value={activeId} onChange={setPanelId} />
       }
     >
-      {activeId === REGISTRY_PANEL_ID ? (
-        <ExtensionRegistryPanel />
-      ) : ViewComponent === undefined ? (
-        <ErrorState
-          title="This view is not available"
-          message="Only bundled first-party views can render; an external extension's view needs the runtime loader."
-        />
-      ) : (
-        <ViewErrorBoundary viewId={activeId}>
-          <ViewComponent />
-        </ViewErrorBoundary>
-      )}
+      <div className="shell-inspector-view">
+        {activeId === REGISTRY_PANEL_ID ? (
+          <ExtensionRegistryPanel />
+        ) : ViewComponent === undefined ? (
+          <ErrorState
+            title="This view is not available"
+            message="Only bundled first-party views can render; an external extension's view needs the runtime loader."
+          />
+        ) : (
+          <ViewErrorBoundary viewId={activeId}>
+            <ViewComponent />
+          </ViewErrorBoundary>
+        )}
+      </div>
     </Drawer>
   );
 }
