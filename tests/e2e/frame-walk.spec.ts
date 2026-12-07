@@ -17,10 +17,21 @@ test('the frame lands on the first surface, swaps its sidebar and keeps the engi
     await expect(composer).toBeVisible();
     await expect(strip.getByRole('tab')).toHaveCount(2);
     await expect(chatSidebar.getByRole('region', { name: 'Threads', exact: true })).toBeVisible();
-    // A fresh log opens on the empty default thread; New thread starts another.
-    await expect(chatSidebar.locator('[aria-current="true"]')).toHaveText('Untitled thread');
+    // A fresh log opens on the empty default thread; a live prompt lists it, and New
+    // thread leaves it for an empty one.
+    const current = chatSidebar.locator('[aria-current="true"]');
+    await expect(current).toHaveText('Untitled thread');
+    await window.evaluate(() =>
+      Reflect.get(window, 'anvil').invoke('facts.record', {
+        type: 'chat.prompt',
+        payload: { text: 'Morning digest', threadId: 'chat' },
+        traceId: crypto.randomUUID(),
+      }),
+    );
+    await expect(current).toContainText('Morning digest');
     await chatSidebar.getByRole('button', { name: 'New thread', exact: true }).click();
-    await expect(chatSidebar.locator('[aria-current="true"]')).toHaveText('Untitled thread');
+    await expect(current).toHaveText('Untitled thread');
+    await expect(chatSidebar.getByRole('button', { name: /Morning digest/ })).toBeVisible();
 
     // Engine views never reach the strip, and the footer carries no navigation.
     for (const engineView of ['Log explorer', 'Approvals', 'Flow designer']) {
@@ -31,18 +42,19 @@ test('the frame lands on the first surface, swaps its sidebar and keeps the engi
     await expect(footer.getByRole('link')).toHaveCount(0);
 
     // ⌘, and ⌘1 swap sidebar and content together; settings has no sidebar and no gutter.
+    const content = window.locator('.shell-content');
     const sidebarWidth = (await chatSidebar.boundingBox())?.width ?? 0;
-    const chatContentX = (await window.locator('.shell-content').boundingBox())?.x ?? 0;
+    const chatContentWidth = (await content.boundingBox())?.width ?? 0;
     await window.keyboard.press('Meta+Comma');
     await expect(settings).toHaveAttribute('aria-selected', 'true');
     await expect(window.locator('table[aria-label="Flows"]')).toBeVisible();
     await expect(composer).toBeHidden();
     await expect(chatSidebar).toHaveCount(0);
     await expect(window.locator('.shell-body')).toHaveAttribute('data-sidebar', 'none');
-    const settingsContentX = (await window.locator('.shell-content').boundingBox())?.x ?? 0;
+    const settingsContentWidth = (await content.boundingBox())?.width ?? 0;
     expect(sidebarWidth).toBeGreaterThan(0);
-    // The frame keeps its own padding, so the content takes most of the sidebar's place.
-    expect(settingsContentX).toBeLessThan(chatContentX - sidebarWidth / 2);
+    // The frame keeps its own padding, so the content takes most of the sidebar's width.
+    expect(settingsContentWidth).toBeGreaterThan(chatContentWidth + sidebarWidth / 2);
     await window.keyboard.press('Meta+Digit1');
     await expect(chat).toHaveAttribute('aria-selected', 'true');
     await expect(composer).toBeVisible();

@@ -51,6 +51,13 @@ describe('formatThreadTime', () => {
     );
   });
 
+  it('shows the date, not the weekday, for a message seven calendar days back', () => {
+    const lastMonday = new Date(2026, 10, 30, 19, 0);
+    expect(formatThreadTime(lastMonday.toISOString(), now)).toBe(
+      lastMonday.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+    );
+  });
+
   it('shows the date for anything older', () => {
     expect(formatThreadTime(new Date(2026, 10, 2, 9, 0).toISOString(), now)).toMatch(/2/);
   });

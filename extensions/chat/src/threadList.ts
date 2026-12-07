@@ -38,15 +38,15 @@ export function listThreads(facts: readonly FactDto[]): ChatThread[] {
     .sort((left, right) => right.lastActiveAt.localeCompare(left.lastActiveAt));
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// Today shows the time, the past week the weekday, anything older the date.
+// Today shows the time, the six days before it the weekday, anything older the date.
+// The week counts calendar days, so no weekday can name today's.
 export function formatThreadTime(instant: string, now: Date): string {
   const at = new Date(instant);
   if (at.toDateString() === now.toDateString()) {
     return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   }
-  if (now.getTime() - at.getTime() < 7 * DAY_MS) {
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  if (at >= weekStart) {
     return at.toLocaleDateString(undefined, { weekday: 'short' });
   }
   return at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

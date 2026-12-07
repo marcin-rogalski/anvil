@@ -62,6 +62,14 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Facts' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('leaves a chord with a modifier to the app', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Facts' }));
+    await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}{Alt>}{End}{/Alt}');
+    expect(screen.getByRole('tab', { name: 'Facts' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Facts' })).toHaveFocus();
+  });
+
   it('names the panel after the selected tab, which controls it', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));

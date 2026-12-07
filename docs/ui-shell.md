@@ -121,7 +121,10 @@ const { facts, hasMore, loading, error, loadMore, retry } = useFacts({ types: ['
 ```
 
 Pushed facts append at the tail only while the view sits at the tail, and only when the log
-itself would have returned them — the hook mirrors the server-side filter semantics. Other
+itself would have returned them — the hook mirrors the server-side filter semantics. A fact
+pushed while a page is in flight is kept and appended if that page turns out to be the last.
+A view that folds the whole log, as chat folds its threads, calls `loadMore` until `hasMore`
+is false; otherwise it stops seeing new facts after the first page. Other
 channels (`flows.list`, `extensions.*`) go through `getIpcClient()` from `@anvil/sdk`, which
 re-validates every response against the channel contract.
 

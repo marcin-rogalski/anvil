@@ -24,6 +24,10 @@ const facts = [
   fact(4, 'reply.completed', '2026-12-06T09:01:00.000Z', { threadId: 'release', text: 'v0.1.0' }),
 ];
 
+let pushHandlers: ((payload: { fact: FactDto }) => void)[] = [];
+const pushFact = (pushed: FactDto): void => {
+  for (const handler of pushHandlers) handler({ fact: pushed });
+};
 let container: HTMLDivElement;
 let root: Root;
 let ChatSidebar: ComponentType;
@@ -34,14 +38,26 @@ let ChatView: ComponentType;
 beforeEach(async () => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   vi.resetModules();
+  pushHandlers = [];
   const sdk = await import('@anvil/sdk');
   sdk.setIpcClient({
-    invoke: async (channel: string) => {
-      if (channel === 'facts.list') return { facts, hasMore: false };
+    // Two pages, so the newest thread only shows once chat reads past the first.
+    invoke: async (channel: string, request: { after?: number }) => {
+      if (channel === 'facts.list') {
+        return request.after === undefined
+          ? { facts: facts.slice(0, 2), hasMore: true }
+          : { facts: facts.filter((one) => one.seq > (request.after ?? 0)), hasMore: false };
+      }
       if (channel === 'capabilities.invoke') return { status: 'refused', reason: 'no provider' };
       return {};
     },
-    on: () => () => {},
+    on: (event: string, handler: (payload: { fact: FactDto }) => void) => {
+      if (event !== 'facts.appended') return () => {};
+      pushHandlers.push(handler);
+      return () => {
+        pushHandlers = pushHandlers.filter((entry) => entry !== handler);
+      };
+    },
   } as unknown as Parameters<typeof sdk.setIpcClient>[0]);
   ({ ChatSidebar } = await import('./ChatSidebar'));
   ({ ChatView } = await import('./ChatView'));
@@ -75,7 +91,7 @@ const shownMessages = (): string[] =>
   [...container.querySelectorAll('.chat-text')].map((text) => text.textContent ?? '');
 
 describe('ChatSidebar', () => {
-  it('lists the threads newest first and opens on the most recent one', () => {
+  it('lists the threads from every page newest first and opens on the most recent one', () => {
     const labels = [...container.querySelectorAll('.anvil-sidebar-item-label')].map(
       (label) => label.textContent,
     );
@@ -89,6 +105,16 @@ describe('ChatSidebar', () => {
     expect(item('Morning digest').getAttribute('aria-current')).toBe('true');
     expect(item('Release notes').hasAttribute('aria-current')).toBe(false);
     expect(shownMessages()).toEqual(['Morning digest', 'All quiet.']);
+  });
+
+  it('lists a thread whose first message arrives live', async () => {
+    await act(async () =>
+      pushFact(
+        fact(5, 'chat.prompt', '2026-12-07T09:00:00.000Z', { threadId: 'live', text: 'Fresh ask' }),
+      ),
+    );
+    expect(item('Fresh ask').getAttribute('aria-current')).toBe('true');
+    expect(shownMessages()).toEqual(['Fresh ask']);
   });
 
   it('starts an empty thread from the New thread action', async () => {

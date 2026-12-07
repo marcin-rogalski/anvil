@@ -79,14 +79,29 @@ export function useFacts(query: FactQuery): FactsState {
   const seenRef = useRef<Set<string>>(new Set());
   const requestIdRef = useRef(0);
   const atTailRef = useRef(false);
+  // A fact pushed while a page is in flight may have missed the page's read.
+  const pushedInFlightRef = useRef<FactDto[] | undefined>(undefined);
 
-  useEffect(() => {
-    atTailRef.current = !hasMore && !loading;
-  }, [hasMore, loading]);
+  const startRequest = (): number => {
+    atTailRef.current = false;
+    pushedInFlightRef.current = [];
+    return ++requestIdRef.current;
+  };
+
+  const settleRequest = (hasMorePages: boolean): FactDto[] => {
+    const pushed = pushedInFlightRef.current ?? [];
+    pushedInFlightRef.current = undefined;
+    atTailRef.current = !hasMorePages;
+    if (hasMorePages) return [];
+    const missed = pushed.filter((fact) => !seenRef.current.has(fact.id));
+    for (const fact of missed) seenRef.current.add(fact.id);
+    cursorRef.current = Math.max(cursorRef.current, lastSeqOf(missed));
+    return missed;
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey covers every field of query; depending on the object itself would refetch on every render
   useEffect(() => {
-    const requestId = ++requestIdRef.current;
+    const requestId = startRequest();
     setLoading(true);
     setError(undefined);
     getIpcClient()
@@ -95,11 +110,13 @@ export function useFacts(query: FactQuery): FactsState {
         if (requestId !== requestIdRef.current) return;
         seenRef.current = new Set(response.facts.map((fact) => fact.id));
         cursorRef.current = lastSeqOf(response.facts);
-        setFacts(response.facts);
+        const missed = settleRequest(response.hasMore);
+        setFacts([...response.facts, ...missed]);
         setHasMore(response.hasMore);
       })
       .catch((cause: unknown) => {
         if (requestId !== requestIdRef.current) return;
+        settleRequest(true);
         setError(cause instanceof Error ? cause.message : String(cause));
       })
       .finally(() => {
@@ -111,8 +128,11 @@ export function useFacts(query: FactQuery): FactsState {
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey covers every field of query
   useEffect(() => {
     return getIpcClient().on('facts.appended', ({ fact }) => {
-      if (!atTailRef.current) return;
       if (seenRef.current.has(fact.id) || !matchesQuery(fact, query)) return;
+      if (!atTailRef.current) {
+        pushedInFlightRef.current?.push(fact);
+        return;
+      }
       seenRef.current.add(fact.id);
       setFacts((current) => [...current, fact]);
       cursorRef.current = Math.max(cursorRef.current, fact.seq);
@@ -121,7 +141,7 @@ export function useFacts(query: FactQuery): FactsState {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey covers every field of query
   const loadMore = useCallback(() => {
-    const requestId = ++requestIdRef.current;
+    const requestId = startRequest();
     setLoading(true);
     const after = cursorRef.current;
     getIpcClient()
@@ -130,12 +150,14 @@ export function useFacts(query: FactQuery): FactsState {
         if (requestId !== requestIdRef.current) return;
         const fresh = response.facts.filter((fact) => !seenRef.current.has(fact.id));
         for (const fact of fresh) seenRef.current.add(fact.id);
-        setFacts((current) => [...current, ...fresh]);
         cursorRef.current = Math.max(cursorRef.current, lastSeqOf(response.facts));
+        const missed = settleRequest(response.hasMore);
+        setFacts((current) => [...current, ...fresh, ...missed]);
         setHasMore(response.hasMore);
       })
       .catch((cause: unknown) => {
         if (requestId !== requestIdRef.current) return;
+        settleRequest(true);
         setError(cause instanceof Error ? cause.message : String(cause));
       })
       .finally(() => {

@@ -25,6 +25,8 @@ export function Tabs({
   const focusableId = ids.includes(value) ? value : ids[0];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // A chord such as ⌥⌘← belongs to the app, not to the tab list.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const index = ids.indexOf(value);
     const target =
       event.key === 'ArrowRight'

@@ -50,9 +50,8 @@ test('the strip scrolls past its overflow while the Settings gear stays pinned',
       .toBe(true);
     const gearBefore = await gear.boundingBox();
 
-    await scroller.evaluate((element) => {
-      element.scrollLeft = element.scrollWidth;
-    });
+    await scroller.hover();
+    await window.mouse.wheel(4000, 0);
     const last = strip.getByRole('tab', { name: `Crowded surface ${SURFACE_COUNT}`, exact: true });
     await expect(last).toBeInViewport();
     const gearAfter = await gear.boundingBox();

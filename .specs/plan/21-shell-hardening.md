@@ -13,7 +13,8 @@ Electron once before its workers start.
       its workers, so parallel workers stop racing its lazy download; a fresh worktree's
       first `make e2e` passes with no manual copy
 - [x] inspector tabs: `Tabs` follows the WAI-ARIA tabs pattern: roving tabindex, arrow,
-      Home and End keys, and each tab linked to its tabpanel; the drawer labels its panel
+      Home and End keys, and the selected tab linked to the one panel it shows; the drawer
+      labels its panel
 - [x] chat threads: the chat surface declares a sidebar listing its threads from the log,
       with a new-thread action; the selected thread drives the content, as the mock shows
 - [x] e2e: switching from chat to a surface without a sidebar swaps sidebar and content

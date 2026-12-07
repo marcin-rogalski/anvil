@@ -146,6 +146,31 @@ describe('useFacts', () => {
     expect(state().facts).toEqual([first]);
   });
 
+  it('keeps a fact pushed while the last page is in flight', async () => {
+    const first = makeFact({ id: 'f1', seq: 1 });
+    const pushed = makeFact({ id: 'f2', seq: 2 });
+    let answer: (value: unknown) => void = () => {};
+    responder = () => new Promise((resolve) => (answer = resolve));
+    await renderHost({});
+    await act(async () => {
+      deliver({ fact: pushed });
+      answer({ facts: [first], hasMore: false });
+    });
+    expect(state().facts).toEqual([first, pushed]);
+  });
+
+  it('drops a fact pushed in flight when the page it read already holds it', async () => {
+    const first = makeFact({ id: 'f1', seq: 1 });
+    let answer: (value: unknown) => void = () => {};
+    responder = () => new Promise((resolve) => (answer = resolve));
+    await renderHost({});
+    await act(async () => {
+      deliver({ fact: first });
+      answer({ facts: [first], hasMore: false });
+    });
+    expect(state().facts).toEqual([first]);
+  });
+
   it('surfaces a garbage response as an error state', async () => {
     responder = () => ({ facts: 'nope', hasMore: false });
     await renderHost({});

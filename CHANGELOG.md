@@ -9,14 +9,19 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Epic 21 audit fixes: chat reads every page of its log, so threads and messages past the
+  first hundred facts show and a new thread appears live; `useFacts` keeps a fact pushed
+  while a page is in flight. Tabs leave modifier chords to the app, a thread from seven
+  calendar days back shows its date, and the e2e checks for the gutter, New thread and the
+  strip's scroll now fail when the behaviour breaks.
 - Chat lists its threads in the sidebar (epic 21): each is named by its first prompt and
   ordered by its latest message, New thread starts another, and the chosen thread drives the
   messages. The frame walk now proves the sidebar swap end to end, and a new journey proves
   the Settings gear stays pinned while an overflowing strip scrolls.
 - A view's title, order, icon and region live in its manifest only (epic 21, ADR-0013,
   proposed): `defineView` takes the id and the components, so the two halves cannot disagree.
-  The surface shortcut limit has one source, and the approval prompt forgets put-off requests
-  once they stop waiting.
+  The surface shortcut limit has one source, and putting off an approval prunes requests that
+  stopped waiting from the put-off list.
 - The inspector's tabs work from the keyboard (epic 21): one Tab stop, arrows, Home and End
   move between them, and the drawer's panel is named by the tab it shows.
 - The e2e gate fetches the Electron binary once before Playwright starts its workers

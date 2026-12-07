@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { getIpcClient, z } from '@anvil/sdk';
-import { useFacts } from '@anvil/sdk/react';
 import { Button, EmptyState, ErrorState, Select, Spinner, Tag, Textarea } from '@anvil/ui';
 import { applyTurn, initialTurn, turnEventOf, type TurnState } from './turnTracking';
 import { listThreads } from './threadList';
-import { CHAT_MESSAGE_TYPES, toMessages } from './threadMessages';
+import { toMessages } from './threadMessages';
 import { getActiveThreadId, useChosenThreadId } from './threadSelection';
+import { useChatFacts } from './useChatFacts';
 import './chat.css';
 
 const profileSchema = z.object({
@@ -36,11 +36,7 @@ export function ChatView() {
   const [turnThreadId, setTurnThreadId] = useState<string | undefined>(undefined);
   const [actionError, setActionError] = useState<string | undefined>(undefined);
 
-  const {
-    facts,
-    loading: factsLoading,
-    error: factsError,
-  } = useFacts({ types: CHAT_MESSAGE_TYPES });
+  const { facts, loading: factsLoading, error: factsError } = useChatFacts();
   const threadId = getActiveThreadId(useChosenThreadId(), listThreads(facts));
   const messages = toMessages(facts, threadId);
 
