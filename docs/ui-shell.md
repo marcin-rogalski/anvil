@@ -38,7 +38,17 @@ The app window frame is fixed by the shell, not by extensions:
   per-extension settings forms, and the flows list (below). Where app preferences live:
   ADR-0014. The renderer reads them before its first paint and follows each
   `app.preferences.changed` fact, so a change saved anywhere applies at once; Appearance
-  sets the theme on every surface, extensions' included.
+  sets the theme on every surface, extensions' included. General holds three rows. Keep
+  running with every window closed (`keepRunningWithWindowsClosed`, default on) is read by
+  the main process when the last window closes: on, the core stays resident behind the tray;
+  off, the app quits. Open at login (`openAtLogin`, default off) is not stored by the core: it
+  is the operating system's login item, read and written through `LoginItemStorePort`, and
+  saving it fails with a message on a platform without one. Open on (`openOnSurfaceId`)
+  names the surface the window opens on; "The last surface" (null) opens the surface the
+  window last showed, which the renderer keeps in its own `localStorage` and is not a
+  preference. The opening surface is fixed at the first render: the stored surface if
+  it is listed, else the last one shown, else the first. A later change in Settings does not
+  move the surface under the user.
 - **Sidebar** — the active view's `sidebar` component. A view without one renders no gutter:
   the content takes the full width.
 - **Content** — the active view's React component, in the raised work surface. Switching
@@ -261,7 +271,8 @@ through the same `FlowStorePort`.
 Windows are clients of the core: the engine, log, and listeners live in the main process and
 keep running when windows close. The tray carries the app once every window is gone: its icon
 shows idle, a running flow, or a waiting approval, and its menu opens the window, reaches
-settings, and quits. Reopening reattaches to the core that never stopped. Multi-window is not
+settings, and quits. Reopening reattaches to the core that never stopped. Turning off "Keep
+running with every window closed" in Settings makes closing the last window quit the app. Multi-window is not
 a v1 goal, but nothing in the shell contract forbids it — views are contributed entries, and
 state lives in the core, not in a webview's `localStorage` (Monday's A7 lesson).
 
@@ -281,4 +292,6 @@ optional config files appear only once written.
 
 Shipped extensions live inside the app bundle, not here. Every path takes an environment
 override for tests (`ANVIL_DB_PATH`, `ANVIL_EXTERNAL_EXTENSIONS`, and the rest in
-`src/main/index.ts`).
+`src/main/index.ts`). A redirected `ANVIL_DB_PATH` also moves Electron's own storage to a
+`user-data/` folder beside the database, so a test never shares the renderer's storage, such
+as the last surface shown, with the user's app.

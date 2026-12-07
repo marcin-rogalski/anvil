@@ -72,7 +72,10 @@ describe('DecideApprovalUsecase', () => {
       config: driven.approvalConfig,
       requests: driven.approvalRequests,
       bus,
-      preferences: new GetAppPreferencesUsecase({ store: driven.appPreferences }),
+      preferences: new GetAppPreferencesUsecase({
+        store: driven.appPreferences,
+        loginItems: driven.loginItems,
+      }),
     });
     activated = [];
     settingsCalls = [];

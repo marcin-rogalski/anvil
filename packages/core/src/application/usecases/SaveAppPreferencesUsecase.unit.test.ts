@@ -7,6 +7,7 @@ import {
   type OperationClassMap,
 } from '../../domain/OperationClassMap';
 import type { AppPreferenceStorePort } from '../ports/adapters/AppPreferenceStorePort';
+import type { LoginItemStorePort } from '../ports/adapters/LoginItemStorePort';
 import type { ApprovalConfigPort } from '../ports/adapters/ApprovalConfigPort';
 import type { ApprovalRequestStorePort } from '../ports/adapters/ApprovalRequestStorePort';
 import type { RecordEventInput, RecordEventPort } from '../ports/usecases/RecordEventPort';
@@ -24,7 +25,18 @@ function setup() {
       return { ...stored };
     },
     async save(changes: Partial<AppPreferences>) {
+      storeWrites.push(changes);
       Object.assign(stored, changes);
+    },
+  };
+  const storeWrites: Partial<AppPreferences>[] = [];
+  let isOpenAtLogin = false;
+  const loginItems: LoginItemStorePort = {
+    async getOpenAtLogin() {
+      return isOpenAtLogin;
+    },
+    async saveOpenAtLogin(openAtLogin) {
+      isOpenAtLogin = openAtLogin;
     },
   };
   const proposals: ApprovalRequest[] = [];
@@ -65,15 +77,23 @@ function setup() {
     },
   };
   const bus = new EventBus(recordEvent);
-  const preferences = new GetAppPreferencesUsecase({ store });
+  const preferences = new GetAppPreferencesUsecase({ store, loginItems });
   const gate = new ApprovalGateService({ config, requests, bus, preferences });
   const usecase = new SaveAppPreferencesUsecase({
     store,
+    loginItems,
     gate,
     bus,
-    getAppPreferences: new GetAppPreferencesUsecase({ store }),
+    getAppPreferences: preferences,
   });
-  return { usecase, stored, proposals, emitted };
+  return {
+    usecase,
+    stored,
+    storeWrites,
+    proposals,
+    emitted,
+    getIsOpenAtLogin: () => isOpenAtLogin,
+  };
 }
 
 describe('SaveAppPreferencesUsecase', () => {
@@ -89,6 +109,7 @@ describe('SaveAppPreferencesUsecase', () => {
         theme: 'light',
         openOnSurfaceId: null,
         keepRunningWithWindowsClosed: true,
+        openAtLogin: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
         listenerPort: 8080,
@@ -104,6 +125,44 @@ describe('SaveAppPreferencesUsecase', () => {
       },
     ]);
     expect(proposals).toHaveLength(0);
+  });
+
+  it('writes open at login to the operating system and the rest to the store', async () => {
+    const { usecase, stored, storeWrites, emitted, getIsOpenAtLogin } = setup();
+    const result = await usecase.saveAppPreferences({
+      changes: { openAtLogin: true, theme: 'light' },
+      traceId: 'trace-login',
+    });
+    expect(getIsOpenAtLogin()).toBe(true);
+    expect(stored).toEqual({ theme: 'light' });
+    expect(storeWrites).toEqual([{ theme: 'light' }]);
+    expect(result).toMatchObject({
+      status: 'saved',
+      preferences: { theme: 'light', openAtLogin: true },
+    });
+    expect(emitted[0]?.payload).toEqual({ changes: { openAtLogin: true, theme: 'light' } });
+  });
+
+  it('does not write the store when only open at login changes, and still announces it', async () => {
+    const { usecase, storeWrites, emitted, getIsOpenAtLogin } = setup();
+    await usecase.saveAppPreferences({ changes: { openAtLogin: true }, traceId: 'trace-only' });
+    expect(getIsOpenAtLogin()).toBe(true);
+    expect(storeWrites).toEqual([]);
+    expect(emitted).toEqual([
+      {
+        type: 'app.preferences.changed',
+        source: 'system',
+        traceId: 'trace-only',
+        payload: { changes: { openAtLogin: true } },
+      },
+    ]);
+  });
+
+  it('leaves the operating system alone when an agent proposes open at login', async () => {
+    const { usecase, storeWrites, getIsOpenAtLogin } = setup();
+    await usecase.saveAppPreferences({ changes: { openAtLogin: true }, origin: agent });
+    expect(getIsOpenAtLogin()).toBe(false);
+    expect(storeWrites).toEqual([]);
   });
 
   it('turns an agent save into a pending proposal and stores nothing', async () => {

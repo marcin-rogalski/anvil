@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- Settings → General keeps Anvil running with every window closed or quits with the last
+  one, opens it at login through the OS, and picks the surface the window opens on, the last
+  one by default (epic 22). Tests that redirect the database now get their own `userData`.
 - Settings → Approvals toggles the in-window prompt and sets the expiry, never included
   (epic 22, ADR-0014): the gate reads it from app preferences, and the first start copies
   `approvalTtlMinutes` out of `approval-config.json`, which keeps only the class map.

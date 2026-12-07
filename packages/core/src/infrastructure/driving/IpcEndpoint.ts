@@ -541,6 +541,7 @@ export class IpcEndpoint {
       theme: preferences.theme,
       openOnSurfaceId: preferences.openOnSurfaceId,
       keepRunningWithWindowsClosed: preferences.keepRunningWithWindowsClosed,
+      openAtLogin: preferences.openAtLogin,
       showApprovalPrompt: preferences.showApprovalPrompt,
       approvalExpiryMinutes: preferences.approvalExpiryMinutes,
       listenerPort: preferences.listenerPort,

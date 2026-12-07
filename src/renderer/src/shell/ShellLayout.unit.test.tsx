@@ -55,17 +55,21 @@ let container: HTMLDivElement;
 let root: Root;
 let approvals: unknown[];
 let showApprovalPrompt: boolean;
+let openOnSurfaceId: string | null;
 let factHandlers: ((payload: unknown) => void)[];
 
 beforeEach(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   approvals = [];
   showApprovalPrompt = true;
+  openOnSurfaceId = null;
+  localStorage.clear();
   factHandlers = [];
   setIpcClient({
     invoke: async (channel: string) => {
       if (channel === 'approvals.list') return { approvals };
-      if (channel === 'preferences.get') return { preferences: { showApprovalPrompt } };
+      if (channel === 'preferences.get')
+        return { preferences: { showApprovalPrompt, openOnSurfaceId } };
       return listing;
     },
     on: (_event: string, handler: (payload: unknown) => void) => {
@@ -138,6 +142,55 @@ describe('ShellLayout', () => {
     expect(container.querySelector('aside')?.textContent).toBe('chat threads');
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toBe('chat content');
     expect(container.querySelector('footer')?.textContent).toBe('model ready');
+  });
+
+  it('opens on the surface preferences name, over the last one shown', async () => {
+    openOnSurfaceId = 'demo.notes';
+    localStorage.setItem('anvil.lastSurfaceId', 'demo.chat');
+    await loadAppPreferences();
+    await renderShell();
+    expect(tab('demo.notes').getAttribute('aria-selected')).toBe('true');
+    expect(container.querySelector('[role="tabpanel"]')?.textContent).toBe('notes content');
+  });
+
+  it('opens on the last surface shown when preferences name none', async () => {
+    localStorage.setItem('anvil.lastSurfaceId', 'demo.notes');
+    await loadAppPreferences();
+    await renderShell();
+    expect(tab('demo.notes').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('opens on the last surface when the preferred one is not listed', async () => {
+    openOnSurfaceId = 'gone.surface';
+    localStorage.setItem('anvil.lastSurfaceId', 'demo.notes');
+    await loadAppPreferences();
+    await renderShell();
+    expect(tab('demo.notes').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('opens on the first surface when neither the preferred nor the last one is listed', async () => {
+    openOnSurfaceId = 'gone.surface';
+    localStorage.setItem('anvil.lastSurfaceId', 'gone.too');
+    await loadAppPreferences();
+    await renderShell();
+    expect(tab('demo.chat').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('remembers the surface shown, and not the settings page', async () => {
+    await renderShell();
+    await act(async () => tab('demo.notes').click());
+    expect(localStorage.getItem('anvil.lastSurfaceId')).toBe('demo.notes');
+    await act(async () => tab('settings').click());
+    expect(localStorage.getItem('anvil.lastSurfaceId')).toBe('demo.notes');
+  });
+
+  it('does not move the opening surface when the preference changes after mount', async () => {
+    await loadAppPreferences();
+    await renderShell();
+    expect(tab('demo.chat').getAttribute('aria-selected')).toBe('true');
+    openOnSurfaceId = 'demo.notes';
+    await act(async () => loadAppPreferences());
+    expect(tab('demo.chat').getAttribute('aria-selected')).toBe('true');
   });
 
   it('swaps sidebar and content together, and leaves no gutter for a surface without one', async () => {

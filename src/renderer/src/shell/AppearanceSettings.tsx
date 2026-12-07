@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { ChoiceGroup, SettingsGroup, type ThemeName } from '@anvil/ui';
-import { saveAppPreferences, useAppPreferences } from './appPreferences';
+import { useAppPreferences, useSaveAppPreferences } from './appPreferences';
 
 const THEME_CHOICES = [
   { value: 'dark', label: 'Dark', help: 'Graphite surfaces. The default.' },
@@ -17,18 +16,11 @@ const isThemeName = (value: string): value is ThemeName =>
 
 export function AppearanceSettings() {
   const preferences = useAppPreferences();
-  const [saveError, setSaveError] = useState<string | undefined>(undefined);
+  const { saveAppPreferences, saveError } = useSaveAppPreferences();
 
   const chooseTheme = (value: string): void => {
     if (!isThemeName(value)) return;
-    setSaveError(undefined);
-    saveAppPreferences({ theme: value })
-      .then((result) => {
-        if (result.status !== 'saved') setSaveError('The theme was not saved.');
-      })
-      .catch((error: unknown) => {
-        setSaveError(error instanceof Error ? error.message : String(error));
-      });
+    saveAppPreferences({ theme: value }, 'The theme was not saved.');
   };
 
   return (

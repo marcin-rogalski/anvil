@@ -4,6 +4,7 @@ import { appPreferenceChangesSchema, type AppPreferences } from '../../domain/Ap
 import { APP_PREFERENCES_CHANGED } from '../../domain/FactType';
 import { SYSTEM_SOURCE } from '../../domain/SourceRegistry';
 import type { AppPreferenceStorePort } from '../ports/adapters/AppPreferenceStorePort';
+import type { LoginItemStorePort } from '../ports/adapters/LoginItemStorePort';
 import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type {
   SaveAppPreferencesInput,
@@ -17,17 +18,20 @@ const OPERATION_ID = 'app.preferences.save';
 
 export class SaveAppPreferencesUsecase implements SaveAppPreferencesPort {
   readonly #store: AppPreferenceStorePort;
+  readonly #loginItems: LoginItemStorePort;
   readonly #gate: ApprovalGateService;
   readonly #bus: EventBus;
   readonly #getAppPreferences: GetAppPreferencesPort;
 
   constructor(deps: {
     store: AppPreferenceStorePort;
+    loginItems: LoginItemStorePort;
     gate: ApprovalGateService;
     bus: EventBus;
     getAppPreferences: GetAppPreferencesPort;
   }) {
     this.#store = deps.store;
+    this.#loginItems = deps.loginItems;
     this.#gate = deps.gate;
     this.#bus = deps.bus;
     this.#getAppPreferences = deps.getAppPreferences;
@@ -58,7 +62,13 @@ export class SaveAppPreferencesUsecase implements SaveAppPreferencesPort {
       });
       return { status: 'pending', approvalId: request.id, expiresAt: request.expiresAt };
     }
-    await this.#store.save(changes);
+    const { openAtLogin, ...storedChanges } = changes;
+    if (openAtLogin !== undefined) {
+      await this.#loginItems.saveOpenAtLogin(openAtLogin);
+    }
+    if (Object.keys(storedChanges).length > 0) {
+      await this.#store.save(storedChanges);
+    }
     await this.#bus.emit({
       type: APP_PREFERENCES_CHANGED.type,
       source: SYSTEM_SOURCE,

@@ -32,3 +32,24 @@ test('a theme chosen in settings paints every surface and survives a restart', a
     disposeHome(home);
   }
 });
+
+test('closing the last window quits Anvil once keep running is turned off', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    const exited = new Promise<void>((resolve) => app.process().once('exit', () => resolve()));
+    const window = await app.firstWindow();
+    await openSettingsSection(window, 'General');
+    const keepRunning = window.getByRole('switch', {
+      name: 'Keep running with every window closed',
+      exact: true,
+    });
+    await expect(keepRunning).toBeChecked({ timeout: 15000 });
+    await keepRunning.click();
+    await expect(keepRunning).not.toBeChecked();
+    await window.close();
+    await exited;
+  } finally {
+    disposeHome(home);
+  }
+});

@@ -61,11 +61,13 @@ import {
   WEBHOOK_SOURCE,
   SourceRegistry,
 } from './domain/SourceRegistry';
+import type { LoginItemStorePort } from './application/ports/adapters/LoginItemStorePort';
 import { FileApprovalConfig } from './infrastructure/driven/FileApprovalConfig';
 import { FileInterruptPolicy } from './infrastructure/driven/FileInterruptPolicy';
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
+import { MemoryLoginItemStore } from './infrastructure/driven/MemoryLoginItemStore';
 import { SqliteAppPreferenceStore } from './infrastructure/driven/SqliteAppPreferenceStore';
 import { SqliteApprovalRequestStore } from './infrastructure/driven/SqliteApprovalRequestStore';
 import { SqliteApprovalStore } from './infrastructure/driven/SqliteApprovalStore';
@@ -82,6 +84,7 @@ export function composedDriven(
   dbPath: string,
   approvalConfigPath?: string,
   interruptPolicyPath?: string,
+  loginItems?: LoginItemStorePort,
 ) {
   const db = new SqliteDatabase(dbPath);
   const typeRegistry = new FactTypeRegistry();
@@ -169,6 +172,7 @@ export function composedDriven(
     approvals,
     settings: new SqliteSettingsStore(db),
     appPreferences,
+    loginItems: loginItems ?? new MemoryLoginItemStore(),
     approvalConfig: new FileApprovalConfig(resolvedApprovalConfigPath),
     approvalExpiryMigration: new ApprovalExpiryMigration({
       store: appPreferences,

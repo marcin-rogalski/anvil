@@ -68,6 +68,7 @@ const appPreferencesSchema = z
     theme: z.enum(['dark', 'light', 'high-contrast']),
     openOnSurfaceId: z.string().min(1).nullable(),
     keepRunningWithWindowsClosed: z.boolean(),
+    openAtLogin: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().nullable(),
     listenerPort: z.number().int().min(1).max(65535),

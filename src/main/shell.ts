@@ -13,6 +13,7 @@ import {
   IpcEndpoint,
   McpEndpoint,
 } from '@anvil/core';
+import type { LoginItemStorePort } from '@anvil/core';
 
 export interface CrashDetails {
   readonly where: 'main' | 'renderer';
@@ -35,6 +36,8 @@ export interface StartShellInput {
   readonly approvalConfigPath?: string | undefined;
   /** The interrupt policy file; missing or invalid interrupts nothing. */
   readonly interruptPolicyPath?: string | undefined;
+  /** The operating system's open-at-login record; headless runs keep it in memory. */
+  readonly loginItems?: LoginItemStorePort | undefined;
   readonly webhookPort?: number | undefined;
   /** When set, the /mcp mount demands this bearer token; the loopback default is none. */
   readonly mcpToken?: string | undefined;
@@ -57,7 +60,12 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   }
   mkdirSync(input.externalRoot, { recursive: true });
 
-  const driven = composedDriven(input.dbPath, input.approvalConfigPath, input.interruptPolicyPath);
+  const driven = composedDriven(
+    input.dbPath,
+    input.approvalConfigPath,
+    input.interruptPolicyPath,
+    input.loginItems,
+  );
   await driven.approvalExpiryMigration.run();
   const usecases = composedUsecases(driven);
   const driving = composedDriving(usecases, driven, { webhookPort: input.webhookPort });

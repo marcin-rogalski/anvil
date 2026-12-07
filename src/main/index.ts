@@ -1,14 +1,21 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electron';
 import { ipcChannels } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
+import { ElectronLoginItemStore } from './ElectronLoginItemStore';
 import { startShell } from './shell';
 import type { CrashDetails, RunningShell } from './shell';
 import { createApplicationMenuTemplate } from './applicationMenu';
 import { createTray } from './tray';
 import type { TrayHandle } from './tray';
 import { TrayStatus } from './trayStatus';
+
+// A redirected database takes the window's storage with it, so a test run never reads
+// or writes the user's real renderer storage.
+if (process.env.ANVIL_DB_PATH !== undefined) {
+  app.setPath('userData', join(dirname(process.env.ANVIL_DB_PATH), 'user-data'));
+}
 
 const windows = new Set<BrowserWindow>();
 const trayStatus = new TrayStatus();
@@ -151,9 +158,19 @@ process.on('unhandledRejection', (reason) =>
   }),
 );
 
-// Closing every window hides the UI, never the core: the tray keeps the log, the
-// listener, the scheduler and the MCP mount resident, and quitting is the tray's job.
-app.on('window-all-closed', () => {});
+// Keeping the core resident is the default: a failed read of the preference never quits.
+app.on('window-all-closed', () => {
+  void (async () => {
+    try {
+      const { preferences } = ipcChannels['preferences.get'].response.parse(
+        await shell?.handle('preferences.get', {}),
+      );
+      if (!preferences.keepRunningWithWindowsClosed) app.quit();
+    } catch (error) {
+      console.error('preferences: not read when the last window closed:', error);
+    }
+  })();
+});
 
 // A dock click on macOS reopens the window the tray left behind.
 app.on('activate', () => {
@@ -171,6 +188,7 @@ void app.whenReady().then(async () => {
       ...paths,
       // The asar cannot change, so a packaged shell watches only what a user can drop into.
       watchRoots: app.isPackaged ? [paths.externalRoot] : undefined,
+      loginItems: new ElectronLoginItemStore(),
       onEvent: pushEvent,
     });
   } catch (error) {

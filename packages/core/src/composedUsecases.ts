@@ -98,7 +98,10 @@ export function composedUsecases(driven: Driven): {
     sourceRegistry: driven.sourceRegistry,
   });
   const eventBus = new EventBus(recordEvent);
-  const getAppPreferences = new GetAppPreferencesUsecase({ store: driven.appPreferences });
+  const getAppPreferences = new GetAppPreferencesUsecase({
+    store: driven.appPreferences,
+    loginItems: driven.loginItems,
+  });
   const approvalGate = new ApprovalGateService({
     config: driven.approvalConfig,
     requests: driven.approvalRequests,
@@ -153,6 +156,7 @@ export function composedUsecases(driven: Driven): {
   });
   const saveAppPreferences = new SaveAppPreferencesUsecase({
     store: driven.appPreferences,
+    loginItems: driven.loginItems,
     gate: approvalGate,
     bus: eventBus,
     getAppPreferences,

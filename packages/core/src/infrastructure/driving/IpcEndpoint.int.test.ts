@@ -389,6 +389,7 @@ describe('IpcEndpoint', () => {
         theme: 'dark',
         openOnSurfaceId: null,
         keepRunningWithWindowsClosed: true,
+        openAtLogin: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
         listenerPort: 43117,

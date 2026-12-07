@@ -12,7 +12,7 @@ keeps across restarts, plus footer chips that show the listener and MCP state.
       reaches a running app without a restart
 - [x] settings frame: Settings shows the mock's section sidebar; the route carries the
       section, so the tray's Settings entry and `⌘,` land on a section
-- [ ] General: keep running with every window closed, open at login, and the surface the
+- [x] General: keep running with every window closed, open at login, and the surface the
       window opens on
 - [x] Appearance: dark, light or high contrast, applied to every surface at once and kept
       across restarts

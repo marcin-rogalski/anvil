@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { SettingsGroup, SettingsRow, Select, Toggle, type SelectOption } from '@anvil/ui';
-import { saveAppPreferences, useAppPreferences } from './appPreferences';
+import { useAppPreferences, useSaveAppPreferences } from './appPreferences';
 
 const NEVER_VALUE = 'never';
 
@@ -25,19 +24,8 @@ function listExpiryOptions(minutes: number | null): readonly SelectOption[] {
 
 export function ApprovalsSettings() {
   const preferences = useAppPreferences();
-  const [saveError, setSaveError] = useState<string | undefined>(undefined);
+  const { saveAppPreferences, saveError } = useSaveAppPreferences();
   const expiryMinutes = preferences === undefined ? 60 : preferences.approvalExpiryMinutes;
-
-  const save = (changes: Parameters<typeof saveAppPreferences>[0], failure: string): void => {
-    setSaveError(undefined);
-    saveAppPreferences(changes)
-      .then((result) => {
-        if (result.status !== 'saved') setSaveError(failure);
-      })
-      .catch((error: unknown) => {
-        setSaveError(error instanceof Error ? error.message : String(error));
-      });
-  };
 
   return (
     <SettingsGroup>
@@ -49,7 +37,10 @@ export function ApprovalsSettings() {
             ariaLabel="Show a prompt in the window"
             checked={preferences?.showApprovalPrompt ?? true}
             onChange={(checked) =>
-              save({ showApprovalPrompt: checked }, 'The prompt setting was not saved.')
+              saveAppPreferences(
+                { showApprovalPrompt: checked },
+                'The prompt setting was not saved.',
+              )
             }
           />
         }
@@ -63,7 +54,10 @@ export function ApprovalsSettings() {
             value={toExpiryValue(expiryMinutes)}
             options={listExpiryOptions(expiryMinutes)}
             onChange={(value) =>
-              save({ approvalExpiryMinutes: toExpiryMinutes(value) }, 'The expiry was not saved.')
+              saveAppPreferences(
+                { approvalExpiryMinutes: toExpiryMinutes(value) },
+                'The expiry was not saved.',
+              )
             }
           />
         }

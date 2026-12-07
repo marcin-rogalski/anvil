@@ -19,6 +19,7 @@ import { SettingsView } from './SettingsView';
 import type { SettingsSection } from './settingsSections';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { useAppPreferences } from './appPreferences';
+import { findLastSurfaceId, saveLastSurfaceId } from './lastSurface';
 import { usePendingApprovals } from './usePendingApprovals';
 import { viewDefinitionFor } from './viewRegistry';
 import { ViewErrorBoundary } from './ViewErrorBoundary';
@@ -41,7 +42,13 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [reviewedApprovalId, setReviewedApprovalId] = useState<string | undefined>(undefined);
-  const isApprovalNoticeShown = useAppPreferences()?.showApprovalPrompt ?? true;
+  const preferences = useAppPreferences();
+  const isApprovalNoticeShown = preferences?.showApprovalPrompt ?? true;
+  // Fixed at the first render: a later change in Settings must not move the surface.
+  const [openingIds] = useState<readonly (string | undefined)[]>(() => [
+    preferences?.openOnSurfaceId ?? undefined,
+    findLastSurfaceId(),
+  ]);
   const pendingApprovals = usePendingApprovals();
   const pendingCount = pendingApprovals.length;
   const waitingLabel =
@@ -65,7 +72,13 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
   const entries: MenuEntry[] = listing === undefined ? [] : menuEntriesFrom(listing);
   const surfaces = entries.filter((entry) => entry.region === 'workspace');
   const inspectorViews = entries.filter((entry) => entry.region === 'inspector');
-  const selected = surfaces.find((entry) => entry.id === selectedId) ?? surfaces[0];
+  const selected =
+    surfaces.find((entry) => entry.id === selectedId) ??
+    openingIds
+      .map((id) => surfaces.find((entry) => entry.id === id))
+      .find((entry) => entry !== undefined) ??
+    surfaces[0];
+  const shownSurfaceId = settings ? undefined : selected?.id;
   const definition =
     settings || selected === undefined ? undefined : viewDefinitionFor(selected.id);
   const activeTabId = settings ? SETTINGS_TAB_ID : (selected?.id ?? '');
@@ -80,6 +93,10 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
       </ViewErrorBoundary>
     );
   const ViewComponent = definition?.component;
+
+  useEffect(() => {
+    if (shownSurfaceId !== undefined) saveLastSurfaceId(shownSurfaceId);
+  }, [shownSurfaceId]);
 
   const selectSurface = (id: string): void => {
     if (id === SETTINGS_TAB_ID) {
@@ -153,7 +170,7 @@ export function ShellLayout({ settingsSection, onNavigate }: ShellLayoutProps) {
             aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
           >
             {settingsSection !== undefined ? (
-              <SettingsView section={settingsSection} />
+              <SettingsView section={settingsSection} surfaces={surfaces} />
             ) : loadError !== undefined ? (
               <ErrorState title="The shell could not load the view list" message={loadError} />
             ) : listing === undefined ? (
