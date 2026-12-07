@@ -1,0 +1,1615 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvil — surface shell mock</title>
+<style>
+/* ── Tier 1: primitives. Existing @anvil/ui values plus the amber pair. ── */
+:root {
+  --anvil-gray-50: #fafafa;
+  --anvil-gray-100: #f0f0f2;
+  --anvil-gray-200: #e4e4e8;
+  --anvil-gray-300: #d0d0d6;
+  --anvil-gray-400: #a8a8b0;
+  --anvil-gray-500: #7c7c85;
+  --anvil-gray-600: #5c5c64;
+  --anvil-gray-700: #3c3c42;
+  --anvil-gray-800: #2a2a2f;
+  --anvil-gray-850: #232327;
+  --anvil-gray-900: #1c1c1e;
+  --anvil-gray-950: #141416;
+  --anvil-blue-300: #7ab0ff;
+  --anvil-blue-700: #0b5fc7;
+  --anvil-red-300: #ff8a80;
+  --anvil-green-300: #6ee7a0;
+  --anvil-amber-300: #ffcf70;
+  --anvil-amber-700: #8a5300;
+}
+
+/* ── Tier 2: semantic roles. Existing roles unchanged; new shell roles marked "new". ── */
+[data-theme] {
+  --anvil-space-1: 4px;
+  --anvil-space-2: 8px;
+  --anvil-space-3: 12px;
+  --anvil-space-4: 16px;
+  --anvil-space-5: 20px;
+  --anvil-space-6: 24px;
+  --anvil-space-7: 32px;
+  --anvil-space-8: 48px;
+  --anvil-radius-sm: 6px;
+  --anvil-radius-md: 10px;
+  --anvil-radius-lg: 14px;
+  --anvil-radius-pill: 999px;
+  --anvil-text-xs: 11px;
+  --anvil-text-sm: 12px;
+  --anvil-text-md: 13px;
+  --anvil-text-prose: 14px;
+  --anvil-text-lg: 16px;
+  --anvil-text-xl: 20px;
+  --anvil-font-ui: -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
+  --anvil-font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+  --anvil-border-width: 1px;
+  --anvil-ring-width: 2px;
+  --anvil-control-height: 28px;
+  --anvil-thumb: #ffffff;
+  --anvil-toggle-width: 40px;
+  --anvil-toggle-height: 22px;
+  /* new: the frame's fixed measures */
+  --anvil-header-height: 40px;
+  --anvil-tab-height: 28px;
+  --anvil-sidebar-width: 232px;
+  --anvil-footer-height: 28px;
+  --anvil-drawer-width: 440px;
+}
+
+[data-theme="dark"] {
+  --anvil-bg: var(--anvil-gray-900);
+  --anvil-panel: var(--anvil-gray-850);
+  --anvil-field: var(--anvil-gray-950);
+  --anvil-fg: #f5f5f7;
+  --anvil-fg-muted: #98989d;
+  --anvil-border: var(--anvil-gray-700);
+  --anvil-border-strong: #6f6f76;
+  --anvil-accent: var(--anvil-blue-300);
+  --anvil-accent-fg: #0b0e14;
+  --anvil-danger: var(--anvil-red-300);
+  --anvil-success: var(--anvil-green-300);
+  --anvil-focus: #9cc2ff;
+  --anvil-backdrop: rgba(10, 10, 12, 0.55);
+  --anvil-chrome: var(--anvil-gray-950);
+  --anvil-raised: var(--anvil-gray-800);
+  --anvil-selected: #232a36;
+  --anvil-segment-track: var(--anvil-gray-850);
+  --anvil-segment-track-border: var(--anvil-gray-800);
+  --anvil-segment-thumb: var(--anvil-gray-700);
+  --anvil-segment-thumb-border: #6f6f76;
+  --anvil-segment-thumb-fg: #f5f5f7;
+  --anvil-attention: var(--anvil-amber-300);
+  --anvil-attention-fg: #1f1600;
+  --anvil-shadow-raised: none;
+}
+
+[data-theme="light"] {
+  --anvil-bg: var(--anvil-gray-50);
+  --anvil-panel: #ffffff;
+  --anvil-field: #ffffff;
+  --anvil-fg: #1d1d1f;
+  --anvil-fg-muted: #55555c;
+  --anvil-border: var(--anvil-gray-200);
+  --anvil-border-strong: #8a8a91;
+  --anvil-accent: var(--anvil-blue-700);
+  --anvil-accent-fg: #ffffff;
+  --anvil-danger: #c62f26;
+  --anvil-success: #1e7e34;
+  --anvil-focus: var(--anvil-blue-700);
+  --anvil-backdrop: rgba(20, 20, 24, 0.4);
+  --anvil-chrome: var(--anvil-gray-100);
+  --anvil-raised: #ffffff;
+  --anvil-selected: #d5dfed;
+  --anvil-segment-track: var(--anvil-gray-200);
+  --anvil-segment-track-border: var(--anvil-gray-300);
+  --anvil-segment-thumb: #ffffff;
+  --anvil-segment-thumb-border: #75757c;
+  --anvil-segment-thumb-fg: #1d1d1f;
+  --anvil-attention: var(--anvil-amber-700);
+  --anvil-attention-fg: #ffffff;
+  --anvil-shadow-raised: 0 1px 2px rgba(20, 20, 24, 0.06), 0 8px 24px rgba(20, 20, 24, 0.1);
+}
+
+[data-theme="high-contrast"] {
+  --anvil-bg: #000000;
+  --anvil-panel: #0a0a0a;
+  --anvil-field: #000000;
+  --anvil-fg: #ffffff;
+  --anvil-fg-muted: #d6d6d6;
+  --anvil-border: #6e6e6e;
+  --anvil-border-strong: #ffffff;
+  --anvil-accent: #8ab4f8;
+  --anvil-accent-fg: #000000;
+  --anvil-danger: #ff7a70;
+  --anvil-success: #57e389;
+  --anvil-focus: #ffff00;
+  --anvil-backdrop: rgba(0, 0, 0, 0.7);
+  --anvil-border-width: 2px;
+  --anvil-ring-width: 3px;
+  --anvil-control-height: 32px;
+  --anvil-toggle-width: 48px;
+  --anvil-toggle-height: 28px;
+  --anvil-tab-height: 32px;
+  --anvil-chrome: #000000;
+  --anvil-raised: #0a0a0a;
+  --anvil-selected: #262626;
+  --anvil-segment-track: #000000;
+  --anvil-segment-track-border: #ffffff;
+  --anvil-segment-thumb: #ffffff;
+  --anvil-segment-thumb-border: #ffffff;
+  --anvil-segment-thumb-fg: #000000;
+  --anvil-attention: #ffd84d;
+  --anvil-attention-fg: #000000;
+  --anvil-shadow-raised: none;
+}
+
+/* ── The document around the mock: Orca's theme with browser fallbacks. ── */
+html, body { margin: 0; }
+body {
+  background: var(--background, #ffffff);
+  color: var(--foreground, #171717);
+  font-family: var(--font-sans, -apple-system, "SF Pro Text", "Segoe UI", sans-serif);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.doc-intro { margin: 0 0 32px; }
+.doc-intro h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+.doc-lead { margin: 0 0 16px; max-width: 72ch; color: var(--muted-foreground, #5c5c64); }
+.doc-section { margin: 0 0 56px; }
+.doc-section > h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; }
+.doc-section > h3 { margin: 32px 0 4px; font-size: 16px; line-height: 1.3; }
+.doc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0 0 16px; }
+.doc-control { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.doc-control legend { float: left; padding: 0; }
+.doc-control-label { font-weight: 600; font-size: 13px; }
+.doc-button {
+  min-height: 30px; padding: 0 12px;
+  border: 1px solid var(--border, #c8c8ce); border-radius: var(--radius, 8px);
+  background: var(--background, #ffffff); color: var(--foreground, #171717);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.doc-button:hover { background: var(--accent, #f0f0f2); color: var(--accent-foreground, #171717); }
+.doc-button[aria-pressed="true"] {
+  background: var(--primary, #1d1d1f); border-color: var(--primary, #1d1d1f);
+  color: var(--primary-foreground, #ffffff);
+}
+.doc-button:focus-visible { outline: 2px solid var(--ring, #0b5fc7); outline-offset: 2px; }
+.doc-scroll { overflow-x: auto; padding: 2px 2px 12px; }
+.doc-note { margin: 8px 0 0; max-width: 72ch; color: var(--muted-foreground, #5c5c64); font-size: 13px; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border, #e4e4e8); text-align: left; vertical-align: top; }
+.doc-table th { font-weight: 600; }
+.doc-table code, .doc-code { font-family: var(--font-mono, "SF Mono", ui-monospace, monospace); font-size: 12px; }
+.doc-code {
+  margin: 8px 0 0; padding: 16px; overflow-x: auto;
+  border-radius: var(--radius, 8px); background: var(--muted, #f4f4f6); color: var(--foreground, #171717);
+  line-height: 1.6;
+}
+.doc-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 0; font-size: 13px; }
+.doc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.doc-legend i { width: 14px; height: 14px; border-radius: 3px; border: 2px dashed; }
+
+/* ── Tier 3: components. Existing @anvil/ui classes, restated where the mock uses them. ── */
+.anvil-scope {
+  padding: var(--anvil-space-6);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-bg);
+  color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui);
+  font-size: var(--anvil-text-md);
+  line-height: 1.45;
+}
+.anvil-icon { flex: none; display: block; }
+:where(.anvil-scope, .anvil-window) :where(a, button, input, select, textarea, [tabindex]):focus-visible,
+.is-focus {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.anvil-scope, .anvil-window) :where(button, a, input, select, textarea) {
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* button */
+.anvil-button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; min-height: var(--anvil-control-height); padding: 0 var(--anvil-space-3);
+  border: var(--anvil-border-width) solid transparent; border-radius: var(--anvil-radius-sm);
+  font: inherit; font-size: var(--anvil-text-md); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.anvil-button:disabled { opacity: 0.5; cursor: default; }
+.anvil-button[data-size="sm"] { min-height: 24px; padding: 0 var(--anvil-space-2); font-size: var(--anvil-text-sm); }
+.anvil-button[data-variant="primary"] { background: var(--anvil-accent); color: var(--anvil-accent-fg); }
+.anvil-button[data-variant="secondary"] { border-color: var(--anvil-border-strong); background: transparent; color: var(--anvil-fg); }
+.anvil-button[data-variant="ghost"] { background: transparent; color: var(--anvil-fg); }
+.anvil-button[data-variant="danger"] { border-color: var(--anvil-danger); background: transparent; color: var(--anvil-danger); }
+.anvil-button[data-variant="primary"]:hover:not(:disabled),
+.anvil-button[data-variant="primary"].is-hover { background: color-mix(in srgb, var(--anvil-accent) 85%, var(--anvil-accent-fg)); }
+.anvil-button[data-variant="secondary"]:hover:not(:disabled), .anvil-button[data-variant="secondary"].is-hover,
+.anvil-button[data-variant="ghost"]:hover:not(:disabled), .anvil-button[data-variant="ghost"].is-hover {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+}
+.anvil-button[data-variant="danger"]:hover:not(:disabled) { background: color-mix(in srgb, var(--anvil-danger) 12%, transparent); }
+.anvil-button[data-loading]::after {
+  content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: anvil-spin 0.8s linear infinite;
+}
+@keyframes anvil-spin { to { transform: rotate(360deg); } }
+
+/* new: icon button and badge */
+.anvil-icon-button {
+  position: relative; box-sizing: border-box; display: inline-grid; place-items: center;
+  width: var(--anvil-control-height); height: var(--anvil-control-height); padding: 0;
+  border: var(--anvil-border-width) solid transparent; border-radius: var(--anvil-radius-sm);
+  background: transparent; color: var(--anvil-fg-muted); cursor: pointer;
+}
+.anvil-icon-button:hover, .anvil-icon-button.is-hover { background: color-mix(in srgb, var(--anvil-fg) 8%, transparent); color: var(--anvil-fg); }
+.anvil-icon-button[hidden] { display: none; }
+.anvil-icon-button[aria-pressed="true"] { background: var(--anvil-selected); color: var(--anvil-fg); }
+[data-theme="high-contrast"] .anvil-icon-button[aria-pressed="true"] { border-color: var(--anvil-fg); }
+.anvil-badge {
+  position: absolute; top: -3px; right: -4px; box-sizing: border-box;
+  min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center;
+  border-radius: var(--anvil-radius-pill); background: var(--anvil-attention); color: var(--anvil-attention-fg);
+  font-size: var(--anvil-text-xs); font-weight: 700; line-height: 1;
+}
+
+/* tag: a status shape, never a button */
+.anvil-tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 var(--anvil-space-2);
+  border-radius: var(--anvil-radius-pill); font-size: var(--anvil-text-xs); font-weight: 500; white-space: nowrap;
+}
+.anvil-tag[data-tone="neutral"] { background: color-mix(in srgb, var(--anvil-fg) 10%, transparent); color: var(--anvil-fg-muted); }
+.anvil-tag[data-tone="accent"] { background: color-mix(in srgb, var(--anvil-accent) 18%, transparent); color: var(--anvil-accent); }
+.anvil-tag[data-tone="success"] { background: color-mix(in srgb, var(--anvil-success) 18%, transparent); color: var(--anvil-success); }
+.anvil-tag[data-tone="danger"] { background: color-mix(in srgb, var(--anvil-danger) 18%, transparent); color: var(--anvil-danger); }
+.anvil-tag[data-tone="attention"] { background: var(--anvil-attention); color: var(--anvil-attention-fg); }
+
+/* field, input, select, textarea */
+.anvil-field { display: flex; flex-direction: column; gap: var(--anvil-space-1); min-width: 0; }
+.anvil-field-label { color: var(--anvil-fg); font-size: var(--anvil-text-sm); font-weight: 500; }
+.anvil-field-description { margin: 0; color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-field-error { margin: 0; color: var(--anvil-danger); font-size: var(--anvil-text-sm); }
+.anvil-input, .anvil-select, .anvil-textarea {
+  box-sizing: border-box; width: 100%; min-height: var(--anvil-control-height); padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: var(--anvil-border-width) solid var(--anvil-border-strong); border-radius: var(--anvil-radius-sm);
+  background: var(--anvil-field); color: var(--anvil-fg); font: inherit; font-size: var(--anvil-text-md);
+}
+.anvil-input::placeholder, .anvil-textarea::placeholder { color: var(--anvil-fg-muted); }
+.anvil-field[data-invalid] .anvil-input { border-color: var(--anvil-danger); }
+.anvil-input[readonly] { color: var(--anvil-fg-muted); font-family: var(--anvil-font-mono); font-size: var(--anvil-text-sm); }
+
+/* toggle */
+.anvil-toggle {
+  box-sizing: border-box; position: relative; flex: none; width: var(--anvil-toggle-width); height: var(--anvil-toggle-height);
+  padding: 0; border: none; border-radius: var(--anvil-radius-pill);
+  background: color-mix(in srgb, var(--anvil-fg) 22%, transparent); cursor: pointer;
+}
+.anvil-toggle::before {
+  content: ""; position: absolute; top: 50%; left: 3px;
+  width: calc(var(--anvil-toggle-height) - 6px); height: calc(var(--anvil-toggle-height) - 6px);
+  border-radius: 50%; background: var(--anvil-thumb); transform: translateY(-50%);
+}
+.anvil-toggle[aria-checked="true"] { background: var(--anvil-accent); }
+.anvil-toggle[aria-checked="true"]::before { left: calc(var(--anvil-toggle-width) - var(--anvil-toggle-height) + 3px); }
+[data-theme="high-contrast"] .anvil-toggle { border: var(--anvil-border-width) solid var(--anvil-fg); }
+
+/* underline tabs: the second navigation level, inside a surface or the drawer */
+.anvil-tabs { display: flex; gap: var(--anvil-space-1); border-bottom: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-tab {
+  padding: var(--anvil-space-2) var(--anvil-space-2); margin-bottom: calc(-1 * var(--anvil-border-width));
+  border: none; border-bottom: var(--anvil-ring-width) solid transparent; background: transparent;
+  color: var(--anvil-fg-muted); font: inherit; font-size: var(--anvil-text-md); font-weight: 500; cursor: pointer;
+}
+.anvil-tab:hover { color: var(--anvil-fg); }
+.anvil-tab[aria-selected="true"] { border-bottom-color: var(--anvil-accent); color: var(--anvil-fg); font-weight: 600; }
+
+/* table: sentence-case headers, weight not case */
+.anvil-table { width: 100%; border-collapse: collapse; font-size: var(--anvil-text-md); }
+.anvil-table th {
+  position: sticky; top: 0; z-index: 1; padding: var(--anvil-space-2) var(--anvil-space-3);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border); background: var(--anvil-panel);
+  color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); font-weight: 600; text-align: left; white-space: nowrap;
+}
+.anvil-table td { padding: 7px var(--anvil-space-3); border-bottom: var(--anvil-border-width) solid var(--anvil-border); vertical-align: baseline; }
+.anvil-table tbody tr:hover { background: color-mix(in srgb, var(--anvil-fg) 4%, transparent); }
+.anvil-table [data-align="right"] { text-align: right; }
+.anvil-mono { font-family: var(--anvil-font-mono); font-size: var(--anvil-text-sm); }
+.anvil-muted { color: var(--anvil-fg-muted); }
+.anvil-num { font-variant-numeric: tabular-nums; }
+
+/* empty and error states */
+.anvil-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--anvil-space-2);
+  padding: var(--anvil-space-8) var(--anvil-space-4); text-align: center;
+}
+.anvil-empty-icon { color: var(--anvil-fg-muted); margin-bottom: var(--anvil-space-1); }
+.anvil-empty-title { margin: 0; font-size: var(--anvil-text-lg); font-weight: 600; }
+.anvil-empty-hint { margin: 0; max-width: 40ch; color: var(--anvil-fg-muted); }
+.anvil-error {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px var(--anvil-space-3); padding: var(--anvil-space-3) var(--anvil-space-4);
+  border: var(--anvil-border-width) solid color-mix(in srgb, var(--anvil-danger) 55%, transparent);
+  border-radius: var(--anvil-radius-md); background: color-mix(in srgb, var(--anvil-danger) 8%, transparent);
+}
+.anvil-error > .anvil-icon { grid-row: span 3; margin-top: 2px; color: var(--anvil-danger); }
+.anvil-error-title { margin: 0; color: var(--anvil-danger); font-weight: 600; }
+.anvil-error-message { margin: 0; }
+.anvil-error-hint { margin: 0; color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-error-actions { grid-column: 2; margin-top: var(--anvil-space-2); }
+
+/* new: skeleton */
+.anvil-skeleton { display: block; height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--anvil-fg) 12%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .anvil-skeleton { animation: anvil-pulse 1.3s ease-in-out infinite; }
+}
+@keyframes anvil-pulse { 50% { opacity: 0.45; } }
+
+/* ── new: the shell frame ── */
+.anvil-window {
+  position: relative; box-sizing: border-box; display: grid;
+  grid-template-rows: var(--anvil-header-height) auto minmax(0, 1fr) var(--anvil-footer-height);
+  width: 100%; min-width: 1000px; height: 720px; overflow: hidden;
+  border: var(--anvil-border-width) solid var(--anvil-border); border-radius: 12px;
+  background: var(--anvil-chrome); color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui); font-size: var(--anvil-text-md); line-height: 1.45;
+}
+.anvil-shell-header { position: relative; display: flex; align-items: center; gap: var(--anvil-space-3); padding: 0 var(--anvil-space-2) 0 var(--anvil-space-4); }
+.anvil-traffic { display: flex; gap: 8px; margin-right: var(--anvil-space-2); }
+.anvil-traffic > * { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.anvil-traffic > :nth-child(2) { background: #febc2e; }
+.anvil-traffic > :nth-child(3) { background: #28c840; }
+[data-theme="high-contrast"] .anvil-traffic > * { box-shadow: inset 0 0 0 1px #ffffff; }
+.anvil-shell-title { display: flex; align-items: baseline; gap: var(--anvil-space-2); min-width: 0; }
+.anvil-shell-title strong { font-weight: 600; }
+.anvil-shell-title span { color: var(--anvil-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anvil-shell-actions { display: flex; align-items: center; gap: var(--anvil-space-1); margin-left: auto; }
+
+.anvil-shell-strip { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; padding: var(--anvil-space-1) var(--anvil-space-4) var(--anvil-space-3); }
+
+/* new: the signature — the surface tabs pill, gear as its last segment */
+.anvil-surface-tabs {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; padding: 3px;
+  border: var(--anvil-border-width) solid var(--anvil-segment-track-border); border-radius: var(--anvil-radius-pill);
+  background: var(--anvil-segment-track);
+}
+.anvil-surface-tabs-scroll { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.anvil-surface-tabs-scroll::-webkit-scrollbar { display: none; }
+.anvil-surface-tabs[data-overflowing] .anvil-surface-tabs-scroll {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
+.anvil-surface-tab {
+  box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: none;
+  height: var(--anvil-tab-height); padding: 0 var(--anvil-space-3);
+  border: var(--anvil-border-width) solid transparent; border-radius: var(--anvil-radius-pill);
+  background: transparent; color: var(--anvil-fg-muted); font: inherit; font-size: var(--anvil-text-md); font-weight: 500; cursor: pointer;
+}
+.anvil-surface-tab:hover { color: var(--anvil-fg); background: color-mix(in srgb, var(--anvil-fg) 6%, transparent); }
+.anvil-surface-tab[aria-selected="true"] {
+  border-color: var(--anvil-segment-thumb-border); background: var(--anvil-segment-thumb); color: var(--anvil-segment-thumb-fg);
+}
+.anvil-surface-tab-label { display: inline-grid; }
+.anvil-surface-tab-label::after { content: attr(data-label); grid-area: 1 / 1; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.anvil-surface-tab-label > span { grid-area: 1 / 1; }
+.anvil-surface-tab[aria-selected="true"] .anvil-surface-tab-label > span { font-weight: 600; }
+.anvil-surface-tab[data-kind="settings"] { width: var(--anvil-tab-height); padding: 0; justify-content: center; }
+.anvil-surface-tabs-divider { flex: none; width: var(--anvil-border-width); height: 16px; margin: 0 3px; background: var(--anvil-border); }
+.anvil-strip-hint { margin-left: var(--anvil-space-3); color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); white-space: nowrap; }
+
+.anvil-shell-body {
+  position: relative; display: grid; grid-template-columns: var(--anvil-sidebar-width) minmax(0, 1fr);
+  min-height: 0; padding: 0 var(--anvil-space-2) 0 0;
+}
+.anvil-shell-sidebar { position: relative; min-height: 0; overflow: auto; padding: 0 var(--anvil-space-2) var(--anvil-space-3) var(--anvil-space-3); }
+.anvil-shell-body[data-sidebar="none"] { grid-template-columns: minmax(0, 1fr); padding-left: var(--anvil-space-2); }
+.anvil-shell-body[data-sidebar="none"] .anvil-shell-sidebar { display: none; }
+.anvil-shell-content {
+  position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-bg);
+}
+.anvil-shell-footer {
+  position: relative; display: flex; align-items: center; gap: var(--anvil-space-4); min-width: 0;
+  padding: 0 var(--anvil-space-4); color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm);
+}
+.anvil-shell-footer-surface, .anvil-shell-footer-system { display: flex; align-items: center; gap: var(--anvil-space-4); min-width: 0; }
+.anvil-shell-footer-system { margin-left: auto; }
+
+/* new: status chip — footer state, never navigation */
+.anvil-status-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.anvil-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--anvil-fg-muted); }
+.anvil-status-chip[data-tone="success"] .anvil-status-dot { background: var(--anvil-success); }
+.anvil-status-chip[data-tone="accent"] .anvil-status-dot { background: var(--anvil-accent); }
+.anvil-status-chip[data-tone="danger"] { color: var(--anvil-danger); }
+.anvil-status-chip[data-tone="danger"] .anvil-status-dot { background: var(--anvil-danger); }
+.anvil-status-chip[data-tone="attention"] { color: var(--anvil-attention); }
+.anvil-status-chip[data-tone="attention"] .anvil-status-dot { background: var(--anvil-attention); }
+
+/* new: sidebar sections and items, composed by surfaces */
+.anvil-sidebar-section + .anvil-sidebar-section { margin-top: var(--anvil-space-5); }
+.anvil-sidebar-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--anvil-space-2);
+  margin: 0; padding: var(--anvil-space-1) var(--anvil-space-2) var(--anvil-space-1);
+  color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); font-weight: 600;
+}
+.anvil-sidebar-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.anvil-sidebar-item {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--anvil-space-2); width: 100%; min-height: 30px;
+  padding: 0 var(--anvil-space-2); border: var(--anvil-border-width) solid transparent; border-radius: var(--anvil-radius-sm);
+  background: transparent; color: var(--anvil-fg); font: inherit; font-size: var(--anvil-text-md); text-align: left; cursor: pointer;
+}
+.anvil-sidebar-item > .anvil-icon { color: var(--anvil-fg-muted); }
+.anvil-sidebar-item:hover, .anvil-sidebar-item.is-hover { background: color-mix(in srgb, var(--anvil-fg) 6%, transparent); }
+.anvil-sidebar-item[aria-current="true"] { background: var(--anvil-selected); font-weight: 600; }
+.anvil-sidebar-item[aria-current="true"] > .anvil-icon { color: var(--anvil-fg); }
+[data-theme="high-contrast"] .anvil-sidebar-item[aria-current="true"] { border-color: var(--anvil-fg); }
+.anvil-sidebar-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anvil-sidebar-item-meta { flex: none; color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); font-weight: 400; }
+
+/* new: a surface's own header row inside the content slot */
+.anvil-surface-header {
+  display: flex; align-items: center; gap: var(--anvil-space-3); min-height: 48px; padding: 0 var(--anvil-space-5);
+  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+}
+.anvil-surface-title { margin: 0; font-size: var(--anvil-text-lg); font-weight: 600; }
+.anvil-surface-subtitle { color: var(--anvil-fg-muted); }
+.anvil-surface-actions { display: flex; gap: var(--anvil-space-2); margin-left: auto; }
+.anvil-surface-scroll { flex: 1; min-height: 0; overflow: auto; }
+
+/* new: messages and composer (chat composes these) */
+.anvil-thread { display: flex; flex-direction: column; gap: var(--anvil-space-6); max-width: 680px; margin: 0 auto; padding: var(--anvil-space-6) var(--anvil-space-5) var(--anvil-space-4); }
+.anvil-message { font-size: var(--anvil-text-prose); line-height: 1.6; }
+.anvil-message p { margin: 0; }
+.anvil-message p + p { margin-top: var(--anvil-space-2); }
+.anvil-message-meta { display: flex; align-items: baseline; gap: var(--anvil-space-2); margin-bottom: 2px; color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-message-meta strong { color: var(--anvil-fg); font-weight: 600; }
+.anvil-message[data-role="user"] { align-self: flex-end; max-width: 78%; }
+.anvil-message[data-role="user"] .anvil-message-body {
+  padding: var(--anvil-space-2) var(--anvil-space-3); border-radius: var(--anvil-radius-lg); background: var(--anvil-raised);
+}
+[data-theme="light"] .anvil-message[data-role="user"] .anvil-message-body { background: var(--anvil-gray-100); }
+[data-theme="high-contrast"] .anvil-message[data-role="user"] .anvil-message-body { border: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-message[data-role="user"] .anvil-message-meta { justify-content: flex-end; }
+.anvil-message-event {
+  display: flex; align-items: center; gap: var(--anvil-space-2); padding: var(--anvil-space-2) var(--anvil-space-3);
+  border: var(--anvil-border-width) dashed var(--anvil-border); border-radius: var(--anvil-radius-md);
+  color: var(--anvil-fg-muted); font-size: var(--anvil-text-md);
+}
+.anvil-message-event strong { color: var(--anvil-fg); font-weight: 500; }
+.anvil-cursor { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--anvil-accent); }
+.anvil-composer {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--anvil-space-2);
+  width: calc(100% - 2 * var(--anvil-space-5)); max-width: 680px; margin: 0 auto var(--anvil-space-4); padding: var(--anvil-space-2) var(--anvil-space-2) var(--anvil-space-2) var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border-strong); border-radius: var(--anvil-radius-lg); background: var(--anvil-field);
+}
+.anvil-composer:focus-within { outline: var(--anvil-ring-width) solid var(--anvil-focus); outline-offset: 1px; }
+.anvil-composer textarea {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: var(--anvil-space-1) 0; resize: none;
+  border: 0; background: transparent; color: var(--anvil-fg); font: inherit; font-size: var(--anvil-text-prose); line-height: 1.5;
+}
+.anvil-composer textarea:focus-visible { outline: none; }
+.anvil-composer textarea::placeholder { color: var(--anvil-fg-muted); }
+.anvil-composer-bar { display: flex; align-items: center; gap: var(--anvil-space-2); }
+.anvil-composer-bar .anvil-select { width: auto; min-height: 24px; padding: 0 var(--anvil-space-2); font-size: var(--anvil-text-sm); }
+.anvil-composer-hint { color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-composer-send { margin-left: auto; }
+
+/* new: the inspector drawer */
+.anvil-drawer {
+  position: absolute; z-index: 5; top: var(--anvil-header-height); right: 0; bottom: var(--anvil-footer-height);
+  display: flex; flex-direction: column; width: var(--anvil-drawer-width);
+  border-left: var(--anvil-border-width) solid var(--anvil-border); border-top: var(--anvil-border-width) solid var(--anvil-border);
+  border-top-left-radius: var(--anvil-radius-lg); background: var(--anvil-raised); box-shadow: var(--anvil-shadow-raised);
+}
+.anvil-drawer[data-wide] { width: calc(100% - var(--anvil-sidebar-width)); }
+.anvil-drawer[hidden] { display: none; }
+.anvil-drawer-header { display: flex; align-items: center; gap: var(--anvil-space-1); padding: var(--anvil-space-2) var(--anvil-space-2) 0 var(--anvil-space-4); }
+.anvil-drawer-title { margin: 0 auto 0 0; font-size: var(--anvil-text-md); font-weight: 600; }
+.anvil-drawer .anvil-tabs { padding: 0 var(--anvil-space-3); }
+.anvil-drawer-body { flex: 1; min-height: 0; overflow: auto; }
+.anvil-drawer-toolbar { display: flex; align-items: flex-end; gap: var(--anvil-space-2); padding: var(--anvil-space-3) var(--anvil-space-4); }
+.anvil-drawer .anvil-table th { background: var(--anvil-raised); }
+.anvil-drawer-section-title { margin: 0; padding: var(--anvil-space-4) var(--anvil-space-4) var(--anvil-space-2); font-size: var(--anvil-text-md); font-weight: 600; }
+
+/* new: notice — the in-product prompt for an approval */
+.anvil-notice {
+  position: absolute; z-index: 6; right: var(--anvil-space-5); bottom: calc(var(--anvil-footer-height) + var(--anvil-space-4));
+  box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--anvil-space-3); width: 344px;
+  padding: var(--anvil-space-3) var(--anvil-space-4) var(--anvil-space-3) var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised); box-shadow: var(--anvil-shadow-raised);
+}
+.anvil-notice[data-static] { position: static; }
+.anvil-notice[hidden] { display: none; }
+.anvil-window[data-drawer] .anvil-notice { right: calc(var(--anvil-drawer-width) + var(--anvil-space-4)); }
+.anvil-notice-icon {
+  grid-row: span 3; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--anvil-attention); color: var(--anvil-attention-fg);
+}
+.anvil-notice-title { margin: 0; font-weight: 600; }
+.anvil-notice-body { margin: 0; color: var(--anvil-fg-muted); }
+.anvil-notice-actions { display: flex; justify-content: flex-end; gap: var(--anvil-space-2); margin-top: var(--anvil-space-2); }
+
+/* dialog (existing), placed inside the window for the mock */
+.anvil-dialog-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; background: var(--anvil-backdrop); }
+.anvil-dialog-backdrop[hidden] { display: none; }
+.anvil-dialog {
+  display: flex; flex-direction: column; width: min(520px, calc(100% - 64px)); max-height: calc(100% - 64px); margin: auto;
+  border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised); box-shadow: var(--anvil-shadow-raised);
+}
+.anvil-dialog-header { display: flex; gap: var(--anvil-space-3); align-items: flex-start; padding: var(--anvil-space-4) var(--anvil-space-5) var(--anvil-space-2); }
+.anvil-dialog-title { margin: 0; font-size: var(--anvil-text-lg); font-weight: 600; line-height: 1.3; }
+.anvil-dialog-lead { margin: 2px 0 0; color: var(--anvil-fg-muted); }
+.anvil-dialog-body { padding: var(--anvil-space-2) var(--anvil-space-5) var(--anvil-space-4); overflow: auto; }
+.anvil-dialog-footer { display: flex; align-items: center; gap: var(--anvil-space-2); padding: var(--anvil-space-3) var(--anvil-space-5); border-top: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-dialog-footer-start { margin-right: auto; }
+.anvil-facts { display: grid; grid-template-columns: 128px 1fr; gap: var(--anvil-space-2) var(--anvil-space-4); margin: 0; }
+.anvil-facts dt { color: var(--anvil-fg-muted); }
+.anvil-facts dd { margin: 0; min-width: 0; }
+.anvil-steps { margin: var(--anvil-space-4) 0 0; padding: 0; list-style: none; border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-md); }
+.anvil-steps li { display: flex; align-items: center; gap: var(--anvil-space-3); padding: var(--anvil-space-2) var(--anvil-space-3); }
+.anvil-steps li + li { border-top: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-steps-index { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--anvil-fg) 10%, transparent); color: var(--anvil-fg-muted); font-size: var(--anvil-text-xs); font-weight: 600; }
+
+/* new: settings page, group, row and choice list */
+.anvil-settings-page { max-width: 640px; padding: var(--anvil-space-6) var(--anvil-space-7) var(--anvil-space-7); }
+.anvil-settings-page-title { margin: 0 0 var(--anvil-space-1); font-size: var(--anvil-text-xl); font-weight: 600; letter-spacing: -0.01em; }
+.anvil-settings-page-lead { margin: 0 0 var(--anvil-space-6); color: var(--anvil-fg-muted); }
+.anvil-settings-group + .anvil-settings-group { margin-top: var(--anvil-space-7); }
+.anvil-settings-group-title { margin: 0 0 var(--anvil-space-2); font-size: var(--anvil-text-md); font-weight: 600; }
+.anvil-settings-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--anvil-space-6);
+  padding: var(--anvil-space-3) 0; border-top: var(--anvil-border-width) solid var(--anvil-border);
+}
+.anvil-settings-row:last-child { border-bottom: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-settings-row-label { font-weight: 500; }
+.anvil-settings-row-help { grid-column: 1; margin: 0; color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-settings-row-control { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: var(--anvil-space-2); }
+.anvil-settings-row .anvil-settings-row-control .anvil-input, .anvil-settings-row .anvil-settings-row-control .anvil-select { width: 200px; }
+.anvil-choices { display: flex; flex-direction: column; gap: var(--anvil-space-1); margin: 0; padding: 0; border: 0; }
+.anvil-choice {
+  display: grid; grid-template-columns: auto 1fr; gap: 0 var(--anvil-space-3); padding: var(--anvil-space-2) var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-md); cursor: pointer;
+}
+.anvil-choice:has(input:checked) { border-color: var(--anvil-accent); background: color-mix(in srgb, var(--anvil-accent) 8%, transparent); }
+.anvil-choice input { grid-row: span 2; margin: 3px 0 0; accent-color: var(--anvil-accent); }
+.anvil-choice-label { font-weight: 500; }
+.anvil-choice-help { color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.anvil-danger-zone { margin-top: var(--anvil-space-8); padding-top: var(--anvil-space-4); border-top: var(--anvil-border-width) solid var(--anvil-border); }
+.anvil-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 var(--anvil-space-4); padding: 0; border: 0; background: none; color: var(--anvil-accent); font: inherit; font-weight: 500; cursor: pointer; }
+.anvil-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--anvil-space-4); }
+.anvil-form-actions { display: flex; justify-content: flex-end; gap: var(--anvil-space-2); margin-top: var(--anvil-space-5); }
+
+/* anatomy overlay: who owns each slot */
+.show-anatomy [data-slot] { outline: 2px dashed var(--slot-color); outline-offset: -2px; }
+.show-anatomy [data-slot]::before {
+  content: attr(data-slot); position: absolute; z-index: 30; top: 4px; left: 4px; padding: 1px 6px; border-radius: 4px;
+  background: var(--slot-color); color: #ffffff; font: 600 11px/1.5 -apple-system, "Segoe UI", sans-serif; pointer-events: none; white-space: nowrap;
+}
+[data-owner="system"] { --slot-color: #1d4fa8; }
+[data-owner="surface"] { --slot-color: #a1308a; }
+
+/* design system page layout */
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--anvil-space-6) var(--anvil-space-7); }
+.ds-block { min-width: 0; }
+.ds-block h4 { margin: 0 0 var(--anvil-space-3); font-size: var(--anvil-text-md); font-weight: 600; }
+.ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anvil-space-2) var(--anvil-space-3); }
+.ds-row + .ds-row { margin-top: var(--anvil-space-3); }
+.ds-caption { display: block; margin-top: var(--anvil-space-1); color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.ds-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--anvil-space-3) var(--anvil-space-5); }
+.ds-swatch { display: grid; grid-template-columns: 40px 1fr; gap: 0 var(--anvil-space-3); align-items: start; }
+.ds-swatch-chip { grid-row: span 3; width: 40px; height: 40px; border-radius: var(--anvil-radius-md); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--anvil-fg) 18%, transparent); }
+.ds-swatch-name { font-family: var(--anvil-font-mono); font-size: var(--anvil-text-sm); }
+.ds-swatch-value { color: var(--anvil-fg-muted); font-family: var(--anvil-font-mono); font-size: var(--anvil-text-xs); }
+.ds-swatch-use { color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.ds-scale { display: flex; flex-direction: column; gap: var(--anvil-space-2); }
+.ds-scale-row { display: grid; grid-template-columns: 148px 1fr; align-items: center; gap: var(--anvil-space-3); }
+.ds-scale-bar { height: 10px; border-radius: 2px; background: var(--anvil-accent); }
+.ds-type-row { display: grid; grid-template-columns: 148px 1fr; align-items: baseline; gap: var(--anvil-space-3); }
+.ds-radius { display: flex; gap: var(--anvil-space-4); }
+.ds-radius div { width: 56px; height: 40px; border: var(--anvil-border-width) solid var(--anvil-border-strong); background: var(--anvil-panel); }
+.ds-frame { overflow: hidden; border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-lg); background: var(--anvil-chrome); }
+.ds-frame-content { margin: 0 var(--anvil-space-2) var(--anvil-space-2); overflow: hidden; border: var(--anvil-border-width) solid var(--anvil-border); border-radius: var(--anvil-radius-lg); background: var(--anvil-bg); }
+.states-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--anvil-space-6); }
+.states-grid figure { margin: 0; }
+.states-grid figcaption { margin-top: var(--anvil-space-2); color: var(--anvil-fg-muted); font-size: var(--anvil-text-sm); }
+.ds-contrast td:nth-child(3) { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chat" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 2.75h8c.69 0 1.25.56 1.25 1.25v5.5c0 .69-.56 1.25-1.25 1.25H7.25L4 13.25v-2.5c-.69 0-1.25-.56-1.25-1.25V4c0-.69.56-1.25 1.25-1.25z"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 8.5h2.5l1.75-4.75 3 8.5 1.75-3.75h3.5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M6.2 3.23 L6.92 1.49 L9.08 1.49 L9.8 3.23 L10.11 3.36 L11.84 2.63 L13.37 4.16 L12.64 5.89 L12.77 6.2 L14.51 6.92 L14.51 9.08 L12.77 9.8 L12.64 10.11 L13.37 11.84 L11.84 13.37 L10.11 12.64 L9.8 12.77 L9.08 14.51 L6.92 14.51 L6.2 12.77 L5.89 12.64 L4.16 13.37 L2.63 11.84 L3.36 10.11 L3.23 9.8 L1.49 9.08 L1.49 6.92 L3.23 6.2 L3.36 5.89 L2.63 4.16 L4.16 2.63 L5.89 3.36Z"/><circle cx="8" cy="8" r="2.1"/></symbol>
+    <symbol id="i-inspector" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"/><path d="M9.75 2.75v10.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.75 13.25 3.6v3.9c0 3.05-2.15 5.35-5.25 6.75-3.1-1.4-5.25-3.7-5.25-6.75V3.6z"/><path d="M5.75 8l1.6 1.6 2.9-3.1"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 4.25v4.5"/><circle cx="8" cy="11.5" r=".4" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M4 7.25 8 3.25l4 4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16" fill="currentColor"><rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.25"/></symbol>
+    <symbol id="i-log" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><circle cx="2.9" cy="4" r=".9" fill="currentColor" stroke="none"/><circle cx="2.9" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="2.9" cy="12" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="3.75" cy="4" r="1.75"/><circle cx="12.25" cy="8" r="1.75"/><circle cx="3.75" cy="12" r="1.75"/><path d="M5.4 4.75 10.6 7.25M5.4 11.25l5.2-2.5"/></symbol>
+    <symbol id="i-blocks" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.1"/><rect x="9" y="2.25" width="4.75" height="4.75" rx="1.1"/><rect x="2.25" y="9" width="4.75" height="4.75" rx="1.1"/><rect x="9" y="9" width="4.75" height="4.75" rx="1.1"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.75h3.75V6.5M6.5 13.25H2.75V9.5M13.25 2.75 9 7M2.75 13.25 7 9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3 3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2.25 14.25 13H1.75z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.4" r=".35" fill="currentColor"/></symbol>
+    <symbol id="i-webhook" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 8h4.5M10.5 4.75 13.25 8 10.5 11.25"/><circle cx="8.75" cy="8" r="1.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.25" y="5.25" width="8" height="8" rx="1.5"/><path d="M10.75 5.25V4.25c0-.83-.67-1.5-1.5-1.5h-4.5c-.83 0-1.5.67-1.5 1.5v4.5c0 .83.67 1.5 1.5 1.5h.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="doc-intro">
+  <h1>Surface shell mock</h1>
+  <p class="doc-lead">Everything epic 20 builds, in one file: the frame, the surface tabs, the per-surface sidebar, content and footer, the inspector drawer, approvals as notifications and settings. Below the shell are its states, then the design system they are built from. Once accepted, the tokens move into <code>packages/ui/src/tokens/</code> and each class below becomes the React component the translation map names. Design direction: <em>Tempered Quiet</em> (<code>design-philosophy.md</code>).</p>
+  <div class="doc-controls">
+    <fieldset class="doc-control">
+      <legend class="doc-control-label">Theme</legend>
+      <button class="doc-button" type="button" data-action="set-theme" data-theme-value="dark">Dark</button>
+      <button class="doc-button" type="button" data-action="set-theme" data-theme-value="light">Light</button>
+      <button class="doc-button" type="button" data-action="set-theme" data-theme-value="high-contrast">High contrast</button>
+    </fieldset>
+    <div class="doc-control">
+      <span class="doc-control-label">Review</span>
+      <button class="doc-button" type="button" data-action="toggle-anatomy" aria-pressed="false">Show slot owners</button>
+      <button class="doc-button" type="button" data-action="simulate-approval">Simulate an approval request</button>
+    </div>
+  </div>
+</header>
+
+<section class="doc-section" aria-labelledby="shell-heading">
+  <h2 id="shell-heading">The shell</h2>
+  <p class="doc-lead">Live. Switch tabs, open the inspector (<kbd>⌥⌘I</kbd>), send a message, open settings (<kbd>⌘,</kbd>), simulate an approval request. <kbd>⌘1</kbd>–<kbd>⌘9</kbd> pick a surface and <kbd>Esc</kbd> closes the dialog or the drawer.</p>
+  <div class="doc-scroll">
+    <div class="anvil-window" id="window" data-anvil-theme>
+      <header class="anvil-shell-header" data-slot="Header — system" data-owner="system">
+        <div class="anvil-traffic" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="anvil-shell-title"><strong>Anvil</strong><span id="shell-title-surface"></span></div>
+        <div class="anvil-shell-actions">
+          <button class="anvil-icon-button" type="button" id="approvals-indicator" data-action="approvals-indicator" hidden></button>
+          <button class="anvil-icon-button" type="button" id="inspector-toggle" data-action="toggle-drawer" aria-pressed="false" aria-label="Inspector" title="Inspector (⌥⌘I)">
+            <svg class="anvil-icon" width="16" height="16" aria-hidden="true"><use href="#i-inspector"/></svg>
+          </button>
+        </div>
+      </header>
+      <nav class="anvil-shell-strip" aria-label="Surfaces" data-slot="Surface tabs — system, entries from surfaces" data-owner="system">
+        <div class="anvil-surface-tabs" id="surface-tabs"></div>
+      </nav>
+      <div class="anvil-shell-body" id="shell-body">
+        <aside class="anvil-shell-sidebar" id="shell-sidebar" aria-label="Surface sidebar" data-slot="Sidebar — surface" data-owner="surface"></aside>
+        <main class="anvil-shell-content" id="shell-content" role="tabpanel" data-slot="Content — surface" data-owner="surface"></main>
+      </div>
+      <footer class="anvil-shell-footer" data-slot="Footer — system, left chips from the surface" data-owner="system">
+        <div class="anvil-shell-footer-surface" id="footer-surface"></div>
+        <div class="anvil-shell-footer-system" id="footer-system"></div>
+      </footer>
+      <aside class="anvil-drawer" id="drawer" aria-label="Inspector" hidden data-slot="Inspector drawer — system, views from inspector surfaces" data-owner="system"></aside>
+      <div class="anvil-notice" id="notice" role="status" aria-live="polite" hidden></div>
+      <div class="anvil-dialog-backdrop" id="dialog-backdrop" hidden></div>
+    </div>
+  </div>
+  <div class="doc-legend" aria-hidden="true">
+    <span><i style="border-color:#1d4fa8"></i>System-owned slot: the shell draws it</span>
+    <span><i style="border-color:#a1308a"></i>Surface-owned slot: the active surface fills it</span>
+  </div>
+</section>
+
+<section class="doc-section" aria-labelledby="states-heading">
+  <h2 id="states-heading">States</h2>
+  <p class="doc-lead">The cases a screenshot of the happy path hides. Each one is built from the same classes as the shell.</p>
+  <div class="anvil-scope" data-anvil-theme>
+    <div class="states-grid" id="states"></div>
+  </div>
+</section>
+
+<section class="doc-section" aria-labelledby="ds-heading">
+  <h2 id="ds-heading">Design system</h2>
+  <p class="doc-lead">Tokens first, then components. Values and contrast ratios are read live from the selected theme, so switching the theme above re-checks every pair.</p>
+  <div class="anvil-scope" data-anvil-theme id="ds"></div>
+</section>
+
+<section class="doc-section" aria-labelledby="contract-heading">
+  <h2 id="contract-heading">The surface contract</h2>
+  <p class="doc-lead">What an extension registers. One registration feeds the tab, the sidebar, the content and the footer chips, so a tab can never point at a missing component.</p>
+<pre class="doc-code">export const chatThread = defineView({
+  id: 'anvil.chat.thread',
+  title: 'Chat',
+  order: 1,
+  menuIcon: 'chat',        // a system icon name, not an emoji
+  region: 'workspace',     // 'inspector' parks the view in the drawer instead
+  component: ChatThread,   // the content slot
+  sidebar: ChatThreads,    // the sidebar slot; omit it and the column collapses
+  footer: &lt;ModelChip /&gt;,  // footer chips, left side; the right side is the app's
+});</pre>
+
+  <h3>Translation map</h3>
+  <p class="doc-note">Each mock class becomes one component. "@anvil/ui" components are the design system extensions compose; "shell" components are the frame only the shell renders.</p>
+  <table class="doc-table">
+    <thead><tr><th>Mock class</th><th>Component</th><th>Lives in</th><th>Used by</th></tr></thead>
+    <tbody>
+      <tr><td><code>.anvil-window</code>, <code>.anvil-shell-*</code></td><td>ShellFrame, ShellHeader, ShellFooter</td><td>shell</td><td>the shell</td></tr>
+      <tr><td><code>.anvil-surface-tabs</code></td><td>SurfaceTabs</td><td>@anvil/ui</td><td>the shell</td></tr>
+      <tr><td><code>.anvil-drawer</code></td><td>Drawer (InspectorDrawer composes it)</td><td>@anvil/ui (shell)</td><td>the shell</td></tr>
+      <tr><td><code>.anvil-notice</code></td><td>Notice (ApprovalPrompt composes it)</td><td>@anvil/ui (shell)</td><td>the shell</td></tr>
+      <tr><td><code>.anvil-sidebar-section</code>, <code>.anvil-sidebar-item</code></td><td>SidebarSection, SidebarItem</td><td>@anvil/ui</td><td>surfaces</td></tr>
+      <tr><td><code>.anvil-surface-header</code></td><td>SurfaceHeader</td><td>@anvil/ui</td><td>surfaces</td></tr>
+      <tr><td><code>.anvil-status-chip</code></td><td>StatusChip</td><td>@anvil/ui</td><td>surfaces and the shell</td></tr>
+      <tr><td><code>.anvil-icon-button</code>, <code>.anvil-badge</code></td><td>IconButton, Badge</td><td>@anvil/ui</td><td>everyone</td></tr>
+      <tr><td><code>.anvil-icon</code> + sprite</td><td>Icon (by name)</td><td>@anvil/ui</td><td>everyone</td></tr>
+      <tr><td><code>.anvil-message</code>, <code>.anvil-message-event</code></td><td>Message, MessageEvent</td><td>@anvil/ui</td><td>chat, any conversational surface</td></tr>
+      <tr><td><code>.anvil-composer</code></td><td>Composer</td><td>anvil.chat</td><td>chat</td></tr>
+      <tr><td><code>.anvil-settings-*</code>, <code>.anvil-choice</code></td><td>SettingsGroup, SettingsRow, ChoiceGroup</td><td>@anvil/ui</td><td>settings, extension settings</td></tr>
+      <tr><td><code>.anvil-skeleton</code></td><td>Skeleton</td><td>@anvil/ui</td><td>everyone</td></tr>
+      <tr><td><code>.anvil-button</code>, <code>.anvil-tabs</code>, <code>.anvil-table</code>, fields, <code>.anvil-toggle</code>, <code>.anvil-tag</code>, dialog, empty and error states</td><td>existing components</td><td>@anvil/ui</td><td>restyled by tokens only; tables lose uppercase headers, tags gain the attention tone, buttons gain the small size</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Decisions taken with the mock</h3>
+  <table class="doc-table">
+    <thead><tr><th>Question</th><th>Decided</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>Menu icons</td><td>System icon names (<code>'chat'</code>) instead of emoji</td><td>Emoji render differently per OS and cannot take the theme colour; changing the field changes the manifest contract.</td></tr>
+      <tr><td>Title bar</td><td>The header is the macOS title bar (<code>titleBarStyle: 'hiddenInset'</code>), traffic lights inside it</td><td>Saves a 28 px band and makes the header draggable; it needs a drag region and no-drag zones on controls.</td></tr>
+      <tr><td>Chat threads in the sidebar</td><td>Several threads</td><td>The chat extension holds one stable thread today; more threads are chat work, not epic 20. The slot works either way.</td></tr>
+      <tr><td>Table headers</td><td>Sentence case, weight 600</td><td>The current tables use uppercase, letter-spaced headers; the playbook flags that as a template tell.</td></tr>
+      <tr><td>Tab strip position</td><td>Centred under the header</td><td>The pill is the one signature shape; centring it separates it from the sidebar column below.</td></tr>
+      <tr><td>Flow designer in a drawer</td><td>The drawer widens over the content (expand button)</td><td>A canvas editor needs width; 440 px is enough for the list, not for editing.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+'use strict';
+
+const icon = (name, size = 16) =>
+  `<svg class="anvil-icon" width="${size}" height="${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+const state = {
+  theme: 'dark',
+  surface: 'anvil.chat.thread',
+  drawer: false,
+  drawerWide: false,
+  drawerTab: 'log.explorer',
+  thread: 'main',
+  settingsSection: 'appearance',
+  settingsExtension: null,
+  streaming: false,
+  notice: false,
+  dialog: false,
+  pending: [],
+  history: [
+    { decision: 'Approved', operation: 'Save flow “Sensor note intake”', by: 'You', at: 'Mon 18:02' },
+    { decision: 'Rejected', operation: 'Run capability shell.exec', by: 'You', at: 'Sun 21:14' },
+    { decision: 'Expired', operation: 'Save flow “Hourly ping”', by: 'Policy', at: 'Sat 09:00' },
+  ],
+  messages: {
+    main: [
+      { role: 'user', time: '07:40', text: 'Summarise what the scheduler did overnight.' },
+      {
+        role: 'assistant',
+        time: '07:40',
+        text: 'Two scheduled flows fired overnight. The nightly backup finished at 02:00 and recorded its fact in the log. The smoke check fired at 03:15 and took 40 ms.\n\nNothing failed and nothing is waiting for you.',
+      },
+      { role: 'event', time: '07:42', source: 'Webhook', text: 'deploy finished', path: '/hooks/sensor-note' },
+      { role: 'user', time: '07:44', text: 'Draft a morning digest flow that posts this summary at 7:00 on weekdays.' },
+      {
+        role: 'assistant',
+        time: '07:44',
+        text: 'I proposed a flow called “Morning digest”: a weekday trigger at 07:00, then three steps. Saving a flow needs your approval, so it is waiting for you now.',
+      },
+    ],
+    release: [
+      { role: 'user', time: 'Mon', text: 'Write release notes for v0.1.0 from the changelog.' },
+      { role: 'assistant', time: 'Mon', text: 'v0.1.0 is the first packaged release: a .dmg install, a menu bar icon that keeps the core running with windows closed, honest crash reports, and a smoke check run against the packaged app.' },
+    ],
+    drift: [],
+  },
+};
+
+const threads = [
+  { id: 'main', title: 'Morning digest', meta: '07:44' },
+  { id: 'release', title: 'Release notes for v0.1.0', meta: 'Mon' },
+  { id: 'drift', title: 'Why did the sensor drift?', meta: 'Fri' },
+];
+
+const facts = [
+  [1042, '07:44:18.204', 'approval.pending', 'mcp'],
+  [1041, '07:44:18.201', 'flow.proposed', 'mcp'],
+  [1040, '07:44:17.930', 'stream.completed', 'capability'],
+  [1039, '07:44:16.112', 'stream.started', 'capability'],
+  [1038, '07:44:16.090', 'chat.prompt', 'view'],
+  [1037, '07:42:03.551', 'sensor.note', 'webhook'],
+  [1036, '07:42:03.548', 'flow.run.completed', 'flow'],
+  [1035, '07:42:03.540', 'flow.run.started', 'flow'],
+  [1034, '07:42:03.538', 'trigger.matched', 'webhook'],
+  [1033, '07:40:41.002', 'stream.completed', 'capability'],
+  [1032, '07:40:39.876', 'chat.prompt', 'view'],
+  [1031, '03:15:00.041', 'schedule.fired', 'scheduler'],
+  [1030, '02:00:00.012', 'schedule.fired', 'scheduler'],
+  [1029, '02:00:00.010', 'flow.run.completed', 'flow'],
+];
+
+const notes = [
+  ['07:42', 'deploy finished', 'Morning digest', 'ci.example.local'],
+  ['06:10', 'sensor drift within tolerance', 'Why did the sensor drift?', 'greenhouse-02'],
+  ['02:01', 'nightly backup complete', 'Morning digest', 'nas-01'],
+  ['Mon 22:47', 'greenhouse door left open for 12 minutes', 'Why did the sensor drift?', 'greenhouse-02'],
+];
+
+const extensions = [
+  ['anvil.approvals', '1.0.0', 'Loaded'],
+  ['anvil.assistant', '1.0.0', 'Loaded'],
+  ['anvil.chat', '1.0.0', 'Loaded'],
+  ['anvil.context', '1.0.0', 'Loaded'],
+  ['anvil.sensors', '1.0.0', 'Loaded'],
+  ['flow.designer', '1.0.0', 'Loaded'],
+  ['log.explorer', '1.0.0', 'Loaded'],
+  ['omlx.provider', '1.0.0', 'Loaded'],
+];
+
+const escapeHtml = (text) =>
+  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ── surfaces: what each extension would register ── */
+
+function chatSidebar() {
+  const items = threads
+    .map(
+      (t) => `<li><button class="anvil-sidebar-item" type="button" data-action="thread" data-id="${t.id}" aria-current="${t.id === state.thread}">
+        <span class="anvil-sidebar-item-label">${t.title}</span><span class="anvil-sidebar-item-meta">${t.meta}</span></button></li>`,
+    )
+    .join('');
+  return `<section class="anvil-sidebar-section" aria-labelledby="threads-heading">
+      <h2 class="anvil-sidebar-heading" id="threads-heading">Threads
+        <button class="anvil-icon-button" type="button" aria-label="New thread" title="New thread (⌘N)">${icon('plus')}</button></h2>
+      <ul class="anvil-sidebar-list">${items}</ul>
+    </section>
+    <section class="anvil-sidebar-section" aria-labelledby="sources-heading">
+      <h2 class="anvil-sidebar-heading" id="sources-heading">Posting into this thread</h2>
+      <ul class="anvil-sidebar-list">
+        <li><button class="anvil-sidebar-item" type="button">${icon('webhook')}<span class="anvil-sidebar-item-label">Sensor notes webhook</span></button></li>
+      </ul>
+    </section>`;
+}
+
+function messageHtml(m) {
+  if (m.role === 'event') {
+    return `<div class="anvil-message-event">${icon('webhook')}<span><strong>${m.source} note:</strong> ${escapeHtml(m.text)}</span>
+      <span class="anvil-mono" style="margin-left:auto">${m.path}</span><span>${m.time}</span></div>`;
+  }
+  const who = m.role === 'user' ? 'You' : 'Qwen3 30B';
+  const paragraphs = m.text.split('\n\n').map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+  const cursor = m.streaming ? '<span class="anvil-cursor" aria-hidden="true"></span>' : '';
+  return `<article class="anvil-message" data-role="${m.role}">
+      <div class="anvil-message-meta"><strong>${who}</strong><span>${m.time}</span></div>
+      <div class="anvil-message-body">${paragraphs}${cursor}</div></article>`;
+}
+
+function chatContent() {
+  const list = state.messages[state.thread];
+  const thread = threads.find((t) => t.id === state.thread);
+  const body = list.length === 0
+    ? `<div class="anvil-empty">${icon('chat', 28).replace('anvil-icon', 'anvil-icon anvil-empty-icon')}
+        <h3 class="anvil-empty-title">No messages in this thread</h3>
+        <p class="anvil-empty-hint">Write below to start. Notes that webhooks post into this thread appear here too.</p></div>`
+    : `<div class="anvil-thread">${list.map(messageHtml).join('')}</div>`;
+  const action = state.streaming
+    ? `<button class="anvil-button anvil-composer-send" data-variant="secondary" data-size="sm" type="button" data-action="stop">${icon('stop', 12)}Stop</button>`
+    : `<button class="anvil-icon-button anvil-composer-send" type="button" data-action="send" aria-label="Send" title="Send (Enter)" style="background:var(--anvil-accent);color:var(--anvil-accent-fg)">${icon('send')}</button>`;
+  return `<div class="anvil-surface-header"><h1 class="anvil-surface-title">${thread.title}</h1></div>
+    <div class="anvil-surface-scroll" id="chat-scroll">${body}</div>
+    <form class="anvil-composer" data-action-submit="send">
+      <label class="sr-only" for="composer-input">Message</label>
+      <textarea id="composer-input" rows="2" placeholder="Ask Qwen3 30B, or describe a flow to build"></textarea>
+      <div class="anvil-composer-bar">
+        <select class="anvil-select" aria-label="Model"><option>Qwen3 30B</option><option>Gemma 3 12B</option></select>
+        <span class="anvil-composer-hint">Enter sends, Shift+Enter adds a line</span>
+        ${action}
+      </div>
+    </form>`;
+}
+
+function chatFooter() {
+  const streaming = state.streaming
+    ? '<span class="anvil-status-chip" data-tone="accent"><span class="anvil-status-dot"></span>Streaming a reply</span>'
+    : '';
+  return `<span class="anvil-status-chip"><span class="anvil-status-dot"></span>Qwen3 30B on oMLX</span>${streaming}`;
+}
+
+function notesContent() {
+  const rows = notes
+    .map((n) => `<tr><td class="anvil-num anvil-muted">${n[0]}</td><td>${n[1]}</td><td>${n[2]}</td><td class="anvil-mono anvil-muted">${n[3]}</td></tr>`)
+    .join('');
+  return `<div class="anvil-surface-header"><h1 class="anvil-surface-title">Sensor notes</h1>
+      <span class="anvil-surface-subtitle">Posted to <span class="anvil-mono">/hooks/sensor-note</span></span>
+      <div class="anvil-surface-actions"><button class="anvil-button" data-variant="secondary" type="button">Send a test note</button></div></div>
+    <div class="anvil-surface-scroll"><table class="anvil-table">
+      <thead><tr><th>Received</th><th>Note</th><th>Thread</th><th>Sender</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function notesFooter() {
+  return '<span class="anvil-status-chip"><span class="anvil-status-dot"></span>4 notes today</span>';
+}
+
+function logPanel() {
+  const rows = facts
+    .map((f) => `<tr><td class="anvil-num anvil-muted" data-align="right">${f[0]}</td><td class="anvil-num anvil-muted">${f[1]}</td>
+      <td class="anvil-mono">${f[2]}</td><td class="anvil-muted">${f[3]}</td></tr>`)
+    .join('');
+  return `<div class="anvil-drawer-toolbar">
+      <div class="anvil-field" style="flex:1"><label class="anvil-field-label" for="log-type">Type</label>
+        <input class="anvil-input" id="log-type" placeholder="sensor.* or flow.run.started"></div>
+      <div class="anvil-field" style="width:120px"><label class="anvil-field-label" for="log-source">Source</label>
+        <select class="anvil-select" id="log-source"><option>Any</option><option>webhook</option><option>scheduler</option><option>mcp</option></select></div>
+    </div>
+    <table class="anvil-table"><thead><tr><th data-align="right">Seq</th><th>Time</th><th>Type</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function approvalsPanel() {
+  const waiting = state.pending.length === 0
+    ? `<div class="anvil-empty" style="padding:24px 16px">${icon('shield', 24).replace('anvil-icon', 'anvil-icon anvil-empty-icon')}
+        <h3 class="anvil-empty-title">Nothing is waiting for you</h3>
+        <p class="anvil-empty-hint">When an agent asks for a sensitive operation, it appears here and as a prompt in the window.</p></div>`
+    : `<ul class="anvil-sidebar-list" style="padding:0 8px">${state.pending
+        .map((p) => `<li><div class="anvil-sidebar-item" style="cursor:default">
+          <span class="anvil-tag" data-tone="attention">Waiting</span>
+          <span class="anvil-sidebar-item-label">${p.operation}</span>
+          <button class="anvil-button" data-variant="primary" data-size="sm" type="button" data-action="review">Review</button></div></li>`)
+        .join('')}</ul>`;
+  const tone = { Approved: 'success', Rejected: 'danger', Expired: 'neutral' };
+  const rows = state.history
+    .map((h) => `<tr><td><span class="anvil-tag" data-tone="${tone[h.decision]}">${h.decision}</span></td><td>${h.operation}</td><td class="anvil-muted">${h.at}</td></tr>`)
+    .join('');
+  return `<h3 class="anvil-drawer-section-title">Waiting</h3>${waiting}
+    <h3 class="anvil-drawer-section-title">History</h3>
+    <table class="anvil-table"><thead><tr><th>Decision</th><th>Operation</th><th>When</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function flowsPanel() {
+  const flows = [
+    ['Agent turn', 'Event: chat.prompt', 'Active', 'success'],
+    ['Sensor note intake', 'HTTP: /hooks/sensor-note', 'Active', 'success'],
+    ['Nightly backup', 'Schedule: 02:00 daily', 'Active', 'success'],
+    ['Morning digest', 'Schedule: 07:00 weekdays', 'Proposed', 'attention'],
+  ];
+  const rows = flows
+    .map((f) => `<tr><td>${f[0]}</td><td class="anvil-muted">${f[1]}</td><td><span class="anvil-tag" data-tone="${f[3]}">${f[2]}</span></td></tr>`)
+    .join('');
+  return `<div class="anvil-drawer-toolbar"><span class="anvil-muted" style="margin-right:auto">4 flows, 1 waiting for approval</span>
+      <button class="anvil-button" data-variant="secondary" data-size="sm" type="button" data-action="widen">${icon('expand', 12)}Open the designer</button></div>
+    <table class="anvil-table"><thead><tr><th>Flow</th><th>Trigger</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function extensionsPanel() {
+  const rows = extensions
+    .map((e) => `<tr><td class="anvil-mono">${e[0]}</td><td class="anvil-muted anvil-num">${e[1]}</td><td><span class="anvil-tag" data-tone="success">${e[2]}</span></td><td class="anvil-muted">First party</td></tr>`)
+    .join('');
+  return `<div class="anvil-drawer-toolbar"><span class="anvil-muted">8 approved, 8 loaded, none refused</span></div>
+    <table class="anvil-table"><thead><tr><th>Extension</th><th>Version</th><th>State</th><th>Origin</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const settingsSections = [
+  { id: 'general', title: 'General', icon: 'gear' },
+  { id: 'appearance', title: 'Appearance', icon: 'inspector' },
+  { id: 'approvals', title: 'Approvals', icon: 'shield' },
+  { id: 'listener', title: 'Listener and MCP', icon: 'webhook' },
+  { id: 'extensions', title: 'Extensions', icon: 'blocks' },
+];
+
+function settingsSidebar() {
+  const items = settingsSections
+    .map((s) => `<li><button class="anvil-sidebar-item" type="button" data-action="settings-section" data-id="${s.id}" aria-current="${s.id === state.settingsSection}">
+      ${icon(s.icon)}<span class="anvil-sidebar-item-label">${s.title}</span></button></li>`)
+    .join('');
+  return `<section class="anvil-sidebar-section" aria-labelledby="settings-nav"><h2 class="anvil-sidebar-heading" id="settings-nav">Settings</h2>
+    <ul class="anvil-sidebar-list">${items}</ul></section>`;
+}
+
+const toggle = (label, on) => `<button class="anvil-toggle" type="button" role="switch" aria-checked="${on}" aria-label="${label}" data-action="flip"></button>`;
+const row = (label, help, control) => `<div class="anvil-settings-row"><span class="anvil-settings-row-label">${label}</span>
+  <p class="anvil-settings-row-help">${help}</p><div class="anvil-settings-row-control">${control}</div></div>`;
+
+function settingsContent() {
+  const s = state.settingsSection;
+  let page = '';
+  if (s === 'general') {
+    page = `<h1 class="anvil-settings-page-title">General</h1><p class="anvil-settings-page-lead">How Anvil starts and what it does when its windows close.</p>
+      <div class="anvil-settings-group">
+        ${row('Keep running with every window closed', 'The log, the listener, schedules and MCP keep working. The menu bar icon reopens the window.', toggle('Keep running with every window closed', true))}
+        ${row('Open at login', 'Starts Anvil in the menu bar when you log in.', toggle('Open at login', false))}
+        ${row('Open on', 'The surface the window shows when it opens.', '<select class="anvil-select"><option>The last surface</option><option>Chat</option></select>')}
+      </div>`;
+  } else if (s === 'appearance') {
+    const choice = (value, label, help) => `<label class="anvil-choice"><input type="radio" name="theme" value="${value}" data-action="set-theme" data-theme-value="${value}" ${state.theme === value ? 'checked' : ''}>
+      <span class="anvil-choice-label">${label}</span><span class="anvil-choice-help">${help}</span></label>`;
+    page = `<h1 class="anvil-settings-page-title">Appearance</h1><p class="anvil-settings-page-lead">The theme applies to every surface, including the ones extensions add.</p>
+      <div class="anvil-settings-group"><h2 class="anvil-settings-group-title">Theme</h2>
+        <fieldset class="anvil-choices"><legend class="sr-only">Theme</legend>
+          ${choice('dark', 'Dark', 'Graphite surfaces. The default.')}
+          ${choice('light', 'Light', 'Light grey surfaces for bright rooms.')}
+          ${choice('high-contrast', 'High contrast', 'Black and white with thicker borders and larger controls.')}
+        </fieldset></div>`;
+  } else if (s === 'approvals') {
+    page = `<h1 class="anvil-settings-page-title">Approvals</h1><p class="anvil-settings-page-lead">Sensitive operations that agents request wait for your decision.</p>
+      <div class="anvil-settings-group">
+        ${row('Show a prompt in the window', 'The prompt appears over any surface. The menu bar icon marks waiting approvals either way.', toggle('Show a prompt in the window', true))}
+        ${row('Expire a waiting request after', 'An expired request is recorded and never runs.', '<select class="anvil-select"><option>1 hour</option><option selected>24 hours</option><option>Never</option></select>')}
+      </div>`;
+  } else if (s === 'listener') {
+    page = `<h1 class="anvil-settings-page-title">Listener and MCP</h1><p class="anvil-settings-page-lead">The local HTTP port webhooks and MCP clients reach. Only this machine can connect.</p>
+      <div class="anvil-settings-group">
+        ${row('Port', 'Changing it restarts the listener. Webhook senders need the new address.', '<input class="anvil-input anvil-num" value="39400" inputmode="numeric" aria-label="Port">')}
+        ${row('MCP address', 'Give this to an MCP client such as Claude Code.', `<input class="anvil-input" readonly value="http://127.0.0.1:39400/mcp" aria-label="MCP address"><button class="anvil-icon-button" type="button" aria-label="Copy the MCP address" title="Copy">${icon('copy')}</button>`)}
+      </div>`;
+  } else if (state.settingsExtension) {
+    page = `<button class="anvil-back" type="button" data-action="extension-back">${icon('back', 14)}Extensions</button>
+      <h1 class="anvil-settings-page-title">omlx.provider</h1><p class="anvil-settings-page-lead">Runs local models through an oMLX server.</p>
+      <div class="anvil-form-grid">
+        <div class="anvil-field" style="grid-column:1/-1"><label class="anvil-field-label" for="omlx-url">Server address</label>
+          <input class="anvil-input" id="omlx-url" value="http://127.0.0.1:8080"><p class="anvil-field-description">The oMLX server on this machine.</p></div>
+        <div class="anvil-field"><label class="anvil-field-label" for="omlx-model">Default model</label>
+          <select class="anvil-select" id="omlx-model"><option>Qwen3 30B</option><option>Gemma 3 12B</option></select></div>
+        <div class="anvil-field" data-invalid><label class="anvil-field-label" for="omlx-timeout">Reply timeout in seconds</label>
+          <input class="anvil-input anvil-num" id="omlx-timeout" value="0"><p class="anvil-field-error">Enter a number from 5 to 600.</p></div>
+      </div>
+      <div class="anvil-form-actions"><button class="anvil-button" data-variant="ghost" type="button">Discard changes</button><button class="anvil-button" data-variant="primary" type="button">Save settings</button></div>
+      <div class="anvil-danger-zone">${row('Revoke approval', 'Unloads the extension now. It stays on disk and asks for approval again on the next start.', '<button class="anvil-button" data-variant="danger" type="button">Revoke omlx.provider</button>')}</div>`;
+  } else {
+    const rows = extensions
+      .map((e) => row(`<span class="anvil-mono">${e[0]}</span>`, `Version ${e[1]}. First party.`, `<span class="anvil-tag" data-tone="success">${e[2]}</span>
+        <button class="anvil-button" data-variant="secondary" data-size="sm" type="button" data-action="configure" data-id="${e[0]}">Configure</button>`))
+      .join('');
+    page = `<h1 class="anvil-settings-page-title">Extensions</h1><p class="anvil-settings-page-lead">Settings each extension declares. Their state lives in the inspector.</p>
+      <div class="anvil-settings-group">${rows}</div>`;
+  }
+  return `<div class="anvil-surface-scroll"><div class="anvil-settings-page">${page}</div></div>`;
+}
+
+const surfaces = [
+  { id: 'anvil.chat.thread', title: 'Chat', icon: 'chat', region: 'workspace', sidebar: chatSidebar, content: chatContent, footer: chatFooter },
+  { id: 'anvil.sensors.notes', title: 'Sensor notes', icon: 'pulse', region: 'workspace', content: notesContent, footer: notesFooter },
+  { id: 'log.explorer', title: 'Log', icon: 'log', region: 'inspector', content: logPanel },
+  { id: 'anvil.approvals', title: 'Approvals', icon: 'shield', region: 'inspector', content: approvalsPanel },
+  { id: 'flow.designer', title: 'Flows', icon: 'flow', region: 'inspector', content: flowsPanel },
+  { id: 'anvil.extensions', title: 'Extensions', icon: 'blocks', region: 'inspector', content: extensionsPanel },
+];
+const settingsSurface = { id: 'settings', title: 'Settings', sidebar: settingsSidebar, content: settingsContent };
+const workspace = surfaces.filter((s) => s.region === 'workspace');
+const inspector = surfaces.filter((s) => s.region === 'inspector');
+const activeSurface = () => (state.surface === 'settings' ? settingsSurface : surfaces.find((s) => s.id === state.surface));
+
+/* ── rendering ── */
+
+const $ = (id) => document.getElementById(id);
+
+function surfaceTabsHtml(list, selectedId, extra = '') {
+  const tabs = list
+    .map((s, i) => `<button class="anvil-surface-tab" type="button" role="tab" id="tab-${s.id}" aria-selected="${s.id === selectedId}"
+        tabindex="${s.id === selectedId ? 0 : -1}" data-action="surface" data-id="${s.id}" title="${s.title} (⌘${i + 1})">
+        ${icon(s.icon)}<span class="anvil-surface-tab-label" data-label="${s.title}"><span>${s.title}</span></span></button>`)
+    .join('');
+  return `<div class="anvil-surface-tabs-scroll" role="tablist" aria-label="Surfaces">${tabs}</div>
+    <span class="anvil-surface-tabs-divider" aria-hidden="true"></span>
+    <button class="anvil-surface-tab" data-kind="settings" type="button" role="tab" aria-selected="${selectedId === 'settings'}"
+      tabindex="${selectedId === 'settings' ? 0 : -1}" data-action="surface" data-id="settings" aria-label="Settings" title="Settings (⌘,)">${icon('gear')}</button>${extra}`;
+}
+
+function renderStrip() {
+  $('surface-tabs').innerHTML = surfaceTabsHtml(workspace, state.surface);
+}
+
+function renderSurface() {
+  const surface = activeSurface();
+  $('shell-title-surface').textContent = surface.title;
+  const hasSidebar = typeof surface.sidebar === 'function';
+  $('shell-body').dataset.sidebar = hasSidebar ? 'present' : 'none';
+  $('shell-sidebar').innerHTML = hasSidebar ? surface.sidebar() : '';
+  $('shell-content').innerHTML = surface.content();
+  $('shell-content').setAttribute('aria-labelledby', `tab-${surface.id}`);
+  $('footer-surface').innerHTML = surface.footer ? surface.footer() : '';
+  const scroller = $('chat-scroll');
+  if (scroller) scroller.scrollTop = scroller.scrollHeight;
+}
+
+function renderHeader() {
+  const count = state.pending.length;
+  const indicator = $('approvals-indicator');
+  indicator.hidden = count === 0;
+  const label = count === 1 ? '1 approval is waiting' : `${count} approvals are waiting`;
+  indicator.setAttribute('aria-label', label);
+  indicator.title = label;
+  indicator.innerHTML = `${icon('shield')}<span class="anvil-badge" aria-hidden="true">${count}</span>`;
+  $('inspector-toggle').setAttribute('aria-pressed', String(state.drawer));
+}
+
+function renderFooterSystem() {
+  const approvals = state.pending.length > 0
+    ? `<span class="anvil-status-chip" data-tone="attention"><span class="anvil-status-dot"></span>${state.pending.length} waiting for approval</span>`
+    : '';
+  $('footer-system').innerHTML = `${approvals}
+    <span class="anvil-status-chip" data-tone="success"><span class="anvil-status-dot"></span>Listening on <span class="anvil-mono">:39400</span></span>
+    <span class="anvil-status-chip" data-tone="success"><span class="anvil-status-dot"></span>MCP ready</span>
+    <span class="anvil-status-chip">v0.1.0</span>`;
+}
+
+function renderDrawer() {
+  const drawer = $('drawer');
+  drawer.hidden = !state.drawer;
+  $('window').toggleAttribute('data-drawer', state.drawer);
+  if (!state.drawer) return;
+  drawer.toggleAttribute('data-wide', state.drawerWide);
+  const tabs = inspector
+    .map((s) => `<button class="anvil-tab" type="button" role="tab" aria-selected="${s.id === state.drawerTab}" data-action="drawer-tab" data-id="${s.id}">${s.title}${
+      s.id === 'anvil.approvals' && state.pending.length > 0 ? ` <span class="anvil-tag" data-tone="attention">${state.pending.length}</span>` : ''
+    }</button>`)
+    .join('');
+  const panel = inspector.find((s) => s.id === state.drawerTab);
+  drawer.innerHTML = `<div class="anvil-drawer-header"><h2 class="anvil-drawer-title">Inspector</h2>
+      <button class="anvil-icon-button" type="button" data-action="widen" aria-pressed="${state.drawerWide}" aria-label="Widen the inspector" title="Widen">${icon('expand')}</button>
+      <button class="anvil-icon-button" type="button" data-action="toggle-drawer" aria-label="Close the inspector" title="Close (Esc)">${icon('close')}</button></div>
+    <div class="anvil-tabs" role="tablist" aria-label="Inspector views">${tabs}</div>
+    <div class="anvil-drawer-body" role="tabpanel">${panel.content()}</div>`;
+}
+
+function renderNotice() {
+  const notice = $('notice');
+  const first = state.pending[0];
+  notice.hidden = !(state.notice && first);
+  if (notice.hidden) return;
+  notice.innerHTML = `<span class="anvil-notice-icon">${icon('hand')}</span>
+    <p class="anvil-notice-title">An agent is waiting for your decision</p>
+    <p class="anvil-notice-body">${first.requester} wants to ${first.verb}.</p>
+    <div class="anvil-notice-actions">
+      <button class="anvil-button" data-variant="ghost" data-size="sm" type="button" data-action="notice-later">Later</button>
+      <button class="anvil-button" data-variant="primary" data-size="sm" type="button" data-action="review">Review the request</button></div>`;
+}
+
+function renderDialog() {
+  const backdrop = $('dialog-backdrop');
+  const first = state.pending[0];
+  backdrop.hidden = !(state.dialog && first);
+  if (backdrop.hidden) return;
+  backdrop.innerHTML = `<div class="anvil-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="anvil-dialog-header"><span class="anvil-notice-icon">${icon('hand')}</span>
+        <div><h2 class="anvil-dialog-title" id="dialog-title">Save the flow “Morning digest”?</h2>
+        <p class="anvil-dialog-lead">Approving saves it and makes it active. It runs on its own from then on.</p></div></div>
+      <div class="anvil-dialog-body">
+        <dl class="anvil-facts">
+          <dt>Requested by</dt><dd>${first.requester}, an MCP client</dd>
+          <dt>Operation</dt><dd><span class="anvil-mono">flows.save</span></dd>
+          <dt>Trigger</dt><dd>Schedule, 07:00 Monday to Friday</dd>
+          <dt>Asked at</dt><dd>07:44, expires in 24 hours</dd>
+        </dl>
+        <ol class="anvil-steps" aria-label="Steps of the flow">
+          <li><span class="anvil-steps-index">1</span><span><span class="anvil-mono">log.query</span> reads the facts since 18:00 yesterday</span></li>
+          <li><span class="anvil-steps-index">2</span><span><span class="anvil-mono">omlx.generate</span> writes the summary</span></li>
+          <li><span class="anvil-steps-index">3</span><span><span class="anvil-mono">chat.post</span> posts it to “Morning digest”</span></li>
+        </ol>
+      </div>
+      <div class="anvil-dialog-footer">
+        <button class="anvil-button anvil-dialog-footer-start" data-variant="danger" type="button" data-action="reject">Reject</button>
+        <button class="anvil-button" data-variant="ghost" type="button" data-action="dialog-later">Decide later</button>
+        <button class="anvil-button" data-variant="primary" type="button" data-action="approve">Approve and activate</button>
+      </div></div>`;
+  backdrop.querySelector('[data-action="approve"]').focus();
+}
+
+function render() {
+  for (const el of document.querySelectorAll('[data-anvil-theme]')) el.dataset.theme = state.theme;
+  for (const b of document.querySelectorAll('.doc-button[data-action="set-theme"]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.themeValue === state.theme));
+  }
+  renderHeader();
+  renderStrip();
+  renderSurface();
+  renderFooterSystem();
+  renderDrawer();
+  renderNotice();
+  renderDialog();
+  renderStates();
+  renderDesignSystem();
+}
+
+/* ── behaviour ── */
+
+function requestApproval() {
+  if (state.pending.length > 0) return;
+  state.pending.push({ requester: 'claude-code', verb: 'save and activate the flow “Morning digest”', operation: 'Save flow “Morning digest”' });
+  state.notice = true;
+  render();
+}
+
+function decide(decision) {
+  const item = state.pending.shift();
+  if (item) state.history.unshift({ decision, operation: item.operation, by: 'You', at: 'Now' });
+  state.dialog = false;
+  state.notice = false;
+  render();
+  $('inspector-toggle').focus();
+}
+
+let streamTimer = null;
+function send() {
+  const input = $('composer-input');
+  const text = input ? input.value.trim() : '';
+  if (!text || state.streaming) return;
+  const list = state.messages[state.thread];
+  list.push({ role: 'user', time: 'Now', text });
+  const reply = { role: 'assistant', time: 'Now', text: '', streaming: true };
+  list.push(reply);
+  state.streaming = true;
+  renderSurface();
+  const words = 'The reply streams in as the model writes it. Stop keeps what has arrived so far and records the turn as stopped, so the log never shows a reply that did not happen.'.split(' ');
+  let i = 0;
+  streamTimer = setInterval(() => {
+    reply.text += (i ? ' ' : '') + words[i];
+    i += 1;
+    if (i >= words.length) stopStream();
+    else renderSurface();
+  }, 70);
+}
+
+function stopStream() {
+  clearInterval(streamTimer);
+  const list = state.messages[state.thread];
+  const last = list[list.length - 1];
+  if (last) last.streaming = false;
+  state.streaming = false;
+  renderSurface();
+}
+
+function selectSurface(id) {
+  if (state.streaming) stopStream();
+  state.surface = id;
+  renderStrip();
+  renderSurface();
+  const tab = document.querySelector(`#surface-tabs [data-id="${CSS.escape(id)}"]`);
+  if (tab) tab.focus();
+}
+
+document.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-action]');
+  if (!target) return;
+  const { action, id } = target.dataset;
+  if (action === 'surface') selectSurface(id);
+  else if (action === 'toggle-drawer') { state.drawer = !state.drawer; state.drawerWide = false; renderHeader(); renderDrawer(); renderNotice(); }
+  else if (action === 'widen') { state.drawerWide = !state.drawerWide; if (target.closest('.anvil-drawer-toolbar')) state.drawerWide = true; renderDrawer(); }
+  else if (action === 'drawer-tab') { state.drawerTab = id; renderDrawer(); }
+  else if (action === 'thread') { if (state.streaming) stopStream(); state.thread = id; renderSurface(); }
+  else if (action === 'settings-section') { state.settingsSection = id; state.settingsExtension = null; renderSurface(); }
+  else if (action === 'configure') { state.settingsExtension = id; renderSurface(); }
+  else if (action === 'extension-back') { state.settingsExtension = null; renderSurface(); }
+  else if (action === 'flip') target.setAttribute('aria-checked', String(target.getAttribute('aria-checked') !== 'true'));
+  else if (action === 'send') send();
+  else if (action === 'stop') stopStream();
+  else if (action === 'set-theme') { state.theme = target.dataset.themeValue; render(); }
+  else if (action === 'toggle-anatomy') {
+    const on = !$('window').classList.contains('show-anatomy');
+    $('window').classList.toggle('show-anatomy', on);
+    target.setAttribute('aria-pressed', String(on));
+  }
+  else if (action === 'simulate-approval') requestApproval();
+  else if (action === 'approvals-indicator' || action === 'review') { state.dialog = true; state.notice = false; renderNotice(); renderDialog(); }
+  else if (action === 'notice-later') { state.notice = false; renderNotice(); }
+  else if (action === 'dialog-later') { state.dialog = false; renderDialog(); $('approvals-indicator').focus(); }
+  else if (action === 'approve') decide('Approved');
+  else if (action === 'reject') decide('Rejected');
+});
+
+document.addEventListener('submit', (event) => {
+  if (event.target.matches('[data-action-submit="send"]')) { event.preventDefault(); send(); }
+});
+
+document.addEventListener('keydown', (event) => {
+  const mod = event.metaKey || event.ctrlKey;
+  if (event.target.id === 'composer-input' && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); return; }
+  if (event.key === 'Escape') {
+    if (state.dialog) { state.dialog = false; renderDialog(); }
+    else if (state.drawer) { state.drawer = false; renderHeader(); renderDrawer(); renderNotice(); }
+    return;
+  }
+  if (mod && event.altKey && event.code === 'KeyI') { event.preventDefault(); state.drawer = !state.drawer; renderHeader(); renderDrawer(); renderNotice(); return; }
+  if (mod && event.key === ',') { event.preventDefault(); selectSurface('settings'); return; }
+  if (mod && /^[1-9]$/.test(event.key)) {
+    const surface = workspace[Number(event.key) - 1];
+    if (surface) { event.preventDefault(); selectSurface(surface.id); }
+    return;
+  }
+  const tab = event.target.closest('#surface-tabs [role="tab"]');
+  if (tab && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+    const ids = [...workspace.map((s) => s.id), 'settings'];
+    const index = ids.indexOf(tab.dataset.id);
+    const next = ids[(index + (event.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+    event.preventDefault();
+    selectSurface(next);
+  }
+});
+
+/* ── states ── */
+
+function renderStates() {
+  const many = ['Chat', 'Sensor notes', 'Mail', 'Calendar', 'Notes', 'Tasks', 'Home', 'Research', 'Reading list'].map((title, i) => ({
+    id: `s${i}`, title, icon: ['chat', 'pulse', 'log', 'flow', 'blocks', 'shield', 'webhook', 'search', 'log'][i],
+  }));
+  const skeletonRows = [70, 52, 84, 46, 64].map((w) => `<li style="padding:9px 8px"><span class="anvil-skeleton" style="width:${w}%"></span></li>`).join('');
+  $('states').innerHTML = `
+    <figure><div class="ds-frame" style="padding:12px 16px;display:flex;justify-content:center">
+        <div class="anvil-surface-tabs" data-overflowing style="max-width:420px">${surfaceTabsHtml(many, 's0').replaceAll('data-action="surface"', '')}</div></div>
+      <figcaption>Nine surfaces: the strip scrolls and fades at its edge; the settings gear stays pinned.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div class="anvil-shell-header" style="height:40px">
+        <div class="anvil-traffic" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="anvil-shell-title"><strong>Anvil</strong><span>Chat</span></div>
+        <div class="anvil-shell-actions">
+          <span class="anvil-icon-button" aria-hidden="true" style="color:var(--anvil-fg)">${icon('shield')}<span class="anvil-badge">3</span></span>
+          <span class="anvil-icon-button" aria-hidden="true" aria-pressed="true" style="background:var(--anvil-selected);color:var(--anvil-fg)">${icon('inspector')}</span></div></div></div>
+      <figcaption>Three approvals waiting: the ember badge appears only now. Inspector toggle shown pressed.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div style="display:grid;grid-template-columns:200px 1fr;height:200px">
+        <div style="padding:4px 8px"><h2 class="anvil-sidebar-heading">Threads</h2><ul class="anvil-sidebar-list" aria-busy="true" aria-label="Loading threads">${skeletonRows}</ul></div>
+        <div class="ds-frame-content" style="margin:0 8px 8px 0"></div></div></div>
+      <figcaption>Sidebar loading: skeleton rows in the shape of the real list, marked busy.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div class="ds-frame-content" style="margin:8px">
+        <div class="anvil-empty" style="padding:32px 16px">${icon('chat', 28).replace('anvil-icon', 'anvil-icon anvil-empty-icon')}
+          <h3 class="anvil-empty-title">No messages in this thread</h3>
+          <p class="anvil-empty-hint">Write below to start. Notes that webhooks post into this thread appear here too.</p></div></div></div>
+      <figcaption>Empty content: what this is, and the next step.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div class="ds-frame-content" style="margin:8px;padding:16px">
+        <div class="anvil-error" role="alert">${icon('alert')}
+          <p class="anvil-error-title">The log query timed out</p>
+          <p class="anvil-error-message">No facts came back within 5 seconds.</p>
+          <p class="anvil-error-hint">Narrow the time range or the type filter, then try again.</p>
+          <div class="anvil-error-actions"><button class="anvil-button" data-variant="secondary" type="button">Try again</button></div></div></div></div>
+      <figcaption>Content error: what happened, how to fix it, and the action.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div class="anvil-shell-footer" style="height:28px">
+        <span class="anvil-status-chip"><span class="anvil-status-dot"></span>Qwen3 30B on oMLX</span>
+        <div class="anvil-shell-footer-system">
+          <span class="anvil-status-chip" data-tone="danger">${icon('alert', 12)}Listener stopped: port 39400 is in use</span>
+          <span class="anvil-status-chip">v0.1.0</span></div></div></div>
+      <figcaption>Footer with a failure: the chip says what broke in words, not only in colour.</figcaption></figure>
+
+    <figure><div class="ds-frame" style="padding:16px;display:flex;justify-content:flex-end;background:var(--anvil-bg)">
+        <div class="anvil-notice" data-static>
+          <span class="anvil-notice-icon">${icon('hand')}</span>
+          <p class="anvil-notice-title">An agent is waiting for your decision</p>
+          <p class="anvil-notice-body">claude-code wants to save and activate the flow “Morning digest”.</p>
+          <div class="anvil-notice-actions"><button class="anvil-button" data-variant="ghost" data-size="sm" type="button">Later</button>
+            <button class="anvil-button" data-variant="primary" data-size="sm" type="button">Review the request</button></div></div></div>
+      <figcaption>The approval prompt: over any surface, bottom right, never blocking. Review opens the decision dialog.</figcaption></figure>
+
+    <figure><div class="ds-frame"><div style="display:grid;grid-template-columns:1fr;padding:0 8px 8px">
+        <div class="ds-frame-content" style="margin:0;height:150px;display:grid;place-items:center">
+          <span class="anvil-muted">Content fills the width</span></div></div></div>
+      <figcaption>A surface that declares no sidebar: the column and its gutter disappear.</figcaption></figure>`;
+}
+
+/* ── design system ── */
+
+const colourRoles = [
+  ['--anvil-chrome', 'Header, tab strip, sidebar ground, footer', 'new'],
+  ['--anvil-bg', 'The content surface'],
+  ['--anvil-panel', 'Table headers, cards'],
+  ['--anvil-raised', 'Drawer, notice, dialog, user message', 'new'],
+  ['--anvil-field', 'Inputs and the composer'],
+  ['--anvil-selected', 'Current sidebar item, pressed toggle', 'new'],
+  ['--anvil-fg', 'Text'],
+  ['--anvil-fg-muted', 'Secondary text'],
+  ['--anvil-border', 'Dividers and region edges'],
+  ['--anvil-border-strong', 'Field and secondary button edges'],
+  ['--anvil-accent', 'Primary action, link, focus tint'],
+  ['--anvil-attention', 'A decision waits for you; nothing else', 'new'],
+  ['--anvil-danger', 'Destructive actions, failures'],
+  ['--anvil-success', 'Healthy state'],
+  ['--anvil-focus', 'Focus ring'],
+  ['--anvil-segment-track', 'The tab pill', 'new'],
+  ['--anvil-segment-thumb', 'The selected tab', 'new'],
+  ['--anvil-segment-thumb-border', 'Edge of the selected tab', 'new'],
+];
+
+const contrastPairs = [
+  ['Text on chrome', '--anvil-fg', '--anvil-chrome', 4.5],
+  ['Secondary text on chrome', '--anvil-fg-muted', '--anvil-chrome', 4.5],
+  ['Text on content', '--anvil-fg', '--anvil-bg', 4.5],
+  ['Secondary text on content', '--anvil-fg-muted', '--anvil-bg', 4.5],
+  ['Text on raised', '--anvil-fg', '--anvil-raised', 4.5],
+  ['Secondary text on raised', '--anvil-fg-muted', '--anvil-raised', 4.5],
+  ['Secondary text on table header', '--anvil-fg-muted', '--anvil-panel', 4.5],
+  ['Text on selected', '--anvil-fg', '--anvil-selected', 4.5],
+  ['Secondary text on selected', '--anvil-fg-muted', '--anvil-selected', 4.5],
+  ['Text in a field', '--anvil-fg', '--anvil-field', 4.5],
+  ['Placeholder in a field', '--anvil-fg-muted', '--anvil-field', 4.5],
+  ['Unselected tab on the pill', '--anvil-fg-muted', '--anvil-segment-track', 4.5],
+  ['Selected tab label', '--anvil-segment-thumb-fg', '--anvil-segment-thumb', 4.5],
+  ['Label on accent', '--anvil-accent-fg', '--anvil-accent', 4.5],
+  ['Label on attention', '--anvil-attention-fg', '--anvil-attention', 4.5],
+  ['Attention text on chrome', '--anvil-attention', '--anvil-chrome', 4.5],
+  ['Danger text on content', '--anvil-danger', '--anvil-bg', 4.5],
+  ['Danger text on raised', '--anvil-danger', '--anvil-raised', 4.5],
+  ['Danger text on chrome', '--anvil-danger', '--anvil-chrome', 4.5],
+  ['Accent link on content', '--anvil-accent', '--anvil-bg', 4.5],
+  ['Field edge on content', '--anvil-border-strong', '--anvil-bg', 3],
+  ['Field edge in a field', '--anvil-border-strong', '--anvil-field', 3],
+  ['Selected tab edge on the pill', '--anvil-segment-thumb-border', '--anvil-segment-track', 3],
+  ['Focus ring on chrome', '--anvil-focus', '--anvil-chrome', 3],
+  ['Focus ring on content', '--anvil-focus', '--anvil-bg', 3],
+  ['Focus ring on raised', '--anvil-focus', '--anvil-raised', 3],
+  ['Success dot on chrome', '--anvil-success', '--anvil-chrome', 3],
+];
+
+function hexToRgb(value) {
+  const hex = value.trim().replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+function luminance(rgb) {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function renderDesignSystem() {
+  const ds = $('ds');
+  const styles = getComputedStyle(ds);
+  const read = (name) => styles.getPropertyValue(name).trim();
+  const swatches = colourRoles
+    .map(([name, use, isNew]) => `<div class="ds-swatch"><span class="ds-swatch-chip" style="background:var(${name})"></span>
+      <span class="ds-swatch-name">${name}${isNew ? ' <span class="anvil-tag" data-tone="accent">new</span>' : ''}</span>
+      <span class="ds-swatch-value">${read(name)}</span><span class="ds-swatch-use">${use}</span></div>`)
+    .join('');
+  let failures = 0;
+  const contrastRows = contrastPairs
+    .map(([label, fg, bg, min]) => {
+      const a = hexToRgb(read(fg));
+      const b = hexToRgb(read(bg));
+      const value = a && b ? contrast(a, b) : NaN;
+      const pass = value >= min;
+      if (!pass) failures += 1;
+      return `<tr><td>${label}</td><td class="anvil-mono anvil-muted">${fg} on ${bg}</td><td data-align="right">${value.toFixed(2)}:1</td>
+        <td class="anvil-muted">${min === 3 ? 'Non-text 3:1' : 'Text 4.5:1'}</td><td><span class="anvil-tag" data-tone="${pass ? 'success' : 'danger'}">${pass ? 'Pass' : 'Fail'}</span></td></tr>`;
+    })
+    .join('');
+  const spacing = [1, 2, 3, 4, 5, 6, 7, 8]
+    .map((n) => `<div class="ds-scale-row"><span class="anvil-mono anvil-muted">--anvil-space-${n}</span><span class="ds-scale-bar" style="width:var(--anvil-space-${n})"></span></div>`)
+    .join('');
+  const type = [
+    ['--anvil-text-xl', 'Settings page title', 600],
+    ['--anvil-text-lg', 'Surface title', 600],
+    ['--anvil-text-prose', 'Messages and long reading', 400],
+    ['--anvil-text-md', 'Interface text, controls', 400],
+    ['--anvil-text-sm', 'Labels, help, footer', 500],
+    ['--anvil-text-xs', 'Tags and badges', 500],
+  ]
+    .map(([name, sample, weight]) => `<div class="ds-type-row"><span class="anvil-mono anvil-muted">${name}</span>
+      <span style="font-size:var(${name});font-weight:${weight}">${sample}</span></div>`)
+    .join('');
+
+  ds.innerHTML = `
+    <h3 class="anvil-settings-group-title" style="font-size:var(--anvil-text-lg)">Colour roles</h3>
+    <p class="anvil-muted" style="margin:0 0 16px">Screens name only these. Each points at a primitive in its mode; <em>new</em> marks the roles this epic adds.</p>
+    <div class="ds-swatches">${swatches}</div>
+
+    <h3 class="anvil-settings-group-title" style="font-size:var(--anvil-text-lg);margin-top:48px">Contrast, ${state.theme} theme</h3>
+    <p class="anvil-muted" style="margin:0 0 16px">${failures === 0 ? 'Every pair the mock uses passes WCAG 2.2 AA.' : `${failures} pair${failures === 1 ? '' : 's'} fail. Fix the token, not the screen.`}
+      These pairs join <code>.scripts/check-contrast.mjs</code> with the tokens.</p>
+    <div style="max-height:360px;overflow:auto;border:var(--anvil-border-width) solid var(--anvil-border);border-radius:var(--anvil-radius-md)">
+    <table class="anvil-table ds-contrast"><thead><tr><th>Pair</th><th>Roles</th><th data-align="right">Ratio</th><th>Needs</th><th>Result</th></tr></thead><tbody>${contrastRows}</tbody></table></div>
+
+    <div class="ds-grid" style="margin-top:48px">
+      <div class="ds-block"><h4>Spacing</h4><div class="ds-scale">${spacing}</div>
+        <span class="ds-caption">Within a group at most half the gap between groups.</span></div>
+      <div class="ds-block"><h4>Type</h4><div class="ds-scale">${type}</div>
+        <span class="ds-caption">One family, sentence case. Weight builds hierarchy.</span></div>
+      <div class="ds-block"><h4>Radius</h4><div class="ds-radius">
+        <div style="border-radius:var(--anvil-radius-sm)"></div><div style="border-radius:var(--anvil-radius-md)"></div>
+        <div style="border-radius:var(--anvil-radius-lg)"></div><div style="border-radius:var(--anvil-radius-pill)"></div></div>
+        <span class="ds-caption">Small for controls, medium for groups, large for regions, pill only for the tabs and tags.</span></div>
+    </div>
+
+    <h3 class="anvil-settings-group-title" style="font-size:var(--anvil-text-lg);margin-top:48px">Components</h3>
+    <div class="ds-grid" style="margin-top:16px">
+      <div class="ds-block"><h4>Buttons</h4>
+        <div class="ds-row"><button class="anvil-button" data-variant="primary" type="button">Save settings</button>
+          <button class="anvil-button" data-variant="secondary" type="button">Configure</button>
+          <button class="anvil-button" data-variant="ghost" type="button">Later</button></div>
+        <div class="ds-row"><button class="anvil-button is-hover" data-variant="primary" type="button">Hover</button>
+          <button class="anvil-button is-focus" data-variant="secondary" type="button">Focus</button>
+          <button class="anvil-button" data-variant="primary" type="button" disabled>Disabled</button>
+          <button class="anvil-button" data-variant="secondary" type="button" data-loading>Saving</button></div>
+        <div class="ds-row"><button class="anvil-button" data-variant="danger" type="button">Revoke omlx.provider</button>
+          <button class="anvil-button" data-variant="secondary" data-size="sm" type="button">Small</button></div>
+        <span class="ds-caption">One primary per view. Danger stays apart from the primary and names its object.</span></div>
+
+      <div class="ds-block"><h4>Icon buttons and badge</h4>
+        <div class="ds-row">
+          <button class="anvil-icon-button" type="button" aria-label="Inspector">${icon('inspector')}</button>
+          <button class="anvil-icon-button is-hover" type="button" aria-label="Inspector, hover">${icon('inspector')}</button>
+          <button class="anvil-icon-button" type="button" aria-pressed="true" aria-label="Inspector, open">${icon('inspector')}</button>
+          <button class="anvil-icon-button is-focus" type="button" aria-label="Inspector, focus">${icon('inspector')}</button>
+          <button class="anvil-icon-button" type="button" aria-label="2 approvals are waiting" style="color:var(--anvil-fg)">${icon('shield')}<span class="anvil-badge" aria-hidden="true">2</span></button></div>
+        <span class="ds-caption">Default, hover, pressed, focus, with a badge. Each has an accessible name and a tooltip.</span></div>
+
+      <div class="ds-block"><h4>Surface tabs, the signature</h4>
+        <div class="anvil-surface-tabs">${surfaceTabsHtml(workspace, 'anvil.chat.thread').replaceAll('data-action="surface"', '')}</div>
+        <span class="ds-caption">The only fully round control. Selected is a raised piece with an edge and a heavier label.</span></div>
+
+      <div class="ds-block"><h4>Underline tabs, the second level</h4>
+        <div class="anvil-tabs"><button class="anvil-tab" type="button" aria-selected="true">Log</button><button class="anvil-tab" type="button" aria-selected="false">Approvals</button><button class="anvil-tab" type="button" aria-selected="false">Flows</button></div>
+        <span class="ds-caption">Inside a surface or the drawer. Never looks like the surface tabs.</span></div>
+
+      <div class="ds-block"><h4>Fields</h4>
+        <div class="anvil-field"><label class="anvil-field-label" for="ds-url">Server address</label><input class="anvil-input" id="ds-url" value="http://127.0.0.1:8080">
+          <p class="anvil-field-description">The oMLX server on this machine.</p></div>
+        <div class="anvil-field" data-invalid style="margin-top:16px"><label class="anvil-field-label" for="ds-timeout">Reply timeout in seconds</label><input class="anvil-input" id="ds-timeout" value="0">
+          <p class="anvil-field-error">Enter a number from 5 to 600.</p></div>
+        <div class="anvil-field" style="margin-top:16px"><label class="anvil-field-label" for="ds-model">Default model</label>
+          <select class="anvil-select" id="ds-model"><option>Qwen3 30B</option></select></div></div>
+
+      <div class="ds-block"><h4>Choice group and toggle</h4>
+        <fieldset class="anvil-choices"><legend class="sr-only">Theme</legend>
+          <label class="anvil-choice"><input type="radio" name="ds-theme" checked><span class="anvil-choice-label">Dark</span><span class="anvil-choice-help">Graphite surfaces. The default.</span></label>
+          <label class="anvil-choice"><input type="radio" name="ds-theme"><span class="anvil-choice-label">Light</span><span class="anvil-choice-help">Light grey surfaces for bright rooms.</span></label></fieldset>
+        <div class="ds-row" style="margin-top:16px">${toggle('On', true)}${toggle('Off', false)}<span class="anvil-muted">A mode with consequences gets choices; a plain on or off gets a toggle.</span></div></div>
+
+      <div class="ds-block"><h4>Tags and status chips</h4>
+        <div class="ds-row"><span class="anvil-tag" data-tone="success">Active</span><span class="anvil-tag" data-tone="attention">Waiting</span>
+          <span class="anvil-tag" data-tone="danger">Rejected</span><span class="anvil-tag" data-tone="neutral">Expired</span><span class="anvil-tag" data-tone="accent">new</span></div>
+        <div class="ds-row" style="font-size:var(--anvil-text-sm);color:var(--anvil-fg-muted)">
+          <span class="anvil-status-chip" data-tone="success"><span class="anvil-status-dot"></span>MCP ready</span>
+          <span class="anvil-status-chip" data-tone="attention"><span class="anvil-status-dot"></span>1 waiting for approval</span>
+          <span class="anvil-status-chip" data-tone="danger"><span class="anvil-status-dot"></span>Listener stopped</span></div>
+        <span class="ds-caption">Pills and dots, no hover and no border: they report, they are never pressed.</span></div>
+
+      <div class="ds-block"><h4>Sidebar items</h4>
+        <ul class="anvil-sidebar-list" style="background:var(--anvil-chrome);padding:8px;border-radius:var(--anvil-radius-md)">
+          <li><button class="anvil-sidebar-item" type="button"><span class="anvil-sidebar-item-label">Release notes for v0.1.0</span><span class="anvil-sidebar-item-meta">Mon</span></button></li>
+          <li><button class="anvil-sidebar-item is-hover" type="button"><span class="anvil-sidebar-item-label">Hover</span><span class="anvil-sidebar-item-meta">Fri</span></button></li>
+          <li><button class="anvil-sidebar-item" type="button" aria-current="true"><span class="anvil-sidebar-item-label">Morning digest</span><span class="anvil-sidebar-item-meta">07:44</span></button></li>
+          <li><button class="anvil-sidebar-item" type="button"><span class="anvil-sidebar-item-label">A very long thread title that does not fit the column</span><span class="anvil-sidebar-item-meta">Jan</span></button></li></ul>
+        <span class="ds-caption">Current is filled and heavier, not only tinted. Long titles end in an ellipsis.</span></div>
+
+      <div class="ds-block"><h4>Settings row</h4>
+        ${row('Keep running with every window closed', 'The log, the listener, schedules and MCP keep working.', toggle('Keep running', true))}
+        <span class="ds-caption">Label and help on the left, the control on the right, a divider between rows.</span></div>
+
+      <div class="ds-block" style="grid-column: span 2"><h4>Messages</h4>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          ${messageHtml({ role: 'user', time: '07:40', text: 'Summarise the night.' })}
+          ${messageHtml({ role: 'assistant', time: '07:40', text: 'Two scheduled flows fired. Nothing failed.' })}
+          ${messageHtml({ role: 'event', time: '07:42', source: 'Webhook', text: 'deploy finished', path: '/hooks/sensor-note' })}</div>
+        <span class="ds-caption">The person's turn sits right on a raised fill; replies read as text; outside events are dashed.</span></div>
+
+      <div class="ds-block"><h4>Skeleton, empty, error</h4>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"><span class="anvil-skeleton" style="width:80%"></span><span class="anvil-skeleton" style="width:60%"></span><span class="anvil-skeleton" style="width:70%"></span></div>
+        <div class="anvil-error">${icon('alert')}<p class="anvil-error-title">Could not save the flow</p><p class="anvil-error-message">The node omlx.generate has no model.</p>
+          <p class="anvil-error-hint">Pick a model in the node's settings.</p></div></div>
+    </div>`;
+}
+
+render();
+</script>
+</body>
+</html>

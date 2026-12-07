@@ -3,16 +3,17 @@
 Where each kind of information lives. One fact, one home: if the same fact appears in two
 files, one of them is wrong and the review fixes it in the same commit.
 
-| Location              | Kind                                                      | Tense and rule                                                                |
-| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `README.md`           | Project face: concept, principles, index of docs          | Present tense; concept level — architecture detail lives in `docs/`           |
-| `docs/`               | System description: how Anvil works                       | Present tense; a doc that describes what is not built yet is a bug            |
-| `.specs/adr/`         | Decisions: why, with the alternatives that lost           | Past tense; immutable once accepted — a changed decision is a new ADR         |
-| `.specs/plan/`        | Work: what and in what order                              | The checkboxes are the board; an epic is done when its acceptance holds       |
-| `.specs/workflow.md`  | Process: how we work here                                 | Present tense; rules, not state                                               |
-| `CHANGELOG.md` (root) | History: what changed and exactly when                    | Past tense; compacted by `skills/compact-changelog`, git keeps the detail     |
-| `skills/`             | Recipes: how to do recurring work                         | Present tense; references docs, never restates them                           |
-| `AGENTS.md`           | Constants and guides for an agent with zero prior context | Present tense; invariants, map, commands, pointers — never state; rot-checked |
+| Location              | Kind                                                      | Tense and rule                                                                 |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `README.md`           | Project face: concept, principles, index of docs          | Present tense; concept level — architecture detail lives in `docs/`            |
+| `docs/`               | System description: how Anvil works                       | Present tense; a doc that describes what is not built yet is a bug             |
+| `.specs/adr/`         | Decisions: why, with the alternatives that lost           | Past tense; immutable once accepted — a changed decision is a new ADR          |
+| `.specs/plan/`        | Work: what and in what order                              | The checkboxes are the board; an epic is done when its acceptance holds        |
+| `.specs/design/`      | Design: the direction and the mock a UI epic builds to    | The target until `@anvil/ui` implements it; from then on the code is the truth |
+| `.specs/workflow.md`  | Process: how we work here                                 | Present tense; rules, not state                                                |
+| `CHANGELOG.md` (root) | History: what changed and exactly when                    | Past tense; compacted by `skills/compact-changelog`, git keeps the detail      |
+| `skills/`             | Recipes: how to do recurring work                         | Present tense; references docs, never restates them                            |
+| `AGENTS.md`           | Constants and guides for an agent with zero prior context | Present tense; invariants, map, commands, pointers — never state; rot-checked  |
 
 ## Rules
 

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The surface-shell design is accepted (epic 20): `.specs/design/` holds the direction
+  ("Tempered Quiet"), its plate and the mock every later task builds to. It fixes the new
+  token roles, a centred tab pill, icon names for menu icons, the header as the title bar,
+  and sentence-case table headers. The `.specs` taxonomy gains the `design/` row.
 - ADR-0011 and epic 20 open the shell frame (decision): workspace surfaces become tabs under
   the header, each surface fills the sidebar, content and footer slots; the engine moves to an
   inspector drawer and approvals become notifications. Epic 20 carries the rebuild.
