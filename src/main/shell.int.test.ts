@@ -239,7 +239,7 @@ describe('startShell', () => {
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
-        shell = await startShell({
+        const started = await startShell({
           dbPath,
           firstPartyRoot,
           externalRoot,
@@ -249,8 +249,9 @@ describe('startShell', () => {
             }
           },
         });
+        shell = started;
 
-        expect(await readStatus(shell)).toEqual({
+        expect(await readStatus(started)).toEqual({
           state: 'stopped',
           port: null,
           requestedPort: busyPort,
@@ -260,9 +261,9 @@ describe('startShell', () => {
 
         const freePort = await bindLoopbackPort();
         await releasePort(freePort);
-        await shell.handle('preferences.save', { changes: { listenerPort: freePort } });
-        await vi.waitFor(async () => expect((await readStatus(shell!)).state).toBe('listening'));
-        expect(await readStatus(shell)).toEqual({
+        await started.handle('preferences.save', { changes: { listenerPort: freePort } });
+        await vi.waitFor(async () => expect((await readStatus(started)).state).toBe('listening'));
+        expect(await readStatus(started)).toEqual({
           state: 'listening',
           port: freePort,
           requestedPort: freePort,
