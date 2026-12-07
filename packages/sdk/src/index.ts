@@ -5,6 +5,7 @@ export * from './CapabilityStreams';
 export * from './CallContext';
 export * from './Extension';
 export * from './Flow';
+export * from './FlowDiff';
 export * from './Ipc';
 export * from './View';
 export { z } from 'zod';

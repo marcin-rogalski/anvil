@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { XYPosition } from '@xyflow/react';
 import { Button, Dialog, EmptyState, ErrorState, Input, Select, Spinner, Tag } from '@anvil/ui';
-import { getIpcClient } from '@anvil/sdk';
-import type { Flow, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
+import { diffFlows, getIpcClient } from '@anvil/sdk';
+import type { Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { filterFlows } from './canvasLayout';
 import type { FlowStatusFilter } from './canvasLayout';
 import {
@@ -17,6 +17,7 @@ import {
 } from './flowEditing';
 import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
+import { FlowDiffSummary } from './FlowDiffSummary';
 import { FlowPalette } from './FlowPalette';
 import { NodeInspector } from './NodeInspector';
 import { TriggerEditor } from './TriggerEditor';
@@ -24,6 +25,7 @@ import { triggerSummary } from './triggerEditing';
 import './flowDesigner.css';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
+type RevisionSummary = IpcResponse<'flows.listRevisions'>['revisions'][number];
 
 const statusTone: Record<FlowSummary['status'], 'success' | 'accent' | 'neutral'> = {
   active: 'success',
@@ -35,6 +37,7 @@ interface OpenFlow {
   readonly flowId: string;
   readonly revisionId: string;
   readonly readOnly: boolean;
+  readonly dirty: boolean;
   readonly flow?: Flow | undefined;
   readonly error?: string | undefined;
 }
@@ -52,6 +55,17 @@ export function FlowDesignerView() {
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
   const [triggerEditing, setTriggerEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | undefined>(undefined);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<RevisionSummary[] | undefined>(undefined);
+  const [historyError, setHistoryError] = useState<string | undefined>(undefined);
+  const [selectedRevisionId, setSelectedRevisionId] = useState<string | undefined>(undefined);
+  const [selectedDiff, setSelectedDiff] = useState<FlowDiff | undefined>(undefined);
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [reverting, setReverting] = useState(false);
+  const [revertError, setRevertError] = useState<string | undefined>(undefined);
+  const revisionRequest = useRef(0);
   // Placements the canvas should honour: a drop's position, until a drag or the derived
   // layout takes over. Ephemeral by design — the document carries no positions.
   const [positions, setPositions] = useState<Readonly<Record<string, XYPosition>>>({});
@@ -87,6 +101,25 @@ export function FlowDesignerView() {
     };
   }, []);
 
+  const historyFlowId = historyOpen ? opened?.flowId : undefined;
+  useEffect(() => {
+    if (historyFlowId === undefined) return;
+    let live = true;
+    setRevisions(undefined);
+    setHistoryError(undefined);
+    getIpcClient()
+      .invoke('flows.listRevisions', { flowId: historyFlowId })
+      .then((response) => {
+        if (live) setRevisions(response.revisions);
+      })
+      .catch((error: unknown) => {
+        if (live) setHistoryError(messageOf(error));
+      });
+    return () => {
+      live = false;
+    };
+  }, [historyFlowId]);
+
   const refresh = (): void => setRefreshKey((key) => key + 1);
 
   const visible = useMemo(
@@ -116,10 +149,16 @@ export function FlowDesignerView() {
     setPositions({});
     setSelectedNodeId(undefined);
     setTriggerEditing(false);
+    setSaveError(undefined);
+    setHistoryOpen(false);
+    setSelectedRevisionId(undefined);
+    setSelectedDiff(undefined);
+    setRevertError(undefined);
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
       readOnly: summary.status === 'proposed',
+      dirty: false,
     });
     getIpcClient()
       .invoke('flows.getRevision', { revisionId: summary.headRevisionId })
@@ -145,6 +184,11 @@ export function FlowDesignerView() {
 
   const canEdit = opened !== undefined && !opened.readOnly && opened.flow !== undefined;
 
+  // Every edit funnels through here: the working document moves, the dirty flag follows.
+  const patchWorking = (flow: Flow): void => {
+    setOpened((current) => (current === undefined ? current : { ...current, flow, dirty: true }));
+  };
+
   const createNode = (capabilityId: string, position: XYPosition | undefined): void => {
     if (opened?.flow === undefined) return;
     const entry = capabilities?.find((capability) => capability.id === capabilityId);
@@ -155,7 +199,7 @@ export function FlowDesignerView() {
       capability: capabilityId,
       params: defaultParamsFor(entry.inputSchema),
     };
-    setOpened({ ...opened, flow: addNode(opened.flow, node) });
+    patchWorking(addNode(opened.flow, node));
     if (position !== undefined) {
       setPositions((current) => ({ ...current, [id]: position }));
     }
@@ -168,7 +212,7 @@ export function FlowDesignerView() {
     for (const nodeId of nodeIds) {
       next = removeNode(next, nodeId);
     }
-    setOpened({ ...opened, flow: next });
+    patchWorking(next);
     if (selectedNodeId !== undefined && nodeIds.includes(selectedNodeId)) {
       setSelectedNodeId(undefined);
     }
@@ -176,12 +220,12 @@ export function FlowDesignerView() {
 
   const handlePatchNode = (patch: Partial<FlowNode>): void => {
     if (opened?.flow === undefined || selectedNodeId === undefined || !canEdit) return;
-    setOpened({ ...opened, flow: patchNode(opened.flow, selectedNodeId, patch) });
+    patchWorking(patchNode(opened.flow, selectedNodeId, patch));
   };
 
   const handleConnectEdge = (edge: FlowEdge): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    setOpened({ ...opened, flow: addEdge(opened.flow, edge) });
+    patchWorking(addEdge(opened.flow, edge));
   };
 
   const handleRemoveEdges = (edges: readonly FlowEdge[]): void => {
@@ -190,12 +234,101 @@ export function FlowDesignerView() {
     for (const edge of edges) {
       next = removeEdge(next, edge);
     }
-    setOpened({ ...opened, flow: next });
+    patchWorking(next);
   };
 
   const handlePatchTrigger = (trigger: Trigger): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    setOpened({ ...opened, flow: { ...opened.flow, trigger } });
+    patchWorking({ ...opened.flow, trigger });
+  };
+
+  // The bridge stamps the author: a save from here lands on the active head. A rejection
+  // names the gate's own reason and the working document stays exactly as it was.
+  const handleSave = async (): Promise<void> => {
+    if (opened?.flow === undefined || !canEdit || !opened.dirty || saving) return;
+    setSaving(true);
+    try {
+      const response = await getIpcClient().invoke('flows.save', { flow: opened.flow });
+      if (response.status === 'rejected') {
+        setSaveError(response.reason ?? 'the save was rejected');
+        return;
+      }
+      setSaveError(undefined);
+      if (response.revision !== undefined) {
+        const savedRevisionId = response.revision.revisionId;
+        setOpened((current) =>
+          current === undefined
+            ? current
+            : { ...current, revisionId: savedRevisionId, dirty: false },
+        );
+      }
+      refresh();
+    } catch (error: unknown) {
+      setSaveError(messageOf(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openHistory = (): void => {
+    setSelectedRevisionId(undefined);
+    setSelectedDiff(undefined);
+    setRevertError(undefined);
+    setHistoryOpen(true);
+  };
+
+  // The diff answers "what would reverting change": the selected revision against the
+  // working document, not against its predecessor.
+  const selectRevision = (revisionId: string): void => {
+    revisionRequest.current += 1;
+    const request = revisionRequest.current;
+    setSelectedRevisionId(revisionId);
+    setSelectedDiff(undefined);
+    if (opened?.flow === undefined) return;
+    const working = opened.flow;
+    setDiffLoading(true);
+    getIpcClient()
+      .invoke('flows.getRevision', { revisionId })
+      .then((response) => {
+        if (revisionRequest.current !== request) return;
+        setSelectedDiff(
+          response.status === 'ok' && response.revision !== undefined
+            ? diffFlows(working, response.revision.content)
+            : undefined,
+        );
+      })
+      .catch(() => {
+        if (revisionRequest.current === request) setSelectedDiff(undefined);
+      })
+      .finally(() => {
+        if (revisionRequest.current === request) setDiffLoading(false);
+      });
+  };
+
+  // Revert moves the head to the target revision and takes its status: reverting to a
+  // proposed shape parks the head at proposed. The listing is re-read because the head,
+  // and possibly the status, moved.
+  const handleRevert = async (revisionId: string): Promise<void> => {
+    if (opened === undefined || reverting) return;
+    const flowId = opened.flowId;
+    setReverting(true);
+    try {
+      const response = await getIpcClient().invoke('flows.revert', { revisionId });
+      if (response.status === 'rejected') {
+        setRevertError(response.reason ?? 'the revert was rejected');
+        return;
+      }
+      setRevertError(undefined);
+      setSelectedRevisionId(undefined);
+      setSelectedDiff(undefined);
+      const listing = await getIpcClient().invoke('flows.list', {});
+      const summary = listing.flows.find((flow) => flow.flowId === flowId);
+      if (summary !== undefined) open(summary);
+    } catch (error: unknown) {
+      setRevertError(messageOf(error));
+    } finally {
+      setReverting(false);
+    }
   };
 
   const selectedNode =
@@ -299,12 +432,32 @@ export function FlowDesignerView() {
                 <span className="designer-trigger-summary">
                   {triggerSummary(opened.flow.trigger)}
                 </span>
-                {canEdit ? (
-                  <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                    Edit trigger
+                <div className="designer-trigger-actions">
+                  <Button variant="secondary" onClick={openHistory}>
+                    History
                   </Button>
-                ) : null}
+                  {canEdit ? (
+                    <>
+                      <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                        Edit trigger
+                      </Button>
+                      <Button
+                        variant="primary"
+                        disabled={!opened.dirty}
+                        loading={saving}
+                        onClick={handleSave}
+                      >
+                        Save
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
               </div>
+              {saveError !== undefined ? (
+                <p className="designer-save-error" role="alert">
+                  {saveError}
+                </p>
+              ) : null}
               <FlowCanvas
                 key={opened.revisionId}
                 flow={opened.flow}
@@ -340,6 +493,79 @@ export function FlowDesignerView() {
       >
         {opened?.flow === undefined ? null : (
           <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
+        )}
+      </Dialog>
+      <Dialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title="Revision history"
+        placement="side"
+      >
+        {historyError !== undefined ? (
+          <ErrorState title="The revision history could not be read" message={historyError} />
+        ) : revisions === undefined ? (
+          <Spinner label="Loading revisions" />
+        ) : (
+          <ol className="designer-history-list">
+            {[...revisions].reverse().map((revision) => {
+              const isSelected = selectedRevisionId === revision.revisionId;
+              const isHead = revision.revisionId === opened?.revisionId;
+              return (
+                <li key={revision.revisionId}>
+                  <button
+                    type="button"
+                    className={
+                      isSelected ? 'designer-history-entry is-selected' : 'designer-history-entry'
+                    }
+                    onClick={() => selectRevision(revision.revisionId)}
+                  >
+                    <span className="designer-mono" title={revision.revisionId}>
+                      {revision.revisionId.slice(0, 8)}
+                    </span>
+                    <Tag tone={revision.status === 'active' ? 'success' : 'accent'}>
+                      {revision.status}
+                    </Tag>
+                    <Tag tone={revision.author === 'human' ? 'neutral' : 'accent'}>
+                      {revision.author}
+                    </Tag>
+                    <span className="designer-history-date">
+                      {new Date(revision.createdAt).toLocaleString()}
+                    </span>
+                    {isHead ? <Tag tone="neutral">head</Tag> : null}
+                  </button>
+                  {isSelected ? (
+                    <div className="designer-history-detail">
+                      {diffLoading ? (
+                        <Spinner label="Comparing revisions" />
+                      ) : selectedDiff === undefined ? (
+                        <p className="designer-history-diff-empty">
+                          The revision could not be read.
+                        </p>
+                      ) : (
+                        <>
+                          <FlowDiffSummary diff={selectedDiff} />
+                          {isHead ? null : (
+                            <Button
+                              variant="secondary"
+                              loading={reverting}
+                              onClick={() => handleRevert(revision.revisionId)}
+                            >
+                              Revert to this revision
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {revertError !== undefined ? (
+                        <p className="designer-save-error" role="alert">
+                          {revertError}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </Dialog>
     </section>

@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-07
 
+- The designer saves and keeps history (epic 17): edits mark the working document dirty,
+  and Save writes it through `flows.save` — the bridge stamps the author, so a designer
+  save lands on the active head, and a rejection shows the gate's own reason while the
+  working document stays as it was. The revision history lists every revision newest
+  first with author, status and date; selecting one diffs it against the working document
+  — what reverting would change — and reverting moves the head to that revision, taking
+  its status. The structured diff moved to the sdk (`diffFlows`), so the designer and the
+  approvals review compare two documents with one definition instead of two.
 - The designer edits triggers (epic 17): a trigger bar above the canvas shows the head's
   trigger, and Edit opens a per-kind editor — event type with a JSON filter, http method,
   path and query/header/body field rows, cron expression with a plain-words preview and

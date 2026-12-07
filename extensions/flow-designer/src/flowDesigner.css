@@ -285,9 +285,21 @@
   white-space: nowrap;
 }
 
-.designer-trigger-bar .anvil-button {
+.designer-trigger-actions {
+  display: inline-flex;
+  gap: var(--anvil-space-2);
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.designer-save-error {
+  margin: 0;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
+  border: var(--anvil-border-width) solid var(--anvil-danger);
+  border-radius: var(--anvil-radius-sm);
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-sm);
 }
 
 .designer-trigger-editor {
@@ -333,6 +345,79 @@
   grid-template-columns: 1fr auto auto;
   gap: var(--anvil-space-2);
   align-items: end;
+}
+
+.designer-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.designer-history-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  flex-wrap: wrap;
+  width: 100%;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  background: transparent;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  color: var(--anvil-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.designer-history-entry:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 5%, transparent);
+}
+
+.designer-history-entry:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 2px;
+}
+
+.designer-history-entry.is-selected {
+  border-color: var(--anvil-accent);
+}
+
+.designer-history-date {
+  margin-left: auto;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+}
+
+.designer-history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+  align-items: flex-start;
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+}
+
+.designer-history-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  font-size: var(--anvil-text-sm);
+}
+
+.designer-history-diff p {
+  margin: 0;
+}
+
+.designer-history-diff-key {
+  font-weight: 600;
+  color: var(--anvil-fg-muted);
+}
+
+.designer-history-diff-empty {
+  margin: 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
 }
 
 .designer-step {

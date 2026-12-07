@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Dialog, EmptyState, ErrorState, Spinner, Table, Tag } from '@anvil/ui';
-import { getIpcClient } from '@anvil/sdk';
-import type { ApprovalDto, FlowEdge, FlowNode } from '@anvil/sdk';
-import { diffFlows, getEdgeKey } from './diffFlows';
-import type { FlowDiff } from './diffFlows';
+import { diffFlows, getEdgeKey, getIpcClient } from '@anvil/sdk';
+import type { ApprovalDto, FlowDiff, FlowEdge, FlowNode } from '@anvil/sdk';
 import './approvals.css';
 
 interface DiffState {

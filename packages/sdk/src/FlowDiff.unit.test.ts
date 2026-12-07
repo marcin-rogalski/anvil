@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Flow } from '@anvil/sdk';
-import { diffFlows } from './diffFlows';
+import type { Flow } from './Flow';
+import { diffFlows } from './FlowDiff';
 
 const flowAt = (overrides: Partial<Flow> = {}): Flow => ({
   id: 'demo.flow',

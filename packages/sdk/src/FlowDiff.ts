@@ -1,4 +1,4 @@
-import type { Flow, FlowEdge, FlowNode, Trigger } from '@anvil/sdk';
+import type { Flow, FlowEdge, FlowNode, Trigger } from './Flow';
 
 interface NodeChange {
   readonly id: string;
@@ -6,10 +6,11 @@ interface NodeChange {
   readonly after: FlowNode;
 }
 
-/** The structured difference between two flow documents: what activating the proposal adds,
- * removes and changes against the document the engine runs today. */
+/** The structured difference between two flow documents: what changing one adds, removes
+ * and changes against the other. Nodes and edges compare by id; an edge never "changes",
+ * only moves. */
 export interface FlowDiff {
-  /** True when no active document exists to compare against: the flow is new. */
+  /** True when no document exists to compare against: the flow is new. */
   readonly isNew: boolean;
   readonly name: { readonly before: string | undefined; readonly after: string };
   readonly isNameChanged: boolean;
@@ -62,8 +63,7 @@ export function diffFlows(before: Flow | undefined, after: Flow): FlowDiff {
   };
 }
 
-/** The identity of an edge: its whole span — from node and output, to node and input. Two
- * edges with the same key are the same edge, so an edge never "changes", only moves. */
+/** The identity of an edge: its whole span — from node and output, to node and input. */
 export function getEdgeKey(edge: FlowEdge): string {
   return JSON.stringify([edge.from.node, edge.from.output ?? '', edge.to.node, edge.to.input]);
 }
