@@ -95,9 +95,34 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await window.keyboard.press('Escape');
 
     // Two capabilities from the palette: the first carries the id the second binds to.
-    const paletteEntry = window.getByRole('button', { name: /demo\.echo/ });
+    const paletteEntry = window.locator('.dp-item', { hasText: 'demo.echo' });
     const panelTabs = window.getByRole('tablist', { name: 'Designer panel sections', exact: true });
-    await paletteEntry.click();
+    // The palette drags by pointer: the card lifts, a ghost follows, and the node lands where
+    // the ghost does. A new flow's canvas is empty — the trigger is the bar above it, not a
+    // card — so the drops aim at the pane itself, between the flow list and the side panel.
+    const pane = window.locator('.react-flow__pane');
+    const dropOnCanvas = async (slot: 'left' | 'right'): Promise<void> => {
+      const entry = await paletteEntry.boundingBox();
+      const frame = await pane.boundingBox();
+      if (entry === null || frame === null) {
+        throw new Error('the palette item or the canvas is not on screen');
+      }
+      const from = { x: entry.x + 24, y: entry.y + entry.height / 2 };
+      const to =
+        slot === 'left'
+          ? { x: frame.x + 320, y: frame.y + frame.height * 0.28 }
+          : { x: frame.x + frame.width * 0.52, y: frame.y + frame.height * 0.62 };
+      await window.mouse.move(from.x, from.y);
+      await window.mouse.down();
+      for (let step = 1; step <= 5; step += 1) {
+        await window.mouse.move(
+          from.x + ((to.x - from.x) * step) / 5,
+          from.y + ((to.y - from.y) * step) / 5,
+        );
+      }
+      await window.mouse.up();
+    };
+    await dropOnCanvas('left');
     // The new node's schema form lives behind the Inspector tab.
     await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
     // The label carries a required "*", and an extension switch's name contains "text"
@@ -111,7 +136,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       .click();
 
     await panelTabs.getByRole('tab', { name: 'Toolbox', exact: true }).click();
-    await paletteEntry.click();
+    await dropOnCanvas('right');
     await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
     await window.getByRole('switch', { name: 'Dynamic binding', exact: true }).click();
     await window.getByLabel('Binding', { exact: true }).fill('$input.text');

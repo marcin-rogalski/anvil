@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's toolbox drags node cards by pointer: a palette item lifts, a ghost
+  follows the pointer, and a drop on the canvas creates the node with default params where
+  the ghost lands; native drag and drop is not used (epic 23, toolbox).
 - The flow designer's canvas is the full background: the flows list floats over its left edge
   as a framed panel, the trigger bar and run status sit in a strip above the canvas, and the
   fit keeps the graph clear of the list (epic 23, framing).

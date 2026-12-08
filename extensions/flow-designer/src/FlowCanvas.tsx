@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DragEvent } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Edge, Node, NodeChangeset, NodeProps, XYPosition } from '@xyflow/react';
 import {
   Background,
@@ -13,6 +12,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Flow, FlowEdge } from '@anvil/sdk';
+import { CanvasDropContext } from './canvas/canvasDrop';
 import { getPortClassName, HandlePort, NodeCard, useFoldedFields } from './canvas/designNode';
 import type { DesignNodeData, PortProps } from './canvas/designNode';
 import './canvas/designNode.css';
@@ -27,7 +27,6 @@ import {
   WHOLE_HANDLE,
 } from './connections';
 import type { CapabilitySchemas, ConnectionAttempt } from './connections';
-import { CAPABILITY_MIME } from './FlowPalette';
 
 // The card's data without the linked dots: the canvas derives those from its own edges.
 interface NodeCardData {
@@ -122,6 +121,8 @@ function FlowCanvasInner({
   // The nodes the user moved by hand keep that spot; every other node follows the derived
   // layout on each re-seed, so a committed link or a new node re-arranges the graph.
   const movedRef = useRef<ReadonlySet<string>>(new Set());
+  const dropZone = useContext(CanvasDropContext);
+  const frameRef = useRef<HTMLElement>(null);
 
   const onNodesChange = useCallback((changes: NodeChangeset<Node>) => {
     setNodes((current) => changes.applyTo(current));
@@ -215,13 +216,16 @@ function FlowCanvasInner({
     reseed();
   }, [reseed]);
 
-  const onDrop = (event: DragEvent<HTMLElement>): void => {
-    if (!canEdit) return;
-    const capabilityId = event.dataTransfer.getData(CAPABILITY_MIME);
-    if (capabilityId.length === 0) return;
-    event.preventDefault();
-    onDropCapability(capabilityId, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-  };
+  useEffect(() => {
+    const element = frameRef.current;
+    if (!canEdit || dropZone === undefined || element === null) return;
+    return dropZone.registerTarget({
+      element,
+      addCapabilityAt: (capabilityId, screenPoint) => {
+        onDropCapability(capabilityId, screenToFlowPosition(screenPoint));
+      },
+    });
+  }, [canEdit, dropZone, onDropCapability, screenToFlowPosition]);
 
   // A pointer drop commits through the document: every landing runs the shared comparison,
   // and a refusal shows its reason and puts the canvas back to the document.
@@ -253,14 +257,9 @@ function FlowCanvasInner({
 
   return (
     <section
+      ref={frameRef}
       className={canEdit ? 'designer-canvas-frame' : 'designer-canvas-frame is-readonly'}
       aria-label="Flow canvas"
-      onDragOver={(event) => {
-        if (!canEdit) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-      }}
-      onDrop={onDrop}
     >
       {connectionError === undefined ? null : (
         <p className="designer-connection-error" role="alert">

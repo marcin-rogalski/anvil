@@ -51,7 +51,7 @@ components are the reference; this epic moves them into the extension's real vie
 - [x] framing: the canvas becomes the full background; the flows list becomes a framed panel
       floating over its left edge, the flow's trigger bar and run status move to a strip above
       the canvas, and the fit keeps the graph clear of the list
-- [ ] toolbox: menu items are node cards with a grip and drag onto the canvas by pointer,
+- [x] toolbox: menu items are node cards with a grip and drag onto the canvas by pointer,
       creating the node with default params, where native drag and drop is not used
 - [ ] inspector: a selected step shows its parameter form, binding and provides/consumes;
       the start shows the trigger editor; nothing selected shows an empty state; fields

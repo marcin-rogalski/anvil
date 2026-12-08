@@ -31,8 +31,9 @@ import {
   removeNode,
 } from './flowEditing';
 import type { CapabilityEntry } from './flowEditing';
+import { CanvasDropContext, CanvasDropZone } from './canvas/canvasDrop';
+import { DesignPalette } from './canvas/DesignPalette';
 import { FlowCanvas } from './FlowCanvas';
-import { FlowPalette } from './FlowPalette';
 import { FlowSidebar } from './FlowSidebar';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
@@ -58,6 +59,7 @@ export function FlowDesignerView() {
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);
   const [columns, changeColumns] = useViewLayout('flow.designer.canvas', INITIAL_COLUMNS);
   const [opened, setOpened] = useState<OpenFlow | undefined>(undefined);
+  const [dropZone] = useState(() => new CanvasDropZone());
   const [refreshKey, setRefreshKey] = useState(0);
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
@@ -403,183 +405,189 @@ export function FlowDesignerView() {
       : opened.flow.nodes.find((node) => node.id === selectedNodeId);
 
   return (
-    <section className="dl-editor">
-      <header className="dl-editor-header">
-        <span className="dl-flow-name">{opened?.flow?.name ?? ''}</span>
-        <div className="dl-editor-header-end">
-          {canEdit ? (
-            <>
-              <Button variant="primary" size="sm" loading={running} onClick={handleRunNow}>
-                Run now
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!opened.dirty}
-                loading={saving}
-                onClick={handleSave}
-              >
-                Save
-              </Button>
-            </>
-          ) : null}
-          <IconButton
-            icon="inspector"
-            label="Designer panel"
-            pressed={columns.isPanelOpen}
-            onClick={() => changeColumns({ isPanelOpen: !columns.isPanelOpen })}
-          />
-        </div>
-      </header>
-      {opened?.flow !== undefined ? (
-        <div className="dl-flow-meta">
-          {opened.readOnly ? (
-            <p className="designer-notice" role="status">
-              <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
-              document as proposed; it fires only once a human activates it.
-              <Button variant="secondary" onClick={() => setProposalReviewOpen(true)}>
-                Review proposal
-              </Button>
-            </p>
-          ) : null}
-          <div className="designer-trigger-bar">
-            <Tag tone="neutral">{opened.flow.trigger.kind}</Tag>
-            <span className="designer-trigger-summary">{triggerSummary(opened.flow.trigger)}</span>
+    <CanvasDropContext value={dropZone}>
+      <section className="dl-editor">
+        <header className="dl-editor-header">
+          <span className="dl-flow-name">{opened?.flow?.name ?? ''}</span>
+          <div className="dl-editor-header-end">
             {canEdit ? (
-              <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                Edit trigger
-              </Button>
+              <>
+                <Button variant="primary" size="sm" loading={running} onClick={handleRunNow}>
+                  Run now
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!opened.dirty}
+                  loading={saving}
+                  onClick={handleSave}
+                >
+                  Save
+                </Button>
+              </>
             ) : null}
+            <IconButton
+              icon="inspector"
+              label="Designer panel"
+              pressed={columns.isPanelOpen}
+              onClick={() => changeColumns({ isPanelOpen: !columns.isPanelOpen })}
+            />
           </div>
-          {saveError !== undefined ? (
-            <p className="designer-action-error" role="alert">
-              {saveError}
-            </p>
-          ) : null}
-          {running || runStatus !== undefined ? (
-            <p className="designer-run-status" role="status">
-              <span>{runStatus ?? 'starting the run'}</span>
-              {lastTraceId !== undefined ? (
-                <Button variant="ghost" onClick={() => setWaterfallOpen(true)}>
-                  View trace
+        </header>
+        {opened?.flow !== undefined ? (
+          <div className="dl-flow-meta">
+            {opened.readOnly ? (
+              <p className="designer-notice" role="status">
+                <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
+                document as proposed; it fires only once a human activates it.
+                <Button variant="secondary" onClick={() => setProposalReviewOpen(true)}>
+                  Review proposal
+                </Button>
+              </p>
+            ) : null}
+            <div className="designer-trigger-bar">
+              <Tag tone="neutral">{opened.flow.trigger.kind}</Tag>
+              <span className="designer-trigger-summary">
+                {triggerSummary(opened.flow.trigger)}
+              </span>
+              {canEdit ? (
+                <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                  Edit trigger
                 </Button>
               ) : null}
-            </p>
-          ) : null}
-          {runError !== undefined ? (
-            <p className="designer-action-error" role="alert">
-              {runError}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="dl-editor-body">
-        <aside className="dl-flow-panel" aria-label="Flow list">
-          <FlowSidebar />
-        </aside>
-        <div className="designer-canvas">
-          {opened === undefined ? (
-            <EmptyState
-              title="No flow selected"
-              hint="Pick a flow in the list, or start a new one."
-            />
-          ) : opened.error !== undefined ? (
-            <ErrorState
-              title={`The flow "${opened.flowId}" could not be opened`}
-              message={opened.error}
-            />
-          ) : opened.flow === undefined ? (
-            <Spinner label="Loading the flow document" />
-          ) : (
-            <FlowCanvas
-              key={opened.revisionId}
-              flow={opened.flow}
-              positions={positions}
-              schemas={schemas}
-              canEdit={canEdit}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={setSelectedNodeId}
-              onDropCapability={(capabilityId, position) => createNode(capabilityId, position)}
-              onRemoveNodes={handleRemoveNodes}
-              onConnectEdge={handleConnectEdge}
-              onRemoveEdges={handleRemoveEdges}
-            />
-          )}
-        </div>
-        <DesignerSidePanel
-          isOpen={columns.isPanelOpen}
-          widthPx={columns.panelWidthPx}
-          onResize={(panelWidthPx) => changeColumns({ panelWidthPx })}
-          onClose={() => changeColumns({ isPanelOpen: false })}
-          toolbox={
-            canEdit && groups.length > 0 ? (
-              <section className="designer-section">
-                <h3 className="designer-section-title">Toolbox</h3>
-                <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
-              </section>
-            ) : (
-              <EmptyState
-                title="No toolbox"
-                hint={
-                  canEdit
-                    ? 'No capability is registered to drop onto the canvas.'
-                    : 'The toolbox needs an editable flow.'
-                }
-              />
-            )
-          }
-          inspector={
-            canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
-              <NodeInspector
-                flow={opened.flow}
-                node={selectedNode}
-                capabilities={capabilities ?? []}
-                onPatch={handlePatchNode}
-                onRemove={() => handleRemoveNodes([selectedNode.id])}
-                onClose={() => setSelectedNodeId(undefined)}
-              />
-            ) : (
-              <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
-            )
-          }
-        />
-      </div>
-      <Dialog
-        open={triggerEditing}
-        onClose={() => setTriggerEditing(false)}
-        title="Trigger"
-        placement="side"
-      >
-        {opened?.flow === undefined ? null : (
-          <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
-        )}
-      </Dialog>
-      <Dialog
-        open={proposalReviewOpen}
-        onClose={() => setProposalReviewOpen(false)}
-        title="Proposal review"
-        placement="side"
-      >
-        {opened?.readOnly && opened.flow !== undefined ? (
-          <ProposalReviewPanel
-            key={`${opened.flowId}:${opened.revisionId}`}
-            flowId={opened.flowId}
-            proposalRevisionId={opened.revisionId}
-            activeRevisionId={opened.activeRevisionId}
-            proposal={opened.flow}
-            onDecided={handleProposalDecided}
-          />
+            </div>
+            {saveError !== undefined ? (
+              <p className="designer-action-error" role="alert">
+                {saveError}
+              </p>
+            ) : null}
+            {running || runStatus !== undefined ? (
+              <p className="designer-run-status" role="status">
+                <span>{runStatus ?? 'starting the run'}</span>
+                {lastTraceId !== undefined ? (
+                  <Button variant="ghost" onClick={() => setWaterfallOpen(true)}>
+                    View trace
+                  </Button>
+                ) : null}
+              </p>
+            ) : null}
+            {runError !== undefined ? (
+              <p className="designer-action-error" role="alert">
+                {runError}
+              </p>
+            ) : null}
+          </div>
         ) : null}
-      </Dialog>
-      <Dialog
-        open={waterfallOpen && lastTraceId !== undefined}
-        onClose={() => setWaterfallOpen(false)}
-        title="Trace"
-        placement="side"
-      >
-        {lastTraceId === undefined ? null : <TracePanel key={lastTraceId} traceId={lastTraceId} />}
-      </Dialog>
-    </section>
+        <div className="dl-editor-body">
+          <aside className="dl-flow-panel" aria-label="Flow list">
+            <FlowSidebar />
+          </aside>
+          <div className="designer-canvas">
+            {opened === undefined ? (
+              <EmptyState
+                title="No flow selected"
+                hint="Pick a flow in the list, or start a new one."
+              />
+            ) : opened.error !== undefined ? (
+              <ErrorState
+                title={`The flow "${opened.flowId}" could not be opened`}
+                message={opened.error}
+              />
+            ) : opened.flow === undefined ? (
+              <Spinner label="Loading the flow document" />
+            ) : (
+              <FlowCanvas
+                key={opened.revisionId}
+                flow={opened.flow}
+                positions={positions}
+                schemas={schemas}
+                canEdit={canEdit}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={setSelectedNodeId}
+                onDropCapability={(capabilityId, position) => createNode(capabilityId, position)}
+                onRemoveNodes={handleRemoveNodes}
+                onConnectEdge={handleConnectEdge}
+                onRemoveEdges={handleRemoveEdges}
+              />
+            )}
+          </div>
+          <DesignerSidePanel
+            isOpen={columns.isPanelOpen}
+            widthPx={columns.panelWidthPx}
+            onResize={(panelWidthPx) => changeColumns({ panelWidthPx })}
+            onClose={() => changeColumns({ isPanelOpen: false })}
+            toolbox={
+              canEdit && groups.length > 0 ? (
+                <section className="designer-section">
+                  <h3 className="designer-section-title">Toolbox</h3>
+                  <DesignPalette groups={groups} />
+                </section>
+              ) : (
+                <EmptyState
+                  title="No toolbox"
+                  hint={
+                    canEdit
+                      ? 'No capability is registered to drop onto the canvas.'
+                      : 'The toolbox needs an editable flow.'
+                  }
+                />
+              )
+            }
+            inspector={
+              canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
+                <NodeInspector
+                  flow={opened.flow}
+                  node={selectedNode}
+                  capabilities={capabilities ?? []}
+                  onPatch={handlePatchNode}
+                  onRemove={() => handleRemoveNodes([selectedNode.id])}
+                  onClose={() => setSelectedNodeId(undefined)}
+                />
+              ) : (
+                <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
+              )
+            }
+          />
+        </div>
+        <Dialog
+          open={triggerEditing}
+          onClose={() => setTriggerEditing(false)}
+          title="Trigger"
+          placement="side"
+        >
+          {opened?.flow === undefined ? null : (
+            <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
+          )}
+        </Dialog>
+        <Dialog
+          open={proposalReviewOpen}
+          onClose={() => setProposalReviewOpen(false)}
+          title="Proposal review"
+          placement="side"
+        >
+          {opened?.readOnly && opened.flow !== undefined ? (
+            <ProposalReviewPanel
+              key={`${opened.flowId}:${opened.revisionId}`}
+              flowId={opened.flowId}
+              proposalRevisionId={opened.revisionId}
+              activeRevisionId={opened.activeRevisionId}
+              proposal={opened.flow}
+              onDecided={handleProposalDecided}
+            />
+          ) : null}
+        </Dialog>
+        <Dialog
+          open={waterfallOpen && lastTraceId !== undefined}
+          onClose={() => setWaterfallOpen(false)}
+          title="Trace"
+          placement="side"
+        >
+          {lastTraceId === undefined ? null : (
+            <TracePanel key={lastTraceId} traceId={lastTraceId} />
+          )}
+        </Dialog>
+      </section>
+    </CanvasDropContext>
   );
 }
 
