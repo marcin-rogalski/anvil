@@ -58,6 +58,15 @@ Mutation testing (Stryker) is available in the toolkit but deliberately not a v1
 Monday's audit showed mutation gates rot when teams silence them in UI code; we'd adopt it
 with coverage thresholds on `core` first, not everywhere at once.
 
+## Design canvas
+
+`make canvas` builds the design canvas: one self-contained HTML file at
+`reports/canvas/anvil-canvas.html`; `node .scripts/build-canvas.mjs <path>` writes it elsewhere.
+The shell lives in `src/canvas/` and holds one page per extension being designed. Each extension draws its
+page from its own components and exports it as `<package>/canvas`, so a design is
+reviewed in the components the app ships. The build fails past 512 KB, the limit of a chat
+page that loads nothing from the network.
+
 ## Explicitly rejected
 
 - **Rust core / Tauri** — not for v1 (ADR-0001); revisit only if footprint ever matters.

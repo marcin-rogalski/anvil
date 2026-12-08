@@ -40,6 +40,16 @@ const SHAPES = {
       <path d="M5.4 4.75 10.6 7.25M5.4 11.25l5.2-2.5" />
     </>
   ),
+  grip: (
+    <>
+      <circle cx="6" cy="3.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="3.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="6" cy="8" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="8" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="6" cy="12.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="12.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
   gear: (
     <>
       <path d={GEAR} strokeWidth="1.3" />

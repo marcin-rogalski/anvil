@@ -8,7 +8,8 @@
         "src/renderer/index.html",
         ".scripts/*.mjs",
         ".scripts/test-agent.ts",
-        "tests/e2e/awaiting-backend/playwright.config.ts"
+        "tests/e2e/awaiting-backend/playwright.config.ts",
+        "src/canvas/main.tsx"
       ]
     }
   }

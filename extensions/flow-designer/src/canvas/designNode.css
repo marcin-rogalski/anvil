@@ -1,0 +1,408 @@
+/* A node: the event design's box and start and end glyphs, the list design's field rows. */
+.dv-card {
+  position: relative;
+  width: 220px;
+  border: var(--anvil-border-width) solid var(--anvil-border-strong);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-panel);
+  color: var(--anvil-fg);
+}
+
+.dv-card.is-selected {
+  border-color: var(--anvil-accent);
+  box-shadow: 0 0 0 var(--anvil-ring-width) var(--anvil-focus);
+}
+
+/* Height in step with HEAD_PX in designNode.tsx, which places the folded dots. */
+.dv-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 var(--anvil-space-2);
+}
+
+/* An inset rule, so the field rows start right at HEAD_PX. */
+.dv-card-head {
+  transition: box-shadow 220ms ease;
+}
+
+.dv-card.is-expanded .dv-card-head {
+  box-shadow: inset 0 calc(-1 * var(--anvil-border-width)) var(--anvil-border);
+}
+
+.dv-grip {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--anvil-fg-muted);
+  cursor: grab;
+}
+
+.dv-glyph {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--anvil-accent);
+  border-radius: 50%;
+  color: var(--anvil-accent);
+}
+
+.dv-card.is-end .dv-glyph {
+  border-width: 3px;
+  border-color: var(--anvil-fg-muted);
+  color: var(--anvil-fg-muted);
+}
+
+.dv-card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dv-label,
+.dv-detail {
+  overflow: hidden;
+  font-family: var(--anvil-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dv-label {
+  font-size: var(--anvil-text-sm);
+  font-weight: 600;
+}
+
+.dv-detail {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+}
+
+.dv-fields-toggle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--anvil-radius-sm);
+  background: none;
+  color: var(--anvil-fg-muted);
+  cursor: pointer;
+}
+
+.dv-fields-toggle:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+  color: var(--anvil-fg);
+}
+
+.dv-fields-toggle:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 1px;
+}
+
+.dv-fields-toggle .anvil-icon {
+  transition: rotate 120ms ease;
+}
+
+.dv-fields-toggle[aria-expanded="false"] .anvil-icon {
+  rotate: -90deg;
+}
+
+/* The rows stay mounted and their height folds to nothing, in FOLD_MS. */
+.dv-card-fields {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 220ms ease;
+}
+
+.dv-card.is-expanded .dv-card-fields {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.dv-card-fields-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* One row per field, ROW_PX tall, so each dot sits on its name. */
+.dv-card-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--anvil-space-2);
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--anvil-space-3);
+}
+
+.dv-field-name {
+  overflow: hidden;
+  color: var(--anvil-fg-muted);
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dv-field-name.is-out {
+  text-align: right;
+}
+
+/* Two classes, so the card's dot beats React Flow's own handle rules on the canvas. */
+.dv-card .dv-port {
+  position: absolute;
+  box-sizing: border-box;
+  width: 9px;
+  min-width: 0;
+  height: 9px;
+  min-height: 0;
+  border: 1.5px solid var(--anvil-accent);
+  border-radius: var(--anvil-radius-pill);
+  background: var(--anvil-accent);
+  pointer-events: none;
+  transition:
+    top 220ms ease,
+    height 220ms ease,
+    opacity 220ms ease,
+    scale 120ms ease,
+    background-color 120ms ease;
+}
+
+.dv-card .dv-port.is-in {
+  left: 0;
+  right: auto;
+  transform: translate(-50%, -50%);
+}
+
+.dv-card .dv-port.is-out {
+  left: auto;
+  right: 0;
+  transform: translate(50%, -50%);
+}
+
+.dv-card .dv-port.is-unlinked {
+  background: var(--anvil-bg);
+}
+
+/* Folded, a side's fields share one point; a pill when it stands for several. */
+.dv-card .dv-port.is-group {
+  height: 17px;
+}
+
+.dv-card .dv-port.is-stacked {
+  opacity: 0;
+}
+
+/* Every visible dot on the canvas takes the pointer: an empty one draws a link, a linked one pulls its links. */
+.dv-card .dv-port.is-interactive {
+  pointer-events: all;
+  cursor: crosshair;
+}
+
+.dv-card .dv-port.is-interactive:not(.is-unlinked) {
+  cursor: grab;
+}
+
+.dv-card .dv-port.is-interactive::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.dv-card .dv-port.is-interactive:hover {
+  scale: 1.6;
+}
+
+/* While a link is in hand, the dots that can take it swell a little. */
+.react-flow[data-link-drop="source"] .dv-card .dv-port.source.is-interactive,
+.react-flow[data-link-drop="target"] .dv-card .dv-port.target.is-interactive {
+  scale: 1.3;
+}
+
+.react-flow[data-link-drop="source"] .dv-card .dv-port.source.is-interactive:hover,
+.react-flow[data-link-drop="target"] .dv-card .dv-port.target.is-interactive:hover {
+  scale: 1.7;
+}
+
+.react-flow[data-link-drop] .react-flow__pane {
+  cursor: grabbing;
+}
+
+/* After a drop the dot under the pointer stays at rest until the pointer leaves it. */
+.dv-card .dv-port.is-interactive[data-resting] {
+  scale: 1;
+}
+
+/* Holding a linked output still fills a ring; when it closes, a new link starts. */
+.dv-card .dv-port[data-holding]::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--anvil-accent);
+  border-radius: 50%;
+  animation: dv-hold 1000ms linear forwards;
+}
+
+@keyframes dv-hold {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* A link takes the pointer: hover lifts it, a click selects it, Delete removes it. */
+.designer-canvas-frame.is-interactive .react-flow__edge .react-flow__edge-path {
+  transition:
+    stroke 120ms ease,
+    stroke-width 120ms ease;
+}
+
+.designer-canvas-frame.is-interactive .react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--anvil-fg-muted);
+  stroke-width: 2;
+}
+
+.designer-canvas-frame.is-interactive .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--anvil-accent);
+  stroke-width: 2.5;
+}
+
+/* The invisible node a pulled link hangs from while it follows the pointer. */
+.react-flow__node-cursor {
+  pointer-events: none;
+}
+
+.dv-cursor {
+  width: 1px;
+  height: 1px;
+}
+
+.dv-cursor .react-flow__handle {
+  opacity: 0;
+}
+
+/* The menu: groups fold under their name; each item is the card it drops. */
+.dp-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-1);
+  width: 100%;
+  padding: var(--anvil-space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--anvil-fg-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dp-group-toggle:hover {
+  color: var(--anvil-fg);
+}
+
+.dp-group-toggle:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: 2px;
+}
+
+.dp-group-chevron {
+  display: inline-flex;
+  transition: rotate 120ms ease;
+}
+
+.dp-group-toggle[aria-expanded="false"] .dp-group-chevron {
+  rotate: -90deg;
+}
+
+.dp-group-count {
+  margin-left: auto;
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-xs);
+}
+
+.dp-group-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+  padding-left: 5px;
+}
+
+.designer-palette .anvil-tooltip {
+  display: flex;
+}
+
+.designer-palette .anvil-tooltip,
+.dp-item {
+  width: 100%;
+}
+
+/* A menu card fills its column; on the canvas a card keeps its fixed width. */
+.dp-item > .dv-card,
+.dp-ghost > .dv-card {
+  width: 100%;
+}
+
+.dp-item {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.dp-ghost .dv-card {
+  box-shadow: var(--anvil-shadow-raised);
+}
+
+.dp-item:hover .dv-card {
+  border-color: var(--anvil-accent);
+}
+
+.dp-item:hover .dv-grip {
+  color: var(--anvil-fg);
+}
+
+.anvil-tooltip:has(.dp-item.is-lifted) .anvil-tooltip-content {
+  display: none;
+}
+
+.dp-item.is-lifted > .dv-card {
+  opacity: 0.4;
+}
+
+.dp-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.92;
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-group-chevron,
+  .dv-fields-toggle .anvil-icon,
+  .dv-card-head,
+  .dv-card-fields,
+  .dv-card .dv-port,
+  .designer-canvas-frame.is-interactive .react-flow__edge .react-flow__edge-path {
+    transition: none;
+  }
+
+  .dv-card .dv-port[data-holding]::before {
+    animation: none;
+  }
+}

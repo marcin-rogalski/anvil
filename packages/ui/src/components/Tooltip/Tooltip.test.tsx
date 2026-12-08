@@ -26,4 +26,20 @@ describe('Tooltip', () => {
     await userEvent.tab();
     expect(screen.getByRole('tooltip')).toHaveTextContent('Copy path');
   });
+
+  it('opens beside its trigger on the right when asked to', async () => {
+    render(
+      <Tooltip content="Fetch a page and read it" side="right">
+        <button type="button">web.fetch</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole('button', { name: 'web.fetch' });
+    const fieldset = trigger.closest('fieldset');
+    if (fieldset === null) throw new Error('the tooltip wraps no fieldset');
+    fieldset.getBoundingClientRect = () => new DOMRect(10, 40, 200, 30);
+    await userEvent.hover(trigger);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toHaveAttribute('data-side', 'right');
+    expect(tooltip).toHaveStyle({ left: '210px', top: '55px' });
+  });
 });

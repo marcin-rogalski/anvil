@@ -1,0 +1,111 @@
+.design-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-7);
+  min-width: 0;
+}
+
+.design-section {
+  min-width: 0;
+}
+
+.design-section-title {
+  margin: 0;
+  font-size: var(--anvil-text-lg);
+  font-weight: 600;
+}
+
+.design-section-lead {
+  margin: var(--anvil-space-1) 0 var(--anvil-space-3);
+  color: var(--anvil-fg-muted);
+}
+
+/* The inspector sheet's body: the designer fills a fixed height, as it does in the app. */
+.design-panel {
+  height: 600px;
+  padding: var(--anvil-space-4);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised);
+}
+
+.design-grid-scroll {
+  overflow-x: auto;
+  padding-bottom: var(--anvil-space-2);
+}
+
+.design-grid {
+  display: grid;
+  gap: var(--anvil-space-3);
+  width: max-content;
+}
+
+.design-grid-corner,
+.design-grid-fragment {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: var(--anvil-bg);
+}
+
+.design-grid-fragment {
+  padding-right: var(--anvil-space-3);
+}
+
+.design-grid-fragment-title {
+  margin: 0;
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.design-grid-fragment-note {
+  margin: var(--anvil-space-1) 0 0;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.design-grid-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-1);
+  padding: var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  background: var(--anvil-panel);
+}
+
+.design-grid-state-name {
+  font-weight: 600;
+}
+
+.design-grid-state-rule {
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+.design-grid-cell {
+  display: flex;
+  height: 210px;
+}
+
+.design-grid-cell.is-menu {
+  height: auto;
+  align-items: flex-start;
+  padding: var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  background: var(--anvil-raised);
+}
+
+.design-grid-cell.is-menu > .designer-palette {
+  width: 100%;
+}
+
+.design-decisions {
+  margin: 0;
+  padding-left: var(--anvil-space-5);
+}
+
+.design-decisions li + li {
+  margin-top: var(--anvil-space-2);
+}

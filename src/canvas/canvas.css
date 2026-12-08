@@ -1,0 +1,32 @@
+/* The canvas sits inside a host page: it sets no width, side margin or viewport height. */
+body {
+  margin: 0;
+}
+
+.canvas {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-5);
+  padding: var(--anvil-space-5);
+  border-radius: var(--radius, var(--anvil-radius-lg));
+  background: var(--anvil-bg);
+  color: var(--anvil-fg);
+  font-family: var(--anvil-font-ui);
+  font-size: var(--anvil-text-md);
+  line-height: 1.45;
+}
+
+.canvas *,
+.canvas *::before,
+.canvas *::after {
+  box-sizing: border-box;
+}
+
+.canvas-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anvil-space-4);
+}

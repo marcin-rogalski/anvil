@@ -1,4 +1,4 @@
-.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast check-agents clean smoke install-local release
+.PHONY: dev build verify test lint typecheck format format-check e2e awaiting-backend knip contrast check-agents clean smoke install-local release canvas
 
 dev:
 	node .scripts/dev.mjs
@@ -50,3 +50,6 @@ install-local:
 
 release:
 	node .scripts/release.mjs
+
+canvas:
+	node .scripts/build-canvas.mjs

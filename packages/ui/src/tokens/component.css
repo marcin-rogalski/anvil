@@ -458,6 +458,13 @@
   white-space: nowrap;
 }
 
+.anvil-tooltip-content[data-side="right"] {
+  position: fixed;
+  bottom: auto;
+  margin-left: var(--anvil-space-2);
+  translate: 0 -50%;
+}
+
 /* dialog and sheet */
 .anvil-dialog-backdrop {
   position: fixed;

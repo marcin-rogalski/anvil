@@ -47,9 +47,16 @@ export function newFlowDocument(suffix: string): Flow {
 }
 
 export function newNodeId(flow: Flow, capabilityId: string): string {
+  return createNodeIdFor(
+    capabilityId,
+    flow.nodes.map((node) => node.id),
+  );
+}
+
+export function createNodeIdFor(capabilityId: string, takenIds: readonly string[]): string {
   const dot = capabilityId.lastIndexOf('.');
   const base = dot === -1 ? capabilityId : capabilityId.slice(dot + 1);
-  const taken = new Set(flow.nodes.map((node) => node.id));
+  const taken = new Set(takenIds);
   if (!taken.has(base)) return base;
   let suffix = 2;
   while (taken.has(`${base}-${suffix}`)) suffix += 1;

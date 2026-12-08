@@ -9,6 +9,29 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- A design canvas: `make canvas` builds one HTML page per extension being designed, drawn
+  from the extension's own components. The flow designer page draws one node design, the
+  event design's box and start and end glyphs with the list design's field rows. A node with
+  more than one field a side folds them, by default, into one point a side and unfolds them
+  smoothly; a node with one field a side always shows it. Every dot answers the pointer: an
+  empty one draws a link to a dot on the other side, and a linked one pulls its links along,
+  to move them to a dot of the same side or, dropped anywhere else, to remove them. An input
+  takes one link, so a new one replaces the old. Holding a linked output still for a second
+  draws one more link from it. A link is selectable, and Delete or Backspace removes it; the
+  start node stays. A dot a link lands on stays at rest until the pointer leaves it. A menu
+  item is that same node card, with a grip, and drags onto the panel's canvas by pointer,
+  which works inside a sandboxed frame where native drag and drop does not. The full panel is
+  the editor of one flow, with a back arrow to the list of every flow: the list shows a flow's
+  details in the same inspector, its status, trigger and an Edit button at the top, its name
+  and description below, and each row of the list has its own Edit; a double-click edits too.
+  Fields in the inspector rest without a border and show one on hover and focus. The editor holds a toolbox, the canvas and the inspector, with no flow
+  details of its own; each side column resizes by its inner edge, by pointer or arrow keys,
+  while the canvas keeps its room. The inspector opens and closes only from the header, its
+  title bar or Escape, so a click that starts a drag never pops it open, and it swipes in and
+  out as the extensions sheet does. It shows the selected node's settings, and the trigger
+  editor for the start, so the header keeps only Run now and Save. A menu card fills its
+  column. A Tooltip can now open to the right of its trigger, and the icon set has a grip
+  (design canvas).
 - The inspector sheet swipes in from the right and swipes out on close, while the blur over
   the rest of the frame eases in and out with it; the frame itself stays put, and reduced
   motion gets both without the move (panel motion).
