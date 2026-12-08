@@ -46,3 +46,4 @@ new ADR that supersedes the old one and says why.
 | 0013 | The manifest is the one source of a view's label and placement  | Proposed |
 | 0014 | App preferences live in core and announce each change as a fact | Accepted |
 | 0015 | A view's layout state lives in the renderer, keyed by the view  | Accepted |
+| 0016 | The flow designer is a workspace surface                        | Accepted |

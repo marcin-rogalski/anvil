@@ -250,11 +250,12 @@
   gap: 2px;
 }
 
-/* The name is the panel's title, so its field takes the title's type and drops the fill. */
+/* The name is the panel's title, so its field takes the title's type and drops the fill.
+   It bleeds left only, so the text aligns and the scrolling body never scrolls sideways. */
 .dl-flow-details-title .anvil-input {
   padding-inline: var(--anvil-space-1);
-  margin-inline: calc(-1 * var(--anvil-space-1));
-  width: calc(100% + 2 * var(--anvil-space-1));
+  margin-left: calc(-1 * var(--anvil-space-1));
+  width: calc(100% + var(--anvil-space-1));
   background: transparent;
   font-size: var(--anvil-text-lg);
   font-weight: 600;
@@ -262,7 +263,7 @@
 
 .dl-flow-details-title > .designer-mono {
   padding-inline: var(--anvil-space-1);
-  margin-inline: calc(-1 * var(--anvil-space-1));
+  margin-left: calc(-1 * var(--anvil-space-1));
 }
 
 .dl-inspector-outputs {

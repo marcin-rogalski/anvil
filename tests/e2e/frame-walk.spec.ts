@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { disposeHome, launchAnvil, makeHome } from './appHarness';
 
-test('the frame lands empty without workspace surfaces, swaps the settings sidebar and keeps the engine in the inspector', async () => {
+test('the frame lands on the flow designer, swaps the settings sidebar and keeps the engine in the inspector', async () => {
   test.setTimeout(90_000);
   const home = makeHome();
   const app = await launchAnvil(home, '0');
@@ -10,13 +10,23 @@ test('the frame lands empty without workspace surfaces, swaps the settings sideb
     const strip = window.getByRole('tablist', { name: 'Surfaces', exact: true });
     const settings = strip.getByRole('tab', { name: 'Settings', exact: true });
 
-    // No extension contributes a workspace surface, so the strip holds only Settings
-    // and the content area explains why it is empty.
+    // The flow designer is the one workspace surface, so the window opens on it.
+    const designer = strip.getByRole('tab', { name: 'Flow designer', exact: true });
     await expect(settings).toBeVisible({ timeout: 15000 });
-    await expect(strip.getByRole('tab')).toHaveCount(1);
-    await expect(window.getByRole('tabpanel')).toContainText('No views registered');
+    await expect(strip.getByRole('tab')).toHaveCount(2);
+    await expect(designer).toHaveAttribute('aria-selected', 'true');
+    await expect(designer.locator('svg[data-icon="flow"]')).toBeVisible();
+    await expect(window.getByRole('region', { name: 'All flows', exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        window.evaluate(() => {
+          const body = document.querySelector('.dl-inspector-body');
+          return body === null ? Number.NaN : body.scrollWidth - body.clientWidth;
+        }),
+      )
+      .toBe(0);
     // Engine views never reach the strip, and the footer carries no navigation.
-    for (const engineView of ['Log explorer', 'Approvals', 'Flow designer']) {
+    for (const engineView of ['Log explorer', 'Approvals']) {
       await expect(strip.getByRole('tab', { name: engineView, exact: true })).toHaveCount(0);
     }
     const footer = window.getByRole('contentinfo');
@@ -44,7 +54,7 @@ test('the frame lands empty without workspace surfaces, swaps the settings sideb
     ).toBeVisible();
     await settings.click();
     await expect(settings).not.toHaveAttribute('aria-selected', 'true');
-    await expect(window.getByRole('tabpanel')).toContainText('No views registered');
+    await expect(designer).toHaveAttribute('aria-selected', 'true');
     await expect(settingsSidebar).toHaveCount(0);
 
     // ⌥⌘I opens the drawer that holds the engine; Escape inside it closes it.
@@ -52,9 +62,12 @@ test('the frame lands empty without workspace surfaces, swaps the settings sideb
     await expect(inspector).toBeHidden();
     await window.keyboard.press('Meta+Alt+KeyI');
     const inspectorTabs = inspector.getByRole('tablist', { name: 'Inspector views', exact: true });
-    for (const view of ['Log explorer', 'Approvals', 'Flow designer', 'Extensions']) {
+    for (const view of ['Log explorer', 'Approvals', 'Extensions']) {
       await expect(inspectorTabs.getByRole('tab', { name: view, exact: true })).toBeVisible();
     }
+    await expect(
+      inspectorTabs.getByRole('tab', { name: 'Flow designer', exact: true }),
+    ).toHaveCount(0);
     await inspectorTabs.getByRole('tab', { name: 'Approvals', exact: true }).click();
     await expect(inspector.getByText('No pending approvals', { exact: true })).toBeVisible();
     // The tabs are one Tab stop: arrows move the selection, and the panel follows it.

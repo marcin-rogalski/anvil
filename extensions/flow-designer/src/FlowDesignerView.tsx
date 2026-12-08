@@ -4,7 +4,6 @@ import {
   buildTraceTree,
   Button,
   Dialog,
-  EmptyState,
   ErrorState,
   IconButton,
   Input,
@@ -102,6 +101,17 @@ export function FlowDesignerView() {
       live = false;
     };
   }, [refreshKey]);
+
+  // The tab stays mounted, so a flow saved or decided elsewhere, by an agent too, re-reads the list.
+  useEffect(
+    () =>
+      getIpcClient().on('facts.appended', ({ fact }) => {
+        if (fact.type.startsWith('flow.') && !fact.type.startsWith('flow.run.')) {
+          setRefreshKey((key) => key + 1);
+        }
+      }),
+    [],
+  );
 
   useEffect(() => {
     let live = true;

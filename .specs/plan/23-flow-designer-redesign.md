@@ -15,6 +15,8 @@ components are the reference; this epic moves them into the extension's real vie
 - Revision history is hidden for now; it returns in a later epic.
 - Column widths and whether the inspector is open persist across restarts, one setting for
   every flow.
+- The designer is a workspace tab with the whole content area, not a view in the
+  inspector drawer (ADR-0016).
 
 ## Tasks
 
@@ -25,6 +27,8 @@ components are the reference; this epic moves them into the extension's real vie
 - [x] home: the list of flows with search and each row's Edit; the inspector shows the
       selected flow's status, trigger and Edit, then its name and description; a
       double-click edits too
+- [x] placement: the designer is a workspace tab (ADR-0016); the canvas page draws it as
+      the main surface
 - [ ] editor frame: back to the list, the flow's name, Run now and Save in the header;
       toolbox, canvas and inspector columns; history hidden
 - [ ] columns: each side column resizes by its inner edge, by pointer or arrow keys, while

@@ -8,6 +8,7 @@ import type { ElectronApplication } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { seedProposedFlow } from './seedProposedFlow';
 import { openInspectorView } from './inspector';
+import { openSurface } from './surface';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
@@ -88,8 +89,9 @@ test('a proposed activation waits for the human and runs on approve', async () =
     const window = await seeded.app.firstWindow();
     await openInspectorView(window, 'Approvals');
     // The proposal on the queue: what is proposed, and by whom.
-    await expect(window.getByText('demo.e2e-flow', { exact: true })).toBeVisible();
-    await expect(window.getByText('e2e-agent', { exact: true })).toBeVisible();
+    const queue = window.getByRole('tabpanel', { name: 'Approvals', exact: true });
+    await expect(queue.getByText('demo.e2e-flow', { exact: true })).toBeVisible();
+    await expect(queue.getByText('e2e-agent', { exact: true })).toBeVisible();
 
     // Nothing has run yet: the decision is the only door.
     await openInspectorView(window, 'Log explorer');
@@ -130,7 +132,9 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
     await expect(window.getByText('No pending approvals', { exact: true })).toBeVisible();
 
     // The head never moved: the flow designer still lists the flow as proposed.
-    await openInspectorView(window, 'Flow designer');
+    await openSurface(window, 'Flow designer');
+    // The seed wrote the flow behind the app's back, recording no fact the list listens for.
+    await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(
       window
         .getByRole('list', { name: 'Flows', exact: true })

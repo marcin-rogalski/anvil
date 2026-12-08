@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer is a tab in the strip and fills the content area; the log, approvals
+  and the extension registry stay in the inspector drawer. Its list re-reads on every flow
+  fact, so an agent's save shows without Refresh, and its inspector no longer scrolls
+  sideways (epic 23, placement, ADR-0016).
 - The flow designer opens on a home: the flows with search, a status filter and an Edit on
   each row, and the selected flow's status, trigger, name and description in a flow
   inspector, where a changed name or description saves on leaving the field. Below 640px

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, _electron as electron } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { seedProposedFlow } from './seedProposedFlow';
-import { openInspectorView } from './inspector';
+import { openSurface } from './surface';
 
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
 
@@ -53,7 +53,9 @@ test('the canvas renders and pans a 200-node flow', async () => {
     // The app owns the schema: seed once the shell has started.
     seedProposedFlow(join(home, 'anvil.db'), 'rev-perf-smoke', smokeFlow());
 
-    await openInspectorView(window, 'Flow designer');
+    await openSurface(window, 'Flow designer');
+    // The seed wrote the flow behind the app's back, recording no fact the list listens for.
+    await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     await window
       .getByRole('list', { name: 'Flows', exact: true })
       .getByRole('button', { name: 'Edit Perf smoke', exact: true })

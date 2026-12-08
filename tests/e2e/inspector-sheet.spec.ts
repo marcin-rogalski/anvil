@@ -110,7 +110,7 @@ test('no inspector view scrolls horizontally at the minimum width', async () => 
       const floor = await sheet.boundingBox();
       expect(floor !== null && Math.round(floor.width) === 440).toBe(true);
 
-      for (const view of ['Log explorer', 'Approvals', 'Flow designer']) {
+      for (const view of ['Log explorer', 'Approvals']) {
         await openInspectorView(window, view);
         const overflow = await window.evaluate(() => {
           const body = document.querySelector('.anvil-drawer-body');
@@ -137,7 +137,6 @@ test('every inspector view tab carries the icon its extension declares', async (
       const declared: ReadonlyArray<readonly [string, string]> = [
         ['Log explorer', 'log'],
         ['Approvals', 'shield'],
-        ['Flow designer', 'flow'],
       ];
       for (const [title, icon] of declared) {
         await expect(

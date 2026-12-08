@@ -5,15 +5,15 @@ import { Canvas } from './Canvas';
 const markup = renderToStaticMarkup(<Canvas initialTheme="dark" />);
 
 const panel = markup.slice(
-  markup.indexOf('aria-label="Full panel"'),
+  markup.indexOf('aria-label="Main surface"'),
   markup.indexOf('aria-label="Fragments"'),
 );
 
 describe('Canvas', () => {
   it('opens the flow designer page with the full panel above the fragment grid', () => {
     expect(markup).toContain('Flow designer');
-    expect(markup.indexOf('aria-label="Full panel"')).toBeGreaterThanOrEqual(0);
-    expect(markup.indexOf('aria-label="Full panel"')).toBeLessThan(
+    expect(markup.indexOf('aria-label="Main surface"')).toBeGreaterThanOrEqual(0);
+    expect(markup.indexOf('aria-label="Main surface"')).toBeLessThan(
       markup.indexOf('aria-label="Fragments"'),
     );
   });

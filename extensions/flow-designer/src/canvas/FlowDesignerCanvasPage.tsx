@@ -30,14 +30,15 @@ const GRID_ROWS: readonly GridRow[] = [
 export function FlowDesignerCanvasPage() {
   return (
     <div className="design-page">
-      <section className="design-section" aria-label="Full panel">
-        <h2 className="design-section-title">Full panel</h2>
+      <section className="design-section" aria-label="Main surface">
+        <h2 className="design-section-title">Main surface</h2>
         <p className="design-section-lead">
-          The editor of one flow. The back arrow leads to the list of every flow, whose details show
-          in the same inspector; Edit, on its row or in its details, or a double-click opens it in
-          the editor. Drag either column's inner edge to resize it. The inspector opens and closes
-          from the header, its title bar or Escape, and only there. Drag a menu item onto the canvas
-          to add it; the chevron opens a node's fields. Draw a link from an empty dot; pull a linked
+          The Flow designer tab fills the shell's content area, with no shell sidebar beside it. The
+          editor of one flow. The back arrow leads to the list of every flow, whose details show in
+          the same inspector; Edit, on its row or in its details, or a double-click opens it in the
+          editor. Drag either column's inner edge to resize it. The inspector opens and closes from
+          the header, its title bar or Escape, and only there. Drag a menu item onto the canvas to
+          add it; the chevron opens a node's fields. Draw a link from an empty dot; pull a linked
           dot to move its links, or drop them on the background to remove them. Hold a linked output
           still for a second to draw one more link from it. Click a link or a node to select it;
           Delete or Backspace removes it. With the inspector open, selecting the start shows its
