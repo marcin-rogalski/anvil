@@ -4,15 +4,15 @@ import {
   buildTraceTree,
   Button,
   Dialog,
+  EmptyState,
   ErrorState,
   IconButton,
-  Input,
   Spinner,
   Tag,
   TraceWaterfall,
 } from '@anvil/ui';
-import { diffFlows, getIpcClient } from '@anvil/sdk';
-import type { FactDto, Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
+import { getIpcClient } from '@anvil/sdk';
+import type { FactDto, Flow, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
 import { INITIAL_COLUMNS } from './designerColumns';
 import type { DesignerColumns } from './designerColumns';
@@ -30,9 +30,9 @@ import {
 } from './flowEditing';
 import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
-import { FlowDiffSummary } from './FlowDiffSummary';
 import { FlowPalette } from './FlowPalette';
 import { FlowsHome } from './FlowsHome';
+import { InspectorColumn, InspectorToggle } from './InspectorColumn';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
@@ -42,7 +42,6 @@ import './flowDesigner.css';
 import './designerLayout.css';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
-type RevisionSummary = IpcResponse<'flows.listRevisions'>['revisions'][number];
 
 interface OpenFlow {
   readonly flowId: string;
@@ -66,15 +65,6 @@ export function FlowDesignerView() {
   const [triggerEditing, setTriggerEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [revisions, setRevisions] = useState<RevisionSummary[] | undefined>(undefined);
-  const [historyError, setHistoryError] = useState<string | undefined>(undefined);
-  const [selectedRevisionId, setSelectedRevisionId] = useState<string | undefined>(undefined);
-  const [selectedDiff, setSelectedDiff] = useState<FlowDiff | undefined>(undefined);
-  const [diffLoading, setDiffLoading] = useState(false);
-  const [reverting, setReverting] = useState(false);
-  const [revertError, setRevertError] = useState<string | undefined>(undefined);
-  const revisionRequest = useRef(0);
   const [running, setRunning] = useState(false);
   const [runStatus, setRunStatus] = useState<string | undefined>(undefined);
   const [runError, setRunError] = useState<string | undefined>(undefined);
@@ -127,25 +117,6 @@ export function FlowDesignerView() {
       live = false;
     };
   }, []);
-
-  const historyFlowId = historyOpen ? opened?.flowId : undefined;
-  useEffect(() => {
-    if (historyFlowId === undefined) return;
-    let live = true;
-    setRevisions(undefined);
-    setHistoryError(undefined);
-    getIpcClient()
-      .invoke('flows.listRevisions', { flowId: historyFlowId })
-      .then((response) => {
-        if (live) setRevisions(response.revisions);
-      })
-      .catch((error: unknown) => {
-        if (live) setHistoryError(messageOf(error));
-      });
-    return () => {
-      live = false;
-    };
-  }, [historyFlowId]);
 
   // The run's own facts arrive on the bus before its answer does: the started fact names
   // the trace, and every fact of that trace moves the status line until the response lands.
@@ -210,10 +181,6 @@ export function FlowDesignerView() {
     setSelectedNodeId(undefined);
     setTriggerEditing(false);
     setSaveError(undefined);
-    setHistoryOpen(false);
-    setSelectedRevisionId(undefined);
-    setSelectedDiff(undefined);
-    setRevertError(undefined);
     setRunStatus(undefined);
     setRunError(undefined);
     setLastTraceId(undefined);
@@ -386,65 +353,6 @@ export function FlowDesignerView() {
     }
   };
 
-  const openHistory = (): void => {
-    setSelectedRevisionId(undefined);
-    setSelectedDiff(undefined);
-    setRevertError(undefined);
-    setHistoryOpen(true);
-  };
-
-  // The diff answers "what would reverting change": the selected revision against the
-  // working document, not against its predecessor.
-  const selectRevision = (revisionId: string): void => {
-    revisionRequest.current += 1;
-    const request = revisionRequest.current;
-    setSelectedRevisionId(revisionId);
-    setSelectedDiff(undefined);
-    if (opened?.flow === undefined) return;
-    const working = opened.flow;
-    setDiffLoading(true);
-    getIpcClient()
-      .invoke('flows.getRevision', { revisionId })
-      .then((response) => {
-        if (revisionRequest.current !== request) return;
-        setSelectedDiff(
-          response.status === 'ok' && response.revision !== undefined
-            ? diffFlows(working, response.revision.content)
-            : undefined,
-        );
-      })
-      .catch(() => {
-        if (revisionRequest.current === request) setSelectedDiff(undefined);
-      })
-      .finally(() => {
-        if (revisionRequest.current === request) setDiffLoading(false);
-      });
-  };
-
-  // Revert moves the head to the target revision and takes its status: reverting to a
-  // proposed shape parks the head at proposed. The listing is re-read because the head,
-  // and possibly the status, moved.
-  const handleRevert = async (revisionId: string): Promise<void> => {
-    if (opened === undefined || reverting) return;
-    const flowId = opened.flowId;
-    setReverting(true);
-    try {
-      const response = await getIpcClient().invoke('flows.revert', { revisionId });
-      if (response.status === 'rejected') {
-        setRevertError(response.reason ?? 'the revert was rejected');
-        return;
-      }
-      setRevertError(undefined);
-      setSelectedRevisionId(undefined);
-      setSelectedDiff(undefined);
-      await reopenFlow(flowId);
-    } catch (error: unknown) {
-      setRevertError(messageOf(error));
-    } finally {
-      setReverting(false);
-    }
-  };
-
   // A decision lands before the panel hears of it: close the review, re-read the listing
   // and reopen — the notice is gone once the head is active, and that is the feedback.
   const handleProposalDecided = (): void => {
@@ -478,18 +386,45 @@ export function FlowDesignerView() {
   }
 
   return (
-    <section className="designer-view">
-      {canEdit && capabilities !== undefined && groups.length > 0 ? (
-        <aside className="designer-sidebar">
-          <section className="designer-section">
-            <h3 className="designer-section-title">Palette</h3>
-            <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
-          </section>
-        </aside>
-      ) : null}
-      <div className="designer-main">
+    <section className="dl-editor">
+      <header className="dl-editor-header">
+        <IconButton icon="back" label="All flows" onClick={leaveEditor} />
+        <span className="dl-flow-name">{opened.flow?.name ?? ''}</span>
+        <div className="dl-editor-header-end">
+          {canEdit ? (
+            <>
+              <Button variant="primary" size="sm" loading={running} onClick={handleRunNow}>
+                Run now
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!opened.dirty}
+                loading={saving}
+                onClick={handleSave}
+              >
+                Save
+              </Button>
+            </>
+          ) : null}
+          <InspectorToggle
+            isOpen={columns.isInspectorOpen}
+            onToggle={(isInspectorOpen) => changeColumns({ isInspectorOpen })}
+          />
+        </div>
+      </header>
+      <div className="dl-editor-body">
+        {canEdit && capabilities !== undefined && groups.length > 0 ? (
+          <div className="dl-editor-column" style={{ width: columns.toolboxWidthPx }}>
+            <div className="dl-editor-column-scroll">
+              <section className="designer-section">
+                <h3 className="designer-section-title">Toolbox</h3>
+                <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
+              </section>
+            </div>
+          </div>
+        ) : null}
         <div className="designer-canvas">
-          <IconButton icon="back" label="All flows" onClick={leaveEditor} />
           {opened.error !== undefined ? (
             <ErrorState
               title={`The flow "${opened.flowId}" could not be opened`}
@@ -499,20 +434,6 @@ export function FlowDesignerView() {
             <Spinner label="Loading the flow document" />
           ) : (
             <>
-              <div className="designer-doc-header">
-                <Input
-                  label="Name"
-                  value={opened.flow.name}
-                  disabled={!canEdit}
-                  onChange={(name) => {
-                    if (opened.flow === undefined) return;
-                    patchWorking({ ...opened.flow, name });
-                  }}
-                />
-                <span className="designer-doc-id" title={opened.flowId}>
-                  {opened.flowId}
-                </span>
-              </div>
               {opened.readOnly ? (
                 <p className="designer-notice" role="status">
                   <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
@@ -527,29 +448,11 @@ export function FlowDesignerView() {
                 <span className="designer-trigger-summary">
                   {triggerSummary(opened.flow.trigger)}
                 </span>
-                <div className="designer-trigger-actions">
-                  {canEdit ? (
-                    <>
-                      <Button variant="primary" loading={running} onClick={handleRunNow}>
-                        Run now
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        disabled={!opened.dirty}
-                        loading={saving}
-                        onClick={handleSave}
-                      >
-                        Save
-                      </Button>
-                      <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                        Edit trigger
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button variant="secondary" onClick={openHistory}>
-                    History
+                {canEdit ? (
+                  <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                    Edit trigger
                   </Button>
-                </div>
+                ) : null}
               </div>
               {saveError !== undefined ? (
                 <p className="designer-action-error" role="alert">
@@ -587,16 +490,25 @@ export function FlowDesignerView() {
             </>
           )}
         </div>
-        {canEdit && opened?.flow !== undefined && selectedNode !== undefined ? (
-          <NodeInspector
-            flow={opened.flow}
-            node={selectedNode}
-            capabilities={capabilities ?? []}
-            onPatch={handlePatchNode}
-            onRemove={() => handleRemoveNodes([selectedNode.id])}
-            onClose={() => setSelectedNodeId(undefined)}
-          />
-        ) : null}
+        <InspectorColumn
+          isOpen={columns.isInspectorOpen}
+          widthPx={columns.inspectorWidthPx}
+          onResize={(inspectorWidthPx) => changeColumns({ inspectorWidthPx })}
+          onClose={() => changeColumns({ isInspectorOpen: false })}
+        >
+          {canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
+            <NodeInspector
+              flow={opened.flow}
+              node={selectedNode}
+              capabilities={capabilities ?? []}
+              onPatch={handlePatchNode}
+              onRemove={() => handleRemoveNodes([selectedNode.id])}
+              onClose={() => setSelectedNodeId(undefined)}
+            />
+          ) : (
+            <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
+          )}
+        </InspectorColumn>
       </div>
       <Dialog
         open={triggerEditing}
@@ -606,83 +518,6 @@ export function FlowDesignerView() {
       >
         {opened?.flow === undefined ? null : (
           <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
-        )}
-      </Dialog>
-      <Dialog
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        title="Revision history"
-        placement="side"
-      >
-        {historyError !== undefined ? (
-          <ErrorState title="The revision history could not be read" message={historyError} />
-        ) : revisions === undefined ? (
-          <Spinner label="Loading revisions" />
-        ) : revisions.length === 0 ? (
-          <p className="designer-history-diff-empty">
-            No revisions yet — this document has never been saved.
-          </p>
-        ) : (
-          <ol className="designer-history-list">
-            {[...revisions].reverse().map((revision) => {
-              const isSelected = selectedRevisionId === revision.revisionId;
-              const isHead = revision.revisionId === opened?.revisionId;
-              return (
-                <li key={revision.revisionId}>
-                  <button
-                    type="button"
-                    className={
-                      isSelected ? 'designer-history-entry is-selected' : 'designer-history-entry'
-                    }
-                    onClick={() => selectRevision(revision.revisionId)}
-                  >
-                    <span className="designer-mono" title={revision.revisionId}>
-                      {revision.revisionId.slice(0, 8)}
-                    </span>
-                    <Tag tone={revision.status === 'active' ? 'success' : 'accent'}>
-                      {revision.status}
-                    </Tag>
-                    <Tag tone={revision.author === 'human' ? 'neutral' : 'accent'}>
-                      {revision.author}
-                    </Tag>
-                    <span className="designer-history-date">
-                      {new Date(revision.createdAt).toLocaleString()}
-                    </span>
-                    {isHead ? <Tag tone="neutral">head</Tag> : null}
-                  </button>
-                  {isSelected ? (
-                    <div className="designer-history-detail">
-                      {diffLoading ? (
-                        <Spinner label="Comparing revisions" />
-                      ) : selectedDiff === undefined ? (
-                        <p className="designer-history-diff-empty">
-                          The revision could not be read.
-                        </p>
-                      ) : (
-                        <>
-                          <FlowDiffSummary diff={selectedDiff} />
-                          {isHead ? null : (
-                            <Button
-                              variant="secondary"
-                              loading={reverting}
-                              onClick={() => handleRevert(revision.revisionId)}
-                            >
-                              Revert to this revision
-                            </Button>
-                          )}
-                        </>
-                      )}
-                      {revertError !== undefined ? (
-                        <p className="designer-action-error" role="alert">
-                          {revertError}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
         )}
       </Dialog>
       <Dialog

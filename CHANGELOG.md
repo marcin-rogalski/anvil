@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The designer's editor is the canvas frame: back, the flow's name, Run now and Save in
+  the header; toolbox, canvas and inspector columns; the inspector always present with an
+  empty state; revision history hidden (epic 23, editor frame).
 - The flow designer is a tab in the strip and fills the content area; the log, approvals
   and the extension registry stay in the inspector drawer. Its list re-reads on every flow
   fact, so an agent's save shows without Refresh, and its inspector no longer scrolls

@@ -1,33 +1,5 @@
 /* The flow designer surface — semantic tokens only, like the rest of the shell. The
    canvas belongs to @xyflow/react; everything around it is the design system's. */
-.designer-view {
-  display: flex;
-  gap: var(--anvil-space-4);
-  height: 100%;
-  min-width: 0;
-}
-
-.designer-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-3);
-  width: 300px;
-  flex-shrink: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.designer-sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--anvil-space-3);
-}
-
-.designer-sidebar-actions {
-  display: flex;
-  gap: var(--anvil-space-2);
-}
 
 .designer-heading {
   margin: 0;
@@ -98,14 +70,6 @@
   font-family: var(--anvil-font-mono);
   font-size: var(--anvil-text-xs);
   color: var(--anvil-fg-muted);
-}
-
-.designer-main {
-  display: flex;
-  gap: var(--anvil-space-4);
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
 }
 
 .designer-section {
@@ -257,23 +221,6 @@
 
 .designer-canvas-frame.is-readonly .designer-handle {
   display: none;
-}
-
-.designer-doc-header {
-  display: flex;
-  align-items: center;
-  gap: var(--anvil-space-3);
-}
-
-.designer-doc-header .anvil-field {
-  width: 280px;
-}
-
-.designer-doc-id {
-  margin-left: auto;
-  font-family: var(--anvil-font-mono);
-  font-size: var(--anvil-text-xs);
-  color: var(--anvil-fg-muted);
 }
 
 .designer-notice {

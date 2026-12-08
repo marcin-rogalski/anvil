@@ -83,10 +83,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await row.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // The journey starts from nothing: a new draft, named and given an event trigger.
+    // The journey starts from nothing: a new draft, given an event trigger.
     await openSurface(window, 'Flow designer');
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
-    await window.getByLabel('Name', { exact: true }).fill('Journey flow');
 
     await window.getByRole('button', { name: 'Edit trigger', exact: true }).click();
     const triggerDialog = window.getByRole('dialog', { name: 'Trigger' });
@@ -112,9 +111,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await window.getByRole('switch', { name: 'Dynamic binding', exact: true }).click();
     await window.getByLabel('Binding', { exact: true }).fill('$input.text');
 
-    // The node's parameter panel holds a fixed column while a node is selected, so the
-    // wire is drawn with it closed and the canvas refit to the room it leaves.
-    await window.getByRole('button', { name: 'Close', exact: true }).click();
+    // The inspector column holds the canvas's room, so the wire is drawn with the
+    // column closed and the canvas refit to the width it leaves.
+    await window.getByRole('button', { name: 'Close the flow inspector', exact: true }).click();
     await window.getByRole('button', { name: 'Fit View', exact: true }).click();
 
     // The wire: the first node's text output feeds the binding node's path root. Handles
@@ -214,9 +213,12 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(trace.getByText('node.finished', { exact: true })).toHaveCount(2);
     await expect(trace.getByText('flow.run.completed', { exact: true })).toBeVisible();
 
-    // Back on the home, the listing knows the saved flow and Edit reopens it.
+    // Back on the home, the listing knows the saved flow; the details name it, and
+    // Edit reopens the editor on the renamed flow.
     await window.keyboard.press('Escape');
     await window.getByRole('button', { name: 'All flows', exact: true }).click();
+    await window.getByLabel('Name', { exact: true }).fill('Journey flow');
+    await window.getByRole('heading', { level: 2, name: 'Flows', exact: true }).click();
     await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({
       timeout: 10000,
     });
