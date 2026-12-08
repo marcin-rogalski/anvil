@@ -21,7 +21,9 @@ export function selectFlow(flowId: string | undefined): void {
   notify();
 }
 
+// The ask drops the selection: a row still selected would reopen itself over the draft.
 export function requestNewFlow(): void {
+  selectedFlowId = undefined;
   newFlowRequests += 1;
   notify();
 }

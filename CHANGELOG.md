@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's New flow keeps its draft after a row was clicked, instead of reopening
+  that row; a rename saved from the list while the canvas holds unsaved edits survives the
+  canvas' own save (epic 23, merge audit).
 - `docs/ui-shell.md` describes the flow designer as built: frame, strip, flows list, panel,
   cards and links, toolbox, inspector and drawer. The design canvas settles two open
   decisions: flows open folded, and a step with no named output is the end card (epic 23, docs).

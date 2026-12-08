@@ -267,6 +267,31 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(
       window.getByText('A manual flow starts only when you run it.', { exact: true }),
     ).toBeVisible();
+
+    // A rename saved while the canvas holds unsaved edits survives the canvas' own save.
+    const flowList = window.getByRole('list', { name: 'Flows', exact: true });
+    const canvasSave = window.getByRole('button', { name: 'Save', exact: true });
+    await window.locator('.react-flow__node[data-id="echo"]').click();
+    await window.getByRole('textbox', { name: /^Text/ }).fill('kept edit');
+    await window.getByRole('button', { name: 'Apply params', exact: true }).click();
+    await expect(canvasSave).toBeEnabled();
+    await flowList
+      .getByRole('button', { name: 'Edit details of Journey flow', exact: true })
+      .click();
+    await modal.getByLabel('Name', { exact: true }).fill('Renamed flow');
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(modal).toBeHidden();
+    await expect(window.locator('.dl-flow-name')).toHaveText('Renamed flow', { timeout: 10000 });
+    await canvasSave.click();
+    await expect(canvasSave).toBeDisabled({ timeout: 10000 });
+    await expect(flowList.locator('.designer-flow', { hasText: 'Renamed flow' })).toBeVisible();
+    await expect(flowList.locator('.designer-flow', { hasText: 'Journey flow' })).toHaveCount(0);
+
+    // New flow wins over the row clicked last: the draft stays on the canvas.
+    await window.getByRole('button', { name: 'New flow', exact: true }).click();
+    await expect(window.locator('.dl-flow-name')).toHaveText('Untitled flow');
+    await window.waitForTimeout(500);
+    await expect(window.locator('.dl-flow-name')).toHaveText('Untitled flow');
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

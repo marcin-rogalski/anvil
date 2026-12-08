@@ -29,6 +29,7 @@ import {
   patchNode,
   removeEdge,
   removeNode,
+  setFlowDetails,
 } from './flowEditing';
 import type { CapabilityEntry } from './flowEditing';
 import { CanvasDropContext, CanvasDropZone } from './canvas/canvasDrop';
@@ -241,13 +242,29 @@ export function FlowDesignerView() {
     if (summary !== undefined) open(summary);
   }, [selectedFlowId, listings, opened?.flowId, open]);
 
-  // A rename saved elsewhere, through the list's pencil, moves the head under a clean canvas.
+  // A rename saved elsewhere, through the list's pencil, moves the head. A clean canvas
+  // reopens on it; an unsaved one takes its details, so its own save cannot undo the rename.
   useEffect(() => {
-    if (listings === undefined || opened === undefined || opened.dirty) return;
+    if (listings === undefined || opened === undefined) return;
     const summary = listings.find((flow) => flow.flowId === opened.flowId);
-    if (summary !== undefined && summary.headRevisionId !== opened.revisionId) {
+    if (summary === undefined || summary.headRevisionId === opened.revisionId) return;
+    if (!opened.dirty) {
       open(summary);
+      return;
     }
+    setOpened((current) =>
+      current?.flow === undefined ||
+      current.flowId !== summary.flowId ||
+      (current.flow.name === summary.name && current.flow.description === summary.description)
+        ? current
+        : {
+            ...current,
+            flow: setFlowDetails(current.flow, {
+              name: summary.name,
+              description: summary.description,
+            }),
+          },
+    );
   }, [listings, opened, open]);
 
   const canEdit = opened !== undefined && !opened.readOnly && opened.flow !== undefined;

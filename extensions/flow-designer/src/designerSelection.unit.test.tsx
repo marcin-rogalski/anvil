@@ -62,6 +62,22 @@ describe('designerSelection', () => {
     unmount();
   });
 
+  it('drops the selection when a new flow is asked for, so the row cannot reopen over the draft', async () => {
+    const unmount = await mountProbe();
+    await act(async () => {
+      selectFlow('flow-1');
+    });
+    await act(async () => {
+      requestNewFlow();
+    });
+    expect(seen.selected).toBeUndefined();
+    await act(async () => {
+      selectFlow('flow-1');
+    });
+    expect(seen.selected).toBe('flow-1');
+    unmount();
+  });
+
   it('leaves no subscriber behind once the view unmounts', async () => {
     const unmount = await mountProbe();
     await act(async () => {
