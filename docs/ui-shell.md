@@ -311,18 +311,50 @@ system notification (`docs/mcp.md`).
 
 ## Views — shipped, shell-provided, planned
 
-| View            | Status                                                                                                | Role                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                                                        | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                                                                                                                                                                                                                                              |
-| `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface                                                                                                                                                                                                                               |
-| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                                                                                                                                                                                                                                                 |
-| `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                                                                                                                                                                                                                                                            |
-| `flow-designer` | shipped — `extensions/flow-designer`; workspace tab                                                   | the flows list in the shell's left menu, re-read on every flow fact, each row's pencil editing the flow's name and description in a modal; the canvas: React Flow (xyflow) editor over flow documents, as the background; a floating panel on the right carrying the toolbox and the inspector, one tab each; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall |
-| `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                                                                                                                                                                                                                                                     |
+| View            | Status                                                                                                | Role                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `log-explorer`  | shipped — `extensions/log-explorer`; inspector                                                        | fact browser: filters, from/to, paging; trace waterfall renderer                                                                                                                                                                                                                                                                                                                                                                                 |
+| `approvals`     | shipped — `extensions/approvals`; inspector                                                           | pending-approval queue: subject, origin, age, expiry; structured diff for flow proposals; approve / reject. The shell's approval prompt decides the same queue from any surface                                                                                                                                                                                                                                                                  |
+| `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `flow-designer` | shipped — `extensions/flow-designer`; workspace tab                                                   | the canvas: React Flow (xyflow) editor over flow documents, as the background; the flows list floating over its left edge, re-read on every flow fact, each row's pencil editing the flow's name and description in a modal; a floating panel on the right carrying the toolbox and the inspector, one tab each; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall (see "The flow designer" below) |
+| `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
 MCP, and shipped flows use. Canvas edits and MCP-authored edits produce the same revisions
 through the same `FlowStorePort`.
+
+### The flow designer
+
+The design canvas is the reference: `make canvas` draws the flow designer page, and the
+extension's view is built from the same components (epic 23).
+
+- **Frame.** The canvas fills the workspace tab and is the background. The flows list, the
+  panel and the drawer float 12px in from its edges, framed on every side, so the canvas
+  shows around them as it pans. Fit view keeps the graph clear of the list.
+- **Strip.** Above the canvas: the flow's name, Run now, Save and the Designer panel toggle;
+  under them the proposed notice with Review proposal, the trigger bar, and the run's status
+  with View trace.
+- **Flows list.** New flow, Refresh, search and a status filter over the rows. A row's
+  pencil opens the details modal for the name and description; a proposed flow's details
+  are read-only until a human activates it.
+- **Panel.** Toolbox and Inspector, one tab each. It resizes by its inner edge, by pointer
+  or arrow keys, and opens and closes from the strip's toggle or its close button. Its width
+  and open state live in the view's layout state (ADR-0015).
+- **Cards and links.** Start, step and end cards. The start is the trigger: its edges are
+  derived, to every step with no inputs, and are never stored. A step with no named output
+  draws as the end card. A card with more than one field a side folds them into one dot; every
+  flow opens folded, and unfolding is not saved. Links are drawn and moved by pointer, each
+  landing runs the typed-edge check, and a refused one shows its reason. A selected link goes
+  with Delete or Backspace.
+- **Toolbox.** Items are node cards that drag onto the canvas by pointer, creating the node
+  with default params; native drag and drop is not used.
+- **Inspector.** A selected step shows its parameter form, binding and provides/consumes;
+  the start shows the trigger editor; nothing selected shows an empty state.
+- **Drawer.** The proposed-revision review and the run's trace open in the shell's drawer
+  over the canvas' right edge, without a backdrop; Escape closes it.
+
+Revision history is hidden in this layout; it returns in a later epic.
 
 ## Windows and residency
 

@@ -109,16 +109,16 @@ export function FlowDesignerCanvasPage() {
         <h2 className="design-section-title">Open decisions</h2>
         <ul className="design-decisions">
           <li>
-            Does a node remember that its fields are open, in the saved layout, or does every flow
-            open folded?
-          </li>
-          <li>
             Folded, several links between two nodes draw as one line. Should that line carry a
             count, such as ×3?
           </li>
           <li>
-            Every step today has an out dot for its whole output, so an end node exists only if a
-            step whose output nothing reads drops that dot. Should it?
+            Settled: every flow opens folded; a node unfolded by hand is not saved, in the layout or
+            the document.
+          </li>
+          <li>
+            Settled: a step with no named output draws as the end card; it keeps the dot for its
+            whole output, so a later step can still read it.
           </li>
           <li>
             Settled: the start edge is derived, not stored; it links to every step with no inputs.

@@ -60,7 +60,7 @@ components are the reference; this epic moves them into the extension's real vie
       layout, decided on the design canvas first
 - [x] tests: unit for every new part; the e2e journey builds a flow from empty by pointer
       only, saves, runs and opens the trace
-- [ ] docs: `docs/ui-shell.md` flow designer section, the canvas page's open decisions
+- [x] docs: `docs/ui-shell.md` flow designer section, the canvas page's open decisions
       settled or carried, and the changelog
 
 ## Acceptance

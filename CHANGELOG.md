@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- `docs/ui-shell.md` describes the flow designer as built: frame, strip, flows list, panel,
+  cards and links, toolbox, inspector and drawer. The design canvas settles two open
+  decisions: flows open folded, and a step with no named output is the end card (epic 23, docs).
 - The flow designer's flows list, its toolbox-and-inspector panel and its drawer float 12px in
   from the canvas' edges in framed panels, so the canvas shows around them as it pans. The
   design canvas draws the designer as the app does, and a Surfaces section draws the details
