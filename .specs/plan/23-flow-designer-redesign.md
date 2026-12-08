@@ -18,7 +18,7 @@ components are the reference; this epic moves them into the extension's real vie
 
 ## Tasks
 
-- [ ] ADR: where a view's layout state persists — the app preferences of ADR-0014, or a
+- [x] ADR: where a view's layout state persists — the app preferences of ADR-0014, or a
       store an extension owns — and how the designer reads and writes it
 - [ ] flow description: an optional `description` on the flow document, saved as a revision
       like the name; documents without one stay valid

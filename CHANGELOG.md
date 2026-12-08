@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- ADR-0015: a view's layout state, such as column widths and an open inspector, lives in the
+  renderer's local storage under the view's id, so a resize records no fact and asks no
+  approval (epic 23, ADR task).
 - A design canvas: `make canvas` builds one HTML page per extension being designed, drawn
   from the extension's own components. The flow designer page draws one node design, the
   event design's box and start and end glyphs with the list design's field rows. A node with
