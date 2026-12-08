@@ -227,7 +227,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // Run now awaits the run; the waterfall opens with the whole trace — and the binding
     // node only finishes if the wire landed: its capability id came over that edge.
     await window.getByRole('button', { name: 'Run now', exact: true }).click();
-    const trace = window.getByRole('dialog', { name: 'Trace' });
+    const trace = window.getByRole('complementary', { name: 'Trace', exact: true });
     await expect(trace).toBeVisible({ timeout: 15000 });
     await expect(trace.getByText('flow.run.started', { exact: true })).toBeVisible();
     await expect(trace.getByText('node.finished', { exact: true })).toHaveCount(2);

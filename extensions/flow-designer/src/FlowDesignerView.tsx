@@ -3,7 +3,7 @@ import type { XYPosition } from '@xyflow/react';
 import {
   buildTraceTree,
   Button,
-  Dialog,
+  Drawer,
   EmptyState,
   ErrorState,
   IconButton,
@@ -547,34 +547,30 @@ export function FlowDesignerView() {
               )
             }
           />
+          <Drawer
+            open={proposalReviewOpen || (waterfallOpen && lastTraceId !== undefined)}
+            onClose={() => {
+              setProposalReviewOpen(false);
+              setWaterfallOpen(false);
+            }}
+            title={proposalReviewOpen ? 'Proposal review' : 'Trace'}
+          >
+            {proposalReviewOpen ? (
+              opened?.readOnly && opened.flow !== undefined ? (
+                <ProposalReviewPanel
+                  key={`${opened.flowId}:${opened.revisionId}`}
+                  flowId={opened.flowId}
+                  proposalRevisionId={opened.revisionId}
+                  activeRevisionId={opened.activeRevisionId}
+                  proposal={opened.flow}
+                  onDecided={handleProposalDecided}
+                />
+              ) : null
+            ) : lastTraceId === undefined ? null : (
+              <TracePanel key={lastTraceId} traceId={lastTraceId} />
+            )}
+          </Drawer>
         </div>
-        <Dialog
-          open={proposalReviewOpen}
-          onClose={() => setProposalReviewOpen(false)}
-          title="Proposal review"
-          placement="side"
-        >
-          {opened?.readOnly && opened.flow !== undefined ? (
-            <ProposalReviewPanel
-              key={`${opened.flowId}:${opened.revisionId}`}
-              flowId={opened.flowId}
-              proposalRevisionId={opened.revisionId}
-              activeRevisionId={opened.activeRevisionId}
-              proposal={opened.flow}
-              onDecided={handleProposalDecided}
-            />
-          ) : null}
-        </Dialog>
-        <Dialog
-          open={waterfallOpen && lastTraceId !== undefined}
-          onClose={() => setWaterfallOpen(false)}
-          title="Trace"
-          placement="side"
-        >
-          {lastTraceId === undefined ? null : (
-            <TracePanel key={lastTraceId} traceId={lastTraceId} />
-          )}
-        </Dialog>
       </section>
     </CanvasDropContext>
   );

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's proposed-revision review and the run's trace open as the shell's drawer
+  floating over the canvas' right edge — no backdrop, the canvas stays the background; the
+  strip's buttons open them and Escape closes (epic 23, proposals and runs).
 - The flow designer's trigger is edited from the canvas alone: the start card opens the
   trigger editor in the inspector, and the strip's Edit trigger button and its dialog are
   gone (epic 23, inspector).

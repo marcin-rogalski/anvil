@@ -86,6 +86,16 @@
   outline-offset: -2px;
 }
 
+/* The shell's sheet docks beside the shell's content; here it floats over the canvas' right
+   edge, above the panel, so the canvas stays the background. */
+.dl-editor-body > .anvil-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+}
+
 /* The panel floats over the canvas' right edge, so the canvas keeps its full width. */
 .dl-side-panel {
   position: absolute;

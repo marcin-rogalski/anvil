@@ -56,7 +56,7 @@ components are the reference; this epic moves them into the extension's real vie
 - [x] inspector: a selected step shows its parameter form, binding and provides/consumes;
       the start shows the trigger editor; nothing selected shows an empty state; fields
       rest quiet and show a border on hover and focus
-- [ ] proposals and runs: place the proposed-revision review and the run's trace in the new
+- [x] proposals and runs: place the proposed-revision review and the run's trace in the new
       layout, decided on the design canvas first
 - [ ] tests: unit for every new part; the e2e journey builds a flow from empty by pointer
       only, saves, runs and opens the trace

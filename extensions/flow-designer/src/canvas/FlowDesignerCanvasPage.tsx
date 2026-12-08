@@ -40,7 +40,8 @@ export function FlowDesignerCanvasPage() {
           node's fields. Draw a link from an empty dot; pull a linked dot to move its links, or drop
           them on the background to remove them. Hold a linked output still for a second to draw one
           more link from it. Click a link or a node to select it; Delete or Backspace removes it.
-          Selecting the start shows its trigger in the inspector.
+          Selecting the start shows its trigger in the inspector. A run's trace and a proposed
+          revision's review open as the shell's drawer floating over the canvas' right edge.
         </p>
         <div className="design-panel">
           <FlowDesignerPanel />
@@ -78,6 +79,11 @@ export function FlowDesignerCanvasPage() {
             view (ADR-0015).
           </li>
           <li>Settled: revision history is hidden for now; it returns in a later epic.</li>
+          <li>
+            Settled: the proposed-revision review and the run's trace open as the shell's drawer
+            floating over the canvas' right edge — no backdrop, the canvas stays the background; the
+            strip's buttons open them and Escape closes.
+          </li>
         </ul>
       </section>
     </div>
