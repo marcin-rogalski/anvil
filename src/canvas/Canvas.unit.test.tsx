@@ -6,6 +6,11 @@ const markup = renderToStaticMarkup(<Canvas initialTheme="dark" />);
 
 const panel = markup.slice(
   markup.indexOf('aria-label="Main surface"'),
+  markup.indexOf('aria-label="Surfaces"'),
+);
+
+const surfaces = markup.slice(
+  markup.indexOf('aria-label="Surfaces"'),
   markup.indexOf('aria-label="Fragments"'),
 );
 
@@ -26,10 +31,10 @@ describe('Canvas', () => {
     expect(cellCount).toBe(stateCount * rowCount);
   });
 
-  it('puts the list in the left menu and the panel floating over the canvas', () => {
+  it('floats the list and the panel over the canvas, as the app draws them', () => {
     const sidebar = panel.slice(
-      panel.indexOf('dl-mock-sidebar'),
-      panel.indexOf('class="dl-editor"'),
+      panel.indexOf('class="dl-flow-panel"'),
+      panel.indexOf('class="designer-canvas"'),
     );
     expect(sidebar).toContain('aria-label="Flows"');
     expect(sidebar).toContain('data-icon="pencil"');
@@ -50,6 +55,16 @@ describe('Canvas', () => {
     expect(panel).toContain('aria-label="Designer panel" aria-pressed="true"');
     expect(panel).not.toContain('>Edit trigger<');
     expect(panel).not.toContain('>History<');
+  });
+
+  it('draws what opens over the designer: the details modal, the trace and the proposal', () => {
+    expect(surfaces).toContain('role="dialog" aria-label="Flow details"');
+    expect(surfaces).toContain('aria-label="Name"');
+    expect(surfaces).toContain('aria-label="Trace"');
+    expect(surfaces).toContain('>flow.run.completed<');
+    expect(surfaces).toContain('aria-label="Proposal review"');
+    expect(surfaces).toContain('>Approve<');
+    expect(surfaces).toContain('>Review proposal<');
   });
 
   it('opens the floating panel on the toolbox tab with the inspector beside it', () => {

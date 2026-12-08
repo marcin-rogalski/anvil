@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's flows list, its toolbox-and-inspector panel and its drawer float 12px in
+  from the canvas' edges in framed panels, so the canvas shows around them as it pans. The
+  design canvas draws the designer as the app does, and a Surfaces section draws the details
+  modal, the trace and the proposal review open over it (epic 23, canvas).
 - The flow designer's list, left menu, details modal, floating panel, selection store and
   canvas drop zone carry unit tests, and the e2e journey walks the last untested route: the
   start card opens the trigger editor (epic 23, tests).

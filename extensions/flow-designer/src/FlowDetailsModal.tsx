@@ -4,6 +4,7 @@ import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
 import { messageOf } from './errorMessage';
 import { setFlowDetails } from './flowEditing';
+import type { FlowDetailsChange } from './flowEditing';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
 
@@ -15,6 +16,36 @@ export function FlowDetailsModal({
   summary: FlowSummary;
   onClose: () => void;
 }) {
+  const saveDetails = async (details: FlowDetailsChange): Promise<void> => {
+    const head = await getIpcClient().invoke('flows.getRevision', {
+      revisionId: summary.headRevisionId,
+    });
+    const document = head.status === 'ok' ? head.revision?.content : undefined;
+    if (document === undefined) throw new Error('the head revision could not be read');
+    const saved = await getIpcClient().invoke('flows.save', {
+      flow: setFlowDetails(document, details),
+    });
+    if (saved.status === 'rejected') throw new Error(saved.reason ?? 'the save was rejected');
+    onClose();
+  };
+
+  return (
+    <Dialog open onClose={onClose} title="Flow details">
+      <FlowDetailsForm summary={summary} onSave={saveDetails} onCancel={onClose} />
+    </Dialog>
+  );
+}
+
+/** The details' fields and actions; a save that throws shows its message under the fields. */
+export function FlowDetailsForm({
+  summary,
+  onSave,
+  onCancel,
+}: {
+  summary: Pick<FlowSummary, 'name' | 'description' | 'status'>;
+  onSave: (details: FlowDetailsChange) => Promise<void>;
+  onCancel: () => void;
+}) {
   const [name, setName] = useState(summary.name);
   const [description, setDescription] = useState(summary.description ?? '');
   const [error, setError] = useState<string | undefined>(undefined);
@@ -25,27 +56,12 @@ export function FlowDetailsModal({
     if (saving) return;
     setSaving(true);
     try {
-      const head = await getIpcClient().invoke('flows.getRevision', {
-        revisionId: summary.headRevisionId,
-      });
-      const document = head.status === 'ok' ? head.revision?.content : undefined;
-      if (document === undefined) {
-        setError('the head revision could not be read');
-        return;
-      }
       const trimmedDescription = description.trim();
-      const saved = await getIpcClient().invoke('flows.save', {
-        flow: setFlowDetails(document, {
-          name: name.trim(),
-          description: trimmedDescription === '' ? undefined : trimmedDescription,
-        }),
+      await onSave({
+        name: name.trim(),
+        description: trimmedDescription === '' ? undefined : trimmedDescription,
       });
-      if (saved.status === 'rejected') {
-        setError(saved.reason ?? 'the save was rejected');
-        return;
-      }
       setError(undefined);
-      onClose();
     } catch (caught: unknown) {
       setError(messageOf(caught));
     } finally {
@@ -54,7 +70,7 @@ export function FlowDetailsModal({
   };
 
   return (
-    <Dialog open onClose={onClose} title="Flow details">
+    <>
       <div className="dl-details-modal">
         <Input
           ariaLabel="Name"
@@ -79,7 +95,7 @@ export function FlowDetailsModal({
         )}
       </div>
       <div className="dl-details-modal-actions">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         <Button
@@ -91,6 +107,6 @@ export function FlowDetailsModal({
           Save
         </Button>
       </div>
-    </Dialog>
+    </>
   );
 }

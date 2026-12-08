@@ -20,8 +20,9 @@
   color: var(--anvil-fg-muted);
 }
 
-/* The inspector sheet's body: the designer fills a fixed height, as it does in the app. */
+/* The designer's tab: the designer fills a fixed height, as it does in the app's window. */
 .design-panel {
+  position: relative;
   height: 600px;
   padding: var(--anvil-space-4);
   border: var(--anvil-border-width) solid var(--anvil-border);
@@ -108,4 +109,22 @@
 
 .design-decisions li + li {
   margin-top: var(--anvil-space-2);
+}
+
+.design-surfaces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-6);
+}
+
+.design-surface-title {
+  margin: 0;
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+/* The frame stands for the window, so the modal's scrim covers the frame, not the page. */
+.design-framed-backdrop {
+  position: absolute;
+  border-radius: inherit;
 }

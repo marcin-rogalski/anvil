@@ -1,6 +1,7 @@
 import type { NodeTypes, OnSelectionChangeParams } from '@xyflow/react';
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useCallback, useContext, useEffect, useRef } from 'react';
+import { CANVAS_FIT_PADDING } from '../designerColumns';
 import { CanvasDropContext } from './canvasDrop';
 import type { DesignNodeData } from './designNode';
 import { CanvasNode } from './designNode';
@@ -76,13 +77,19 @@ function DesignFrameFlow({ fragment, isExpanded, isInteractive, onSelectNode }: 
         preventScrolling={false}
         fitView
         minZoom={0.2}
-        fitViewOptions={{ maxZoom: 1, padding: 0.15 }}
+        fitViewOptions={{ maxZoom: 1, padding: isInteractive ? CANVAS_FIT_PADDING : 0.15 }}
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={isInteractive ? DELETE_KEYS : null}
         onSelectionChange={selectNode}
       >
         <Background />
-        {isInteractive ? <Controls showInteractive={false} /> : null}
+        {isInteractive ? (
+          <Controls
+            showInteractive={false}
+            className="designer-canvas-controls"
+            fitViewOptions={{ maxZoom: 1, padding: CANVAS_FIT_PADDING }}
+          />
+        ) : null}
       </ReactFlow>
     </div>
   );

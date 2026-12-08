@@ -87,28 +87,37 @@
 }
 
 /* The shell's sheet docks beside the shell's content; here it floats over the canvas' right
-   edge, above the panel, so the canvas stays the background. */
+   edge, above the panel, inset like the panels so the canvas stays the background. */
 .dl-editor-body > .anvil-drawer {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: var(--anvil-space-3);
+  right: var(--anvil-space-3);
+  bottom: var(--anvil-space-3);
   z-index: 3;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
 }
 
-/* The panel floats over the canvas' right edge, so the canvas keeps its full width. */
+/* The sheet's body leaves its padding to the view; the trace and the review line up with its title. */
+.dl-editor-body > .anvil-drawer > .anvil-drawer-body {
+  padding: var(--anvil-space-3) var(--anvil-space-4) var(--anvil-space-4);
+}
+
+/* The panels float inset from the body's edges, so the canvas shows on every side as it pans. */
 .dl-side-panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: var(--anvil-space-3);
+  right: var(--anvil-space-3);
+  bottom: var(--anvil-space-3);
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: var(--anvil-space-2);
   min-height: 0;
+  padding: var(--anvil-space-3);
   background: var(--anvil-raised);
-  border-left: var(--anvil-border-width) solid var(--anvil-border);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
   box-shadow: var(--anvil-shadow-sheet);
 }
 
@@ -126,13 +135,11 @@
   padding-right: var(--anvil-space-1);
 }
 
-/* The flow list floats over the canvas' left edge: a framed surface like the right panel, so
-   the canvas keeps its full width underneath. */
 .dl-flow-panel {
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  top: var(--anvil-space-3);
+  left: var(--anvil-space-3);
+  bottom: var(--anvil-space-3);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -140,7 +147,8 @@
   min-height: 0;
   padding: var(--anvil-space-3);
   background: var(--anvil-raised);
-  border-right: var(--anvil-border-width) solid var(--anvil-border);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
   box-shadow: var(--anvil-shadow-sheet);
 }
 
@@ -153,8 +161,6 @@
   overflow-y: auto;
 }
 
-/* Inside the floating panel the list fills the column and scrolls; the design mock keeps its
-   own sidebar sizing. */
 .dl-flow-panel .dl-sidebar {
   flex: 1;
   height: auto;
@@ -163,20 +169,6 @@
 .dl-sidebar-head {
   display: flex;
   gap: var(--anvil-space-2);
-}
-
-/* The canvas page draws the whole designer: the list stands in for the shell's sidebar. */
-.design-mock {
-  display: flex;
-  height: 100%;
-}
-
-.dl-mock-sidebar {
-  width: 260px;
-  flex-shrink: 0;
-  min-height: 0;
-  padding-right: var(--anvil-space-3);
-  border-right: var(--anvil-border-width) solid var(--anvil-border);
 }
 
 .dl-inspector {

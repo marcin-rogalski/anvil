@@ -1,4 +1,5 @@
-import type { Trigger } from '@anvil/sdk';
+import { diffFlows } from '@anvil/sdk';
+import type { FactDto, Flow, FlowDiff, Trigger } from '@anvil/sdk';
 import type { CapabilityEntry } from '../flowEditing';
 import type { FlowListItem } from '../canvasLayout';
 import { describeTrigger } from '../triggerEditing';
@@ -76,6 +77,56 @@ export const FLOW_LIST_FIXTURES: readonly [FlowFixture, ...FlowFixture[]] = [
     triggerDetail: describeTrigger({ kind: 'cron', cron: '0 16 * * 5' }),
   },
 ];
+
+const fact = (
+  seq: number,
+  offsetMs: number,
+  type: string,
+  spans: { spanId?: string; parentSpanId?: string },
+): FactDto => ({
+  id: `fact-${seq}`,
+  seq,
+  time: new Date(Date.UTC(2026, 11, 8, 7, 0, 0, offsetMs)).toISOString(),
+  type,
+  source: 'engine',
+  traceId: 'trace-digest',
+  ...spans,
+  payload: {},
+});
+
+export const RUN_TRACE_FACTS: readonly FactDto[] = [
+  fact(1, 0, 'flow.run.started', { spanId: 'run' }),
+  fact(2, 4, 'node.started', { spanId: 'fetch', parentSpanId: 'run' }),
+  fact(3, 412, 'node.finished', { parentSpanId: 'fetch' }),
+  fact(4, 415, 'node.started', { spanId: 'summarise', parentSpanId: 'run' }),
+  fact(5, 1630, 'node.finished', { parentSpanId: 'summarise' }),
+  fact(6, 1634, 'node.started', { spanId: 'note', parentSpanId: 'run' }),
+  fact(7, 1702, 'node.finished', { parentSpanId: 'note' }),
+  fact(8, 1705, 'flow.run.completed', { parentSpanId: 'run' }),
+];
+
+const ACTIVE_INBOX: Flow = {
+  id: 'demo.inbox',
+  name: 'Webhook inbox',
+  trigger: { kind: 'http', method: 'POST', path: '/inbox' },
+  nodes: [{ id: 'note', capability: 'notes.append', params: {} }],
+  edges: [],
+};
+
+const PROPOSED_INBOX: Flow = {
+  ...ACTIVE_INBOX,
+  description: 'Files every message posted to the inbox webhook as a note.',
+  nodes: [
+    { id: 'summarise', capability: 'text.summarise', params: {} },
+    { id: 'note', capability: 'notes.append', params: { title: 'Inbox' } },
+  ],
+  edges: [{ from: { node: 'summarise', output: 'summary' }, to: { node: 'note', input: 'body' } }],
+};
+
+export const PROPOSAL_DIFF: FlowDiff = diffFlows(ACTIVE_INBOX, PROPOSED_INBOX);
+
+export const PROPOSAL_META =
+  'agent "planner" proposed this revision · requested 8 Dec 2026, 07:12 · expires never';
 
 export const MANY_FIELDS = [
   'title',

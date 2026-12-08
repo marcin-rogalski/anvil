@@ -134,9 +134,9 @@
   overflow: hidden;
 }
 
-/* The controls clear the floating flow list on the canvas' left edge. */
+/* The controls clear the floating flow list, its inset included, on the canvas' left edge. */
 .react-flow__panel.react-flow__controls.designer-canvas-controls {
-  left: calc(260px + var(--anvil-space-4));
+  left: calc(260px + var(--anvil-space-3) + var(--anvil-space-4));
 }
 
 .designer-connection-error {

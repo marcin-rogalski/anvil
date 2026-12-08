@@ -24,10 +24,16 @@ export function FlowSearch() {
   );
 }
 
-export function FlowActions({ size = 'md' }: { size?: ButtonSize | undefined }) {
+export function FlowActions({
+  size = 'md',
+  onRun = noop,
+}: {
+  size?: ButtonSize | undefined;
+  onRun?: (() => void) | undefined;
+}) {
   return (
     <div className="designer-trigger-actions">
-      <Button variant="primary" size={size} onClick={noop}>
+      <Button variant="primary" size={size} onClick={onRun}>
         Run now
       </Button>
       <Button variant="secondary" size={size} disabled onClick={noop}>
@@ -70,6 +76,20 @@ export function NodeFieldsInspector({ node }: { node: DesignNodeData }) {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** The shell's dialog drawn inside its frame: the frame stands for the window it covers. */
+export function FramedDialog({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div role="presentation" className="anvil-dialog-backdrop design-framed-backdrop">
+      <div role="dialog" aria-label={title} className="anvil-dialog" data-placement="center">
+        <header className="anvil-dialog-header">
+          <h2 className="anvil-dialog-title">{title}</h2>
+        </header>
+        <div className="anvil-dialog-body">{children}</div>
+      </div>
     </div>
   );
 }

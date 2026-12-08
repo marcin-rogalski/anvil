@@ -19,6 +19,7 @@ import './canvas/designNode.css';
 import { CursorNode, LinkDropSinkProvider } from './canvas/linkDrag';
 import type { LinkDrop } from './canvas/linkDrag';
 import { toCanvasGraph } from './canvasLayout';
+import { CANVAS_FIT_PADDING } from './designerColumns';
 import {
   edgeForAttempt,
   edgeKey,
@@ -87,9 +88,6 @@ const nodeTypes = { design: DesignerNode, cursor: CursorNode };
 const NO_EDGES: Edge[] = [];
 
 const DELETE_KEYS = ['Backspace', 'Delete'];
-
-// The fit keeps the graph clear of the floating flow list: 276 = its 260px width plus a gap.
-const FIT_PADDING = { left: 276, right: 16, top: 16, bottom: 16 };
 
 function FlowCanvasInner({
   flow,
@@ -292,14 +290,14 @@ function FlowCanvasInner({
           deleteKeyCode={canEdit ? DELETE_KEYS : null}
           nodesConnectable={false}
           fitView
-          fitViewOptions={{ padding: FIT_PADDING }}
+          fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
           proOptions={{ hideAttribution: true }}
         >
           <Background />
           <Controls
             showInteractive={false}
             className="designer-canvas-controls"
-            fitViewOptions={{ padding: FIT_PADDING }}
+            fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
           />
         </ReactFlow>
       </LinkDropSinkProvider>
