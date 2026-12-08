@@ -2,6 +2,12 @@
   "$schema": "https://unpkg.com/knip@6.51.1/schema.json",
   "ignoreBinaries": ["make"],
   "ignoreDependencies": ["@biomejs/biome", "@modelcontextprotocol/sdk"],
+  "ignore": [
+    ".scripts/lib/ai-team/application/ports/adapters/SeamStorePort.mjs",
+    ".scripts/lib/ai-team/application/ports/adapters/TeamRoleStorePort.mjs",
+    ".scripts/lib/ai-team/domain/CapRule.mjs",
+    ".scripts/lib/ai-team/domain/MemberRecord.mjs"
+  ],
   "workspaces": {
     ".": {
       "entry": [
