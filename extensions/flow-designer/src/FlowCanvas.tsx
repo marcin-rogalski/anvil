@@ -8,10 +8,14 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  useNodeConnections,
   useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Flow, FlowEdge } from '@anvil/sdk';
+import { getPortClassName, NodeCard, useFoldedFields } from './canvas/designNode';
+import type { DesignNodeData, PortProps } from './canvas/designNode';
+import './canvas/designNode.css';
 import { toCanvasGraph } from './canvasLayout';
 import {
   edgeForAttempt,
@@ -22,6 +26,16 @@ import {
 } from './connections';
 import type { CapabilitySchemas, ConnectionAttempt } from './connections';
 import { CAPABILITY_MIME } from './FlowPalette';
+
+// The card's data without the linked dots: the canvas derives those from its own edges.
+interface NodeCardData {
+  readonly kind: DesignNodeData['kind'];
+  readonly label: string;
+  readonly detail: string;
+  readonly inputs: readonly string[];
+  readonly outputs: readonly string[];
+  readonly isExpanded: boolean;
+}
 
 export function FlowCanvas({
   flow,
@@ -64,7 +78,7 @@ export function FlowCanvas({
   );
 }
 
-const nodeTypes = { step: FlowStepNode };
+const nodeTypes = { design: DesignerNode };
 
 function FlowCanvasInner({
   flow,
@@ -111,7 +125,7 @@ function FlowCanvasInner({
     const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
     setNodes((current) => {
       const dragged = new Map(current.map((node) => [node.id, node.position]));
-      return graph.nodes.map((node) => {
+      const steps = graph.nodes.map((node) => {
         const documentNode = nodesById.get(node.id);
         const handles = handlesForNode(
           documentNode,
@@ -119,26 +133,62 @@ function FlowCanvasInner({
         );
         return {
           id: node.id,
-          type: 'step',
+          type: 'design',
           position: dragged.get(node.id) ?? positions[node.id] ?? node.position,
           selected: node.id === selectedRef.current,
           data: {
+            // The trigger's card is the only start; a step with no named output reads as an end.
+            kind:
+              handles.outputs.filter((handle) => handle !== WHOLE_HANDLE).length === 0
+                ? 'end'
+                : 'step',
             label: node.data.label,
             detail: node.data.detail,
             inputs: handles.inputs,
             outputs: handles.outputs,
-          },
+            isExpanded: false,
+          } satisfies NodeCardData,
         };
       });
+      if (graph.start === undefined) return steps;
+      return [
+        {
+          id: graph.start.id,
+          type: 'design',
+          position: graph.start.position,
+          draggable: false,
+          selectable: false,
+          deletable: false,
+          data: {
+            kind: 'start',
+            label: graph.start.data.label,
+            detail: graph.start.data.detail,
+            inputs: [],
+            outputs: ['payload'],
+            isExpanded: false,
+          } satisfies NodeCardData,
+        },
+        ...steps,
+      ];
     });
-    setEdges(
-      graph.edges.map((edge) => ({
+    setEdges([
+      ...graph.edges.map((edge) => ({
         id: edge.id,
         source: edge.source,
         target: edge.target,
         label: edge.label,
       })),
-    );
+      // The derived start links are drawn, never stored: neither pointer can remove them.
+      ...graph.derivedEdges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        label: edge.label,
+        deletable: false,
+        selectable: false,
+        className: 'designer-derived-edge',
+      })),
+    ]);
     // The setters are stable; the effect re-runs on the document and the placements.
   }, [flow, positions, schemas]);
 
@@ -219,43 +269,39 @@ function FlowCanvasInner({
   );
 }
 
-function FlowStepNode({ data, selected }: NodeProps) {
-  const label = typeof data.label === 'string' ? data.label : '';
-  const detail = typeof data.detail === 'string' ? data.detail : '';
-  const inputs = stringList(data.inputs);
-  const outputs = stringList(data.outputs);
+function DesignerNode({ id, data, selected }: NodeProps) {
+  const card = data as unknown as NodeCardData;
+  const [isExpanded, toggleFields] = useFoldedFields(id, card.isExpanded);
+  const connections = useNodeConnections();
+  const linkedInputs = connections
+    .filter((connection) => connection.target === id)
+    .map((connection) => connection.targetHandle ?? '');
+  const linkedOutputs = connections
+    .filter((connection) => connection.source === id)
+    .map((connection) => connection.sourceHandle ?? '');
   return (
-    <div className={selected ? 'designer-step is-selected' : 'designer-step'}>
-      {outputs.map((handle, index) => (
-        <Handle
-          key={handle}
-          type="source"
-          position={Position.Right}
-          id={handle}
-          className="designer-handle"
-          title={handle === WHOLE_HANDLE ? 'whole output' : handle}
-          style={{ top: `${((index + 1) / (outputs.length + 1)) * 100}%` }}
-        />
-      ))}
-      {inputs.map((handle, index) => (
-        <Handle
-          key={handle}
-          type="target"
-          position={Position.Left}
-          id={handle}
-          className="designer-handle"
-          title={handle}
-          style={{ top: `${((index + 1) / (inputs.length + 1)) * 100}%` }}
-        />
-      ))}
-      <span className="designer-step-label">{label}</span>
-      <span className="designer-step-detail">{detail}</span>
-    </div>
+    <NodeCard
+      data={{ ...card, linkedInputs, linkedOutputs }}
+      isSelected={selected}
+      isExpanded={isExpanded}
+      onToggleFields={toggleFields}
+      Port={ConnectPort}
+    />
   );
 }
 
-function stringList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : [];
+// The canvas connects its dots through React Flow; the design page's pointer drags come
+// later. The dots still take the pointer: a stacked dot hides under its group.
+function ConnectPort(props: PortProps) {
+  return (
+    <Handle
+      type={props.type}
+      id={props.id}
+      position={props.type === 'target' ? Position.Left : Position.Right}
+      className={
+        props.isStacked ? getPortClassName(props) : `${getPortClassName(props)} is-interactive`
+      }
+      style={{ top: props.topPx }}
+    />
+  );
 }

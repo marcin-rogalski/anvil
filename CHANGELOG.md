@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's canvas draws the design's node cards: the trigger's card at the head
+  of the chain, step and end cards, and a side with more than one field folded into one dot
+  until the chevron opens it. The start links to every step with no inbound edge as derived
+  links: drawn, never stored, and no pointer removes them (epic 23, node card).
 - The flow designer's list moves to the shell's left menu and the canvas becomes the
   background: a row click opens the flow on it, and each row's pencil edits the flow's name
   and description in a modal. One floating panel on the right carries the toolbox and the

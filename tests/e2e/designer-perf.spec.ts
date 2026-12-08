@@ -61,8 +61,11 @@ test('the canvas renders and pans a 200-node flow', async () => {
       .locator('.designer-flow', { hasText: 'Perf smoke' })
       .click();
 
-    // The render budget: every node of the chain appears within ten seconds of opening.
-    await expect(window.locator('.react-flow__node')).toHaveCount(NODE_COUNT, { timeout: 10000 });
+    // The render budget: every node of the chain, plus the trigger's card, appears within
+    // ten seconds of opening.
+    await expect(window.locator('.react-flow__node')).toHaveCount(NODE_COUNT + 1, {
+      timeout: 10000,
+    });
 
     // Pan from the pane's top-left corner: the chain is one row the fit centres, and at
     // any zoom the corner holds no node — the drag moves the canvas, not a node. The

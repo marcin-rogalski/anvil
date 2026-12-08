@@ -9,6 +9,7 @@ import {
   useUpdateNodeInternals,
 } from '@xyflow/react';
 import { Icon } from '@anvil/ui';
+import { WHOLE_HANDLE } from '../connections';
 import { useLinkDrag } from './linkDrag';
 
 export type NodeKind = 'start' | 'step' | 'end';
@@ -25,6 +26,23 @@ export interface DesignNodeData extends Record<string, unknown> {
 }
 
 export type DesignNode = Node<DesignNodeData, 'design'>;
+
+/** The fold state of one card: React Flow re-reads its dots only when told, so the follow
+ * loop keeps the links on the dots frame by frame while the card folds. */
+export function useFoldedFields(nodeId: string, initialExpanded: boolean): [boolean, () => void] {
+  const [isExpanded, setIsExpanded] = useState(initialExpanded);
+  const updateNodeInternals = useUpdateNodeInternals();
+  const toggleFields = (): void => {
+    setIsExpanded((current) => !current);
+    const startedAt = performance.now();
+    const follow = (): void => {
+      updateNodeInternals(nodeId);
+      if (performance.now() - startedAt < FOLD_MS + 50) requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+  };
+  return [isExpanded, toggleFields];
+}
 
 export interface PortProps {
   readonly type: 'target' | 'source';
@@ -125,7 +143,10 @@ export function NodeCard({
             {rows.map((row) => (
               <div key={`${row.input ?? ''}|${row.output ?? ''}`} className="dv-card-row">
                 <span className="dv-field-name">{row.input}</span>
-                <span className="dv-field-name is-out">{row.output}</span>
+                {/* The whole-output dot carries no field name of its own. */}
+                <span className="dv-field-name is-out">
+                  {row.output === WHOLE_HANDLE ? '' : row.output}
+                </span>
               </div>
             ))}
           </div>
@@ -138,8 +159,7 @@ export function NodeCard({
 }
 
 export function CanvasNode({ id, data, selected }: NodeProps<DesignNode>) {
-  const [isExpanded, setIsExpanded] = useState(data.isExpanded);
-  const updateNodeInternals = useUpdateNodeInternals();
+  const [isExpanded, toggleFields] = useFoldedFields(id, data.isExpanded);
   const connections = useNodeConnections();
   const linkedInputs = connections
     .filter((connection) => connection.target === id)
@@ -147,17 +167,6 @@ export function CanvasNode({ id, data, selected }: NodeProps<DesignNode>) {
   const linkedOutputs = connections
     .filter((connection) => connection.source === id)
     .map((connection) => connection.sourceHandle ?? '');
-  const toggleFields = (): void => {
-    setIsExpanded((current) => !current);
-    // The dots slide while the card folds; React Flow re-reads them only when told, so the
-    // links follow frame by frame.
-    const startedAt = performance.now();
-    const follow = (): void => {
-      updateNodeInternals(id);
-      if (performance.now() - startedAt < FOLD_MS + 50) requestAnimationFrame(follow);
-    };
-    requestAnimationFrame(follow);
-  };
   return (
     <NodeCard
       data={{ ...data, linkedInputs, linkedOutputs }}
@@ -195,7 +204,7 @@ export function MenuPort(props: PortProps) {
   return <span className={getPortClassName(props)} style={{ top: props.topPx }} />;
 }
 
-function getPortClassName({ type, isLinked, isGroup, isStacked }: PortProps): string {
+export function getPortClassName({ type, isLinked, isGroup, isStacked }: PortProps): string {
   return joinClassNames(
     'dv-port',
     type === 'target' ? 'is-in' : 'is-out',

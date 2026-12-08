@@ -42,7 +42,7 @@ components are the reference; this epic moves them into the extension's real vie
       background; one floating panel on the right carries the toolbox and the inspector, one
       tab each, resizing by its inner edge; a pencil per list row edits the flow's name and
       description in a modal
-- [ ] node card: the design's start, step and end cards; a node with more than one field a
+- [x] node card: the design's start, step and end cards; a node with more than one field a
       side folds them into one dot a side and unfolds; derived start links
 - [ ] links by pointer: an empty dot draws a link, a linked dot moves its links or removes
       them when dropped away, holding a linked output for a second draws one more; an input

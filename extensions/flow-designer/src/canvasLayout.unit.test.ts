@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Flow } from '@anvil/sdk';
-import { filterFlows, toCanvasGraph } from './canvasLayout';
+import { filterFlows, toCanvasGraph, TRIGGER_NODE_ID } from './canvasLayout';
 
 const flowWith = (nodes: Flow['nodes'], edges: Flow['edges']): Flow => ({
   id: 'demo.flow',
@@ -134,7 +134,45 @@ describe('toCanvasGraph', () => {
     expect(first.nodes.map((node) => node.id)).toEqual(['a', 'b']);
   });
 
+  it('pins the trigger one column left of the roots, centred on them', () => {
+    const graph = toCanvasGraph(
+      flowWith(
+        [
+          { id: 'top', capability: 'system.echo' },
+          { id: 'bottom', capability: 'system.echo' },
+        ],
+        [],
+      ),
+    );
+    expect(graph.start).toEqual({
+      id: TRIGGER_NODE_ID,
+      position: { x: -280, y: 70 },
+      data: { label: 'Start', detail: 'manual' },
+    });
+  });
+
+  it('links every step with no inbound edge to the trigger, and only those', () => {
+    const graph = toCanvasGraph(
+      flowWith(
+        [
+          { id: 'root', capability: 'system.echo' },
+          { id: 'mid', capability: 'system.echo' },
+          { id: 'leaf', capability: 'system.echo' },
+        ],
+        [{ from: { node: 'root', output: 'echoed' }, to: { node: 'mid', input: 'text' } }],
+      ),
+    );
+    expect(graph.derivedEdges.map((edge) => edge.id)).toEqual([
+      `derived:${TRIGGER_NODE_ID}->leaf`,
+      `derived:${TRIGGER_NODE_ID}->root`,
+    ]);
+  });
+
   it('returns an empty graph for a flow without nodes', () => {
-    expect(toCanvasGraph(flowWith([], []))).toEqual({ nodes: [], edges: [] });
+    const graph = toCanvasGraph(flowWith([], []));
+    expect(graph.nodes).toEqual([]);
+    expect(graph.edges).toEqual([]);
+    expect(graph.start).toBeUndefined();
+    expect(graph.derivedEdges).toEqual([]);
   });
 });

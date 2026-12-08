@@ -27,7 +27,14 @@ interface CanvasEdge {
 export interface CanvasGraph {
   readonly nodes: readonly CanvasNode[];
   readonly edges: readonly CanvasEdge[];
+  /** The trigger's card, pinned one column left of the roots; undefined for an empty flow. */
+  readonly start: CanvasNode | undefined;
+  /** The start links to every step with no inbound edge: drawn, never stored. */
+  readonly derivedEdges: readonly CanvasEdge[];
 }
+
+// A document node may well be called "start"; the trigger's card cannot collide with one.
+export const TRIGGER_NODE_ID = '__start';
 
 const COLUMN_WIDTH = 280;
 const ROW_HEIGHT = 140;
@@ -79,7 +86,26 @@ export function toCanvasGraph(flow: Flow): CanvasGraph {
       target: edge.to.node,
       label: edge.from.output ?? edge.to.input,
     }));
-  return { nodes, edges };
+  const roots = nodes.filter((node) => !edges.some((edge) => edge.target === node.id));
+  const derivedEdges: CanvasEdge[] = roots.map((node) => ({
+    id: `derived:${TRIGGER_NODE_ID}->${node.id}`,
+    source: TRIGGER_NODE_ID,
+    target: node.id,
+    label: '',
+  }));
+  const firstColumn = nodes.filter((node) => node.position.x === 0);
+  const start: CanvasNode | undefined =
+    nodes.length === 0
+      ? undefined
+      : {
+          id: TRIGGER_NODE_ID,
+          position: {
+            x: -COLUMN_WIDTH,
+            y: ((firstColumn.length - 1) / 2) * ROW_HEIGHT,
+          },
+          data: { label: 'Start', detail: flow.trigger.kind },
+        };
+  return { nodes, edges, start, derivedEdges };
 }
 
 // Longest-path depth over unique edges: a node sits one column right of its deepest

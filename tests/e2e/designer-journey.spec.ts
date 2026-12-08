@@ -160,8 +160,8 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // centres, because a single jump lands the pointer on the target without connecting.
     // Under load a drag can still miss the snap — the canvas re-fit can be in progress,
     // or the move events coalesce — so each attempt re-settles the canvas, re-reads the
-    // handles, and pauses between moves.
-    const edges = window.locator('.react-flow__edge');
+    // handles, and pauses between moves. The derived start link is not a wire of the flow.
+    const edges = window.locator('.react-flow__edge:not(.designer-derived-edge)');
     let connected = false;
     for (let attempt = 0; attempt < 4 && !connected; attempt += 1) {
       let quiet = 0;
