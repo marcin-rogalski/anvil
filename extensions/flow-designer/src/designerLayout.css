@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: var(--anvil-space-3);
   height: 100%;
+  container-type: inline-size;
 }
 
 .dl-editor[data-resizing],
@@ -29,7 +30,10 @@
   margin-left: auto;
 }
 
+/* The inspector's slide starts past the edge; clipped, it never scrolls the sheet. */
 .dl-editor-body {
+  position: relative;
+  overflow-x: clip;
   display: flex;
   gap: var(--anvil-space-3);
   flex: 1;
@@ -109,6 +113,26 @@
 
 .dl-inspector-column:focus {
   outline: none;
+}
+
+/* The shell's sheet can be narrower than two columns: the inspector stacks below instead. */
+@container (max-width: 640px) {
+  .dl-editor-body {
+    flex-direction: column;
+  }
+
+  .dl-inspector-column {
+    min-width: 100%;
+    max-height: 50%;
+    padding-top: var(--anvil-space-3);
+    padding-left: 0;
+    border-top: var(--anvil-border-width) solid var(--anvil-border);
+    border-left: none;
+  }
+
+  .dl-inspector-column > .dl-resize-handle {
+    display: none;
+  }
 }
 
 .dl-inspector-bar {

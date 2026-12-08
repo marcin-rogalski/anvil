@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer opens on a home: the flows with search, a status filter and an Edit on
+  each row, and the selected flow's status, trigger, name and description in a flow
+  inspector, where a changed name or description saves on leaving the field. Below 640px
+  the inspector stacks under the list (epic 23, home).
 - A flow may carry a description. `flows.list` returns it over IPC and MCP, and a proposal
   that only changes it shows the change in both diff views; a flow without one keeps its
   revision id (epic 23, flow description).

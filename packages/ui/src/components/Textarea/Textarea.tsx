@@ -11,6 +11,7 @@ export function Textarea({
   placeholder,
   disabled = false,
   required = false,
+  onCommit,
   id: providedId,
 }: {
   label?: string | undefined;
@@ -22,6 +23,8 @@ export function Textarea({
   placeholder?: string | undefined;
   disabled?: boolean | undefined;
   required?: boolean | undefined;
+  /** Fires when the user leaves the field: the moment to save, not each keystroke. */
+  onCommit?: (() => void) | undefined;
   id?: string | undefined;
 }) {
   const generated = useId();
@@ -40,6 +43,7 @@ export function Textarea({
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={getDescribedBy(id, description, error)}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
       />
     </Field>
   );

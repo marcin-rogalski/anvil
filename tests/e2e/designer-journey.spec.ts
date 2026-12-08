@@ -209,9 +209,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     }
     expect(connected).toBe(true);
 
-    // Save writes the first revision; the listing knows the flow now.
+    // Save writes the first revision; the button rests once nothing is left unsaved.
     await window.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({
+    await expect(window.getByRole('button', { name: 'Save', exact: true })).toBeDisabled({
       timeout: 10000,
     });
 
@@ -223,6 +223,18 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(trace.getByText('flow.run.started', { exact: true })).toBeVisible();
     await expect(trace.getByText('node.finished', { exact: true })).toHaveCount(2);
     await expect(trace.getByText('flow.run.completed', { exact: true })).toBeVisible();
+
+    // Back on the home, the listing knows the saved flow and Edit reopens it.
+    await window.keyboard.press('Escape');
+    await window.getByRole('button', { name: 'All flows', exact: true }).click();
+    await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({
+      timeout: 10000,
+    });
+    await window
+      .getByRole('list', { name: 'Flows', exact: true })
+      .getByRole('button', { name: 'Edit Journey flow', exact: true })
+      .click();
+    await expect(window.getByRole('button', { name: 'Run now', exact: true })).toBeVisible();
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

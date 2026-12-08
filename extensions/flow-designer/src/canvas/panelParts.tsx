@@ -1,17 +1,13 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Input, Tag } from '@anvil/ui';
+import { Button, Input } from '@anvil/ui';
 import type { ButtonSize } from '@anvil/ui';
 import { groupCapabilities } from '../flowEditing';
-import { CAPABILITY_ENTRIES, FLOW_LIST_FIXTURES } from './canvasFixtures';
+import { CAPABILITY_ENTRIES } from './canvasFixtures';
 import { CanvasDropContext, CanvasDropZone } from './canvasDrop';
 import type { DesignNodeData } from './designNode';
 
-export type FlowSummary = (typeof FLOW_LIST_FIXTURES)[number];
-
 export const PALETTE_GROUPS = groupCapabilities(CAPABILITY_ENTRIES);
-
-const STATUS_TONE = { active: 'success', proposed: 'accent', inactive: 'neutral' } as const;
 
 export const noop = (): void => {};
 
@@ -25,54 +21,6 @@ export function FlowSearch() {
     <div className="designer-filters">
       <Input label="Search" type="search" placeholder="Name or id" value="" onChange={noop} />
     </div>
-  );
-}
-
-export function FlowStatus({ flow }: { flow: FlowSummary }) {
-  return <Tag tone={STATUS_TONE[flow.status]}>{flow.status}</Tag>;
-}
-
-export function FlowList({
-  selectedFlowId,
-  onSelectFlow,
-  onEditFlow,
-}: {
-  selectedFlowId: string | undefined;
-  onSelectFlow: (flowId: string) => void;
-  onEditFlow: (flowId: string) => void;
-}) {
-  return (
-    <ul className="designer-flow-list" aria-label="Flows">
-      {FLOW_LIST_FIXTURES.map((flow) => (
-        <li
-          key={flow.flowId}
-          className={flow.flowId === selectedFlowId ? 'dl-flow-row is-selected' : 'dl-flow-row'}
-        >
-          <button
-            type="button"
-            className="designer-flow"
-            aria-current={flow.flowId === selectedFlowId ? 'true' : undefined}
-            onClick={() => onSelectFlow(flow.flowId)}
-            onDoubleClick={() => onEditFlow(flow.flowId)}
-          >
-            <span className="designer-flow-name">{flow.name}</span>
-            <span className="designer-flow-meta">
-              <FlowStatus flow={flow} />
-              <span className="designer-mono">{flow.flowId}</span>
-              <span className="designer-flow-trigger">{flow.triggerKind}</span>
-            </span>
-          </button>
-          <Button
-            variant="secondary"
-            size="sm"
-            ariaLabel={`Edit ${flow.name}`}
-            onClick={() => onEditFlow(flow.flowId)}
-          >
-            Edit
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }
 

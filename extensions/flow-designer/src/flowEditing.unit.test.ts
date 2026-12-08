@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { flowSchema, NAMESPACED_ID_PATTERN } from '@anvil/sdk';
 import type { Flow } from '@anvil/sdk';
 import {
+  setFlowDetails,
   addEdge,
   addNode,
   defaultParamsFor,
@@ -229,5 +230,27 @@ describe('binding and blackboard helpers', () => {
   it('parses comma-separated names and drops empties', () => {
     expect(parseNameList('modelRef, tone ')).toEqual(['modelRef', 'tone']);
     expect(parseNameList('  ')).toBeUndefined();
+  });
+});
+
+describe('setFlowDetails', () => {
+  const flow: Flow = {
+    id: 'demo.flow',
+    name: 'Demo',
+    description: 'Old',
+    trigger: { kind: 'manual' },
+    nodes: [],
+    edges: [],
+  };
+
+  it('sets the name and a trimmed description', () => {
+    const next = setFlowDetails(flow, { name: 'Digest', description: '  Daily digest ' });
+    expect(next).toMatchObject({ name: 'Digest', description: 'Daily digest' });
+  });
+
+  it('leaves the description out when it is blank, so the document still parses', () => {
+    const next = setFlowDetails(flow, { name: 'Demo', description: '  ' });
+    expect('description' in next).toBe(false);
+    expect(flowSchema.safeParse(next).success).toBe(true);
   });
 });

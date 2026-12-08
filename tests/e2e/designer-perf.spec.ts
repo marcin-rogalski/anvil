@@ -54,7 +54,10 @@ test('the canvas renders and pans a 200-node flow', async () => {
     seedProposedFlow(join(home, 'anvil.db'), 'rev-perf-smoke', smokeFlow());
 
     await openInspectorView(window, 'Flow designer');
-    await window.getByRole('button', { name: /Perf smoke/ }).click();
+    await window
+      .getByRole('list', { name: 'Flows', exact: true })
+      .getByRole('button', { name: 'Edit Perf smoke', exact: true })
+      .click();
 
     // The render budget: every node of the chain appears within ten seconds of opening.
     await expect(window.locator('.react-flow__node')).toHaveCount(NODE_COUNT, { timeout: 10000 });

@@ -2,7 +2,7 @@ import '@xyflow/react/dist/style.css';
 import '../flowDesigner.css';
 import './designPage.css';
 import './designNode.css';
-import './flowDesignerPanel.css';
+import '../designerLayout.css';
 import type { GridRow } from './FieldStateGrid';
 import { FieldStateGrid } from './FieldStateGrid';
 import { FlowDesignerPanel } from './FlowDesignerPanel';

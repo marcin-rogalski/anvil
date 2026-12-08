@@ -38,6 +38,14 @@ export function triggerSummary(trigger: Trigger): string {
   }
 }
 
+export function describeTrigger(trigger: Trigger): string {
+  const summary =
+    trigger.kind === 'cron'
+      ? (describeCron(trigger.cron) ?? triggerSummary(trigger))
+      : triggerSummary(trigger);
+  return `${trigger.kind} · ${summary}`;
+}
+
 const WEEKDAY_NAMES = [
   'Sunday',
   'Monday',

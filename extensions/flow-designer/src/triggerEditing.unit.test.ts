@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultTriggerFor,
   describeCron,
+  describeTrigger,
   parseFilter,
   recordToRows,
   rowsToRecord,
@@ -105,5 +106,19 @@ describe('parseFilter', () => {
     expect(parseFilter('[1, 2]').error).toContain('JSON object');
     expect(parseFilter('null').error).toContain('JSON object');
     expect(parseFilter('"text"').error).toContain('JSON object');
+  });
+});
+
+describe('describeTrigger', () => {
+  it('names the kind, then the trigger in plain words', () => {
+    expect(describeTrigger({ kind: 'cron', cron: '0 16 * * 5' })).toBe('cron · at 16:00 on Friday');
+    expect(describeTrigger({ kind: 'http', method: 'POST', path: '/inbox' })).toBe(
+      'http · POST /inbox',
+    );
+    expect(describeTrigger({ kind: 'manual' })).toBe('manual · run it by hand');
+  });
+
+  it('falls back to the expression when a cron has no plain reading', () => {
+    expect(describeTrigger({ kind: 'cron', cron: '' })).toBe('cron · no expression yet');
   });
 });

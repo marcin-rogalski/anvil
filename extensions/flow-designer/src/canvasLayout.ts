@@ -6,6 +6,7 @@ export type FlowStatusFilter = 'all' | 'active' | 'proposed' | 'inactive';
 export interface FlowListItem {
   readonly flowId: string;
   readonly name: string;
+  readonly description?: string | undefined;
   readonly status: 'active' | 'proposed' | 'inactive';
   readonly triggerKind: string;
 }

@@ -1,6 +1,7 @@
 import type { Trigger } from '@anvil/sdk';
 import type { CapabilityEntry } from '../flowEditing';
-import { describeCron } from '../triggerEditing';
+import type { FlowListItem } from '../canvasLayout';
+import { describeTrigger } from '../triggerEditing';
 
 interface CapabilityFixture {
   readonly id: string;
@@ -44,9 +45,13 @@ export const CAPABILITY_ENTRIES: readonly CapabilityEntry[] = CAPABILITY_FIXTURE
 
 export const DIGEST_TRIGGER: Trigger = { kind: 'cron', cron: '0 7 * * *', tz: 'Europe/Warsaw' };
 
-export const DIGEST_TRIGGER_DETAIL = `cron · ${describeCron(DIGEST_TRIGGER.cron) ?? DIGEST_TRIGGER.cron}`;
+export const DIGEST_TRIGGER_DETAIL = describeTrigger(DIGEST_TRIGGER);
 
-export const FLOW_LIST_FIXTURES = [
+export interface FlowFixture extends FlowListItem {
+  readonly triggerDetail: string;
+}
+
+export const FLOW_LIST_FIXTURES: readonly [FlowFixture, ...FlowFixture[]] = [
   {
     flowId: 'demo.digest',
     name: 'Morning digest',
@@ -60,7 +65,7 @@ export const FLOW_LIST_FIXTURES = [
     name: 'Webhook inbox',
     status: 'proposed',
     triggerKind: 'http',
-    triggerDetail: 'http · POST /inbox',
+    triggerDetail: describeTrigger({ kind: 'http', method: 'POST', path: '/inbox' }),
     description: 'Files every message posted to the inbox webhook as a note.',
   },
   {
@@ -68,10 +73,9 @@ export const FLOW_LIST_FIXTURES = [
     name: 'Weekly review',
     status: 'inactive',
     triggerKind: 'cron',
-    triggerDetail: 'cron · Fridays at 16:00',
-    description: '',
+    triggerDetail: describeTrigger({ kind: 'cron', cron: '0 16 * * 5' }),
   },
-] as const;
+];
 
 export const MANY_FIELDS = [
   'title',

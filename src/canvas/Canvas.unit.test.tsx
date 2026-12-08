@@ -39,15 +39,15 @@ describe('Canvas', () => {
     expect(header).toContain('>Morning digest<');
     expect(header).not.toContain('>active<');
     expect(panel).toContain('>Run now<');
-    expect(panel).toContain('aria-label="Inspector" aria-pressed="true"');
+    expect(panel).toContain('aria-label="Flow inspector" aria-pressed="true"');
     expect(panel).not.toContain('>Edit trigger<');
     expect(panel).not.toContain('>History<');
   });
 
   it('gives both columns a resize handle and the inspector a close button', () => {
     expect(panel).toContain('aria-label="Resize the toolbox"');
-    expect(panel).toContain('aria-label="Resize the inspector"');
-    expect(panel).toContain('aria-label="Close the inspector"');
+    expect(panel).toContain('aria-label="Resize the flow inspector"');
+    expect(panel).toContain('aria-label="Close the flow inspector"');
   });
 
   it('leaves the flow details out of the editor inspector while no node is selected', () => {

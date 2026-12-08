@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateColumnWidth } from './columnResize';
+import { calculateColumnWidth } from './ColumnResizeHandle';
 
 const limits = { minPx: 200, maxPx: 400 };
 

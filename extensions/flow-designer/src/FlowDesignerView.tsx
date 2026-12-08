@@ -6,8 +6,8 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
-  Select,
   Spinner,
   Tag,
   TraceWaterfall,
@@ -15,8 +15,8 @@ import {
 import { diffFlows, getIpcClient } from '@anvil/sdk';
 import type { FactDto, Flow, FlowDiff, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
-import { filterFlows } from './canvasLayout';
-import type { FlowStatusFilter } from './canvasLayout';
+import { INITIAL_COLUMNS } from './designerColumns';
+import type { DesignerColumns } from './designerColumns';
 import { messageOf } from './errorMessage';
 import {
   addEdge,
@@ -33,21 +33,17 @@ import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowDiffSummary } from './FlowDiffSummary';
 import { FlowPalette } from './FlowPalette';
+import { FlowsHome } from './FlowsHome';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
 import { TriggerEditor } from './TriggerEditor';
 import { triggerSummary } from './triggerEditing';
 import './flowDesigner.css';
+import './designerLayout.css';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
 type RevisionSummary = IpcResponse<'flows.listRevisions'>['revisions'][number];
-
-const statusTone: Record<FlowSummary['status'], 'success' | 'accent' | 'neutral'> = {
-  active: 'success',
-  proposed: 'accent',
-  inactive: 'neutral',
-};
 
 interface OpenFlow {
   readonly flowId: string;
@@ -62,8 +58,8 @@ interface OpenFlow {
 export function FlowDesignerView() {
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<FlowStatusFilter>('all');
+  const [selectedFlowId, setSelectedFlowId] = useState<string | undefined>(undefined);
+  const [columns, setColumns] = useState<DesignerColumns>(INITIAL_COLUMNS);
   const [opened, setOpened] = useState<OpenFlow | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
@@ -169,10 +165,19 @@ export function FlowDesignerView() {
     if (summary !== undefined) open(summary);
   };
 
-  const visible = useMemo(
-    () => (listings === undefined ? [] : filterFlows(listings, { search, status })),
-    [listings, search, status],
-  );
+  const changeColumns = (change: Partial<DesignerColumns>): void =>
+    setColumns((current) => ({ ...current, ...change }));
+
+  // The editor opens from a fresh listing: a rename saved from the details moved the head.
+  const editFlow = (flowId: string): void => {
+    void reopenFlow(flowId).catch((error: unknown) => setLoadError(messageOf(error)));
+  };
+
+  const leaveEditor = (): void => {
+    resetWorkspace();
+    setOpened(undefined);
+    refresh();
+  };
 
   const groups = useMemo(
     () => (capabilities === undefined ? [] : groupCapabilities(capabilities)),
@@ -210,6 +215,7 @@ export function FlowDesignerView() {
   // flow before the first document arrives must not paint the first over the second.
   const open = (summary: FlowSummary): void => {
     resetWorkspace();
+    setSelectedFlowId(summary.flowId);
     setOpened({
       flowId: summary.flowId,
       revisionId: summary.headRevisionId,
@@ -445,88 +451,36 @@ export function FlowDesignerView() {
       ? undefined
       : opened.flow.nodes.find((node) => node.id === selectedNodeId);
 
+  if (opened === undefined) {
+    return (
+      <FlowsHome
+        listings={listings}
+        loadError={loadError}
+        selectedFlowId={selectedFlowId}
+        columns={columns}
+        onSelectFlow={setSelectedFlowId}
+        onEditFlow={editFlow}
+        onNewFlow={newFlow}
+        onRefresh={refresh}
+        onChangeColumns={changeColumns}
+      />
+    );
+  }
+
   return (
     <section className="designer-view">
-      <aside className="designer-sidebar">
-        <div className="designer-sidebar-header">
-          <h2 className="designer-heading">Flow designer</h2>
-          <div className="designer-sidebar-actions">
-            <Button variant="primary" onClick={newFlow}>
-              New flow
-            </Button>
-            <Button variant="secondary" onClick={refresh}>
-              Refresh
-            </Button>
-          </div>
-        </div>
-        <div className="designer-filters">
-          <Input
-            label="Search"
-            type="search"
-            placeholder="Name or id"
-            value={search}
-            onChange={setSearch}
-          />
-          <Select
-            label="Status"
-            value={status}
-            onChange={(value) => setStatus(value as FlowStatusFilter)}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'active', label: 'Active' },
-              { value: 'proposed', label: 'Proposed' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-          />
-        </div>
-        {loadError !== undefined ? (
-          <ErrorState title="The flow list could not be read" message={loadError} />
-        ) : listings === undefined ? (
-          <Spinner label="Loading flows" />
-        ) : visible.length === 0 ? (
-          <EmptyState
-            title={listings.length === 0 ? 'No flows yet' : 'No flows match'}
-            hint={
-              listings.length === 0
-                ? 'A saved flow appears here; an agent save arrives as a proposal until a human activates it.'
-                : 'Widen the search or the status filter.'
-            }
-          />
-        ) : (
-          <ul className="designer-flow-list" aria-label="Flows">
-            {visible.map((flow) => (
-              <li key={flow.flowId}>
-                <button
-                  type="button"
-                  className={
-                    opened?.flowId === flow.flowId ? 'designer-flow is-open' : 'designer-flow'
-                  }
-                  aria-current={opened?.flowId === flow.flowId ? 'true' : undefined}
-                  onClick={() => open(flow)}
-                >
-                  <span className="designer-flow-name">{flow.name}</span>
-                  <span className="designer-flow-meta">
-                    <Tag tone={statusTone[flow.status]}>{flow.status}</Tag>
-                    <span className="designer-mono">{flow.flowId}</span>
-                    <span className="designer-flow-trigger">{flow.triggerKind}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canEdit && capabilities !== undefined && groups.length > 0 ? (
+      {canEdit && capabilities !== undefined && groups.length > 0 ? (
+        <aside className="designer-sidebar">
           <section className="designer-section">
             <h3 className="designer-section-title">Palette</h3>
             <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
           </section>
-        ) : null}
-      </aside>
+        </aside>
+      ) : null}
       <div className="designer-main">
         <div className="designer-canvas">
-          {opened === undefined ? (
-            <EmptyState title="No flow open" hint="Pick a flow from the list to see its graph." />
-          ) : opened.error !== undefined ? (
+          <IconButton icon="back" label="All flows" onClick={leaveEditor} />
+          {opened.error !== undefined ? (
             <ErrorState
               title={`The flow "${opened.flowId}" could not be opened`}
               message={opened.error}

@@ -93,6 +93,20 @@ function defaultValueOf(field: JsonSchemaNode): unknown {
   }
 }
 
+export interface FlowDetailsChange {
+  readonly name: string;
+  readonly description: string | undefined;
+}
+
+// A blank description is written by leaving the key out, as the schema refuses an empty one.
+export function setFlowDetails(flow: Flow, change: FlowDetailsChange): Flow {
+  const { description: _previous, ...rest } = flow;
+  const description = change.description?.trim() ?? '';
+  return description === ''
+    ? { ...rest, name: change.name }
+    : { ...rest, name: change.name, description };
+}
+
 export function addNode(flow: Flow, node: FlowNode): Flow {
   return { ...flow, nodes: [...flow.nodes, node] };
 }

@@ -22,7 +22,7 @@ components are the reference; this epic moves them into the extension's real vie
       store an extension owns — and how the designer reads and writes it
 - [x] flow description: an optional `description` on the flow document, saved as a revision
       like the name; documents without one stay valid
-- [ ] home: the list of flows with search and each row's Edit; the inspector shows the
+- [x] home: the list of flows with search and each row's Edit; the inspector shows the
       selected flow's status, trigger and Edit, then its name and description; a
       double-click edits too
 - [ ] editor frame: back to the list, the flow's name, Run now and Save in the header;

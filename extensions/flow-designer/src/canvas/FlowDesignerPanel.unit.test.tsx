@@ -1,10 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FLOW_LIST_FIXTURES } from './canvasFixtures';
 import type { DesignNodeData } from './designNode';
-import { EditorInspector, FlowDetailsInspector } from './FlowDesignerPanel';
-
-const [flow] = FLOW_LIST_FIXTURES;
+import { EditorInspector } from './FlowDesignerPanel';
 
 const node = (kind: DesignNodeData['kind'], label: string): DesignNodeData => ({
   kind,
@@ -39,22 +36,5 @@ describe('EditorInspector', () => {
     expect(markup).toContain('>summarise<');
     expect(markup).toContain('>Inputs<');
     expect(markup).not.toContain('designer-trigger-editor');
-  });
-});
-
-describe('FlowDetailsInspector', () => {
-  const markup = renderToStaticMarkup(<FlowDetailsInspector flow={flow} onEdit={() => {}} />);
-  const head = markup.slice(0, markup.indexOf('dl-flow-details-title'));
-
-  it('heads the details with the status, the trigger and Edit', () => {
-    expect(head).toContain('>active<');
-    expect(head).toContain('cron · at 07:00');
-    expect(head).toContain('>Edit<');
-  });
-
-  it('puts the name and the description below the head', () => {
-    const body = markup.slice(markup.indexOf('dl-flow-details-title'));
-    expect(body).toContain('value="Morning digest"');
-    expect(body).toContain('Fetches the morning reading');
   });
 });

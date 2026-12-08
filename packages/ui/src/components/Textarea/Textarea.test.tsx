@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Textarea } from './Textarea';
 
 function Harness({ rows }: { rows?: number }) {
@@ -22,5 +22,14 @@ describe('Textarea', () => {
     render(<Textarea label="Notes" value="" onChange={() => {}} error="Too long" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Too long');
     expect(screen.getByLabelText('Notes')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('commits on blur, while Enter only breaks the line', async () => {
+    const onCommit = vi.fn();
+    render(<Textarea label="Notes" value="" onChange={() => {}} onCommit={onCommit} />);
+    await userEvent.type(screen.getByLabelText('Notes'), 'a{Enter}b');
+    expect(onCommit).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(onCommit).toHaveBeenCalledTimes(1);
   });
 });
