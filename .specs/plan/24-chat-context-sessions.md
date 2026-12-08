@@ -75,7 +75,7 @@ provider is proven against a local stub before omlx is restored.
 
 - [x] owner interview: what failed in epic 18's chat — answered 2026-12-08: the UI and the UX,
       and the omlx provider; recorded in Starting point
-- [ ] canvas page: the chat surface drawn on the design canvas — session list, stream with
+- [ ] canvas page (in progress): the chat surface drawn on the design canvas — session list, stream with
       folded thinking and calls, composer with model picker, meter and queue, the layers panel,
       a compaction entry, an error and a stopped turn — accepted before building
 - [ ] ADR: views that fill another extension's slots (decision 1)
