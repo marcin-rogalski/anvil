@@ -83,16 +83,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await row.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(row.getByText('active', { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // The journey starts from nothing: a new draft, given an event trigger.
+    // The journey starts from nothing: a new draft on the empty canvas.
     await openSurface(window, 'Flow designer');
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
-
-    await window.getByRole('button', { name: 'Edit trigger', exact: true }).click();
-    const triggerDialog = window.getByRole('dialog', { name: 'Trigger' });
-    await triggerDialog.getByLabel('Kind', { exact: true }).selectOption({ label: 'event' });
-    // A required field's label carries a "*", so these two match by substring.
-    await triggerDialog.getByLabel('Event type').fill('demo.journey');
-    await window.keyboard.press('Escape');
 
     // Two capabilities from the palette: the first carries the id the second binds to.
     const paletteEntry = window.locator('.dp-item', { hasText: 'demo.echo' });

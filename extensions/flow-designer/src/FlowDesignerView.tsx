@@ -40,7 +40,6 @@ import { FlowSidebar } from './FlowSidebar';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
-import { TriggerEditor } from './TriggerEditor';
 import { triggerSummary } from './triggerEditing';
 import './flowDesigner.css';
 import './designerLayout.css';
@@ -65,7 +64,6 @@ export function FlowDesignerView() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
-  const [triggerEditing, setTriggerEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
   const [running, setRunning] = useState(false);
@@ -161,7 +159,6 @@ export function FlowDesignerView() {
   const resetWorkspace = useCallback((): void => {
     setPositions({});
     setSelectedNodeId(undefined);
-    setTriggerEditing(false);
     setSaveError(undefined);
     setRunStatus(undefined);
     setRunError(undefined);
@@ -452,11 +449,6 @@ export function FlowDesignerView() {
               <span className="designer-trigger-summary">
                 {triggerSummary(opened.flow.trigger)}
               </span>
-              {canEdit ? (
-                <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                  Edit trigger
-                </Button>
-              ) : null}
             </div>
             {saveError !== undefined ? (
               <p className="designer-action-error" role="alert">
@@ -556,16 +548,6 @@ export function FlowDesignerView() {
             }
           />
         </div>
-        <Dialog
-          open={triggerEditing}
-          onClose={() => setTriggerEditing(false)}
-          title="Trigger"
-          placement="side"
-        >
-          {opened?.flow === undefined ? null : (
-            <TriggerEditor trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
-          )}
-        </Dialog>
         <Dialog
           open={proposalReviewOpen}
           onClose={() => setProposalReviewOpen(false)}
