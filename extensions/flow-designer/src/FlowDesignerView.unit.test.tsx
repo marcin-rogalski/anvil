@@ -73,11 +73,12 @@ describe('FlowDesignerView', () => {
 
     const root = createRoot(document.createElement('div'));
     await act(async () => root.render(<FlowDesignerView />));
-    expect(listCalls).toBe(1);
-    await append('flow.run.started');
-    expect(listCalls).toBe(1);
-    await append('flow.saved');
+    // The canvas and the floating flow list each hold their own copy of the list.
     expect(listCalls).toBe(2);
+    await append('flow.run.started');
+    expect(listCalls).toBe(2);
+    await append('flow.saved');
+    expect(listCalls).toBe(4);
     act(() => root.unmount());
   });
 });

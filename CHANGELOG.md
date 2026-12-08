@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's canvas is the full background: the flows list floats over its left edge
+  as a framed panel, the trigger bar and run status sit in a strip above the canvas, and the
+  fit keeps the graph clear of the list (epic 23, framing).
 - The flow designer's canvas re-arranges on every change: a committed link or a new node
   moves the graph back into its derived layout while a hand-moved node keeps its spot, and a
   drop carrying several links keeps them all (epic 23, flow designer).

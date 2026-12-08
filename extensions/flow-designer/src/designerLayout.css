@@ -29,6 +29,13 @@
   margin-left: auto;
 }
 
+/* The flow's chrome sits above the body, clear of the panels floating over the canvas. */
+.dl-flow-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-2);
+}
+
 /* The panel's slide starts past the edge; clipped, it never scrolls the surface. */
 .dl-editor-body {
   position: relative;
@@ -109,6 +116,24 @@
   padding-right: var(--anvil-space-1);
 }
 
+/* The flow list floats over the canvas' left edge: a framed surface like the right panel, so
+   the canvas keeps its full width underneath. */
+.dl-flow-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  min-height: 0;
+  padding: var(--anvil-space-3);
+  background: var(--anvil-raised);
+  border-right: var(--anvil-border-width) solid var(--anvil-border);
+  box-shadow: var(--anvil-shadow-sheet);
+}
+
 .dl-sidebar {
   display: flex;
   flex-direction: column;
@@ -116,6 +141,13 @@
   height: 100%;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* Inside the floating panel the list fills the column and scrolls; the design mock keeps its
+   own sidebar sizing. */
+.dl-flow-panel .dl-sidebar {
+  flex: 1;
+  height: auto;
 }
 
 .dl-sidebar-head {

@@ -3,8 +3,8 @@
 **Phase**: F product
 **Depends on**: 17, 20, 22
 **Delivers**: the flow designer as the design canvas draws it (`make canvas`, the flow designer
-page): the flows list in the shell's left menu, the canvas as the background, and one floating
-panel carrying the toolbox and the inspector. Nodes are the design's cards, links are
+page): the canvas as the full background, the flows list and the toolbox-and-inspector panel
+as framed surfaces floating over it. Nodes are the design's cards, links are
 drawn and moved by pointer, and the toolbox drags onto the canvas by pointer. The page's
 components are the reference; this epic moves them into the extension's real view.
 
@@ -17,9 +17,9 @@ components are the reference; this epic moves them into the extension's real vie
   every flow.
 - The designer is a workspace tab with the whole content area, not a view in the
   inspector drawer (ADR-0016).
-- The flows list sits in the shell's left menu and the canvas is the background; one floating
-  panel on the right carries the toolbox and the inspector, one tab each; a pencil per list
-  row edits the flow's name and description in a modal.
+- The canvas is the full background and the panels float over it: the flows list on the left,
+  one panel on the right carrying the toolbox and the inspector, one tab each; a pencil per
+  list row edits the flow's name and description in a modal.
 
 ## Tasks
 
@@ -48,6 +48,9 @@ components are the reference; this epic moves them into the extension's real vie
       them when dropped away, holding a linked output for a second draws one more; an input
       takes one link; a link is selectable and Delete or Backspace removes it; every landing
       runs the typed-edge check and a refused one shows its reason
+- [x] framing: the canvas becomes the full background; the flows list becomes a framed panel
+      floating over its left edge, the flow's trigger bar and run status move to a strip above
+      the canvas, and the fit keeps the graph clear of the list
 - [ ] toolbox: menu items are node cards with a grip and drag onto the canvas by pointer,
       creating the node with default params, where native drag and drop is not used
 - [ ] inspector: a selected step shows its parameter form, binding and provides/consumes;

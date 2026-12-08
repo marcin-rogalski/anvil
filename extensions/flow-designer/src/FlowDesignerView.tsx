@@ -33,6 +33,7 @@ import {
 import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowPalette } from './FlowPalette';
+import { FlowSidebar } from './FlowSidebar';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
@@ -430,7 +431,52 @@ export function FlowDesignerView() {
           />
         </div>
       </header>
+      {opened?.flow !== undefined ? (
+        <div className="dl-flow-meta">
+          {opened.readOnly ? (
+            <p className="designer-notice" role="status">
+              <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
+              document as proposed; it fires only once a human activates it.
+              <Button variant="secondary" onClick={() => setProposalReviewOpen(true)}>
+                Review proposal
+              </Button>
+            </p>
+          ) : null}
+          <div className="designer-trigger-bar">
+            <Tag tone="neutral">{opened.flow.trigger.kind}</Tag>
+            <span className="designer-trigger-summary">{triggerSummary(opened.flow.trigger)}</span>
+            {canEdit ? (
+              <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
+                Edit trigger
+              </Button>
+            ) : null}
+          </div>
+          {saveError !== undefined ? (
+            <p className="designer-action-error" role="alert">
+              {saveError}
+            </p>
+          ) : null}
+          {running || runStatus !== undefined ? (
+            <p className="designer-run-status" role="status">
+              <span>{runStatus ?? 'starting the run'}</span>
+              {lastTraceId !== undefined ? (
+                <Button variant="ghost" onClick={() => setWaterfallOpen(true)}>
+                  View trace
+                </Button>
+              ) : null}
+            </p>
+          ) : null}
+          {runError !== undefined ? (
+            <p className="designer-action-error" role="alert">
+              {runError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="dl-editor-body">
+        <aside className="dl-flow-panel" aria-label="Flow list">
+          <FlowSidebar />
+        </aside>
         <div className="designer-canvas">
           {opened === undefined ? (
             <EmptyState
@@ -445,61 +491,19 @@ export function FlowDesignerView() {
           ) : opened.flow === undefined ? (
             <Spinner label="Loading the flow document" />
           ) : (
-            <>
-              {opened.readOnly ? (
-                <p className="designer-notice" role="status">
-                  <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
-                  document as proposed; it fires only once a human activates it.
-                  <Button variant="secondary" onClick={() => setProposalReviewOpen(true)}>
-                    Review proposal
-                  </Button>
-                </p>
-              ) : null}
-              <div className="designer-trigger-bar">
-                <Tag tone="neutral">{opened.flow.trigger.kind}</Tag>
-                <span className="designer-trigger-summary">
-                  {triggerSummary(opened.flow.trigger)}
-                </span>
-                {canEdit ? (
-                  <Button variant="secondary" onClick={() => setTriggerEditing(true)}>
-                    Edit trigger
-                  </Button>
-                ) : null}
-              </div>
-              {saveError !== undefined ? (
-                <p className="designer-action-error" role="alert">
-                  {saveError}
-                </p>
-              ) : null}
-              {running || runStatus !== undefined ? (
-                <p className="designer-run-status" role="status">
-                  <span>{runStatus ?? 'starting the run'}</span>
-                  {lastTraceId !== undefined ? (
-                    <Button variant="ghost" onClick={() => setWaterfallOpen(true)}>
-                      View trace
-                    </Button>
-                  ) : null}
-                </p>
-              ) : null}
-              {runError !== undefined ? (
-                <p className="designer-action-error" role="alert">
-                  {runError}
-                </p>
-              ) : null}
-              <FlowCanvas
-                key={opened.revisionId}
-                flow={opened.flow}
-                positions={positions}
-                schemas={schemas}
-                canEdit={canEdit}
-                selectedNodeId={selectedNodeId}
-                onSelectNode={setSelectedNodeId}
-                onDropCapability={(capabilityId, position) => createNode(capabilityId, position)}
-                onRemoveNodes={handleRemoveNodes}
-                onConnectEdge={handleConnectEdge}
-                onRemoveEdges={handleRemoveEdges}
-              />
-            </>
+            <FlowCanvas
+              key={opened.revisionId}
+              flow={opened.flow}
+              positions={positions}
+              schemas={schemas}
+              canEdit={canEdit}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+              onDropCapability={(capabilityId, position) => createNode(capabilityId, position)}
+              onRemoveNodes={handleRemoveNodes}
+              onConnectEdge={handleConnectEdge}
+              onRemoveEdges={handleRemoveEdges}
+            />
           )}
         </div>
         <DesignerSidePanel

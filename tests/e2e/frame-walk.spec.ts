@@ -17,7 +17,7 @@ test('the frame lands on the flow designer, swaps the settings sidebar and keeps
     await expect(designer).toHaveAttribute('aria-selected', 'true');
     await expect(designer.locator('svg[data-icon="flow"]')).toBeVisible();
     await expect(
-      window.getByRole('complementary', { name: 'Flow designer sidebar', exact: true }),
+      window.getByRole('complementary', { name: 'Flow list', exact: true }),
     ).toBeVisible();
     await expect
       .poll(() =>

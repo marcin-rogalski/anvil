@@ -89,6 +89,9 @@ const NO_EDGES: Edge[] = [];
 
 const DELETE_KEYS = ['Backspace', 'Delete'];
 
+// The fit keeps the graph clear of the floating flow list: 276 = its 260px width plus a gap.
+const FIT_PADDING = { left: 276, right: 16, top: 16, bottom: 16 };
+
 function FlowCanvasInner({
   flow,
   positions,
@@ -290,10 +293,15 @@ function FlowCanvasInner({
           deleteKeyCode={canEdit ? DELETE_KEYS : null}
           nodesConnectable={false}
           fitView
+          fitViewOptions={{ padding: FIT_PADDING }}
           proOptions={{ hideAttribution: true }}
         >
           <Background />
-          <Controls showInteractive={false} />
+          <Controls
+            showInteractive={false}
+            className="designer-canvas-controls"
+            fitViewOptions={{ padding: FIT_PADDING }}
+          />
         </ReactFlow>
       </LinkDropSinkProvider>
     </section>

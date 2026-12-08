@@ -188,13 +188,17 @@
   min-height: 0;
 }
 
+/* The canvas is the unframed bottom layer: it fills the body and the panels float over it. */
 .designer-canvas-frame {
   position: relative;
   flex: 1;
   min-height: 0;
-  border: var(--anvil-border-width) solid var(--anvil-border);
-  border-radius: var(--anvil-radius-md);
   overflow: hidden;
+}
+
+/* The controls clear the floating flow list on the canvas' left edge. */
+.react-flow__panel.react-flow__controls.designer-canvas-controls {
+  left: calc(260px + var(--anvil-space-4));
 }
 
 .designer-connection-error {
