@@ -50,18 +50,19 @@ export function NodeInspector({
   };
 
   return (
-    <div className="designer-inspector">
-      <div className="designer-inspector-header">
-        <span className="designer-mono">{node.id}</span>
-        <span className="designer-inspector-actions">
-          <Button variant="secondary" onClick={onRemove}>
-            Remove
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
-        </span>
+    <div className="dl-inspector">
+      <div className="dl-inspector-head">
+        <h3 className="dl-inspector-title">{node.id}</h3>
+        <span className="designer-mono">{node.capability ?? node.binding ?? 'step'}</span>
       </div>
+      <span className="designer-inspector-actions">
+        <Button variant="secondary" onClick={onRemove}>
+          Remove
+        </Button>
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </span>
       <Toggle
         label="Dynamic binding"
         description="Resolve the node's capability at run time from a path instead of naming it here."

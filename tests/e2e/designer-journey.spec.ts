@@ -130,10 +130,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await window.getByRole('textbox', { name: /^Text/ }).fill('demo.echo');
     // The inspector's schema form commits its fields on submit; the toolbar Save writes
     // the document, so without this click the node keeps its default empty params.
-    await window
-      .locator('.designer-inspector')
-      .getByRole('button', { name: 'Apply params', exact: true })
-      .click();
+    await window.getByRole('button', { name: 'Apply params', exact: true }).click();
 
     await panelTabs.getByRole('tab', { name: 'Toolbox', exact: true }).click();
     await dropOnCanvas('right');

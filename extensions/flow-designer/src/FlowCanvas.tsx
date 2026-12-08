@@ -174,8 +174,8 @@ function FlowCanvasInner({
           id: graph.start.id,
           type: 'design',
           position: graph.start.position,
+          selected: graph.start.id === selectedRef.current,
           draggable: false,
-          selectable: false,
           deletable: false,
           data: {
             kind: 'start',

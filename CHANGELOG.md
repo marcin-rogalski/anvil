@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's inspector takes the design's three states: a selected step shows its
+  parameter form, binding and provides/consumes in the panel's quiet fields, the start opens
+  the trigger editor, and nothing selected shows the empty state (epic 23, inspector).
 - The flow designer's toolbox drags node cards by pointer: a palette item lifts, a ghost
   follows the pointer, and a drop on the canvas creates the node with default params where
   the ghost lands; native drag and drop is not used (epic 23, toolbox).

@@ -33,6 +33,8 @@ import {
 import type { CapabilityEntry } from './flowEditing';
 import { CanvasDropContext, CanvasDropZone } from './canvas/canvasDrop';
 import { DesignPalette } from './canvas/DesignPalette';
+import { TriggerInspector } from './canvas/TriggerInspector';
+import { TRIGGER_NODE_ID } from './canvasLayout';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowSidebar } from './FlowSidebar';
 import { NodeInspector } from './NodeInspector';
@@ -534,7 +536,9 @@ export function FlowDesignerView() {
               )
             }
             inspector={
-              canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
+              canEdit && opened.flow !== undefined && selectedNodeId === TRIGGER_NODE_ID ? (
+                <TriggerInspector trigger={opened.flow.trigger} onChange={handlePatchTrigger} />
+              ) : canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
                 <NodeInspector
                   flow={opened.flow}
                   node={selectedNode}
@@ -544,7 +548,10 @@ export function FlowDesignerView() {
                   onClose={() => setSelectedNodeId(undefined)}
                 />
               ) : (
-                <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
+                <EmptyState
+                  title="Nothing selected"
+                  hint="Select a node to see its settings, or the start for the trigger."
+                />
               )
             }
           />

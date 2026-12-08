@@ -53,7 +53,7 @@ components are the reference; this epic moves them into the extension's real vie
       the canvas, and the fit keeps the graph clear of the list
 - [x] toolbox: menu items are node cards with a grip and drag onto the canvas by pointer,
       creating the node with default params, where native drag and drop is not used
-- [ ] inspector: a selected step shows its parameter form, binding and provides/consumes;
+- [x] inspector: a selected step shows its parameter form, binding and provides/consumes;
       the start shows the trigger editor; nothing selected shows an empty state; fields
       rest quiet and show a border on hover and focus
 - [ ] proposals and runs: place the proposed-revision review and the run's trace in the new

@@ -5,14 +5,13 @@ import { INITIAL_COLUMNS } from '../designerColumns';
 import type { DesignerColumns } from '../designerColumns';
 import { DesignerSidePanel } from '../DesignerSidePanel';
 import { FlowList } from '../FlowList';
-import { TriggerEditor } from '../TriggerEditor';
-import { triggerSummary } from '../triggerEditing';
 import { DIGEST_TRIGGER, FLOW_LIST_FIXTURES } from './canvasFixtures';
 import type { FlowFixture } from './canvasFixtures';
 import { DesignFrame } from './DesignFrame';
 import type { DesignNodeData } from './designNode';
 import { DesignPalette } from './DesignPalette';
 import { PANEL_FRAGMENT } from './fragments';
+import { TriggerInspector } from './TriggerInspector';
 import {
   DropZoneScope,
   FlowActions,
@@ -113,6 +112,7 @@ export function FlowDesignerPanel() {
 
 /** What the editor's inspector shows: the selected node's settings, the trigger's for the start. */
 export function EditorInspector({ selectedNode }: { selectedNode: DesignNodeData | undefined }) {
+  const [trigger, setTrigger] = useState<Trigger>(DIGEST_TRIGGER);
   if (selectedNode === undefined) {
     return (
       <EmptyState
@@ -121,19 +121,8 @@ export function EditorInspector({ selectedNode }: { selectedNode: DesignNodeData
       />
     );
   }
-  if (selectedNode.kind === 'start') return <TriggerInspector />;
+  if (selectedNode.kind === 'start') {
+    return <TriggerInspector trigger={trigger} onChange={setTrigger} />;
+  }
   return <NodeFieldsInspector node={selectedNode} />;
-}
-
-function TriggerInspector() {
-  const [trigger, setTrigger] = useState<Trigger>(DIGEST_TRIGGER);
-  return (
-    <div className="dl-inspector">
-      <div className="dl-inspector-head">
-        <h3 className="dl-inspector-title">Trigger</h3>
-        <span className="designer-mono">{triggerSummary(trigger)}</span>
-      </div>
-      <TriggerEditor trigger={trigger} onChange={setTrigger} />
-    </div>
-  );
 }
