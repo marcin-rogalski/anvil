@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- Epic 23 merges to `main` (46aff41..c1d29b6): the flow designer is the design canvas, with the
+  canvas as background, floating list and panel, pointer-drawn links and toolbox, and the
+  drawer for proposals and traces (epic 23).
 - The flow designer's New flow keeps its draft after a row was clicked, instead of reopening
   that row; a rename saved from the list while the canvas holds unsaved edits survives the
   canvas' own save (epic 23, merge audit).
