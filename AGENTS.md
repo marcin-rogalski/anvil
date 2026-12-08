@@ -27,6 +27,7 @@ enforces the direction, and the deferral that suspended it: ADR-0010.
 | Why a decision was made              | `.specs/adr/`, index in its README                |
 | What to build next and in what order | `.specs/plan/` — the checkboxes are the board     |
 | How we work here                     | `.specs/workflow.md`, taxonomy `.specs/README.md` |
+| Who does the work here               | `.specs/team/roles/`, the `ai-team` skill         |
 | What changed and exactly when        | `CHANGELOG.md`                                    |
 | Recurring recipes                    | `skills/`                                         |
 | How the codebase names things        | `docs/naming.md`                                  |

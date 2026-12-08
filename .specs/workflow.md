@@ -52,6 +52,12 @@ One epic at a time, in its own Orca worktree. Within an epic:
 6. Check the task off in the plan; update the Orca card comment.
 7. Commit. An epic ends when its acceptance holds and the owner approves the merge.
 
+## The AI team
+
+Work is decomposed and assigned by the AI team: roles in `.specs/team/roles/`, the world
+skill in `.claude/skills/ai-team/SKILL.md`, and the install check in
+`.scripts/check-ai-team.mjs`.
+
 ## Commit conventions
 
 The message says why and which failure the change prevents; what changed is visible in

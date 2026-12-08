@@ -7,6 +7,12 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-08
+
+- The AI-team bootstrap installs (ai-team): four role files under `.specs/team/roles/`, the
+  `ai-team` world skill, the seam-doc convention at `.specs/seams/`, and the
+  `check-ai-team` validator that fails while any of them is missing.
+
 ### 2026-12-07
 
 - Epic 22 audit fixes: an agent's preference proposal lists each change in the prompt and
