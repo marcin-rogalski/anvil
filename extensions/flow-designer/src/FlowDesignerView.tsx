@@ -250,9 +250,15 @@ export function FlowDesignerView() {
 
   const canEdit = opened !== undefined && !opened.readOnly && opened.flow !== undefined;
 
-  // Every edit funnels through here: the working document moves, the dirty flag follows.
-  const patchWorking = (flow: Flow): void => {
-    setOpened((current) => (current === undefined ? current : { ...current, flow, dirty: true }));
+  // Every edit funnels through here: the working document moves, the dirty flag follows. The
+  // updater reads the latest document, so edits landing in one tick compose instead of the
+  // last overwriting the rest — a drop that moves several links keeps them all.
+  const patchWorking = (patch: (flow: Flow) => Flow): void => {
+    setOpened((current) =>
+      current?.flow === undefined
+        ? current
+        : { ...current, flow: patch(current.flow), dirty: true },
+    );
   };
 
   const createNode = (capabilityId: string, position: XYPosition | undefined): void => {
@@ -265,7 +271,7 @@ export function FlowDesignerView() {
       capability: capabilityId,
       params: defaultParamsFor(entry.inputSchema),
     };
-    patchWorking(addNode(opened.flow, node));
+    patchWorking((flow) => addNode(flow, node));
     if (position !== undefined) {
       setPositions((current) => ({ ...current, [id]: position }));
     }
@@ -274,11 +280,13 @@ export function FlowDesignerView() {
 
   const handleRemoveNodes = (nodeIds: readonly string[]): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    let next = opened.flow;
-    for (const nodeId of nodeIds) {
-      next = removeNode(next, nodeId);
-    }
-    patchWorking(next);
+    patchWorking((flow) => {
+      let next = flow;
+      for (const nodeId of nodeIds) {
+        next = removeNode(next, nodeId);
+      }
+      return next;
+    });
     if (selectedNodeId !== undefined && nodeIds.includes(selectedNodeId)) {
       setSelectedNodeId(undefined);
     }
@@ -286,26 +294,28 @@ export function FlowDesignerView() {
 
   const handlePatchNode = (patch: Partial<FlowNode>): void => {
     if (opened?.flow === undefined || selectedNodeId === undefined || !canEdit) return;
-    patchWorking(patchNode(opened.flow, selectedNodeId, patch));
+    patchWorking((flow) => patchNode(flow, selectedNodeId, patch));
   };
 
   const handleConnectEdge = (edge: FlowEdge): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    patchWorking(addEdge(opened.flow, edge));
+    patchWorking((flow) => addEdge(flow, edge));
   };
 
   const handleRemoveEdges = (edges: readonly FlowEdge[]): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    let next = opened.flow;
-    for (const edge of edges) {
-      next = removeEdge(next, edge);
-    }
-    patchWorking(next);
+    patchWorking((flow) => {
+      let next = flow;
+      for (const edge of edges) {
+        next = removeEdge(next, edge);
+      }
+      return next;
+    });
   };
 
   const handlePatchTrigger = (trigger: Trigger): void => {
     if (opened?.flow === undefined || !canEdit) return;
-    patchWorking({ ...opened.flow, trigger });
+    patchWorking((flow) => ({ ...flow, trigger }));
   };
 
   // The bridge stamps the author: a save from here lands on the active head. A rejection

@@ -116,6 +116,9 @@ function FlowCanvasInner({
   const [connectionError, setConnectionError] = useState<string | undefined>(undefined);
   const { screenToFlowPosition, setEdges } = useReactFlow();
   const selectedRef = useRef<string | undefined>(undefined);
+  // The nodes the user moved by hand keep that spot; every other node follows the derived
+  // layout on each re-seed, so a committed link or a new node re-arranges the graph.
+  const movedRef = useRef<ReadonlySet<string>>(new Set());
 
   const onNodesChange = useCallback((changes: NodeChangeset<Node>) => {
     setNodes((current) => changes.applyTo(current));
@@ -142,7 +145,9 @@ function FlowCanvasInner({
         return {
           id: node.id,
           type: 'design',
-          position: dragged.get(node.id) ?? positions[node.id] ?? node.position,
+          position: movedRef.current.has(node.id)
+            ? (dragged.get(node.id) ?? node.position)
+            : (positions[node.id] ?? node.position),
           selected: node.id === selectedRef.current,
           data: {
             // The trigger's card is the only start; a step with no named output reads as an end.
@@ -265,6 +270,9 @@ function FlowCanvasInner({
           defaultEdges={NO_EDGES}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
+          onNodeDragStop={(_event, node) => {
+            movedRef.current = new Set(movedRef.current).add(node.id);
+          }}
           onNodesDelete={(deleted) => onRemoveNodes(deleted.map((node) => node.id))}
           onEdgesDelete={(deleted) => {
             const deletedKeys = new Set(deleted.map((edge) => edge.id));

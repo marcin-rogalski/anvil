@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's canvas re-arranges on every change: a committed link or a new node
+  moves the graph back into its derived layout while a hand-moved node keeps its spot, and a
+  drop carrying several links keeps them all (epic 23, flow designer).
 - The flow designer's canvas draws links by pointer: an empty dot draws one, a linked dot
   moves or removes its links, every landing runs the typed-edge check and shows a refused
   one's reason, and a selected link goes with Delete or Backspace (epic 23, links by pointer).
