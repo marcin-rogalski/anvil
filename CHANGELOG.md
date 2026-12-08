@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The design canvas draws the chat surface as a second page: sessions in the sidebar, the
+  stream with folded thinking, calls and compaction, the composer with the model, the meter
+  and the queue, and the context panel with its layers (epic 24, canvas).
 - Epic 23 merges to `main` (46aff41..c1d29b6): the flow designer is the design canvas, with the
   canvas as background, floating list and panel, pointer-drawn links and toolbox, and the
   drawer for proposals and traces (epic 23).

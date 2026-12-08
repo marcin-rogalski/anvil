@@ -23,6 +23,10 @@ describe('Canvas', () => {
     );
   });
 
+  it('offers the chat surface as a second canvas page', () => {
+    expect(markup).toContain('>Chat<');
+  });
+
   it('draws every fragment once folded and once open', () => {
     const stateCount = markup.match(/class="design-grid-state"/g)?.length ?? 0;
     const rowCount = markup.match(/class="design-grid-fragment"/g)?.length ?? 0;
