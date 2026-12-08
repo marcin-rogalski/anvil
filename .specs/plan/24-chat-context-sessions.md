@@ -11,10 +11,11 @@ first task is the reference, as epic 23's was.
 
 ## Starting point
 
-Epic 18 shipped a chat stack, and the owner dropped it on 2026-12-08 because it did not work as
-wanted; the reasons were not recorded. The provider pattern in `docs/capabilities.md` survives
-and is reused. The first task asks the owner what failed, and each answer becomes a decision
-below before anything is built.
+Epic 18 shipped a chat stack, and the owner dropped it on 2026-12-08. The owner's answer,
+given the same day: it failed on the UI and the UX, and the omlx provider was failing — not on
+the architecture. The provider pattern in `docs/capabilities.md` survives and is reused. Two
+consequences shape this epic: the canvas page is accepted before any view is built, and the
+provider is proven against a local stub before omlx is restored.
 
 ## The shape
 
@@ -33,6 +34,10 @@ below before anything is built.
 - **The turn is a flow document** shipped by `chat`: each step is a node, so the waterfall
   shows the whole turn, and swapping `sessions` or `context` for another extension changes no
   code, only which capability answers.
+- **Views hold no data.** The chat's screens are fed by flows invoking the other extensions'
+  capabilities — history from `sessions`, the plan from `context`, the reply from the provider —
+  the way the core feeds every view; direct invocation stays for the model dropdown, as the
+  provider pattern sets.
 - **Sessions are facts.** `session.started`, `session.renamed`, `session.archived` and
   `session.forked` (naming the parent session and the fact it forks at) sit in the log; the list
   and the history are projections. A restart replays them; nothing else stores a conversation.
@@ -68,7 +73,8 @@ below before anything is built.
 
 ## Tasks
 
-- [ ] owner interview: what failed in epic 18's chat; each answer recorded as a decision here
+- [x] owner interview: what failed in epic 18's chat — answered 2026-12-08: the UI and the UX,
+      and the omlx provider; recorded in Starting point
 - [ ] canvas page: the chat surface drawn on the design canvas — session list, stream with
       folded thinking and calls, composer with model picker, meter and queue, the layers panel,
       a compaction entry, an error and a stopped turn — accepted before building
@@ -76,7 +82,8 @@ below before anything is built.
 - [ ] ADR: a conversation is facts; fork and resume replay them (decision 3)
 - [ ] core: slots — a manifest declares them, another extension's view fills one, the shell
       renders the fillers in order; the core knows slot ids, never what they mean
-- [ ] provider: `omlx-provider` restored from epic 18, its e2e against a local stub server
+- [ ] provider: the turn proven against a local stub provider first; `omlx-provider` restored
+      only when its own e2e passes, since the owner reports it was failing
 - [ ] sessions: the facts and their projections; `sessions.list`, `sessions.getHistory`,
       `sessions.fork`; the session list in the sidebar slot with status, search, rename,
       archive, and a title from the first prompt

@@ -33,6 +33,7 @@ dependency; numbers suggest execution order but dependencies rule.
 | 22  | [App settings](22-app-settings.md)                        | F product      | 15, 16, 20                 | Settings sections that persist; listener and MCP status chips                      |
 | 23  | [Flow designer redesign](23-flow-designer-redesign.md)    | F product      | 17, 20, 22                 | Home list with details; editor with pointer links, toolbox drag, resizable columns |
 | 24  | [Chat, context and sessions](24-chat-context-sessions.md) | F product      | 06, 07, 09, 15, 16, 20, 23 | Chat surface, sessions as facts, visible context; three extensions over slots      |
+| 25  | [Flow designer follow-ups](25-flow-designer-followups.md) | F product      | 23                         | The two minor defects the epic-23 merge audit left open                            |
 
 ## Dependency graph
 
@@ -60,6 +61,7 @@ dependency; numbers suggest execution order but dependencies rule.
               22 ◀── 15,16,20
               23 ◀── 17,20,22
               24 ◀── 06,07,09,15,16,20,23
+              25 ◀── 23
 ```
 
 ## Working agreement
