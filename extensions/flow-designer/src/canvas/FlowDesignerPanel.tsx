@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Trigger } from '@anvil/sdk';
 import { Button, EmptyState, IconButton } from '@anvil/ui';
 import { ColumnResizeHandle } from '../ColumnResizeHandle';
-import { INITIAL_COLUMNS } from '../designerColumns';
+import { INITIAL_COLUMNS, TOOLBOX_WIDTH } from '../designerColumns';
 import type { DesignerColumns } from '../designerColumns';
 import { FlowDetails } from '../FlowDetails';
 import { FlowList } from '../FlowList';
@@ -23,9 +23,6 @@ import {
   noop,
   PALETTE_GROUPS,
 } from './panelParts';
-
-// The narrowest toolbox still fits a menu card at its canvas width, with its dots.
-const TOOLBOX_WIDTH = { minPx: 240, maxPx: 400 };
 
 const [FIRST_FLOW] = FLOW_LIST_FIXTURES;
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ColumnResizeHandle } from './ColumnResizeHandle';
 import type { XYPosition } from '@xyflow/react';
 import {
   buildTraceTree,
@@ -10,12 +11,12 @@ import {
   Spinner,
   Tag,
   TraceWaterfall,
+  useViewLayout,
 } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { FactDto, Flow, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
-import { INITIAL_COLUMNS } from './designerColumns';
-import type { DesignerColumns } from './designerColumns';
+import { INITIAL_COLUMNS, TOOLBOX_WIDTH } from './designerColumns';
 import { messageOf } from './errorMessage';
 import {
   addEdge,
@@ -57,7 +58,7 @@ export function FlowDesignerView() {
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [selectedFlowId, setSelectedFlowId] = useState<string | undefined>(undefined);
-  const [columns, setColumns] = useState<DesignerColumns>(INITIAL_COLUMNS);
+  const [columns, changeColumns] = useViewLayout('flow.designer.canvas', INITIAL_COLUMNS);
   const [opened, setOpened] = useState<OpenFlow | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
   const [capabilities, setCapabilities] = useState<CapabilityEntry[] | undefined>(undefined);
@@ -145,9 +146,6 @@ export function FlowDesignerView() {
     const summary = listing.flows.find((flow) => flow.flowId === flowId);
     if (summary !== undefined) open(summary);
   };
-
-  const changeColumns = (change: Partial<DesignerColumns>): void =>
-    setColumns((current) => ({ ...current, ...change }));
 
   // The editor opens from a fresh listing: a rename saved from the details moved the head.
   const editFlow = (flowId: string): void => {
@@ -422,6 +420,13 @@ export function FlowDesignerView() {
                 <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
               </section>
             </div>
+            <ColumnResizeHandle
+              label="Resize the toolbox"
+              edge="end"
+              widthPx={columns.toolboxWidthPx}
+              {...TOOLBOX_WIDTH}
+              onResize={(toolboxWidthPx) => changeColumns({ toolboxWidthPx })}
+            />
           </div>
         ) : null}
         <div className="designer-canvas">

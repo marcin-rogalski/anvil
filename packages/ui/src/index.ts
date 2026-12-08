@@ -43,6 +43,7 @@ export { buildTraceTree, type TraceNode } from './components/TraceWaterfall/fact
 export { getTabIdForPanel, Tabs, type Tab } from './components/Tabs/Tabs';
 export { Tag, type TagTone } from './components/Tag/Tag';
 export { Textarea } from './components/Textarea/Textarea';
+export { useViewLayout } from './hooks/useViewLayout';
 export { Toggle } from './components/Toggle/Toggle';
 export { Tooltip } from './components/Tooltip/Tooltip';
 export { Placeholder } from './Placeholder';

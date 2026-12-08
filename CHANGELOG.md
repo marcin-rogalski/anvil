@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- A view's column widths and open panels persist across restarts: `@anvil/ui` gains
+  `useViewLayout`, reading and writing `anvil.layout.<viewId>` in the renderer and falling
+  back to defaults on a missing, malformed or blocked store (epic 23, columns, ADR-0015).
+- The designer's toolbox column resizes by its inner edge, by pointer or arrow keys, and
+  the widths and the inspector's open state persist for the view (epic 23, columns).
 - The designer's editor is the canvas frame: back, the flow's name, Run now and Save in
   the header; toolbox, canvas and inspector columns; the inspector always present with an
   empty state; revision history hidden (epic 23, editor frame).

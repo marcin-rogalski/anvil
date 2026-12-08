@@ -217,6 +217,8 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // Edit reopens the editor on the renamed flow.
     await window.keyboard.press('Escape');
     await window.getByRole('button', { name: 'All flows', exact: true }).click();
+    // The inspector stayed closed for the wire, and its state is one setting for the view.
+    await window.getByRole('button', { name: 'Flow inspector', exact: true }).click();
     await window.getByLabel('Name', { exact: true }).fill('Journey flow');
     await window.getByRole('heading', { level: 2, name: 'Flows', exact: true }).click();
     await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({

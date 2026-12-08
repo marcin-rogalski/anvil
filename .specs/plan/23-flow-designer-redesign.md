@@ -31,7 +31,7 @@ components are the reference; this epic moves them into the extension's real vie
       the main surface
 - [x] editor frame: back to the list, the flow's name, Run now and Save in the header;
       toolbox, canvas and inspector columns; history hidden
-- [ ] columns: each side column resizes by its inner edge, by pointer or arrow keys, while
+- [x] columns: each side column resizes by its inner edge, by pointer or arrow keys, while
       the canvas keeps its room; the inspector opens and closes only from the header
       toggle, its close button or Escape, and swipes as the extensions sheet does; widths
       and the open state persist per the ADR
