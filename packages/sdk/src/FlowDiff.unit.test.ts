@@ -106,4 +106,22 @@ describe('diffFlows', () => {
     expect(diff.isTriggerChanged).toBe(true);
     expect(diff.trigger.after).toEqual({ kind: 'event', type: 'sensor.*' });
   });
+
+  it('detects a description that is added, changed or removed', () => {
+    const described = flowAt({ description: 'Daily digest' });
+    expect(diffFlows(flowAt(), described).description).toEqual({
+      before: undefined,
+      after: 'Daily digest',
+    });
+    expect(diffFlows(described, flowAt({ description: 'Weekly' })).isDescriptionChanged).toBe(true);
+    expect(diffFlows(described, flowAt()).isDescriptionChanged).toBe(true);
+    expect(diffFlows(described, flowAt({ description: 'Daily digest' })).isDescriptionChanged).toBe(
+      false,
+    );
+  });
+
+  it("counts a new flow's description as a change only when it has one", () => {
+    expect(diffFlows(undefined, flowAt()).isDescriptionChanged).toBe(false);
+    expect(diffFlows(undefined, flowAt({ description: 'Daily' })).isDescriptionChanged).toBe(true);
+  });
 });

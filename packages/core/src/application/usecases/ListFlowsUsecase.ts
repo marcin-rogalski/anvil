@@ -20,6 +20,7 @@ export class ListFlowsUsecase implements ListFlowsPort {
       flows.push({
         flowId: head.flowId,
         name: revision.content.name,
+        description: revision.content.description,
         status: head.status,
         triggerKind: revision.content.trigger.kind,
         headRevisionId: head.revisionId,

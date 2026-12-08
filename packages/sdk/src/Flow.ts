@@ -55,6 +55,7 @@ export type FlowEdge = z.infer<typeof flowEdgeSchema>;
 export const flowSchema = z.object({
   id: z.string().regex(NAMESPACED_ID_PATTERN),
   name: z.string().min(1),
+  description: z.string().min(1).optional(),
   trigger: triggerSchema,
   nodes: z.array(flowNodeSchema),
   edges: z.array(flowEdgeSchema),

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- A flow may carry a description. `flows.list` returns it over IPC and MCP, and a proposal
+  that only changes it shows the change in both diff views; a flow without one keeps its
+  revision id (epic 23, flow description).
 - ADR-0015: a view's layout state, such as column widths and an open inspector, lives in the
   renderer's local storage under the view's id, so a resize records no fact and asks no
   approval (epic 23, ADR task).

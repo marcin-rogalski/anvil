@@ -68,4 +68,49 @@ describe('ApprovalsView', () => {
       'Port: 8080',
     ]);
   });
+
+  it("shows a proposal's changed description in its diff", async () => {
+    const flowApproval: ApprovalDto = {
+      ...revokeApproval,
+      id: 'approval-flow',
+      subject: { kind: 'flowRevision', flowId: 'demo.flow', revisionId: 'rev-proposed' },
+    };
+    const revisionWith = (revisionId: string, description: string) => ({
+      status: 'ok',
+      revision: {
+        flowId: 'demo.flow',
+        revisionId,
+        status: 'active',
+        author: 'human',
+        createdAt: '2026-12-08T09:00:00.000Z',
+        content: {
+          id: 'demo.flow',
+          name: 'Demo flow',
+          description,
+          trigger: { kind: 'manual' },
+          nodes: [],
+          edges: [],
+        },
+      },
+    });
+    const responses: Record<string, (request: { revisionId?: string }) => unknown> = {
+      'approvals.list': () => ({ approvals: [flowApproval] }),
+      'flows.list': () => ({
+        flows: [{ flowId: 'demo.flow', activeRevisionId: 'rev-active' }],
+      }),
+      'flows.getRevision': ({ revisionId = '' }) =>
+        revisionWith(revisionId, revisionId === 'rev-active' ? 'Daily' : 'Weekly'),
+    };
+    setIpcClient({
+      invoke: async (channel: string, request: { revisionId?: string }) =>
+        responses[channel]?.(request),
+      on: () => () => {},
+    } as unknown as IpcBridge);
+    await act(async () => root.render(<ApprovalsView />));
+    const diffButton = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Diff',
+    );
+    await act(async () => diffButton?.click());
+    expect(document.body.textContent).toContain('Daily → Weekly');
+  });
 });

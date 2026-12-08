@@ -239,6 +239,7 @@ export const ipcChannels = {
             .object({
               flowId: z.string().min(1),
               name: z.string().min(1),
+              description: z.string().min(1).optional(),
               status: z.enum(['active', 'proposed', 'inactive']),
               triggerKind: z.string().min(1),
               headRevisionId: z.string().min(1),

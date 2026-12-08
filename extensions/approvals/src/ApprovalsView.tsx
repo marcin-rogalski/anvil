@@ -295,6 +295,7 @@ function RevisionDiff({ state }: { state: DiffState | undefined }) {
   const isUnchanged =
     !diff.isNew &&
     !diff.isNameChanged &&
+    !diff.isDescriptionChanged &&
     !diff.isTriggerChanged &&
     diff.addedNodes.length === 0 &&
     diff.removedNodes.length === 0 &&
@@ -312,6 +313,14 @@ function RevisionDiff({ state }: { state: DiffState | undefined }) {
           <h3 className="diff-section-title">Name</h3>
           <p className="approvals-mono">
             {diff.name.before ?? '—'} → {diff.name.after}
+          </p>
+        </section>
+      ) : null}
+      {diff.isDescriptionChanged ? (
+        <section className="diff-section">
+          <h3 className="diff-section-title">Description</h3>
+          <p>
+            {diff.description.before ?? '—'} → {diff.description.after ?? '—'}
           </p>
         </section>
       ) : null}

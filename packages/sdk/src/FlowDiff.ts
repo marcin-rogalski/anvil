@@ -14,6 +14,11 @@ export interface FlowDiff {
   readonly isNew: boolean;
   readonly name: { readonly before: string | undefined; readonly after: string };
   readonly isNameChanged: boolean;
+  readonly description: {
+    readonly before: string | undefined;
+    readonly after: string | undefined;
+  };
+  readonly isDescriptionChanged: boolean;
   readonly trigger: { readonly before: Trigger | undefined; readonly after: Trigger };
   readonly isTriggerChanged: boolean;
   readonly addedNodes: readonly FlowNode[];
@@ -29,6 +34,8 @@ export function diffFlows(before: Flow | undefined, after: Flow): FlowDiff {
       isNew: true,
       name: { before: undefined, after: after.name },
       isNameChanged: true,
+      description: { before: undefined, after: after.description },
+      isDescriptionChanged: after.description !== undefined,
       trigger: { before: undefined, after: after.trigger },
       isTriggerChanged: true,
       addedNodes: [...after.nodes],
@@ -53,6 +60,8 @@ export function diffFlows(before: Flow | undefined, after: Flow): FlowDiff {
     isNew: false,
     name: { before: before.name, after: after.name },
     isNameChanged: before.name !== after.name,
+    description: { before: before.description, after: after.description },
+    isDescriptionChanged: before.description !== after.description,
     trigger: { before: before.trigger, after: after.trigger },
     isTriggerChanged: canonicalJson(before.trigger) !== canonicalJson(after.trigger),
     addedNodes: after.nodes.filter((node) => !beforeNodes.has(node.id)),

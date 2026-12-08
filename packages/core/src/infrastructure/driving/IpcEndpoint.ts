@@ -206,6 +206,7 @@ export class IpcEndpoint {
           flows: result.flows.map((flow) => ({
             flowId: flow.flowId,
             name: flow.name,
+            description: flow.description,
             status: flow.status,
             triggerKind: flow.triggerKind,
             headRevisionId: flow.headRevisionId,

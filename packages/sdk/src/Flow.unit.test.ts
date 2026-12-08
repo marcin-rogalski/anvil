@@ -18,6 +18,15 @@ describe('flowSchema', () => {
     expect(flowSchema.parse(manualFlow)).toEqual(manualFlow);
   });
 
+  it('parses a flow with a description', () => {
+    const described = { ...manualFlow, description: 'Answers one agent turn' };
+    expect(flowSchema.parse(described)).toEqual(described);
+  });
+
+  it('rejects an empty description, which is written by leaving it out', () => {
+    expect(flowSchema.safeParse({ ...manualFlow, description: '' }).success).toBe(false);
+  });
+
   it('rejects a flow id without a namespace', () => {
     expect(flowSchema.safeParse({ ...manualFlow, id: 'turn' }).success).toBe(false);
   });

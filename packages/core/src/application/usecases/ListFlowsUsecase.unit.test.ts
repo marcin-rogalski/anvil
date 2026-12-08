@@ -104,6 +104,16 @@ describe('ListFlowsUsecase', () => {
     ]);
   });
 
+  it("lists a flow's description from its head revision", async () => {
+    const described = { ...flowAt('demo.flow', 'Demo flow', 'manual'), description: 'Digest' };
+    const store = new StubFlowStore(
+      [{ flowId: 'demo.flow', revisionId: 'rev-1', status: 'active' }],
+      [revisionFor('rev-1', described, 'active')],
+    );
+    const [listed] = (await new ListFlowsUsecase({ store }).listFlows()).flows;
+    expect(listed?.description).toBe('Digest');
+  });
+
   it('names the newest active revision behind a proposed head', async () => {
     const first = flowAt('demo.flow', 'Demo flow', 'manual');
     const second = { ...first, name: 'Demo flow v2' };

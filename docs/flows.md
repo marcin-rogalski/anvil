@@ -11,6 +11,7 @@ every other surface reads. Versioning of these documents is ADR-0004.
 interface Flow {
   id: string;
   name: string;
+  description?: string; // what the flow is for, in the owner's words
   trigger: Trigger; // docs/triggers.md — event | http | cron | once | manual
   nodes: FlowNode[];
   edges: FlowEdge[];

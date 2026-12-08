@@ -16,6 +16,7 @@ function nodeIds(nodes: readonly FlowNode[]): string {
 export function FlowDiffSummary({ diff }: { diff: FlowDiff }) {
   const unchanged =
     !diff.isNameChanged &&
+    !diff.isDescriptionChanged &&
     !diff.isTriggerChanged &&
     diff.addedNodes.length === 0 &&
     diff.removedNodes.length === 0 &&
@@ -31,6 +32,12 @@ export function FlowDiffSummary({ diff }: { diff: FlowDiff }) {
         <p>
           <span className="designer-history-diff-key">name</span> {diff.name.before ?? '(none)'} →{' '}
           {diff.name.after}
+        </p>
+      ) : null}
+      {diff.isDescriptionChanged ? (
+        <p>
+          <span className="designer-history-diff-key">description</span>{' '}
+          {diff.description.before ?? '(none)'} → {diff.description.after ?? '(none)'}
         </p>
       ) : null}
       {diff.isTriggerChanged ? (

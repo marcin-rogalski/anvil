@@ -1,9 +1,10 @@
 import type { FlowHeadStatus } from '../adapters/FlowStorePort';
 
-/** One flow as the settings surface shows it: identity, head status, trigger kind. */
+/** One flow as a list shows it: identity, description, head status, trigger kind. */
 export interface FlowListing {
   readonly flowId: string;
   readonly name: string;
+  readonly description?: string | undefined;
   readonly status: FlowHeadStatus;
   readonly triggerKind: string;
   /** The document the engine runs today; undefined while the flow has never been active. */
