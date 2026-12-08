@@ -44,7 +44,7 @@ components are the reference; this epic moves them into the extension's real vie
       description in a modal
 - [x] node card: the design's start, step and end cards; a node with more than one field a
       side folds them into one dot a side and unfolds; derived start links
-- [ ] links by pointer: an empty dot draws a link, a linked dot moves its links or removes
+- [x] links by pointer: an empty dot draws a link, a linked dot moves its links or removes
       them when dropped away, holding a linked output for a second draws one more; an input
       takes one link; a link is selectable and Delete or Backspace removes it; every landing
       runs the typed-edge check and a refused one shows its reason

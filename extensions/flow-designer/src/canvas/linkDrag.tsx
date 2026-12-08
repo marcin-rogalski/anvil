@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import type { Edge, XYPosition } from '@xyflow/react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import type { PointerEvent } from 'react';
@@ -83,6 +84,82 @@ function getOppositeType(type: PortType): PortType {
 
 type DragMode = 'move' | 'draw';
 
+// What a drop changed on the canvas, for a surface that keeps its edges in a document.
+export interface LinkDrop {
+  readonly added: readonly Edge[];
+  readonly moved: readonly { readonly fromId: string; readonly edge: Edge }[];
+  readonly removed: readonly string[];
+}
+
+type LinkDropSink = (drop: LinkDrop) => void;
+
+// The design page keeps its edges in the canvas; the real canvas keeps them in the document
+// and commits each drop through this context, which stays undefined without a provider.
+const LinkDropSinkContext = createContext<LinkDropSink | undefined>(undefined);
+
+export const LinkDropSinkProvider = LinkDropSinkContext.Provider;
+
+/** The edges a drop leaves behind, computed apart from the canvas so a refusal can refuse. */
+export function applyDrop(
+  current: readonly Edge[],
+  mode: DragMode,
+  end: LinkEnd,
+  grabbedIds: ReadonlySet<string>,
+  dropType: PortType,
+  port: (PortAddress & { readonly fieldIds: readonly string[] }) | undefined,
+): Edge[] {
+  if (mode === 'move') {
+    if (port === undefined) return current.filter((edge) => !grabbedIds.has(edge.id));
+    const moved = pointEdgesAt(current, grabbedIds, end.type, {
+      nodeId: port.nodeId,
+      handleId: pickFieldFor(current, { ...port, type: dropType }) ?? '',
+    });
+    return removeDisplacedLinks(moved, grabbedIds);
+  }
+  const draft = current.find((edge) => edge.id === DRAFT_EDGE_ID);
+  const rest = current.filter((edge) => edge.id !== DRAFT_EDGE_ID);
+  if (draft === undefined || port === undefined || port.nodeId === end.nodeId) return rest;
+  const landed = pointEdgesAt([draft], new Set([DRAFT_EDGE_ID]), dropType, {
+    nodeId: port.nodeId,
+    handleId: pickFieldFor(rest, { ...port, type: dropType }) ?? '',
+  })[0];
+  if (landed === undefined) return rest;
+  const link = linkBetween(
+    { nodeId: landed.source, handleId: landed.sourceHandle ?? '' },
+    { nodeId: landed.target, handleId: landed.targetHandle ?? '' },
+  );
+  return removeDisplacedLinks(
+    [...rest.filter((edge) => edge.id !== link.id), link],
+    new Set([link.id]),
+  );
+}
+
+/** The delta between two canvas edge sets: what a drop added, moved and removed. */
+export function diffDrop(before: readonly Edge[], after: readonly Edge[]): LinkDrop {
+  const beforeById = new Map(before.map((edge) => [edge.id, edge]));
+  const afterById = new Map(after.map((edge) => [edge.id, edge]));
+  const isDraft = (edge: Edge): boolean => edge.id === DRAFT_EDGE_ID;
+  const added = after.filter((edge) => !isDraft(edge) && !beforeById.has(edge.id));
+  const removed = before
+    .filter((edge) => !isDraft(edge) && !afterById.has(edge.id))
+    .map((edge) => edge.id);
+  const moved = after.flatMap((edge) => {
+    const previous = beforeById.get(edge.id);
+    if (previous === undefined || sameEnds(previous, edge)) return [];
+    return [{ fromId: edge.id, edge }];
+  });
+  return { added, moved, removed };
+}
+
+function sameEnds(a: Edge, b: Edge): boolean {
+  return (
+    a.source === b.source &&
+    a.sourceHandle === b.sourceHandle &&
+    a.target === b.target &&
+    a.targetHandle === b.targetHandle
+  );
+}
+
 /**
  * Drags links from a dot. A linked dot lifts its links: on a dot of the same side they move
  * there, anywhere else they go. An empty dot, or an output held still for HOLD_MS, draws a new link.
@@ -90,6 +167,7 @@ type DragMode = 'move' | 'draw';
 export function useLinkDrag(): (event: PointerEvent<HTMLElement>, end: LinkEnd) => void {
   const { addNodes, getEdges, screenToFlowPosition, setEdges, setNodes, updateNode } =
     useReactFlow();
+  const sink = useContext(LinkDropSinkContext);
 
   const beginDrag = (
     frame: HTMLElement,
@@ -131,32 +209,13 @@ export function useLinkDrag(): (event: PointerEvent<HTMLElement>, end: LinkEnd) 
     return (drop) => {
       delete frame.dataset.linkDrop;
       const port = findPortNear(frame, drop, dropType);
-      setEdges((current) => {
-        if (mode === 'move') {
-          if (port === undefined) return current.filter((edge) => !grabbedIds.has(edge.id));
-          const moved = pointEdgesAt(current, grabbedIds, end.type, {
-            nodeId: port.nodeId,
-            handleId: pickFieldFor(current, { ...port, type: dropType }) ?? '',
-          });
-          return removeDisplacedLinks(moved, grabbedIds);
-        }
-        const draft = current.find((edge) => edge.id === DRAFT_EDGE_ID);
-        const rest = current.filter((edge) => edge.id !== DRAFT_EDGE_ID);
-        if (draft === undefined || port === undefined || port.nodeId === end.nodeId) return rest;
-        const landed = pointEdgesAt([draft], new Set([DRAFT_EDGE_ID]), dropType, {
-          nodeId: port.nodeId,
-          handleId: pickFieldFor(rest, { ...port, type: dropType }) ?? '',
-        })[0];
-        if (landed === undefined) return rest;
-        const link = linkBetween(
-          { nodeId: landed.source, handleId: landed.sourceHandle ?? '' },
-          { nodeId: landed.target, handleId: landed.targetHandle ?? '' },
-        );
-        return removeDisplacedLinks(
-          [...rest.filter((edge) => edge.id !== link.id), link],
-          new Set([link.id]),
-        );
-      });
+      const current = getEdges();
+      const result = applyDrop(current, mode, end, grabbedIds, dropType, port);
+      setEdges(result);
+      const landed = diffDrop(current, result);
+      if (landed.added.length > 0 || landed.moved.length > 0 || landed.removed.length > 0) {
+        sink?.(landed);
+      }
       setNodes((nodes) => nodes.filter((node) => node.id !== CURSOR_NODE_ID));
       restDotAt(drop);
     };

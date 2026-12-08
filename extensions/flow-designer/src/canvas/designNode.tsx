@@ -178,7 +178,7 @@ export function CanvasNode({ id, data, selected }: NodeProps<DesignNode>) {
   );
 }
 
-function HandlePort(props: PortProps) {
+export function HandlePort(props: PortProps) {
   const nodeId = useNodeId();
   const startLinkDrag = useLinkDrag();
   const isInteractive = !props.isStacked && nodeId !== null;

@@ -1,7 +1,9 @@
 import type { Edge } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import {
+  applyDrop,
   createLinkId,
+  diffDrop,
   listGrabbedEdgeIds,
   pickFieldFor,
   pointEdgesAt,
@@ -88,5 +90,72 @@ describe('createLinkId', () => {
     expect(
       createLinkId({ source: 'fetch', sourceHandle: 'body', target: 'note', targetHandle: 'body' }),
     ).toBe('fetch.body->note.body');
+  });
+});
+
+describe('applyDrop and diffDrop', () => {
+  const DRAFT: Edge = {
+    id: 'link-draft',
+    source: 'fetch',
+    sourceHandle: 'body',
+    target: 'link-cursor',
+    targetHandle: 'in',
+  };
+  const end = { nodeId: 'fetch', type: 'source', fieldIds: ['body'] } as const;
+
+  it('draws the draft onto a free dot and drops the draft', () => {
+    const result = applyDrop([DRAFT], 'draw', end, new Set(), 'target', {
+      nodeId: 'note',
+      handleId: 'body',
+      fieldIds: ['body'],
+    });
+    expect(result.map((edge) => edge.id)).toEqual(['fetch.body->note.body']);
+    expect(diffDrop([DRAFT], result)).toEqual({
+      added: result,
+      moved: [],
+      removed: [],
+    });
+  });
+
+  it('displaces the link already on the input it lands on', () => {
+    const taken: Edge = {
+      id: 'c',
+      source: 'summarise',
+      sourceHandle: 'summary',
+      target: 'note',
+      targetHandle: 'body',
+    };
+    const result = applyDrop([DRAFT, taken], 'draw', end, new Set(), 'target', {
+      nodeId: 'note',
+      handleId: 'body',
+      fieldIds: ['body'],
+    });
+    const drop = diffDrop([DRAFT, taken], result);
+    expect(drop.added.map((edge) => edge.id)).toEqual(['fetch.body->note.body']);
+    expect(drop.removed).toEqual(['c']);
+  });
+
+  it('moves the links of a linked dot to the dot they land on', () => {
+    // The dragged dot's own side is the end that moves: an input dot drags its link's target.
+    const inputEnd = { nodeId: 'summarise', type: 'target', fieldIds: ['text'] } as const;
+    const result = applyDrop(EDGES, 'move', inputEnd, new Set(['b']), 'target', {
+      nodeId: 'note',
+      handleId: 'title',
+      fieldIds: ['title'],
+    });
+    const moved = result.find((edge) => edge.id === 'b');
+    expect(moved).toMatchObject({ target: 'note', targetHandle: 'title' });
+    const drop = diffDrop(EDGES, result);
+    expect(drop.moved.map((move) => move.fromId)).toEqual(['b']);
+    expect(drop.added).toEqual([]);
+    // The input takes one link: the link already on it makes way.
+    expect(drop.removed).toEqual(['a']);
+  });
+
+  it('removes the links of a linked dot when the drop lands nowhere', () => {
+    const result = applyDrop(EDGES, 'move', end, new Set(['a', 'b']), 'target', undefined);
+    const drop = diffDrop(EDGES, result);
+    expect(drop.removed).toEqual(['a', 'b']);
+    expect(result.map((edge) => edge.id)).toEqual(['c']);
   });
 });

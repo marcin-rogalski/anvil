@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's canvas draws links by pointer: an empty dot draws one, a linked dot
+  moves or removes its links, every landing runs the typed-edge check and shows a refused
+  one's reason, and a selected link goes with Delete or Backspace (epic 23, links by pointer).
 - The flow designer's canvas draws the design's node cards: the trigger's card at the head
   of the chain, step and end cards, and a side with more than one field folded into one dot
   until the chevron opens it. The start links to every step with no inbound edge as derived

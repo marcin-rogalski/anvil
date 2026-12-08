@@ -1,5 +1,5 @@
 import type { Flow } from '@anvil/sdk';
-import { edgeKey } from './connections';
+import { edgeKey, WHOLE_HANDLE } from './connections';
 
 export type FlowStatusFilter = 'all' | 'active' | 'proposed' | 'inactive';
 
@@ -20,7 +20,10 @@ interface CanvasNode {
 interface CanvasEdge {
   readonly id: string;
   readonly source: string;
+  /** The dot the edge leaves on; absent on the derived start links, which no pointer grabs. */
+  readonly sourceHandle?: string;
   readonly target: string;
+  readonly targetHandle?: string;
   readonly label: string;
 }
 
@@ -83,7 +86,10 @@ export function toCanvasGraph(flow: Flow): CanvasGraph {
     .map((edge) => ({
       id: edgeKey(edge),
       source: edge.from.node,
+      // An absent output is the whole output, the same reading the engine's walk takes.
+      sourceHandle: edge.from.output ?? WHOLE_HANDLE,
       target: edge.to.node,
+      targetHandle: edge.to.input,
       label: edge.from.output ?? edge.to.input,
     }));
   const roots = nodes.filter((node) => !edges.some((edge) => edge.target === node.id));

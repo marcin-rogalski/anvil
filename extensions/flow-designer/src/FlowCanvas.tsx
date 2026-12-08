@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { Connection, Edge, Node, NodeChangeset, NodeProps, XYPosition } from '@xyflow/react';
+import type { Edge, Node, NodeChangeset, NodeProps, XYPosition } from '@xyflow/react';
 import {
   Background,
   Controls,
@@ -13,9 +13,11 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Flow, FlowEdge } from '@anvil/sdk';
-import { getPortClassName, NodeCard, useFoldedFields } from './canvas/designNode';
+import { getPortClassName, HandlePort, NodeCard, useFoldedFields } from './canvas/designNode';
 import type { DesignNodeData, PortProps } from './canvas/designNode';
 import './canvas/designNode.css';
+import { CursorNode, LinkDropSinkProvider } from './canvas/linkDrag';
+import type { LinkDrop } from './canvas/linkDrag';
 import { toCanvasGraph } from './canvasLayout';
 import {
   edgeForAttempt,
@@ -35,6 +37,7 @@ interface NodeCardData {
   readonly inputs: readonly string[];
   readonly outputs: readonly string[];
   readonly isExpanded: boolean;
+  readonly isEditable: boolean;
 }
 
 export function FlowCanvas({
@@ -78,7 +81,13 @@ export function FlowCanvas({
   );
 }
 
-const nodeTypes = { design: DesignerNode };
+const nodeTypes = { design: DesignerNode, cursor: CursorNode };
+
+// The canvas owns edges in the store; v13's setEdges only writes there when the flow was
+// initialised with defaultEdges, and silently drops every edge without them.
+const NO_EDGES: Edge[] = [];
+
+const DELETE_KEYS = ['Backspace', 'Delete'];
 
 function FlowCanvasInner({
   flow,
@@ -104,9 +113,8 @@ function FlowCanvasInner({
   onRemoveEdges: (edges: readonly FlowEdge[]) => void;
 }) {
   const [nodes, setNodes] = useState<Node[]>([]);
-  const [edges, setEdges] = useState<Edge[]>([]);
   const [connectionError, setConnectionError] = useState<string | undefined>(undefined);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, setEdges } = useReactFlow();
   const selectedRef = useRef<string | undefined>(undefined);
 
   const onNodesChange = useCallback((changes: NodeChangeset<Node>) => {
@@ -120,7 +128,7 @@ function FlowCanvasInner({
   // The document is the source; the canvas state is a view of it. A re-seed keeps
   // wherever a node was dragged (local state first), then a dropped placement, then
   // the derived layout — positions are ephemeral and never enter the document.
-  useEffect(() => {
+  const reseed = useCallback((): void => {
     const graph = toCanvasGraph(flow);
     const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
     setNodes((current) => {
@@ -147,6 +155,7 @@ function FlowCanvasInner({
             inputs: handles.inputs,
             outputs: handles.outputs,
             isExpanded: false,
+            isEditable: canEdit,
           } satisfies NodeCardData,
         };
       });
@@ -166,6 +175,7 @@ function FlowCanvasInner({
             inputs: [],
             outputs: ['payload'],
             isExpanded: false,
+            isEditable: canEdit,
           } satisfies NodeCardData,
         },
         ...steps,
@@ -175,7 +185,9 @@ function FlowCanvasInner({
       ...graph.edges.map((edge) => ({
         id: edge.id,
         source: edge.source,
+        sourceHandle: edge.sourceHandle ?? null,
         target: edge.target,
+        targetHandle: edge.targetHandle ?? null,
         label: edge.label,
       })),
       // The derived start links are drawn, never stored: neither pointer can remove them.
@@ -189,8 +201,11 @@ function FlowCanvasInner({
         className: 'designer-derived-edge',
       })),
     ]);
-    // The setters are stable; the effect re-runs on the document and the placements.
-  }, [flow, positions, schemas]);
+  }, [flow, positions, schemas, setEdges, canEdit]);
+
+  useEffect(() => {
+    reseed();
+  }, [reseed]);
 
   const onDrop = (event: DragEvent<HTMLElement>): void => {
     if (!canEdit) return;
@@ -200,24 +215,32 @@ function FlowCanvasInner({
     onDropCapability(capabilityId, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
 
-  // The shared comparison decides: the refusal is the engine's own reason, shown where
-  // the connection was attempted, and the edge simply never lands in the document.
-  const handleConnect = (connection: Connection): void => {
-    const attempt: ConnectionAttempt = {
-      source: connection.source ?? '',
-      sourceHandle: connection.sourceHandle,
-      target: connection.target ?? '',
-      targetHandle: connection.targetHandle,
-    };
-    const problem = findConnectionProblem(flow, schemas, attempt);
-    if (problem !== undefined) {
-      setConnectionError(problem);
-      return;
+  // A pointer drop commits through the document: every landing runs the shared comparison,
+  // and a refusal shows its reason and puts the canvas back to the document.
+  const commitDrop = (drop: LinkDrop): void => {
+    const attemptOf = (edge: Edge): ConnectionAttempt => ({
+      source: edge.source,
+      sourceHandle: edge.sourceHandle ?? null,
+      target: edge.target,
+      targetHandle: edge.targetHandle ?? null,
+    });
+    const staleKeys = new Set([...drop.removed, ...drop.moved.map((move) => move.fromId)]);
+    const removedEdges = flow.edges.filter((edge) => staleKeys.has(edgeKey(edge)));
+    const added: FlowEdge[] = [];
+    for (const edge of [...drop.added, ...drop.moved.map((move) => move.edge)]) {
+      const attempt = attemptOf(edge);
+      const problem = findConnectionProblem(flow, schemas, attempt);
+      if (problem !== undefined) {
+        setConnectionError(problem);
+        reseed();
+        return;
+      }
+      const flowEdge = edgeForAttempt(attempt);
+      if (flowEdge !== undefined) added.push(flowEdge);
     }
-    const edge = edgeForAttempt(attempt);
-    if (edge === undefined) return;
     setConnectionError(undefined);
-    onConnectEdge(edge);
+    if (removedEdges.length > 0) onRemoveEdges(removedEdges);
+    for (const edge of added) onConnectEdge(edge);
   };
 
   return (
@@ -236,35 +259,35 @@ function FlowCanvasInner({
           {connectionError}
         </p>
       )}
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onNodesDelete={(deleted) => onRemoveNodes(deleted.map((node) => node.id))}
-        onEdgesDelete={(deleted) => {
-          const deletedKeys = new Set(deleted.map((edge) => edge.id));
-          onRemoveEdges(flow.edges.filter((edge) => deletedKeys.has(edgeKey(edge))));
-        }}
-        onNodeClick={(_event, node) => {
-          if (canEdit) onSelectNode(node.id);
-        }}
-        onPaneClick={() => {
-          setConnectionError(undefined);
-          if (canEdit) onSelectNode(undefined);
-        }}
-        onConnect={(connection) => {
-          if (canEdit) handleConnect(connection);
-        }}
-        nodesDraggable={canEdit}
-        elementsSelectable={canEdit}
-        nodesConnectable={canEdit}
-        fitView
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+      <LinkDropSinkProvider value={canEdit ? commitDrop : undefined}>
+        <ReactFlow
+          nodes={nodes}
+          defaultEdges={NO_EDGES}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onNodesDelete={(deleted) => onRemoveNodes(deleted.map((node) => node.id))}
+          onEdgesDelete={(deleted) => {
+            const deletedKeys = new Set(deleted.map((edge) => edge.id));
+            onRemoveEdges(flow.edges.filter((edge) => deletedKeys.has(edgeKey(edge))));
+          }}
+          onNodeClick={(_event, node) => {
+            if (canEdit) onSelectNode(node.id);
+          }}
+          onPaneClick={() => {
+            setConnectionError(undefined);
+            if (canEdit) onSelectNode(undefined);
+          }}
+          nodesDraggable={canEdit}
+          elementsSelectable={canEdit}
+          deleteKeyCode={canEdit ? DELETE_KEYS : null}
+          nodesConnectable={false}
+          fitView
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </LinkDropSinkProvider>
     </section>
   );
 }
@@ -285,13 +308,12 @@ function DesignerNode({ id, data, selected }: NodeProps) {
       isSelected={selected}
       isExpanded={isExpanded}
       onToggleFields={toggleFields}
-      Port={ConnectPort}
+      Port={card.isEditable ? HandlePort : ConnectPort}
     />
   );
 }
 
-// The canvas connects its dots through React Flow; the design page's pointer drags come
-// later. The dots still take the pointer: a stacked dot hides under its group.
+// A read-only flow's dots: drawn like the design's, but no pointer takes them.
 function ConnectPort(props: PortProps) {
   return (
     <Handle

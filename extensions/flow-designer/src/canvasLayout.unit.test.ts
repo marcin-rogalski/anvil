@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Flow } from '@anvil/sdk';
+import { WHOLE_HANDLE } from './connections';
 import { filterFlows, toCanvasGraph, TRIGGER_NODE_ID } from './canvasLayout';
 
 const flowWith = (nodes: Flow['nodes'], edges: Flow['edges']): Flow => ({
@@ -108,6 +109,26 @@ describe('toCanvasGraph', () => {
       ['a__echoed__b.text', 'echoed'],
       ['a____c.text', 'text'],
     ]);
+  });
+
+  it('carries the document handles on every stored edge', () => {
+    const graph = toCanvasGraph(
+      flowWith(
+        [
+          { id: 'a', capability: 'system.echo' },
+          { id: 'b', capability: 'system.echo' },
+        ],
+        [
+          { from: { node: 'a', output: 'echoed' }, to: { node: 'b', input: 'text' } },
+          { from: { node: 'a' }, to: { node: 'b', input: 'other' } },
+        ],
+      ),
+    );
+    expect(graph.edges.map((edge) => [edge.sourceHandle, edge.targetHandle])).toEqual([
+      ['echoed', 'text'],
+      [WHOLE_HANDLE, 'other'],
+    ]);
+    expect(graph.derivedEdges.every((edge) => edge.sourceHandle === undefined)).toBe(true);
   });
 
   it('drops an edge whose endpoints are not in the document', () => {
