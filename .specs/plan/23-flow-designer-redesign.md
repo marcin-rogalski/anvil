@@ -58,7 +58,7 @@ components are the reference; this epic moves them into the extension's real vie
       rest quiet and show a border on hover and focus
 - [x] proposals and runs: place the proposed-revision review and the run's trace in the new
       layout, decided on the design canvas first
-- [ ] tests: unit for every new part; the e2e journey builds a flow from empty by pointer
+- [x] tests: unit for every new part; the e2e journey builds a flow from empty by pointer
       only, saves, runs and opens the trace
 - [ ] docs: `docs/ui-shell.md` flow designer section, the canvas page's open decisions
       settled or carried, and the changelog

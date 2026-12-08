@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's list, left menu, details modal, floating panel, selection store and
+  canvas drop zone carry unit tests, and the e2e journey walks the last untested route: the
+  start card opens the trigger editor (epic 23, tests).
 - The flow designer's proposed-revision review and the run's trace open as the shell's drawer
   floating over the canvas' right edge — no backdrop, the canvas stays the background; the
   strip's buttons open them and Escape closes (epic 23, proposals and runs).

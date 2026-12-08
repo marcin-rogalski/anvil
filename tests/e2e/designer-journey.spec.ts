@@ -253,6 +253,20 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       .locator('.designer-flow', { hasText: 'Journey flow' })
       .click();
     await expect(window.getByRole('button', { name: 'Run now', exact: true })).toBeVisible();
+
+    // The start card is the canvas' only route to the trigger. The panel closed for the wire,
+    // so it reopens from the header toggle before the inspector tab is read.
+    await window.getByRole('button', { name: 'Designer panel', exact: true }).click();
+    await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
+    const startCard = window.locator('.react-flow__node', {
+      has: window.locator('.dv-card.is-start'),
+    });
+    await startCard.click();
+    await expect(window.locator('.dl-inspector-title', { hasText: 'Trigger' })).toBeVisible();
+    await expect(window.locator('.designer-trigger-editor')).toBeVisible();
+    await expect(
+      window.getByText('A manual flow starts only when you run it.', { exact: true }),
+    ).toBeVisible();
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });
