@@ -33,16 +33,14 @@ export function FlowDesignerCanvasPage() {
       <section className="design-section" aria-label="Main surface">
         <h2 className="design-section-title">Main surface</h2>
         <p className="design-section-lead">
-          The Flow designer tab fills the shell's content area, with no shell sidebar beside it. The
-          editor of one flow. The back arrow leads to the list of every flow, whose details show in
-          the same inspector; Edit, on its row or in its details, or a double-click opens it in the
-          editor. Drag either column's inner edge to resize it. The inspector opens and closes from
-          the header, its title bar or Escape, and only there. Drag a menu item onto the canvas to
-          add it; the chevron opens a node's fields. Draw a link from an empty dot; pull a linked
-          dot to move its links, or drop them on the background to remove them. Hold a linked output
-          still for a second to draw one more link from it. Click a link or a node to select it;
-          Delete or Backspace removes it. With the inspector open, selecting the start shows its
-          trigger.
+          The list of every flow sits in the shell's left menu; its pencil opens the flow's name and
+          description in a modal. The canvas is the background: a click on a row opens that flow on
+          it. The floating panel on the right carries the toolbox and the inspector, one tab each;
+          its inner edge resizes it. Drag a menu item onto the canvas to add it; the chevron opens a
+          node's fields. Draw a link from an empty dot; pull a linked dot to move its links, or drop
+          them on the background to remove them. Hold a linked output still for a second to draw one
+          more link from it. Click a link or a node to select it; Delete or Backspace removes it.
+          Selecting the start shows its trigger in the inspector.
         </p>
         <div className="design-panel">
           <FlowDesignerPanel />
@@ -73,17 +71,13 @@ export function FlowDesignerCanvasPage() {
             step whose output nothing reads drops that dot. Should it?
           </li>
           <li>
-            Is a start edge stored in the flow, or drawn to whichever steps have no inputs? The
-            engine hands the trigger's payload to every step today.
+            Settled: the start edge is derived, not stored; it links to every step with no inputs.
           </li>
           <li>
-            Do the column widths and whether the inspector is open persist across sessions, and for
-            every flow alike?
+            Settled: the panel's width and open state persist across restarts, one setting for the
+            view (ADR-0015).
           </li>
-          <li>
-            The header lost History. Does the revision history move to the flow's properties in the
-            inspector, or somewhere else?
-          </li>
+          <li>Settled: revision history is hidden for now; it returns in a later epic.</li>
         </ul>
       </section>
     </div>

@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The flow designer's list moves to the shell's left menu and the canvas becomes the
+  background: a row click opens the flow on it, and each row's pencil edits the flow's name
+  and description in a modal. One floating panel on the right carries the toolbox and the
+  inspector, one tab each, resizing by its inner edge; the menu's Refresh also re-reads the
+  canvas' own copy of the list, so a flow written behind the app's back opens from it
+  (epic 23, layout pivot).
 - A view's column widths and open panels persist across restarts: `@anvil/ui` gains
   `useViewLayout`, reading and writing `anvil.layout.<viewId>` in the renderer and falling
   back to defaults on a missing, malformed or blocked store (epic 23, columns, ADR-0015).

@@ -58,25 +58,26 @@ test('the canvas renders and pans a 200-node flow', async () => {
     await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     await window
       .getByRole('list', { name: 'Flows', exact: true })
-      .getByRole('button', { name: 'Edit Perf smoke', exact: true })
+      .locator('.designer-flow', { hasText: 'Perf smoke' })
       .click();
 
     // The render budget: every node of the chain appears within ten seconds of opening.
     await expect(window.locator('.react-flow__node')).toHaveCount(NODE_COUNT, { timeout: 10000 });
 
-    // Pan from the pane's bottom-right corner: the chain is one row the fit centres, and
-    // at any zoom the corner holds no node — the drag moves the canvas, not a node.
+    // Pan from the pane's top-left corner: the chain is one row the fit centres, and at
+    // any zoom the corner holds no node — the drag moves the canvas, not a node. The
+    // bottom-left holds the zoom controls and the right edge the floating panel.
     const viewport = window.locator('.react-flow__viewport');
     const before = await viewport.getAttribute('style');
     const pane = await window.locator('.react-flow__pane').boundingBox();
     if (pane === null) {
       throw new Error('the canvas pane is not on screen');
     }
-    const from = { x: pane.x + pane.width - 40, y: pane.y + pane.height - 40 };
+    const from = { x: pane.x + 40, y: pane.y + 40 };
     await window.mouse.move(from.x, from.y);
     await window.mouse.down();
     for (let step = 1; step <= 5; step += 1) {
-      await window.mouse.move(from.x - step * 20, from.y - step * 10);
+      await window.mouse.move(from.x + step * 20, from.y + step * 10);
     }
     await window.mouse.up();
     expect(await viewport.getAttribute('style')).not.toBe(before);

@@ -10,14 +10,36 @@ import { FlowDesignerView } from './FlowDesignerView';
 // Server rendering exercises the first paint only: the list arrives in an effect, so
 // what renders here is the home with its filters, the loading state and an empty inspector.
 describe('FlowDesignerView', () => {
-  it('opens on the home: the flows, their filters, the loading state and the inspector', () => {
+  it('opens on the canvas with the empty state and the floating panel', () => {
     const markup = renderToStaticMarkup(<FlowDesignerView />);
-    expect(markup).toContain('aria-label="All flows"');
-    expect(markup).toContain('>Flows<');
-    expect(markup).toContain('Search');
-    expect(markup).toContain('aria-label="Loading flows"');
-    expect(markup).toContain('aria-label="Flow inspector"');
     expect(markup).toContain('No flow selected');
+    expect(markup).toContain('aria-label="Designer panel"');
+    expect(markup).toContain('>Toolbox<');
+    expect(markup).toContain('>Inspector<');
+    expect(markup).toContain('No toolbox');
+    expect(markup).not.toContain('All flows');
+  });
+
+  it('keeps the inspector quiet while no node is selected', async () => {
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+    const bridge = {
+      invoke: async (channel: string) =>
+        channel === 'flows.list' ? { flows: [] } : { capabilities: [] },
+      on: () => () => {},
+    } as unknown as IpcBridge;
+    setIpcClient(bridge);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<FlowDesignerView />));
+    const inspectorTab = [...container.querySelectorAll('[role="tab"]')].find(
+      (tab) => tab.textContent === 'Inspector',
+    );
+    await act(async () => inspectorTab?.click());
+    expect(container.textContent).toContain('Nothing selected');
+    expect(container.textContent).not.toContain('Description');
+    act(() => root.unmount());
+    container.remove();
   });
 
   it('re-reads the list when a flow changes elsewhere, not when one runs', async () => {

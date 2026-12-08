@@ -7,7 +7,6 @@
   flex-direction: column;
   gap: var(--anvil-space-3);
   height: 100%;
-  container-type: inline-size;
 }
 
 .dl-editor[data-resizing],
@@ -30,35 +29,15 @@
   margin-left: auto;
 }
 
-/* The inspector's slide starts past the edge; clipped, it never scrolls the sheet. */
+/* The panel's slide starts past the edge; clipped, it never scrolls the surface. */
 .dl-editor-body {
   position: relative;
   overflow-x: clip;
   display: flex;
-  gap: var(--anvil-space-3);
   flex: 1;
   min-height: 0;
 }
 
-.dl-editor-column {
-  position: relative;
-  display: flex;
-  flex-shrink: 0;
-  min-height: 0;
-  border-right: var(--anvil-border-width) solid var(--anvil-border);
-}
-
-.dl-editor-column-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-4);
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding-right: var(--anvil-space-3);
-}
-
-/* Straddles the column's inner border, as the extensions sheet's handle does. */
 .dl-resize-handle {
   position: absolute;
   top: 0;
@@ -100,82 +79,62 @@
   outline-offset: -2px;
 }
 
-.dl-inspector-column {
-  position: relative;
+/* The panel floats over the canvas' right edge, so the canvas keeps its full width. */
+.dl-side-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: var(--anvil-space-2);
-  flex-shrink: 0;
   min-height: 0;
-  padding-left: var(--anvil-space-3);
+  background: var(--anvil-raised);
   border-left: var(--anvil-border-width) solid var(--anvil-border);
+  box-shadow: var(--anvil-shadow-sheet);
 }
 
-.dl-inspector-column:focus {
-  outline: none;
-}
-
-/* The shell's sheet can be narrower than two columns: the inspector stacks below instead. */
-@container (max-width: 640px) {
-  .dl-editor-body {
-    flex-direction: column;
-  }
-
-  .dl-inspector-column {
-    min-width: 100%;
-    max-height: 50%;
-    padding-top: var(--anvil-space-3);
-    padding-left: 0;
-    border-top: var(--anvil-border-width) solid var(--anvil-border);
-    border-left: none;
-  }
-
-  .dl-inspector-column > .dl-resize-handle {
-    display: none;
-  }
-}
-
-.dl-inspector-bar {
+.dl-side-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--anvil-space-2);
 }
 
-.dl-inspector-bar-title {
-  margin: 0;
-  font-size: var(--anvil-text-md);
-  font-weight: 600;
-}
-
-.dl-inspector-body {
+.dl-side-panel-body {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--anvil-space-1);
+}
+
+.dl-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+  height: 100%;
   min-height: 0;
   overflow-y: auto;
 }
 
-/* Swipes in and out like the extensions sheet; reduced motion gets both without the move. */
-@media (prefers-reduced-motion: no-preference) {
-  .dl-inspector-column {
-    animation: dl-inspector-in 200ms ease-out;
-  }
-
-  .dl-inspector-column[data-closing] {
-    animation: dl-inspector-out 160ms ease-in forwards;
-  }
+.dl-sidebar-head {
+  display: flex;
+  gap: var(--anvil-space-2);
 }
 
-@keyframes dl-inspector-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
+/* The canvas page draws the whole designer: the list stands in for the shell's sidebar. */
+.design-mock {
+  display: flex;
+  height: 100%;
 }
 
-@keyframes dl-inspector-out {
-  to {
-    opacity: 0;
-    transform: translateX(24px);
-  }
+.dl-mock-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  min-height: 0;
+  padding-right: var(--anvil-space-3);
+  border-right: var(--anvil-border-width) solid var(--anvil-border);
 }
 
 .dl-inspector {
@@ -234,42 +193,23 @@
   background: var(--anvil-field);
 }
 
-.dl-flow-details-head {
-  display: flex;
-  align-items: center;
-  gap: var(--anvil-space-2);
-}
-
-.dl-flow-details-head > .anvil-button {
-  margin-left: auto;
-}
-
-.dl-flow-details-title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* The name is the panel's title, so its field takes the title's type and drops the fill.
-   It bleeds left only, so the text aligns and the scrolling body never scrolls sideways. */
-.dl-flow-details-title .anvil-input {
-  padding-inline: var(--anvil-space-1);
-  margin-left: calc(-1 * var(--anvil-space-1));
-  width: calc(100% + var(--anvil-space-1));
-  background: transparent;
-  font-size: var(--anvil-text-lg);
-  font-weight: 600;
-}
-
-.dl-flow-details-title > .designer-mono {
-  padding-inline: var(--anvil-space-1);
-  margin-left: calc(-1 * var(--anvil-space-1));
-}
-
 .dl-inspector-outputs {
   margin: 0;
   padding-left: var(--anvil-space-4);
   font-size: var(--anvil-text-sm);
+}
+
+.dl-details-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anvil-space-3);
+}
+
+.dl-details-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--anvil-space-2);
+  margin-top: var(--anvil-space-3);
 }
 
 .dl-flow-row {
@@ -294,14 +234,4 @@
   min-width: 0;
   border: 0;
   background: transparent;
-}
-
-.dl-home-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-3);
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding-right: var(--anvil-space-1);
 }

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ColumnResizeHandle } from './ColumnResizeHandle';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { XYPosition } from '@xyflow/react';
 import {
   buildTraceTree,
@@ -16,7 +15,9 @@ import {
 import { getIpcClient } from '@anvil/sdk';
 import type { FactDto, Flow, FlowEdge, FlowNode, IpcResponse, Trigger } from '@anvil/sdk';
 import { useFacts } from '@anvil/sdk/react';
-import { INITIAL_COLUMNS, TOOLBOX_WIDTH } from './designerColumns';
+import { DesignerSidePanel } from './DesignerSidePanel';
+import { INITIAL_COLUMNS } from './designerColumns';
+import { useListRefreshRequests, useNewFlowRequests, useSelectedFlowId } from './designerSelection';
 import { messageOf } from './errorMessage';
 import {
   addEdge,
@@ -32,8 +33,6 @@ import {
 import type { CapabilityEntry } from './flowEditing';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowPalette } from './FlowPalette';
-import { FlowsHome } from './FlowsHome';
-import { InspectorColumn, InspectorToggle } from './InspectorColumn';
 import { NodeInspector } from './NodeInspector';
 import { ProposalReviewPanel } from './ProposalReviewPanel';
 import { factFlowId, runOutcomeText, runStatusLine } from './runFacts';
@@ -56,8 +55,6 @@ interface OpenFlow {
 
 export function FlowDesignerView() {
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);
-  const [loadError, setLoadError] = useState<string | undefined>(undefined);
-  const [selectedFlowId, setSelectedFlowId] = useState<string | undefined>(undefined);
   const [columns, changeColumns] = useViewLayout('flow.designer.canvas', INITIAL_COLUMNS);
   const [opened, setOpened] = useState<OpenFlow | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -76,6 +73,8 @@ export function FlowDesignerView() {
   // Placements the canvas should honour: a drop's position, until a drag or the derived
   // layout takes over. Ephemeral by design — the document carries no positions.
   const [positions, setPositions] = useState<Readonly<Record<string, XYPosition>>>({});
+  const selectedFlowId = useSelectedFlowId();
+  const newFlowRequests = useNewFlowRequests();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey only re-triggers the fetch; nothing in the body reads it
   useEffect(() => {
@@ -85,8 +84,8 @@ export function FlowDesignerView() {
       .then((response) => {
         if (live) setListings(response.flows);
       })
-      .catch((error: unknown) => {
-        if (live) setLoadError(messageOf(error));
+      .catch(() => {
+        // The sidebar owns the list's error surface; this copy only feeds opening.
       });
     return () => {
       live = false;
@@ -112,7 +111,7 @@ export function FlowDesignerView() {
         if (live) setCapabilities(response.capabilities);
       })
       .catch(() => {
-        // Without the registry the palette stays hidden; the graph still opens.
+        // Without the registry the toolbox stays empty; the graph still opens.
       });
     return () => {
       live = false;
@@ -138,26 +137,6 @@ export function FlowDesignerView() {
 
   const refresh = (): void => setRefreshKey((key) => key + 1);
 
-  // The head moved — possibly its status too — so the listing is re-read and the flow
-  // reopened from the fresh summary rather than patched in place.
-  const reopenFlow = async (flowId: string): Promise<void> => {
-    const listing = await getIpcClient().invoke('flows.list', {});
-    setListings(listing.flows);
-    const summary = listing.flows.find((flow) => flow.flowId === flowId);
-    if (summary !== undefined) open(summary);
-  };
-
-  // The editor opens from a fresh listing: a rename saved from the details moved the head.
-  const editFlow = (flowId: string): void => {
-    void reopenFlow(flowId).catch((error: unknown) => setLoadError(messageOf(error)));
-  };
-
-  const leaveEditor = (): void => {
-    resetWorkspace();
-    setOpened(undefined);
-    refresh();
-  };
-
   const groups = useMemo(
     () => (capabilities === undefined ? [] : groupCapabilities(capabilities)),
     [capabilities],
@@ -174,7 +153,7 @@ export function FlowDesignerView() {
     [capabilities],
   );
 
-  const resetWorkspace = (): void => {
+  const resetWorkspace = useCallback((): void => {
     setPositions({});
     setSelectedNodeId(undefined);
     setTriggerEditing(false);
@@ -184,45 +163,49 @@ export function FlowDesignerView() {
     setLastTraceId(undefined);
     setWaterfallOpen(false);
     setProposalReviewOpen(false);
-  };
+  }, []);
 
   // The response lands only while it still belongs to the open flow: clicking a second
   // flow before the first document arrives must not paint the first over the second.
-  const open = (summary: FlowSummary): void => {
-    resetWorkspace();
-    setSelectedFlowId(summary.flowId);
-    setOpened({
-      flowId: summary.flowId,
-      revisionId: summary.headRevisionId,
-      activeRevisionId: summary.activeRevisionId,
-      readOnly: summary.status === 'proposed',
-      dirty: false,
-    });
-    getIpcClient()
-      .invoke('flows.getRevision', { revisionId: summary.headRevisionId })
-      .then((response) => {
-        setOpened((current) =>
-          current?.revisionId === summary.headRevisionId
-            ? response.status === 'ok' && response.revision !== undefined
-              ? { ...current, flow: response.revision.content }
-              : {
-                  ...current,
-                  error: response.reason ?? 'the revision is no longer in the store',
-                }
-            : current,
-        );
-      })
-      .catch((error: unknown) => {
-        const message = messageOf(error);
-        setOpened((current) =>
-          current?.revisionId === summary.headRevisionId ? { ...current, error: message } : current,
-        );
+  const open = useCallback(
+    (summary: FlowSummary): void => {
+      resetWorkspace();
+      setOpened({
+        flowId: summary.flowId,
+        revisionId: summary.headRevisionId,
+        activeRevisionId: summary.activeRevisionId,
+        readOnly: summary.status === 'proposed',
+        dirty: false,
       });
-  };
+      getIpcClient()
+        .invoke('flows.getRevision', { revisionId: summary.headRevisionId })
+        .then((response) => {
+          setOpened((current) =>
+            current?.revisionId === summary.headRevisionId
+              ? response.status === 'ok' && response.revision !== undefined
+                ? { ...current, flow: response.revision.content }
+                : {
+                    ...current,
+                    error: response.reason ?? 'the revision is no longer in the store',
+                  }
+              : current,
+          );
+        })
+        .catch((error: unknown) => {
+          const message = messageOf(error);
+          setOpened((current) =>
+            current?.revisionId === summary.headRevisionId
+              ? { ...current, error: message }
+              : current,
+          );
+        });
+    },
+    [resetWorkspace],
+  );
 
   // A draft lives only in the workspace until Save writes it; the revision id stands in
   // for the generated flow id, because real revision ids are content hashes and never collide.
-  const newFlow = (): void => {
+  const newFlow = useCallback((): void => {
     const document = newFlowDocument(Date.now().toString(36));
     resetWorkspace();
     setOpened({
@@ -233,7 +216,37 @@ export function FlowDesignerView() {
       dirty: false,
       flow: document,
     });
-  };
+  }, [resetWorkspace]);
+
+  // The list lives in the shell's sidebar; the choice and the new-flow ask reach the
+  // canvas through the store, so a draft is never chased by the last row clicked.
+  useEffect(() => {
+    if (newFlowRequests === 0) return;
+    newFlow();
+  }, [newFlowRequests, newFlow]);
+
+  // The list's Refresh reaches the canvas' own copy of the list through the store.
+  const listRefreshRequests = useListRefreshRequests();
+  useEffect(() => {
+    if (listRefreshRequests === 0) return;
+    setRefreshKey((key) => key + 1);
+  }, [listRefreshRequests]);
+
+  useEffect(() => {
+    if (selectedFlowId === undefined || listings === undefined) return;
+    if (opened?.flowId === selectedFlowId) return;
+    const summary = listings.find((flow) => flow.flowId === selectedFlowId);
+    if (summary !== undefined) open(summary);
+  }, [selectedFlowId, listings, opened?.flowId, open]);
+
+  // A rename saved elsewhere, through the list's pencil, moves the head under a clean canvas.
+  useEffect(() => {
+    if (listings === undefined || opened === undefined || opened.dirty) return;
+    const summary = listings.find((flow) => flow.flowId === opened.flowId);
+    if (summary !== undefined && summary.headRevisionId !== opened.revisionId) {
+      open(summary);
+    }
+  }, [listings, opened, open]);
 
   const canEdit = opened !== undefined && !opened.readOnly && opened.flow !== undefined;
 
@@ -358,8 +371,19 @@ export function FlowDesignerView() {
     const flowId = opened.flowId;
     setProposalReviewOpen(false);
     void reopenFlow(flowId).catch((error: unknown) => {
-      setLoadError(messageOf(error));
+      setOpened((current) =>
+        current === undefined ? current : { ...current, error: messageOf(error) },
+      );
     });
+  };
+
+  // The head moved — possibly its status too — so the listing is re-read and the flow
+  // reopened from the fresh summary rather than patched in place.
+  const reopenFlow = async (flowId: string): Promise<void> => {
+    const listing = await getIpcClient().invoke('flows.list', {});
+    setListings(listing.flows);
+    const summary = listing.flows.find((flow) => flow.flowId === flowId);
+    if (summary !== undefined) open(summary);
   };
 
   const selectedNode =
@@ -367,27 +391,10 @@ export function FlowDesignerView() {
       ? undefined
       : opened.flow.nodes.find((node) => node.id === selectedNodeId);
 
-  if (opened === undefined) {
-    return (
-      <FlowsHome
-        listings={listings}
-        loadError={loadError}
-        selectedFlowId={selectedFlowId}
-        columns={columns}
-        onSelectFlow={setSelectedFlowId}
-        onEditFlow={editFlow}
-        onNewFlow={newFlow}
-        onRefresh={refresh}
-        onChangeColumns={changeColumns}
-      />
-    );
-  }
-
   return (
     <section className="dl-editor">
       <header className="dl-editor-header">
-        <IconButton icon="back" label="All flows" onClick={leaveEditor} />
-        <span className="dl-flow-name">{opened.flow?.name ?? ''}</span>
+        <span className="dl-flow-name">{opened?.flow?.name ?? ''}</span>
         <div className="dl-editor-header-end">
           {canEdit ? (
             <>
@@ -405,32 +412,22 @@ export function FlowDesignerView() {
               </Button>
             </>
           ) : null}
-          <InspectorToggle
-            isOpen={columns.isInspectorOpen}
-            onToggle={(isInspectorOpen) => changeColumns({ isInspectorOpen })}
+          <IconButton
+            icon="inspector"
+            label="Designer panel"
+            pressed={columns.isPanelOpen}
+            onClick={() => changeColumns({ isPanelOpen: !columns.isPanelOpen })}
           />
         </div>
       </header>
       <div className="dl-editor-body">
-        {canEdit && capabilities !== undefined && groups.length > 0 ? (
-          <div className="dl-editor-column" style={{ width: columns.toolboxWidthPx }}>
-            <div className="dl-editor-column-scroll">
-              <section className="designer-section">
-                <h3 className="designer-section-title">Toolbox</h3>
-                <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
-              </section>
-            </div>
-            <ColumnResizeHandle
-              label="Resize the toolbox"
-              edge="end"
-              widthPx={columns.toolboxWidthPx}
-              {...TOOLBOX_WIDTH}
-              onResize={(toolboxWidthPx) => changeColumns({ toolboxWidthPx })}
-            />
-          </div>
-        ) : null}
         <div className="designer-canvas">
-          {opened.error !== undefined ? (
+          {opened === undefined ? (
+            <EmptyState
+              title="No flow selected"
+              hint="Pick a flow in the list, or start a new one."
+            />
+          ) : opened.error !== undefined ? (
             <ErrorState
               title={`The flow "${opened.flowId}" could not be opened`}
               message={opened.error}
@@ -495,25 +492,43 @@ export function FlowDesignerView() {
             </>
           )}
         </div>
-        <InspectorColumn
-          isOpen={columns.isInspectorOpen}
-          widthPx={columns.inspectorWidthPx}
-          onResize={(inspectorWidthPx) => changeColumns({ inspectorWidthPx })}
-          onClose={() => changeColumns({ isInspectorOpen: false })}
-        >
-          {canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
-            <NodeInspector
-              flow={opened.flow}
-              node={selectedNode}
-              capabilities={capabilities ?? []}
-              onPatch={handlePatchNode}
-              onRemove={() => handleRemoveNodes([selectedNode.id])}
-              onClose={() => setSelectedNodeId(undefined)}
-            />
-          ) : (
-            <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
-          )}
-        </InspectorColumn>
+        <DesignerSidePanel
+          isOpen={columns.isPanelOpen}
+          widthPx={columns.panelWidthPx}
+          onResize={(panelWidthPx) => changeColumns({ panelWidthPx })}
+          onClose={() => changeColumns({ isPanelOpen: false })}
+          toolbox={
+            canEdit && groups.length > 0 ? (
+              <section className="designer-section">
+                <h3 className="designer-section-title">Toolbox</h3>
+                <FlowPalette groups={groups} onAddCapability={(id) => createNode(id, undefined)} />
+              </section>
+            ) : (
+              <EmptyState
+                title="No toolbox"
+                hint={
+                  canEdit
+                    ? 'No capability is registered to drop onto the canvas.'
+                    : 'The toolbox needs an editable flow.'
+                }
+              />
+            )
+          }
+          inspector={
+            canEdit && opened.flow !== undefined && selectedNode !== undefined ? (
+              <NodeInspector
+                flow={opened.flow}
+                node={selectedNode}
+                capabilities={capabilities ?? []}
+                onPatch={handlePatchNode}
+                onRemove={() => handleRemoveNodes([selectedNode.id])}
+                onClose={() => setSelectedNodeId(undefined)}
+              />
+            ) : (
+              <EmptyState title="Nothing selected" hint="Select a node to see its settings." />
+            )
+          }
+        />
       </div>
       <Dialog
         open={triggerEditing}

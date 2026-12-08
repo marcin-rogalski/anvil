@@ -1,14 +1,12 @@
 export interface DesignerColumns {
-  readonly toolboxWidthPx: number;
-  readonly inspectorWidthPx: number;
-  readonly isInspectorOpen: boolean;
+  readonly panelWidthPx: number;
+  readonly isPanelOpen: boolean;
 }
 
 export const INITIAL_COLUMNS: DesignerColumns = {
-  toolboxWidthPx: 240,
-  inspectorWidthPx: 280,
-  isInspectorOpen: true,
+  panelWidthPx: 280,
+  isPanelOpen: true,
 };
 
-// The narrowest toolbox still fits a menu card at its canvas width, with its dots.
-export const TOOLBOX_WIDTH = { minPx: 240, maxPx: 400 };
+// The narrowest panel still fits a field row and its label, with the tabs above.
+export const PANEL_WIDTH = { minPx: 240, maxPx: 400 };

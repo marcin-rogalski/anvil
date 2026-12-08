@@ -96,7 +96,10 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
 
     // Two capabilities from the palette: the first carries the id the second binds to.
     const paletteEntry = window.getByRole('button', { name: /demo\.echo/ });
+    const panelTabs = window.getByRole('tablist', { name: 'Designer panel sections', exact: true });
     await paletteEntry.click();
+    // The new node's schema form lives behind the Inspector tab.
+    await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
     // The label carries a required "*", and an extension switch's name contains "text"
     // inside "context", so the field is named by role and prefix.
     await window.getByRole('textbox', { name: /^Text/ }).fill('demo.echo');
@@ -107,13 +110,15 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       .getByRole('button', { name: 'Apply params', exact: true })
       .click();
 
+    await panelTabs.getByRole('tab', { name: 'Toolbox', exact: true }).click();
     await paletteEntry.click();
+    await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
     await window.getByRole('switch', { name: 'Dynamic binding', exact: true }).click();
     await window.getByLabel('Binding', { exact: true }).fill('$input.text');
 
-    // The inspector column holds the canvas's room, so the wire is drawn with the
-    // column closed and the canvas refit to the width it leaves.
-    await window.getByRole('button', { name: 'Close the flow inspector', exact: true }).click();
+    // The floating panel holds the canvas's room, so the wire is drawn with the panel
+    // closed and the canvas refit to the width it leaves.
+    await window.getByRole('button', { name: 'Close the designer panel', exact: true }).click();
     await window.getByRole('button', { name: 'Fit View', exact: true }).click();
 
     // The wire: the first node's text output feeds the binding node's path root. Handles
@@ -124,7 +129,7 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     const target = window.locator(
       '.react-flow__handle.target[data-nodeid="echo-2"][data-handleid="text"]',
     );
-    // Closing the inspector resizes the canvas frame, and the canvas re-fits after the
+    // Closing the panel resizes the canvas frame, and the canvas re-fits after the
     // resize. A single quiet poll is not enough — the re-fit can start between readings —
     // so require two consecutive rounds where neither the frame nor the handles move.
     const frame = window.locator('.react-flow');
@@ -213,20 +218,24 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(trace.getByText('node.finished', { exact: true })).toHaveCount(2);
     await expect(trace.getByText('flow.run.completed', { exact: true })).toBeVisible();
 
-    // Back on the home, the listing knows the saved flow; the details name it, and
-    // Edit reopens the editor on the renamed flow.
+    // The pencil renames the flow from the list; the row reopens it on the canvas.
     await window.keyboard.press('Escape');
-    await window.getByRole('button', { name: 'All flows', exact: true }).click();
-    // The inspector stayed closed for the wire, and its state is one setting for the view.
-    await window.getByRole('button', { name: 'Flow inspector', exact: true }).click();
-    await window.getByLabel('Name', { exact: true }).fill('Journey flow');
-    await window.getByRole('heading', { level: 2, name: 'Flows', exact: true }).click();
-    await expect(window.locator('.designer-flow-name', { hasText: 'Journey flow' })).toBeVisible({
-      timeout: 10000,
-    });
     await window
       .getByRole('list', { name: 'Flows', exact: true })
-      .getByRole('button', { name: 'Edit Journey flow', exact: true })
+      .getByRole('button', { name: 'Edit details of Untitled flow', exact: true })
+      .click();
+    const modal = window.getByRole('dialog', { name: 'Flow details' });
+    await modal.getByLabel('Name', { exact: true }).fill('Journey flow');
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(modal).toBeHidden();
+    await expect(
+      window
+        .getByRole('list', { name: 'Flows', exact: true })
+        .locator('.designer-flow', { hasText: 'Journey flow' }),
+    ).toBeVisible({ timeout: 10000 });
+    await window
+      .getByRole('list', { name: 'Flows', exact: true })
+      .locator('.designer-flow', { hasText: 'Journey flow' })
       .click();
     await expect(window.getByRole('button', { name: 'Run now', exact: true })).toBeVisible();
   } finally {

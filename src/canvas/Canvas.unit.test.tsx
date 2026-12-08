@@ -10,7 +10,7 @@ const panel = markup.slice(
 );
 
 describe('Canvas', () => {
-  it('opens the flow designer page with the full panel above the fragment grid', () => {
+  it('opens the flow designer page with the main surface above the fragment grid', () => {
     expect(markup).toContain('Flow designer');
     expect(markup.indexOf('aria-label="Main surface"')).toBeGreaterThanOrEqual(0);
     expect(markup.indexOf('aria-label="Main surface"')).toBeLessThan(
@@ -26,12 +26,20 @@ describe('Canvas', () => {
     expect(cellCount).toBe(stateCount * rowCount);
   });
 
-  it('opens the panel on the editor, with a way back to every flow', () => {
-    expect(panel.match(/class="designer-canvas-frame is-interactive"/g)).toHaveLength(1);
-    expect(panel).toContain('aria-label="All flows"');
+  it('puts the list in the left menu and the panel floating over the canvas', () => {
+    const sidebar = panel.slice(
+      panel.indexOf('dl-mock-sidebar'),
+      panel.indexOf('class="dl-editor"'),
+    );
+    expect(sidebar).toContain('aria-label="Flows"');
+    expect(sidebar).toContain('data-icon="pencil"');
+    expect(panel).toContain('aria-label="Designer panel"');
+    expect(panel).toContain('aria-label="Resize the designer panel"');
+    expect(panel).toContain('aria-label="Close the designer panel"');
+    expect(panel).not.toContain('All flows');
   });
 
-  it('keeps the editor header to the flow name, running, saving and the inspector switch', () => {
+  it('keeps the editor header to the flow name, running, saving and the panel switch', () => {
     const header = panel.slice(
       panel.indexOf('class="dl-editor-header"'),
       panel.indexOf('class="dl-editor-body"'),
@@ -39,28 +47,20 @@ describe('Canvas', () => {
     expect(header).toContain('>Morning digest<');
     expect(header).not.toContain('>active<');
     expect(panel).toContain('>Run now<');
-    expect(panel).toContain('aria-label="Flow inspector" aria-pressed="true"');
+    expect(panel).toContain('aria-label="Designer panel" aria-pressed="true"');
     expect(panel).not.toContain('>Edit trigger<');
     expect(panel).not.toContain('>History<');
   });
 
-  it('gives both columns a resize handle and the inspector a close button', () => {
-    expect(panel).toContain('aria-label="Resize the toolbox"');
-    expect(panel).toContain('aria-label="Resize the flow inspector"');
-    expect(panel).toContain('aria-label="Close the flow inspector"');
-  });
-
-  it('leaves the flow details out of the editor inspector while no node is selected', () => {
-    const inspector = panel.slice(panel.indexOf('class="dl-inspector-column"'));
-    expect(inspector).toContain('Nothing selected');
-    expect(inspector).not.toContain('Description');
+  it('opens the floating panel on the toolbox tab with the inspector beside it', () => {
+    expect(panel).toContain('data-tab-id="toolbox" aria-selected="true"');
+    expect(panel).toContain('data-tab-id="inspector" aria-selected="false"');
+    expect(panel).not.toContain('Flow details');
   });
 
   it('lists every capability in the toolbox as a node card with a grip, folded where it can fold', () => {
     const items =
-      panel.match(
-        /class="dp-item"[\s\S]*?(?=class="dp-item"|class="dp-group|class="dl-resize-handle)/g,
-      ) ?? [];
+      panel.match(/class="dp-item"[\s\S]*?(?=class="dp-item"|class="dp-group|<\/section>)/g) ?? [];
     expect(items).toHaveLength(5);
     for (const item of items) {
       expect(item).toContain('class="dv-card ');

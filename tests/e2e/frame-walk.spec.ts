@@ -16,12 +16,17 @@ test('the frame lands on the flow designer, swaps the settings sidebar and keeps
     await expect(strip.getByRole('tab')).toHaveCount(2);
     await expect(designer).toHaveAttribute('aria-selected', 'true');
     await expect(designer.locator('svg[data-icon="flow"]')).toBeVisible();
-    await expect(window.getByRole('region', { name: 'All flows', exact: true })).toBeVisible();
+    await expect(
+      window.getByRole('complementary', { name: 'Flow designer sidebar', exact: true }),
+    ).toBeVisible();
     await expect
       .poll(() =>
         window.evaluate(() => {
-          const body = document.querySelector('.dl-inspector-body');
-          return body === null ? Number.NaN : body.scrollWidth - body.clientWidth;
+          let worst = 0;
+          for (const el of document.querySelectorAll('.dl-sidebar, .dl-side-panel-body')) {
+            worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+          }
+          return worst;
         }),
       )
       .toBe(0);

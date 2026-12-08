@@ -76,6 +76,12 @@ const SHAPES = {
       <circle cx="2.9" cy="12" r=".9" fill="currentColor" stroke="none" />
     </>
   ),
+  pencil: (
+    <>
+      <path d="M10.75 2.75l2.5 2.5L5.5 13H3v-2.5z" />
+      <path d="M9.5 4l2.5 2.5" />
+    </>
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   pulse: <path d="M1.75 8.5h2.5l1.75-4.75 3 8.5 1.75-3.75h3.5" />,
   search: (

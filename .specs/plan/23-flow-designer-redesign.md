@@ -3,8 +3,8 @@
 **Phase**: F product
 **Depends on**: 17, 20, 22
 **Delivers**: the flow designer as the design canvas draws it (`make canvas`, the flow designer
-page): a home list of flows with each flow's details in the inspector, and an editor of one
-flow with a toolbox, the canvas and the inspector. Nodes are the design's cards, links are
+page): the flows list in the shell's left menu, the canvas as the background, and one floating
+panel carrying the toolbox and the inspector. Nodes are the design's cards, links are
 drawn and moved by pointer, and the toolbox drags onto the canvas by pointer. The page's
 components are the reference; this epic moves them into the extension's real view.
 
@@ -17,6 +17,9 @@ components are the reference; this epic moves them into the extension's real vie
   every flow.
 - The designer is a workspace tab with the whole content area, not a view in the
   inspector drawer (ADR-0016).
+- The flows list sits in the shell's left menu and the canvas is the background; one floating
+  panel on the right carries the toolbox and the inspector, one tab each; a pencil per list
+  row edits the flow's name and description in a modal.
 
 ## Tasks
 
@@ -35,6 +38,10 @@ components are the reference; this epic moves them into the extension's real vie
       the canvas keeps its room; the inspector opens and closes only from the header
       toggle, its close button or Escape, and swipes as the extensions sheet does; widths
       and the open state persist per the ADR
+- [x] layout pivot: the list moves to the shell's left menu and the canvas becomes the
+      background; one floating panel on the right carries the toolbox and the inspector, one
+      tab each, resizing by its inner edge; a pencil per list row edits the flow's name and
+      description in a modal
 - [ ] node card: the design's start, step and end cards; a node with more than one field a
       side folds them into one dot a side and unfolds; derived start links
 - [ ] links by pointer: an empty dot draws a link, a linked dot moves its links or removes
