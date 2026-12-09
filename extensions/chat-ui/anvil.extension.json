@@ -84,6 +84,36 @@
         ]
       },
       {
+        "id": "chat.sessionsChanged",
+        "name": "Refresh the session list",
+        "trigger": {
+          "kind": "event",
+          "type": "session.*"
+        },
+        "nodes": [
+          {
+            "id": "list",
+            "capability": "sessions.list"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showSessions"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "list",
+              "output": "sessions"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessions"
+            }
+          }
+        ]
+      },
+      {
         "id": "chat.context",
         "name": "Context plan",
         "trigger": {
@@ -91,6 +121,10 @@
           "type": "chat-ui.sessionSelected"
         },
         "nodes": [
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
           {
             "id": "describe",
             "capability": "context.describe"
@@ -101,6 +135,26 @@
           }
         ],
         "edges": [
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "describe",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
           {
             "from": {
               "node": "describe",
@@ -166,16 +220,8 @@
             "capability": "sessions.start"
           },
           {
-            "id": "reflist",
-            "capability": "sessions.list"
-          },
-          {
             "id": "history",
             "capability": "sessions.getHistory"
-          },
-          {
-            "id": "refeed",
-            "capability": "chat-ui.showSessions"
           },
           {
             "id": "show",
@@ -186,19 +232,20 @@
             "capability": "context.build"
           },
           {
-            "id": "chat",
-            "capability": "provider.chat"
+            "id": "start",
+            "capability": "provider.startReply"
           },
           {
             "id": "reply",
             "capability": "chat-ui.showReply"
           },
           {
+            "id": "await",
+            "capability": "provider.awaitReply"
+          },
+          {
             "id": "record",
-            "capability": "sessions.recordReplyOutcome",
-            "params": {
-              "state": "completed"
-            }
+            "capability": "sessions.recordReplyOutcome"
           },
           {
             "id": "history2",
@@ -207,6 +254,14 @@
           {
             "id": "show2",
             "capability": "chat-ui.showConversation"
+          },
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "showContext",
+            "capability": "chat-ui.showContext"
           }
         ],
         "edges": [
@@ -218,6 +273,36 @@
             "to": {
               "node": "history",
               "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
             }
           },
           {
@@ -246,7 +331,7 @@
               "output": "model"
             },
             "to": {
-              "node": "chat",
+              "node": "start",
               "input": "model"
             }
           },
@@ -256,7 +341,7 @@
               "output": "messages"
             },
             "to": {
-              "node": "chat",
+              "node": "start",
               "input": "messages"
             }
           },
@@ -266,66 +351,6 @@
               "output": "sessionId"
             },
             "to": {
-              "node": "record",
-              "input": "sessionId"
-            }
-          },
-          {
-            "from": {
-              "node": "turn",
-              "output": "exchangeId"
-            },
-            "to": {
-              "node": "record",
-              "input": "exchangeId"
-            }
-          },
-          {
-            "from": {
-              "node": "chat",
-              "output": "text"
-            },
-            "to": {
-              "node": "record",
-              "input": "text"
-            }
-          },
-          {
-            "from": {
-              "node": "turn",
-              "output": "sessionId"
-            },
-            "to": {
-              "node": "show",
-              "input": "sessionId"
-            }
-          },
-          {
-            "from": {
-              "node": "history",
-              "output": "entries"
-            },
-            "to": {
-              "node": "show",
-              "input": "entries"
-            }
-          },
-          {
-            "from": {
-              "node": "history",
-              "output": "queuedPrompts"
-            },
-            "to": {
-              "node": "show",
-              "input": "queuedPrompts"
-            }
-          },
-          {
-            "from": {
-              "node": "turn",
-              "output": "sessionId"
-            },
-            "to": {
               "node": "reply",
               "input": "sessionId"
             }
@@ -342,7 +367,7 @@
           },
           {
             "from": {
-              "node": "chat",
+              "node": "start",
               "output": "streamId"
             },
             "to": {
@@ -352,12 +377,62 @@
           },
           {
             "from": {
-              "node": "reflist",
-              "output": "sessions"
+              "node": "start",
+              "output": "streamId"
             },
             "to": {
-              "node": "refeed",
-              "input": "sessions"
+              "node": "await",
+              "input": "streamId"
+            }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "record",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "exchangeId"
+            },
+            "to": {
+              "node": "record",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "state"
+            },
+            "to": {
+              "node": "record",
+              "input": "state"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "text"
+            },
+            "to": {
+              "node": "record",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "reason"
+            },
+            "to": {
+              "node": "record",
+              "input": "reason"
             }
           },
           {
@@ -398,6 +473,76 @@
             "to": {
               "node": "show2",
               "input": "queuedPrompts"
+            }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "describe",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "model"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "windowTokens"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "layers"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "layers"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "attachments"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "attachments"
             }
           }
         ]
@@ -413,45 +558,9 @@
           {
             "id": "stop",
             "capability": "provider.stop"
-          },
-          {
-            "id": "record",
-            "capability": "sessions.recordReplyOutcome",
-            "params": {
-              "state": "stopped"
-            }
-          },
-          {
-            "id": "reflist",
-            "capability": "sessions.list"
-          },
-          {
-            "id": "refeed",
-            "capability": "chat-ui.showSessions"
           }
         ],
-        "edges": [
-          {
-            "from": {
-              "node": "stop",
-              "output": "partialText"
-            },
-            "to": {
-              "node": "record",
-              "input": "text"
-            }
-          },
-          {
-            "from": {
-              "node": "reflist",
-              "output": "sessions"
-            },
-            "to": {
-              "node": "refeed",
-              "input": "sessions"
-            }
-          }
-        ]
+        "edges": []
       },
       {
         "id": "chat.pin",
@@ -467,28 +576,9 @@
           {
             "id": "pin",
             "capability": "sessions.pin"
-          },
-          {
-            "id": "reflist",
-            "capability": "sessions.list"
-          },
-          {
-            "id": "refeed",
-            "capability": "chat-ui.showSessions"
           }
         ],
-        "edges": [
-          {
-            "from": {
-              "node": "reflist",
-              "output": "sessions"
-            },
-            "to": {
-              "node": "refeed",
-              "input": "sessions"
-            }
-          }
-        ]
+        "edges": []
       },
       {
         "id": "chat.unpin",
@@ -504,28 +594,9 @@
           {
             "id": "unpin",
             "capability": "sessions.unpin"
-          },
-          {
-            "id": "reflist",
-            "capability": "sessions.list"
-          },
-          {
-            "id": "refeed",
-            "capability": "chat-ui.showSessions"
           }
         ],
-        "edges": [
-          {
-            "from": {
-              "node": "reflist",
-              "output": "sessions"
-            },
-            "to": {
-              "node": "refeed",
-              "input": "sessions"
-            }
-          }
-        ]
+        "edges": []
       },
       {
         "id": "chat.compact",
@@ -536,27 +607,51 @@
         },
         "nodes": [
           {
-            "id": "compact",
-            "capability": "context.compact"
+            "id": "before",
+            "capability": "sessions.getHistory"
           },
           {
-            "id": "reflist",
-            "capability": "sessions.list"
+            "id": "compact",
+            "capability": "context.compact"
           },
           {
             "id": "history",
             "capability": "sessions.getHistory"
           },
           {
-            "id": "refeed",
-            "capability": "chat-ui.showSessions"
-          },
-          {
             "id": "show",
             "capability": "chat-ui.showConversation"
+          },
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "showContext",
+            "capability": "chat-ui.showContext"
           }
         ],
         "edges": [
+          {
+            "from": {
+              "node": "before",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "compact",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "before",
+              "output": "entries"
+            },
+            "to": {
+              "node": "compact",
+              "input": "history"
+            }
+          },
           {
             "from": {
               "node": "compact",
@@ -599,12 +694,72 @@
           },
           {
             "from": {
-              "node": "reflist",
-              "output": "sessions"
+              "node": "compact",
+              "output": "sessionId"
             },
             "to": {
-              "node": "refeed",
-              "input": "sessions"
+              "node": "describe",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "model"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "windowTokens"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "layers"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "layers"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "attachments"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "attachments"
             }
           }
         ]

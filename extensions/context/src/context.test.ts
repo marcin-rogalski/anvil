@@ -65,19 +65,7 @@ describe('context extension', () => {
   });
 
   it('context.describe answers the same plan with its layers', async () => {
-    const facts: FactDto[] = [
-      {
-        id: 'f-1',
-        seq: 1,
-        time: '2026-12-09T10:00:00.000Z',
-        type: 'session.prompt.submitted',
-        source: 'system',
-        traceId: 't-1',
-        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello there' },
-      },
-    ];
     const ctx = contextFor([], {
-      facts,
       triggerFact: {
         id: 'f-2',
         seq: 2,
@@ -88,39 +76,82 @@ describe('context extension', () => {
         payload: { sessionId: 's-1' },
       },
     });
-    const result = await capabilityOf('context.describe').run({}, ctx);
+    const result = await capabilityOf('context.describe').run({ history }, ctx);
     expect(result.sessionId).toBe('s-1');
     expect(result.layers.map((layer) => layer.name)).toEqual(['Persona', 'History', 'Attachments']);
     expect(result.layers[1].tokens).toBeGreaterThan(0);
     expect(result.windowTokens).toBeGreaterThan(0);
   });
 
-  it('context.compact records the summary as a fact', async () => {
-    const emitted: { type: string; payload: unknown }[] = [];
-    const facts: FactDto[] = [
+  it('the meter adds up to the tokens the model is sent, an empty reply included', async () => {
+    const withEmptyReply = [
+      ...history,
       {
-        id: 'f-1',
-        seq: 1,
-        time: '2026-12-09T10:00:00.000Z',
-        type: 'session.prompt.submitted',
-        source: 'system',
-        traceId: 't-1',
-        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello there' },
+        ...history[0],
+        id: 'e-2',
+        prompt: 'Stop that',
+        reply: { state: 'stopped' as const, text: '', finishedAt: '2026-12-09T10:01:00.000Z' },
       },
     ];
+    const built = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: withEmptyReply },
+      contextFor([]),
+    );
+    const described = await capabilityOf('context.describe').run(
+      { sessionId: 's-1', history: withEmptyReply },
+      contextFor([]),
+    );
+    expect(described.layers.reduce((total, layer) => total + layer.tokens, 0)).toBe(
+      built.tokensUsed,
+    );
+  });
+
+  it('context.build sends the summary in place of the exchanges a compaction replaced', async () => {
+    const compacted = [
+      ...history,
+      { kind: 'compacted' as const, id: 'c-3', replaced: 1, summary: 'They said hello' },
+      { ...history[0], id: 'e-2', prompt: 'And now?', reply: undefined },
+    ];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: compacted },
+      contextFor([]),
+    );
+    const contents = result.messages.map((message) => message.content);
+    expect(contents).not.toContain('Hello there');
+    expect(contents).not.toContain('Hi there');
+    expect(contents.some((content) => content.includes('They said hello'))).toBe(true);
+    expect(contents.at(-1)).toBe('And now?');
+  });
+
+  it('context.compact records the summary of the exchanges since the last compaction', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
     const result = await capabilityOf('context.compact').run(
-      { sessionId: 's-1' },
-      contextFor(emitted, { facts }),
+      {
+        sessionId: 's-1',
+        history: [
+          ...history,
+          { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'They said hello' },
+          { ...history[0], id: 'e-2', prompt: 'And now?' },
+        ],
+      },
+      contextFor(emitted),
     );
     expect(result.replaced).toBe(1);
-    expect(emitted[0].type).toBe('context.compacted');
-    expect((emitted[0].payload as { replaced: number }).replaced).toBe(1);
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: { sessionId: 's-1', replaced: 1, summary: expect.stringContaining('And now?') },
+      },
+    ]);
   });
 
   it('context.compact records nothing when there is nothing to compact', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     const result = await capabilityOf('context.compact').run(
-      { sessionId: 's-1' },
+      {
+        sessionId: 's-1',
+        history: [...history, { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'Done' }],
+      },
       contextFor(emitted),
     );
     expect(result.replaced).toBe(0);

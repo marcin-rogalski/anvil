@@ -111,6 +111,32 @@ the composition root, `chat-ui` owning its own port and knowing no other extensi
 - [x] docs: glossary (Session, Turn, ContextPlan), `docs/ui-shell.md`,
       `docs/capabilities.md`, and the changelog
 
+## Audit fixes
+
+The audit after the merge to `main` found the turn broken at its core. Each fix ships with a
+test that fails without it.
+
+- [x] each reply folds onto its own exchange by `exchangeId`; prompts that overlap keep their
+      replies, and a reply whose exchange the history never saw is left out
+- [x] live streaming and Stop: `provider.startReply` answers the stream id while the reply
+      speaks, `provider.awaitReply` answers the outcome, and `chat.stop` only cancels; Stop
+      targets the running exchange, never the previous turn's stream
+- [x] the session list re-feeds on every `session.*` fact (`chat.sessionsChanged`), and the
+      meter after every turn and every compaction
+- [x] compaction replaces the exchanges before it, in the messages and the meter; a second
+      compaction counts only the exchanges since the first; `context` takes the history from
+      `sessions.getHistory` instead of folding the log a second time
+- [x] forks are listed under their own title or their parent's, and a fork that names no
+      fork point is cut where it was made
+- [x] tests that check what they claim: the journey proves the reply grows while it streams,
+      Stop lands on the running exchange with a strict prefix, the fork excludes later turns,
+      and compaction lowers the meter
+- [x] minor: a prompt without text titles its session Untitled; pinning does not bump the
+      update time; an empty reply counts zero tokens in the plan and the meter alike
+
+Deferred to the chat follow-ups epic: a turn cut off by quitting stays working after a
+restart, because telling a dead turn from a live one needs a fact recorded at start-up.
+
 ## Acceptance
 
 - A conversation with a local model streams live, stops on demand, and is whole after a

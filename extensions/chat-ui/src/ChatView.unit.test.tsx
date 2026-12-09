@@ -216,6 +216,27 @@ describe('ChatView', () => {
     );
   });
 
+  it('records no Stop while the reply feed still names the previous exchange', async () => {
+    const container = await mount();
+    await feed('conversation', {
+      ...CONVERSATION,
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-0',
+          prompt: 'Earlier',
+          promptedAt: new Date().toISOString(),
+          activity: [],
+          reply: { state: 'done', text: 'Done', finishedAt: new Date().toISOString() },
+        },
+        ...CONVERSATION.entries,
+      ],
+    });
+    await feed('reply', { sessionId: 's-1', exchangeId: 'e-0', streamId: 'st-0' });
+    await click(container, 'button[aria-label="Stop"]');
+    expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.stopRequested');
+  });
+
   it('records Stop for the working session', async () => {
     const container = await mount();
     await feed('conversation', CONVERSATION);

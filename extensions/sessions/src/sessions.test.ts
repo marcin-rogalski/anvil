@@ -183,6 +183,110 @@ describe('sessions extension', () => {
     );
   });
 
+  it('sessions.getHistory gives each reply to the exchange it answers when prompts overlap', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'First' }),
+      fact(2, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'Second' }),
+      fact(3, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'To first' }),
+      fact(4, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-2',
+        text: 'To second',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(
+      result.entries.map((entry) =>
+        entry.kind === 'exchange' ? [entry.prompt, entry.reply?.text] : [],
+      ),
+    ).toEqual([
+      ['First', 'To first'],
+      ['Second', 'To second'],
+    ]);
+  });
+
+  it('sessions.getHistory ignores a reply whose exchange it never saw', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello' }),
+      fact(2, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Hi' }),
+      fact(3, 'session.reply.stopped', { sessionId: 's-1', exchangeId: 'e-gone', partialText: '' }),
+    ];
+    const capability = capabilityOf('sessions.getHistory');
+    const result = await capability.run({ sessionId: 's-1' }, contextFor([], { facts }));
+    expect(capability.descriptor.outputSchema.safeParse(result).success).toBe(true);
+    expect(result.entries).toMatchObject([{ id: 'e-1', reply: { state: 'done', text: 'Hi' } }]);
+  });
+
+  it('sessions.getHistory cuts a fork without a fork point where the fork was made', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'Before' }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: null,
+        newSessionId: 's-2',
+        newTitle: null,
+      }),
+      fact(3, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Late' }),
+      fact(4, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'After' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(
+      result.entries.map((entry) =>
+        entry.kind === 'exchange' ? [entry.prompt, entry.reply?.text] : [],
+      ),
+    ).toEqual([['Before', 'Late']]);
+  });
+
+  it('sessions.list lists a fork under its own title, or else its parent title', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'Parent' }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: null,
+        newSessionId: 's-2',
+        newTitle: null,
+      }),
+      fact(3, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: null,
+        newSessionId: 's-3',
+        newTitle: 'Other road',
+      }),
+    ];
+    const result = await capabilityOf('sessions.list').run({}, contextFor([], { facts }));
+    expect(result.sessions.map((session) => [session.id, session.title]).sort()).toEqual([
+      ['s-1', 'Parent'],
+      ['s-2', 'Parent'],
+      ['s-3', 'Other road'],
+    ]);
+  });
+
+  it('sessions.list keeps a session in its place when it is pinned and unpinned', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'Older' }, '2026-12-09T10:00:00.000Z'),
+      fact(2, 'session.started', { sessionId: 's-2', title: 'Newer' }, '2026-12-09T11:00:00.000Z'),
+      fact(3, 'session.pinned', { sessionId: 's-1' }, '2026-12-09T12:00:00.000Z'),
+      fact(4, 'session.unpinned', { sessionId: 's-1' }, '2026-12-09T12:01:00.000Z'),
+    ];
+    const result = await capabilityOf('sessions.list').run({}, contextFor([], { facts }));
+    expect(result.sessions.map((session) => session.id)).toEqual(['s-2', 's-1']);
+  });
+
+  it('sessions.start titles a session sent without text Untitled', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(emitted, { triggerFact: fact(1, 'chat-ui.promptSubmitted', { text: '' }) }),
+    );
+    expect((emitted[0].payload as { title: string }).title).toBe('Untitled');
+  });
+
   it('sessions.rename and sessions.archive record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.rename').run(

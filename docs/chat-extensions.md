@@ -37,14 +37,20 @@ and the history.
 Capabilities:
 
 - `sessions.start` — opens a session and records its first prompt, from the trigger fact
-- `sessions.list` — lists the sessions, pinned first then newest
+- `sessions.list` — lists the sessions, forks included, pinned first then newest
 - `sessions.getHistory` — returns the history for one session, a fork carrying its parent's
 - `sessions.rename` — gives a session a new title
 - `sessions.archive` — takes a session out of the list
-- `sessions.fork` — forks a session at a fact
+- `sessions.fork` — forks a session at a fact, or where the fork is made when it names none
 - `sessions.pin` — pins a session
 - `sessions.unpin` — unpins a session
 - `sessions.recordReplyOutcome` — records how a reply ended: done, stopped, or failed
+
+The history pairs each reply with its exchange by `exchangeId`, so prompts that overlap
+keep their own replies, and a reply whose exchange the history never saw is left out. A fork
+carries its parent's facts up to the fork point, and the replies of the exchanges it carries,
+even when they land after the fork. Pinning moves a session to the top without changing
+when it was last updated.
 
 A capability in a flow's first node has no inbound edge, so `sessions.start`,
 `sessions.getHistory`, `sessions.pin` and `sessions.unpin` read the session id from the
@@ -59,13 +65,18 @@ Fact types:
 
 ### context
 
-The context extension builds and describes the context plan.
+The context extension builds and describes the context plan. It reads no facts: every
+capability takes the history `sessions.getHistory` answers, so there is one fold of a
+session, and a fork plans the same history it shows.
 
 Capabilities:
 
 - `context.build` — plans the messages the model receives and their token estimate
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
-- `context.compact` — replaces the turns before a summary with that summary
+- `context.compact` — replaces the exchanges since the last compaction with a summary
+
+A compaction replaces every exchange before it: the plan sends its summary and the
+exchanges after it, so the meter drops when a session is compacted.
 
 The estimate is four characters to a token, shared by the meter and the plan, so what the
 panel shows and what the provider receives are the same numbers.
@@ -81,8 +92,12 @@ streams its reply in words; omlx replaces this module when its own e2e passes.
 
 Capabilities:
 
-- `provider.chat` — streams the reply over a stream and returns its id
-- `provider.stop` — ends a running stream early and keeps the partial text
+- `provider.startReply` — opens the reply stream and answers its id at once; the reply
+  keeps streaming after it returns
+- `provider.awaitReply` — waits for the stream to end and answers its text and how it
+  ended: completed, stopped with the words spoken before the stop, or failed
+- `provider.stop` — ends a running stream early; the turn's `provider.awaitReply` answers
+  the partial text
 
 ## The flows
 
@@ -94,6 +109,14 @@ the others.
 Trigger: `chat-ui.opened`
 Nodes: `sessions.list` → `chat-ui.showSessions`
 
+### chat.sessionsChanged
+
+Trigger: any `session.*` fact
+Nodes: `sessions.list` → `chat-ui.showSessions`
+
+Every fact that changes a session re-feeds the list, whichever flow or MCP client recorded
+it, so no other flow re-feeds the list itself.
+
 ### chat.open
 
 Trigger: `chat-ui.sessionSelected`
@@ -102,30 +125,35 @@ Nodes: `sessions.getHistory` → `chat-ui.showConversation`
 ### chat.prompt
 
 Trigger: `chat-ui.promptSubmitted`
-Nodes: `sessions.start` → `sessions.getHistory` → `context.build` → `provider.chat` →
-`sessions.recordReplyOutcome`, with the conversation and the session list re-fed before the
-provider speaks, so the exchange shows as working while the reply streams, and the completed
-exchange fed again once the outcome is recorded.
+Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation` →
+`context.build` → `provider.startReply` → `chat-ui.showReply` → `provider.awaitReply` →
+`sessions.recordReplyOutcome` → `sessions.getHistory` → `chat-ui.showConversation` →
+`context.describe` → `chat-ui.showContext`.
+
+The view gets the stream id while the reply is still speaking, so it shows the reply as it
+grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
+turn records completed or stopped itself, and the meter follows every turn.
 
 ### chat.stop
 
 Trigger: `chat-ui.stopRequested`
-Nodes: `provider.stop` → `sessions.recordReplyOutcome` (state stopped)
+Nodes: `provider.stop`. The running `chat.prompt` turn records the stopped reply.
 
 ### chat.context
 
 Trigger: `chat-ui.sessionSelected`
-Nodes: `context.describe` → `chat-ui.showContext`
+Nodes: `sessions.getHistory` → `context.describe` → `chat-ui.showContext`
 
 ### chat.compact
 
 Trigger: `chat-ui.compactRequested`
-Nodes: `context.compact` → `sessions.getHistory` → `chat-ui.showConversation`
+Nodes: `sessions.getHistory` → `context.compact` → `sessions.getHistory` →
+`chat-ui.showConversation` → `context.describe` → `chat-ui.showContext`
 
 ### chat.pin and chat.unpin
 
 Triggers: `chat-ui.pinToggled`, filtered on `isPinned`
-Nodes: `sessions.pin` or `sessions.unpin`, then the session list re-fed
+Nodes: `sessions.pin` or `sessions.unpin`; `chat.sessionsChanged` re-feeds the list
 
 ## The view feed
 

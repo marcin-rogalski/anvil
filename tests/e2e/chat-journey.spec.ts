@@ -14,11 +14,15 @@ function invoke(window: Page, channel: string, request: unknown): Promise<unknow
   );
 }
 
-async function listFacts(window: Page, types: string[]): Promise<unknown[]> {
-  const listed = (await invoke(window, 'facts.list', { types })) as {
-    facts: { payload: unknown }[];
-  };
-  return listed.facts.map((f) => f.payload);
+interface LoggedFact {
+  readonly id: string;
+  readonly type: string;
+  readonly payload: Record<string, unknown>;
+}
+
+async function listFacts(window: Page, types: string[]): Promise<LoggedFact[]> {
+  const listed = (await invoke(window, 'facts.list', { types })) as { facts: LoggedFact[] };
+  return listed.facts;
 }
 
 const send = async (window: Page, text: string): Promise<void> => {
@@ -26,6 +30,34 @@ const send = async (window: Page, text: string): Promise<void> => {
   await prompt.fill(text);
   await prompt.press('Enter');
 };
+
+const replyTo = (prompt: string): string => `Echo of "${prompt}" from the local stub.`;
+
+// Every text the streaming reply showed, so a test can tell a live stream from a replay.
+async function recordStreamedTexts(window: Page): Promise<void> {
+  await window.evaluate(() => {
+    const seen: string[] = [];
+    Reflect.set(window, 'streamedTexts', seen);
+    new MutationObserver(() => {
+      for (const reply of document.querySelectorAll('.cv-reply[data-state="streaming"]')) {
+        seen.push(reply.textContent ?? '');
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+}
+
+const readStreamedTexts = (window: Page): Promise<string[]> =>
+  window.evaluate(() => Reflect.get(window, 'streamedTexts') as string[]);
+
+const readHistoryTokens = async (window: Page): Promise<number> =>
+  Number(
+    await window
+      .locator('.cv-layers li', { hasText: 'History' })
+      .locator('.cv-layer-tokens')
+      .textContent(),
+  );
+
+const LONG_PROMPT = Array.from({ length: 40 }, (_, index) => `word${index}`).join(' ');
 
 test('the chat journey streams a reply, stops one, forks, compacts and restarts', async () => {
   test.setTimeout(240_000);
@@ -39,48 +71,71 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
       window.getByText('Ask anything to start a session', { exact: true }),
     ).toBeVisible();
 
-    // One turn: the prompt streams back as the stub speaks it, word by word.
+    // One turn: the reply shows word by word while the stub speaks it, not all at once after.
+    await recordStreamedTexts(window);
     await send(window, 'Hello, world');
-    await expect(conversation.getByText('from the local stub')).toBeVisible({ timeout: 20000 });
-    await expect.poll(() => listFacts(window, ['session.reply.completed'])).toHaveLength(1);
-    await expect(
-      window.locator('.anvil-list-item-main', { hasText: 'Hello, world' }),
-    ).toBeVisible();
+    await expect(conversation.getByText(replyTo('Hello, world'), { exact: true })).toBeVisible({
+      timeout: 20000,
+    });
+    const streamed = await readStreamedTexts(window);
+    const full = replyTo('Hello, world');
+    expect(
+      streamed.some((text) => text !== '' && text.length < full.length && full.startsWith(text)),
+    ).toBe(true);
+    const sessionRow = window.getByRole('button', { name: 'Hello, world', exact: true });
+    await expect(sessionRow).toBeVisible();
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0);
+    // The meter follows the turn without the session being opened again.
+    await expect.poll(() => readHistoryTokens(window)).toBeGreaterThan(0);
 
-    // Stop: the second reply is cut off mid-stream, and the partial text stays in the log.
-    await send(window, 'Second prompt');
+    // Stop: the running reply ends with the words spoken so far, on its own exchange.
+    await send(window, LONG_PROMPT);
+    await expect(conversation.locator('.cv-reply[data-state="streaming"]')).toContainText('Echo');
     await window.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect
-      .poll(() => listFacts(window, ['session.reply.stopped']))
-      .toEqual([expect.objectContaining({ partialText: expect.any(String) })]);
+    await expect(conversation.getByText('Stopped by you', { exact: true })).toBeVisible();
+    const prompts = await listFacts(window, ['session.prompt.submitted']);
+    const longExchangeId = prompts.find((fact) => fact.payload.text === LONG_PROMPT)?.payload
+      .exchangeId;
     const stopped = await listFacts(window, ['session.reply.stopped']);
-    expect((stopped[0] as { partialText: string }).partialText.length).toBeGreaterThan(0);
+    expect(stopped).toHaveLength(1);
+    expect(stopped[0]?.payload.exchangeId).toBe(longExchangeId);
+    const partial = String(stopped[0]?.payload.partialText);
+    expect(partial).not.toBe('');
+    expect(replyTo(LONG_PROMPT).startsWith(partial)).toBe(true);
+    expect(partial.length).toBeLessThan(replyTo(LONG_PROMPT).length);
+    const completed = await listFacts(window, ['session.reply.completed']);
+    expect(completed.map((fact) => fact.payload.exchangeId)).not.toContain(longExchangeId);
+    await expect(sessionRow).toBeVisible();
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0);
 
-    // Fork: the new session carries the parent's history up to the fork fact.
+    // Fork at the first reply: the fork carries that turn and not the stopped one, and lists.
     const started = await listFacts(window, ['session.started']);
-    const sessionId = (started[0] as { sessionId: string }).sessionId;
+    const sessionId = String(started[0]?.payload.sessionId);
     const forked = (await invoke(window, 'capabilities.invoke', {
       capabilityId: 'sessions.fork',
-      input: { sessionId },
+      input: { sessionId, forkAtFactId: completed[0]?.id, newTitle: 'Forked road' },
     })) as { status: string; output: { newSessionId: string } };
     expect(forked.status).toBe('invoked');
     const forkHistory = (await invoke(window, 'capabilities.invoke', {
       capabilityId: 'sessions.getHistory',
       input: { sessionId: forked.output.newSessionId },
-    })) as { status: string; output: { entries: { kind: string; prompt?: string }[] } };
-    expect(forkHistory.output.entries.some((e) => e.prompt === 'Hello, world')).toBe(true);
+    })) as { output: { entries: { prompt?: string }[] } };
+    expect(forkHistory.output.entries.map((entry) => entry.prompt)).toEqual(['Hello, world']);
+    await expect(window.locator('.anvil-list-item-main', { hasText: 'Forked road' })).toBeVisible();
 
-    // Compact: the turns before the summary leave the history as one compacted entry.
-    const compacted = (await invoke(window, 'capabilities.invoke', {
-      capabilityId: 'context.compact',
-      input: { sessionId },
-    })) as { status: string; output: { replaced: number } };
-    expect(compacted.output.replaced).toBeGreaterThan(0);
+    // Compact: the summary replaces the turns, so the history the model is sent shrinks.
+    const historyBefore = await readHistoryTokens(window);
+    await window.getByRole('button', { name: 'Compact now', exact: true }).click();
+    await expect.poll(() => readHistoryTokens(window)).toBeLessThan(historyBefore);
     const history = (await invoke(window, 'capabilities.invoke', {
       capabilityId: 'sessions.getHistory',
       input: { sessionId },
-    })) as { status: string; output: { entries: { kind: string }[] } };
-    expect(history.output.entries.some((entry) => entry.kind === 'compacted')).toBe(true);
+    })) as { output: { entries: { kind: string }[] } };
+    expect(history.output.entries.map((entry) => entry.kind)).toEqual([
+      'exchange',
+      'exchange',
+      'compacted',
+    ]);
 
     // Restart: the log is the whole conversation, so the session comes back unchanged.
     // The locators above belong to the first window; the new window gets its own.
@@ -93,7 +148,7 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     await expect(restored.getByText('Hello, world', { exact: true })).toBeVisible({
       timeout: 15000,
     });
-    await expect(restored.getByText('Second prompt', { exact: true })).toBeVisible();
+    await expect(restored.getByText(LONG_PROMPT, { exact: true })).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

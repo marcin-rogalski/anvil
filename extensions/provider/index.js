@@ -6,6 +6,9 @@ import { defineCapability, defineExtension, z } from '@anvil/sdk';
 
 const WORD_PAUSE_MS = 40;
 
+// A reply keeps speaking after startReply returns; awaitReply collects how it ended.
+const runningReplies = new Map();
+
 function replyFor(messages) {
   const lastUser = [...messages].reverse().find((message) => message.role === 'user');
   return `Echo of "${lastUser?.content ?? ''}" from the local stub.`;
@@ -15,44 +18,72 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const providerChat = defineCapability({
-  id: 'provider.chat',
-  description: 'Sends the messages to the model and streams the reply.',
+async function speakReply(stream, text) {
+  let isStopped = false;
+  void stream.terminated.then(() => {
+    isStopped = true;
+  });
+  let spoken = '';
+  try {
+    for (const [index, word] of text.split(' ').entries()) {
+      await Promise.race([sleep(WORD_PAUSE_MS), stream.terminated]);
+      if (isStopped) return { state: 'stopped', text: spoken };
+      // The view joins chunks with nothing between them, so a chunk carries its own space.
+      const chunk = index === 0 ? word : ` ${word}`;
+      stream.push(chunk);
+      spoken += chunk;
+    }
+    await stream.close({ kind: 'completed', text });
+    return { state: 'completed', text };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (!isStopped) await stream.close({ kind: 'failed', error: 'provider', reason });
+    return { state: 'failed', text: spoken, reason };
+  }
+}
+
+const providerStartReply = defineCapability({
+  id: 'provider.startReply',
+  description: 'Sends the messages to the model and answers at once with the reply stream.',
   input: z.object({
     model: z.string().min(1),
     messages: z.array(z.object({ role: z.string().min(1), content: z.string() })),
   }),
-  output: z.object({
-    text: z.string(),
-    streamId: z.string().min(1),
-  }),
+  output: z.object({ streamId: z.string().min(1) }),
   run: async (input, ctx) => {
-    const stream = await ctx.openStream({ kind: 'provider.chat' });
-    const text = replyFor(input.messages);
-    const words = text.split(' ');
-    let wasStopped = false;
-    void stream.terminated.then(() => {
-      wasStopped = true;
-    });
-    for (const [index, word] of words.entries()) {
-      const winner = await Promise.race([
-        sleep(WORD_PAUSE_MS).then(() => 'pause'),
-        stream.terminated.then(() => 'stop'),
-      ]);
-      if (winner === 'stop') break;
-      // The view joins chunks with nothing between them, so a chunk carries its own space.
-      stream.push(index === 0 ? word : ` ${word}`);
+    const stream = await ctx.openStream({ kind: 'provider.reply' });
+    runningReplies.set(stream.streamId, speakReply(stream, replyFor(input.messages)));
+    return { streamId: stream.streamId };
+  },
+});
+
+const providerAwaitReply = defineCapability({
+  id: 'provider.awaitReply',
+  description: 'Waits for a reply stream to end, and answers its text and how it ended.',
+  input: z.object({ streamId: z.string().min(1) }),
+  output: z.object({
+    state: z.enum(['completed', 'stopped', 'failed']),
+    text: z.string(),
+    reason: z.string().min(1).optional(),
+  }),
+  run: async (input) => {
+    const outcome = runningReplies.get(input.streamId);
+    if (outcome === undefined) {
+      throw new Error(`no reply is running on stream ${input.streamId}`);
     }
-    if (!wasStopped) await stream.close({ kind: 'completed', text });
-    return { text, streamId: stream.streamId };
+    try {
+      return await outcome;
+    } finally {
+      runningReplies.delete(input.streamId);
+    }
   },
 });
 
 const providerStop = defineCapability({
   id: 'provider.stop',
-  description: 'Ends a running reply stream early, keeping the partial text.',
+  description: 'Ends a running reply stream early; the turn records the partial text.',
   input: z.object({ streamId: z.string().min(1).optional() }),
-  output: z.object({ streamId: z.string().min(1), partialText: z.string() }),
+  output: z.object({ streamId: z.string().min(1) }),
   run: async (input, ctx) => {
     const streamId = input.streamId ?? ctx.triggerFact?.payload?.streamId;
     if (streamId === undefined) {
@@ -63,12 +94,7 @@ const providerStop = defineCapability({
     } catch {
       // A reply that ended as the stop landed is already over: stopping it is a no-op.
     }
-    // The buffer replays the chunks that arrived, so the partial text is the stopped reply.
-    let partialText = '';
-    for await (const chunk of ctx.attach(streamId)) {
-      partialText += chunk;
-    }
-    return { streamId, partialText };
+    return { streamId };
   },
 });
 
@@ -76,5 +102,5 @@ export default defineExtension({
   id: 'anvil.provider',
   version: '1.0.0',
   api: '^1',
-  capabilities: [providerChat, providerStop],
+  capabilities: [providerStartReply, providerAwaitReply, providerStop],
 });

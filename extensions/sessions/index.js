@@ -50,6 +50,7 @@ const SESSION_TYPES = ['session.*', 'context.*'];
 
 function titleFromText(text) {
   const firstLine = text.split('\n')[0].trim();
+  if (firstLine === '') return 'Untitled';
   return firstLine.length <= 60 ? firstLine : `${firstLine.slice(0, 59)}…`;
 }
 
@@ -67,67 +68,58 @@ function resolveSessionId(input, ctx) {
   throw new Error('no session id: the input names none and the trigger fact carries none');
 }
 
-function exchangeOf(fact) {
+function replyOf(fact) {
   const payload = fact.payload;
   switch (fact.type) {
-    case 'session.prompt.submitted':
-      return {
-        kind: 'exchange',
-        id: payload.exchangeId,
-        prompt: payload.text,
-        promptedAt: fact.time,
-        activity: [],
-        traceId: fact.traceId,
-      };
     case 'session.reply.completed':
-      return { reply: { state: 'done', text: payload.text, finishedAt: fact.time } };
+      return { state: 'done', text: payload.text, finishedAt: fact.time };
     case 'session.reply.failed':
       return {
-        reply: {
-          state: 'failed',
-          text: payload.partialText ?? '',
-          finishedAt: fact.time,
-          reason: payload.reason,
-        },
+        state: 'failed',
+        text: payload.partialText ?? '',
+        finishedAt: fact.time,
+        reason: payload.reason,
       };
     case 'session.reply.stopped':
-      return {
-        reply: { state: 'stopped', text: payload.partialText ?? '', finishedAt: fact.time },
-      };
+      return { state: 'stopped', text: payload.partialText ?? '', finishedAt: fact.time };
     default:
       return undefined;
   }
 }
 
-function withWorkedSeconds(exchange) {
-  if (exchange.reply === undefined) return exchange;
-  const worked = (Date.parse(exchange.reply.finishedAt) - Date.parse(exchange.promptedAt)) / 1000;
-  return { ...exchange, workedSeconds: Math.max(0, Math.round(worked)) };
+function calculateWorkedSeconds(promptedAt, finishedAt) {
+  const worked = (Date.parse(finishedAt) - Date.parse(promptedAt)) / 1000;
+  return Math.max(0, Math.round(worked));
 }
 
-// One session's entries: its own facts, and for a fork the parent's facts up to the fork.
-function foldEntries(facts, sessionId) {
+// A session's own facts and, for a fork, its parent's up to the fork point. An exchange the
+// fork carries keeps its reply even when the reply lands after the fork.
+function listSourceFacts(facts, sessionId) {
+  const own = facts.filter((fact) => sessionIdOf(fact) === sessionId);
   const fork = facts.find(
     (fact) => fact.type === 'session.forked' && fact.payload?.newSessionId === sessionId,
   );
-  const source = [];
-  if (fork !== undefined) {
-    const forkIndex = facts.findIndex((fact) => fact.id === fork.payload.forkAtFactId);
-    source.push(
-      ...facts
-        .filter((fact) => sessionIdOf(fact) === fork.payload.parentSessionId)
-        .filter((fact) => forkIndex === -1 || fact.seq < facts[forkIndex].seq),
-    );
-  }
-  source.push(...facts.filter((fact) => sessionIdOf(fact) === sessionId));
+  if (fork === undefined) return own;
+  const cutSeq = facts.find((fact) => fact.id === fork.payload.forkAtFactId)?.seq ?? fork.seq;
+  const inherited = listSourceFacts(facts, fork.payload.parentSessionId);
+  const carriedExchangeIds = new Set(
+    inherited
+      .filter((fact) => fact.seq <= cutSeq && fact.type === 'session.prompt.submitted')
+      .map((fact) => fact.payload.exchangeId),
+  );
+  return [
+    ...inherited.filter(
+      (fact) => fact.seq <= cutSeq || carriedExchangeIds.has(fact.payload?.exchangeId),
+    ),
+    ...own,
+  ];
+}
+
+function foldEntries(facts, sessionId) {
   const entries = [];
-  let current;
-  for (const fact of source) {
+  const exchangesById = new Map();
+  for (const fact of listSourceFacts(facts, sessionId)) {
     if (fact.type === 'context.compacted') {
-      if (current !== undefined) {
-        entries.push(withWorkedSeconds(current));
-        current = undefined;
-      }
       entries.push({
         kind: 'compacted',
         id: `c-${fact.seq}`,
@@ -136,21 +128,25 @@ function foldEntries(facts, sessionId) {
       });
       continue;
     }
-    if (current !== undefined && fact.type === 'session.prompt.submitted') {
-      entries.push(withWorkedSeconds(current));
-      current = undefined;
+    if (fact.type === 'session.prompt.submitted') {
+      const exchange = {
+        kind: 'exchange',
+        id: fact.payload.exchangeId,
+        prompt: fact.payload.text,
+        promptedAt: fact.time,
+        activity: [],
+        traceId: fact.traceId,
+      };
+      exchangesById.set(exchange.id, exchange);
+      entries.push(exchange);
+      continue;
     }
-    const change = exchangeOf(fact);
-    if (change === undefined) continue;
-    if (change.reply !== undefined) {
-      current = { ...current, ...change };
-      entries.push(withWorkedSeconds(current));
-      current = undefined;
-    } else {
-      current = change;
-    }
+    const reply = replyOf(fact);
+    const exchange = exchangesById.get(fact.payload?.exchangeId);
+    if (reply === undefined || exchange === undefined || exchange.reply !== undefined) continue;
+    exchange.reply = reply;
+    exchange.workedSeconds = calculateWorkedSeconds(exchange.promptedAt, reply.finishedAt);
   }
-  if (current !== undefined) entries.push(current);
   return entries;
 }
 
@@ -169,6 +165,18 @@ function foldSessions(facts) {
           updatedAt: fact.time,
         });
         break;
+      case 'session.forked': {
+        const parent = sessions.get(payload.parentSessionId);
+        sessions.set(payload.newSessionId, {
+          id: payload.newSessionId,
+          title: payload.newTitle ?? parent?.title ?? 'Untitled',
+          status: 'idle',
+          isUnread: false,
+          isPinned: false,
+          updatedAt: fact.time,
+        });
+        break;
+      }
       case 'session.renamed': {
         const session = sessions.get(payload.sessionId);
         if (session !== undefined) {
@@ -181,7 +189,6 @@ function foldSessions(facts) {
         const session = sessions.get(payload.sessionId);
         if (session !== undefined) {
           session.isPinned = true;
-          session.updatedAt = fact.time;
         }
         break;
       }
@@ -189,7 +196,6 @@ function foldSessions(facts) {
         const session = sessions.get(payload.sessionId);
         if (session !== undefined) {
           session.isPinned = false;
-          session.updatedAt = fact.time;
         }
         break;
       }

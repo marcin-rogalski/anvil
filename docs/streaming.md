@@ -7,7 +7,7 @@ signal-only chunks. The decision, with the alternatives it beat, is ADR-0005.
 ## The mechanism
 
 ```ts
-// producer (a capability, e.g. provider.chat):
+// producer (a capability, e.g. provider.startReply):
 const stream = await ctx.openStream({ kind: 'reply' }); // → { streamId, push, close }
 // the registry records stream.started — the producer never emits it
 

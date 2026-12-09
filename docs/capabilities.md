@@ -88,13 +88,13 @@ behind a process boundary later is an adapter swap, not a redesign.
 A capability is the single callable unit of the system:
 
 ```ts
-const chat = defineCapability({
-  id: 'provider.chat',
-  description: 'Sends the messages to the model and streams the reply.',
+const startReply = defineCapability({
+  id: 'provider.startReply',
+  description: 'Sends the messages to the model and answers at once with the reply stream.',
   input: z.object({ model: z.string(), messages: z.array(MessageDto) }),
-  output: z.object({ text: z.string(), streamId: z.string() }),
+  output: z.object({ streamId: z.string() }),
   async run(input, ctx) {
-    /* openStream, push chunks, ctx.emit */
+    /* openStream, push chunks in the background, return the stream id */
   },
 });
 ```
@@ -174,11 +174,17 @@ The recipe for any provider-like extension: a flow binds a capability id, and an
 may answer it. The shipped `provider` is a local stub that streams its reply in words;
 `omlx-provider` replaces this module when its own e2e passes.
 
-- The provider ships `provider.chat` and `provider.stop`. `provider.chat` takes
-  `{ model, messages }`, opens a stream, pushes the reply in chunks as it arrives, and
-  returns `{ text, streamId }`. `provider.stop` ends a running stream early and keeps the
-  partial text, so a stopped turn still lands in the log.
-- The chat flow's provider node is the capability id `provider.chat`: switching providers
+- The provider ships `provider.startReply`, `provider.awaitReply` and `provider.stop`.
+  `provider.startReply` takes `{ model, messages }`, opens a stream and returns
+  `{ streamId }` at once, while the reply keeps streaming. `provider.awaitReply` takes the
+  `streamId`, waits for the end and returns `{ state, text, reason? }`: completed, stopped
+  with the words spoken before the stop, or failed. `provider.stop` ends a running stream
+  early, so a stopped turn lands in the log with its partial text.
+- A capability returns before the flow's next node runs, so a provider that returned only
+  after the stream closed would hand the view its stream id too late to show the reply live
+  or to stop it.
+- The chat flow's provider nodes are the capability ids `provider.startReply` and
+  `provider.awaitReply`: switching providers
   means switching extensions, no flow document changes, and the view sees nothing move.
 - `context.build` supplies the model and the messages and knows no provider. The token
   estimate is four characters to a token, shared with the meter, so what the panel shows and

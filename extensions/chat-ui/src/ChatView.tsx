@@ -95,7 +95,14 @@ export function ChatView() {
       recordChatUiFact('chat-ui.promptSubmitted', { sessionId: selectedSessionId, text });
     },
     onStop: () => {
-      if (selectedSessionId === undefined || shownReply === undefined) return;
+      const workingEntry = shownConversation?.entries.at(-1);
+      // The reply feed still names the last turn until the new one's stream opens.
+      if (
+        selectedSessionId === undefined ||
+        shownReply === undefined ||
+        workingEntry?.id !== shownReply.exchangeId
+      )
+        return;
       recordChatUiFact('chat-ui.stopRequested', {
         sessionId: selectedSessionId,
         exchangeId: shownReply.exchangeId,

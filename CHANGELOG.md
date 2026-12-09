@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The epic 24 audit's fixes: the reply streams live and Stop ends the running turn, through
+  `provider.startReply` and `provider.awaitReply`; each reply folds onto its own exchange; the
+  session list re-feeds on every session fact and the meter after every turn; compaction
+  replaces the exchanges it summarised; forks are listed and cut at their fork point; pinning
+  keeps a session's place, and a prompt without text titles its session Untitled (epic 24,
+  audit).
 - The epic 25 audit's fixes: a dialog's backdrop no longer closes the inspector under it; the
   chat's composer keeps a usable width at the smallest window; collapsing or opening a panel
   hands focus to the button that replaces the pressed one, and its toggle reports expanded

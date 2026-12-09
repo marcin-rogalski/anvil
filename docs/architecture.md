@@ -105,11 +105,13 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
    begins a run **under the fact's trace**: one prompt is one trace, and its waterfall is
    the turn.
 3. The flow's nodes execute in order — `sessions.start` → `sessions.getHistory` →
-   `context.build` → `provider.chat` → `sessions.recordReplyOutcome` — and the run's facts
-   close the trace beside the trigger fact.
-4. `provider.chat` streams the reply over a stream: its chunks are signals, and the log
-   keeps one completion fact (`docs/streaming.md`). The view attaches and shows the reply as
-   it grows.
+   `context.build` → `provider.startReply` → `chat-ui.showReply` → `provider.awaitReply` →
+   `sessions.recordReplyOutcome` — and the run's facts close the trace beside the trigger
+   fact.
+4. `provider.startReply` opens a stream and returns its id while the reply keeps speaking:
+   its chunks are signals, and the log keeps one completion fact (`docs/streaming.md`). The
+   view attaches and shows the reply as it grows; `provider.awaitReply` holds the run until
+   the stream ends.
 5. Attached views see every append at once: the bridge pushes `facts.appended` to every
    surface that listens, and the log explorer folds it into its open page.
 

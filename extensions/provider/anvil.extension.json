@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["provider.chat", "provider.stop"],
+    "capabilities": ["provider.startReply", "provider.awaitReply", "provider.stop"],
     "factTypes": []
   }
 }

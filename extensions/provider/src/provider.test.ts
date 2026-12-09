@@ -80,42 +80,48 @@ describe('provider extension', () => {
     );
   });
 
-  it('provider.chat streams the reply in chunks and closes it completed', async () => {
+  it('provider.startReply answers with the stream before the reply is spoken', async () => {
     const stream = fakeStream();
-    const result = await capabilityOf('provider.chat').run(
+    const ctx = contextFor(stream);
+    const started = await capabilityOf('provider.startReply').run(
       { model: 'anvil-stub', messages },
-      contextFor(stream),
+      ctx,
     );
-    expect(stream.pushed.join('')).toBe(result.text);
-    expect(result.text).toContain('Hello there');
-    expect(stream.closed).toMatchObject({ kind: 'completed' });
-    expect(result.streamId).toBe('st-1');
+    expect(started).toEqual({ streamId: 'st-1' });
+    expect(stream.pushed).toEqual([]);
+    expect(stream.closed).toBeUndefined();
+    const outcome = await capabilityOf('provider.awaitReply').run({ streamId: 'st-1' }, ctx);
+    expect(outcome).toEqual({ state: 'completed', text: stream.pushed.join('') });
+    expect(outcome.text).toContain('Hello there');
+    expect(stream.closed).toMatchObject({ kind: 'completed', text: outcome.text });
   });
 
-  it('provider.chat stops pushing when the stream is cancelled', async () => {
+  it('a stopped reply ends stopped with the words spoken before the stop', async () => {
     const stream = fakeStream();
-    const promise = capabilityOf('provider.chat').run(
-      { model: 'anvil-stub', messages },
-      contextFor(stream),
-    );
-    await stream.cancel('the person stopped the reply');
-    const pushedAtCancel = stream.pushed.length;
-    await promise;
-    expect(stream.pushed).toHaveLength(pushedAtCancel);
+    const ctx = contextFor(stream);
+    await capabilityOf('provider.startReply').run({ model: 'anvil-stub', messages }, ctx);
+    await expect.poll(() => stream.pushed.length).toBeGreaterThan(1);
+    await capabilityOf('provider.stop').run({ streamId: 'st-1' }, ctx);
+    const spokenAtStop = stream.pushed.join('');
+    const outcome = await capabilityOf('provider.awaitReply').run({ streamId: 'st-1' }, ctx);
+    expect(outcome).toEqual({ state: 'stopped', text: spokenAtStop });
+    expect(stream.pushed.join('')).toBe(spokenAtStop);
     expect(stream.closed).toMatchObject({ kind: 'aborted' });
   });
 
-  it('provider.stop cancels the stream and keeps the partial text', async () => {
+  it('provider.awaitReply names the stream it has no reply for', async () => {
+    await expect(
+      capabilityOf('provider.awaitReply').run({ streamId: 'st-none' }, contextFor(fakeStream())),
+    ).rejects.toThrow(/no reply is running on stream st-none/);
+  });
+
+  it('provider.stop reads the stream from the trigger when the input names none', async () => {
     const stream = fakeStream();
-    stream.pushed.push('Echo', ' of');
     const result = await capabilityOf('provider.stop').run(
       {},
-      contextFor(stream, {
-        triggerFact: { payload: { streamId: 'st-1' } },
-      }),
+      contextFor(stream, { triggerFact: { payload: { streamId: 'st-1' } } }),
     );
-    expect(result.streamId).toBe('st-1');
-    expect(result.partialText).toBe('Echo of');
+    expect(result).toEqual({ streamId: 'st-1' });
     expect(stream.closed).toMatchObject({ kind: 'aborted' });
   });
 
