@@ -215,6 +215,41 @@ describe('omlx provider extension', () => {
     ).rejects.toThrow(/oMLX answered 503/);
   });
 
+  it('provider.summarise answers the summary the model wrote', async () => {
+    const { calls } = stubFetch([
+      () =>
+        Response.json({
+          choices: [{ message: { role: 'assistant', content: '  The summary.  ' } }],
+        }),
+    ]);
+    const result = await capabilityOf('provider.summarise').run(
+      { model: 'anvil-stub', prompt: 'Summarise this.' },
+      contextFor(fakeStream()),
+    );
+    expect(result).toEqual({ summary: 'The summary.' });
+    expect(calls[0]?.url).toBe('http://127.0.0.1:8099/v1/chat/completions');
+    expect(JSON.parse(String(calls[0]?.init.body)).stream).toBe(false);
+  });
+
+  it('provider.summarise asks nothing and answers empty when the prompt is empty', async () => {
+    const { calls } = stubFetch([]);
+    const result = await capabilityOf('provider.summarise').run(
+      { model: 'anvil-stub', prompt: '' },
+      contextFor(fakeStream()),
+    );
+    expect(result).toEqual({ summary: '' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('provider.summarise answers empty when the call fails, so the compaction falls back', async () => {
+    stubFetch([() => new Response(null, { status: 503 })]);
+    const result = await capabilityOf('provider.summarise').run(
+      { model: 'anvil-stub', prompt: 'Summarise this.' },
+      contextFor(fakeStream()),
+    );
+    expect(result).toEqual({ summary: '' });
+  });
+
   it('provider.startReply answers with the stream before the reply is spoken', async () => {
     const stream = fakeStream();
     const { response, release } = sseResponse([

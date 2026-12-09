@@ -389,35 +389,139 @@ describe('context extension', () => {
     expect(result.tokensUsed).toBeLessThan(described.windowTokens);
   });
 
-  it('context.compact records the summary of the exchanges since the last compaction', async () => {
+  it('context.build folds with the summary the model wrote when one arrives', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    const result = await capabilityOf('context.compact').run(
+    const overflowing = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply ${index + 1} ${'y'.repeat(900)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: 'Does it fit now?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: overflowing, summary: 'The user asked about twenty turns.' },
+      contextFor(emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: {
+          sessionId: 's-1',
+          replaced: 20,
+          summary: 'The user asked about twenty turns.',
+          keptExchangeId: 'e-current',
+        },
+      },
+    ]);
+    expect(result.messages.some((message) => message.content.includes('The user asked'))).toBe(
+      true,
+    );
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: 'Does it fit now?' });
+  });
+
+  it('context.planCompaction folds every turn but the one in flight when the plan overflows', async () => {
+    const overflowing = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: { state: 'done' as const, text: 'ok', finishedAt: '2026-12-09T10:00:05.000Z' },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: 'Does it fit?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.planCompaction').run(
+      { sessionId: 's-1', history: overflowing, windowTokens: 100, mode: 'overflow' },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(true);
+    expect(result.replaced).toBe(20);
+    expect(result.prompt).toContain('Turn 1');
+    // The turn in flight is kept, not folded, so the prompt never carries its question.
+    expect(result.prompt).not.toContain('Does it fit?');
+    expect(result.fallback).toContain('Turn 1');
+  });
+
+  it('context.planCompaction asks for nothing while the plan still fits', async () => {
+    const result = await capabilityOf('context.planCompaction').run(
+      { sessionId: 's-1', history, mode: 'overflow' },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(false);
+    expect(result.replaced).toBe(0);
+    expect(result.prompt).toBe('');
+  });
+
+  it('context.planCompaction folds every turn since the last compaction on demand', async () => {
+    const result = await capabilityOf('context.planCompaction').run(
       {
         sessionId: 's-1',
         history: [
           ...history,
-          { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'They said hello' },
+          { kind: 'compacted' as const, id: 'c-3', replaced: 1, summary: 'They said hello' },
           { ...history[0], id: 'e-2', prompt: 'And now?' },
         ],
+        mode: 'manual',
       },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(true);
+    expect(result.replaced).toBe(1);
+    expect(result.prompt).toContain('And now?');
+  });
+
+  it('context.commitCompaction records the summary the model wrote', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 2, summary: 'The model summary.', fallback: 'mechanical' },
       contextFor(emitted),
     );
-    expect(result.replaced).toBe(1);
+    expect(result.summary).toBe('The model summary.');
     expect(emitted).toEqual([
       {
         type: 'context.compacted',
-        payload: { sessionId: 's-1', replaced: 1, summary: expect.stringContaining('And now?') },
+        payload: { sessionId: 's-1', replaced: 2, summary: 'The model summary.' },
       },
     ]);
   });
 
-  it('context.compact records nothing when there is nothing to compact', async () => {
+  it('context.commitCompaction falls back to the mechanical summary when the model said nothing', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    const result = await capabilityOf('context.compact').run(
-      {
-        sessionId: 's-1',
-        history: [...history, { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'Done' }],
-      },
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 1, summary: '', fallback: 'Compacted 1 exchange' },
+      contextFor(emitted),
+    );
+    expect(result.summary).toBe('Compacted 1 exchange');
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('context.commitCompaction records nothing when there is nothing to compact', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 0, summary: '', fallback: '' },
       contextFor(emitted),
     );
     expect(result.replaced).toBe(0);

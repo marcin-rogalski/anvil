@@ -286,6 +286,46 @@ const providerAwaitReply = defineCapability({
   },
 });
 
+const providerSummarise = defineCapability({
+  id: 'provider.summarise',
+  description:
+    'Asks the model for one short piece of text — a compaction summary — and answers it. An empty prompt asks nothing and answers empty.',
+  input: z.object({
+    model: z.string().min(1),
+    prompt: z.string(),
+  }),
+  output: z.object({ summary: z.string() }),
+  run: async (input, ctx) => {
+    if (input.prompt === '') return { summary: '' };
+    const { baseUrl } = settingsSchema.parse(ctx.settings ?? {});
+    try {
+      const response = await fetch(`${baseUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: input.model,
+          messages: [{ role: 'user', content: input.prompt }],
+          stream: false,
+        }),
+        signal: ctx.signal,
+      });
+      if (!response.ok) throw new Error(`oMLX answered ${response.status}`);
+      const body = await response.json();
+      const summary = body.choices?.[0]?.message?.content;
+      return { summary: typeof summary === 'string' ? summary.trim() : '' };
+    } catch (error) {
+      // A summary that fails to write must not fail the turn: the compaction falls back
+      // to the mechanical summary the context extension builds on its own.
+      if (!ctx.signal.aborted) {
+        ctx.logger.warn('the summarisation call failed; the compaction will fall back', {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return { summary: '' };
+    }
+  },
+});
+
 const providerStop = defineCapability({
   id: 'provider.stop',
   description: 'Ends a running reply stream early; the turn records the partial text.',
@@ -310,5 +350,11 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [providerListModels, providerStartReply, providerAwaitReply, providerStop],
+  capabilities: [
+    providerListModels,
+    providerStartReply,
+    providerAwaitReply,
+    providerSummarise,
+    providerStop,
+  ],
 });

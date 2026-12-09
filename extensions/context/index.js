@@ -142,19 +142,47 @@ function summariseExchanges(exchanges) {
     .join(' / ')}`;
 }
 
+// The persona plus the whole planned history: the exact messages the overflow check and the
+// plan step measure, so the two never disagree about whether the session fits.
+function fullPlanMessages(history) {
+  return [{ role: 'system', content: PERSONA }, ...listHistoryMessages(history)];
+}
+
+// The request the model answers with a compaction summary: the folded turns as plain
+// prompt-and-reply pairs, with the tools each turn reached for named in a line.
+function summarisationPrompt(folded) {
+  const turns = folded.map((entry, index) => {
+    const lines = [`User: ${entry.prompt}`];
+    const tools = (entry.hops ?? []).flatMap((hop) => hop.calls.map((call) => call.name));
+    if (tools.length > 0) lines.push(`Tools used: ${[...new Set(tools)].join(', ')}`);
+    if (entry.reply !== undefined && entry.reply.text !== '') {
+      lines.push(`Assistant: ${entry.reply.text}`);
+    }
+    return `Turn ${index + 1}\n${lines.join('\n')}`;
+  });
+  return [
+    'Summarise this conversation so the assistant can continue with its context intact.',
+    "Keep the decisions, facts, names and the user's goals; drop the pleasantries.",
+    'Answer with the summary only.',
+    '',
+    turns.join('\n\n'),
+  ].join('\n');
+}
+
 // The compaction a plan that no longer fits needs: the turns before the one in flight,
-// summarised, with that turn kept so the model still sees the question it must answer.
-async function compactToFit(history, sessionId, ctx) {
+// summarised, with that turn kept so the model still sees the question it must answer. The
+// summary the model wrote wins when one arrived; the mechanical summary is the floor.
+async function compactToFit(history, sessionId, summary, ctx) {
   const exchanges = listPlannedEntries(history).filter((entry) => entry.kind === 'exchange');
   const current = exchanges.at(-1);
   const older = exchanges.slice(0, -1);
   if (current === undefined || older.length === 0) return undefined;
-  const summary = summariseExchanges(older);
+  const text = summary === undefined || summary === '' ? summariseExchanges(older) : summary;
   await ctx.emit({
     type: 'context.compacted',
-    payload: { sessionId, replaced: older.length, summary, keptExchangeId: current.id },
+    payload: { sessionId, replaced: older.length, summary: text, keptExchangeId: current.id },
   });
-  return listHistoryMessages([{ kind: 'compacted', summary }, current]);
+  return listHistoryMessages([{ kind: 'compacted', summary: text }, current]);
 }
 
 const historyInput = z.array(conversationEntrySchema);
@@ -168,6 +196,9 @@ const contextBuild = defineCapability({
     history: historyInput,
     model: z.string().min(1).optional(),
     windowTokens: z.number().int().positive().optional(),
+    // The summary the model wrote for the overflow compaction; absent or empty, the
+    // mechanical summary stands in.
+    summary: z.string().optional(),
   }),
   output: z.object({
     model: z.string().min(1),
@@ -181,7 +212,12 @@ const contextBuild = defineCapability({
     const persona = { role: 'system', content: PERSONA };
     let messages = [persona, ...listHistoryMessages(input.history)];
     if (calculateMessageTokens(messages) > windowTokens) {
-      const compacted = await compactToFit(input.history, resolveSessionId(input, ctx), ctx);
+      const compacted = await compactToFit(
+        input.history,
+        resolveSessionId(input, ctx),
+        input.summary,
+        ctx,
+      );
       if (compacted !== undefined) messages = [persona, ...compacted];
     }
     return { model, messages, tokensUsed: calculateMessageTokens(messages) };
@@ -220,11 +256,53 @@ const contextDescribe = defineCapability({
   }),
 });
 
-const contextCompact = defineCapability({
-  id: 'context.compact',
+const contextPlanCompaction = defineCapability({
+  id: 'context.planCompaction',
   description:
-    'Replaces the turns since the last compaction with a summary, as a context.compacted fact.',
-  input: z.object({ sessionId: z.string().min(1).optional(), history: historyInput }),
+    'Decides which exchanges a compaction folds and writes the prompt that asks the model to summarise them, with the mechanical summary as the floor. An overflow plan folds every turn but the one in flight; a manual plan folds them all.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    history: historyInput,
+    windowTokens: z.number().int().positive().optional(),
+    mode: z.enum(['overflow', 'manual']).default('overflow'),
+  }),
+  output: z.object({
+    sessionId: z.string().min(1),
+    needed: z.boolean(),
+    replaced: z.number().int().min(0),
+    prompt: z.string(),
+    fallback: z.string(),
+  }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const mode = input.mode ?? 'overflow';
+    const exchanges = listPlannedEntries(input.history).filter(
+      (entry) => entry.kind === 'exchange',
+    );
+    const folded = mode === 'manual' ? exchanges : exchanges.slice(0, -1);
+    const windowTokens = input.windowTokens ?? WINDOW_TOKENS;
+    const overflows = calculateMessageTokens(fullPlanMessages(input.history)) > windowTokens;
+    const needed = folded.length > 0 && (mode === 'manual' || overflows);
+    return {
+      sessionId,
+      needed,
+      replaced: folded.length,
+      prompt: needed ? summarisationPrompt(folded) : '',
+      fallback: folded.length === 0 ? '' : summariseExchanges(folded),
+    };
+  },
+});
+
+const contextCommitCompaction = defineCapability({
+  id: 'context.commitCompaction',
+  description:
+    'Records a compaction as a context.compacted fact. The summary the model wrote stands when one arrived; the mechanical summary is the floor when it did not.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    replaced: z.number().int().min(0),
+    summary: z.string(),
+    fallback: z.string(),
+  }),
   output: z.object({
     sessionId: z.string().min(1),
     replaced: z.number().int().min(0),
@@ -232,18 +310,14 @@ const contextCompact = defineCapability({
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
-    const exchanges = listPlannedEntries(input.history).filter(
-      (entry) => entry.kind === 'exchange',
-    );
-    const replaced = exchanges.length;
-    const summary = replaced === 0 ? 'Nothing to compact yet.' : summariseExchanges(exchanges);
-    if (replaced > 0) {
+    const summary = input.summary === '' ? input.fallback : input.summary;
+    if (input.replaced > 0) {
       await ctx.emit({
         type: 'context.compacted',
-        payload: { sessionId, replaced, summary },
+        payload: { sessionId, replaced: input.replaced, summary },
       });
     }
-    return { sessionId, replaced, summary };
+    return { sessionId, replaced: input.replaced, summary };
   },
 });
 
@@ -251,5 +325,5 @@ export default defineExtension({
   id: 'anvil.context',
   version: '1.0.0',
   api: '^1',
-  capabilities: [contextBuild, contextDescribe, contextCompact],
+  capabilities: [contextBuild, contextDescribe, contextPlanCompaction, contextCommitCompaction],
 });

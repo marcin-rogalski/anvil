@@ -62,6 +62,23 @@ export async function startOmlxStub(options: OmlxStubOptions = {}): Promise<Omlx
       body += chunk;
     });
     req.on('end', () => {
+      const parsed = JSON.parse(body) as {
+        stream?: boolean;
+        messages?: { role: string; content: string }[];
+      };
+      if (parsed.stream !== true) {
+        // The non-streaming completion the summarisation call reads. The summary stays short
+        // on purpose: compaction only helps the plan when what replaces the turns is smaller.
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            choices: [
+              { message: { role: 'assistant', content: 'The earlier turns are summarised.' } },
+            ],
+          }),
+        );
+        return;
+      }
       const scripted = completions === 0 ? options.toolCalls : undefined;
       completions += 1;
       res.writeHead(200, { 'content-type': 'text/event-stream' });

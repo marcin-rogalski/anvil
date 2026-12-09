@@ -7,6 +7,7 @@
       "provider.listModels",
       "provider.startReply",
       "provider.awaitReply",
+      "provider.summarise",
       "provider.stop"
     ],
     "settings": [

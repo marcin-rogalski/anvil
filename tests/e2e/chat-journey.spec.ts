@@ -280,6 +280,9 @@ test('the session compacts itself when the plan no longer fits the window', asyn
     const compacted = await listFacts(window, ['context.compacted']);
     expect(compacted).toHaveLength(1);
     expect(compacted[0]?.payload.replaced).toBe(1);
+    // The summary is the one the model wrote, not the mechanical fold: the stub answers a
+    // fixed line for a non-streaming completion, and that line is what the compaction kept.
+    expect(compacted[0]?.payload.summary).toBe('The earlier turns are summarised.');
 
     // The turn the compaction kept survives into the next plan: the meter grows past the
     // post-compaction reading by the new turn. Without the kept turn in the plan it shrinks.

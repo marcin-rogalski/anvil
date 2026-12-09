@@ -282,6 +282,17 @@
             "capability": "chat-ui.showConversation"
           },
           {
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "overflow"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
             "id": "build",
             "capability": "context.build"
           },
@@ -671,6 +682,66 @@
             "to": {
               "node": "describe",
               "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "plan",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "plan",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "plan",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "build",
+              "input": "summary"
             }
           }
         ]
@@ -760,6 +831,17 @@
             "capability": "mcp.toolDefinitions"
           },
           {
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "overflow"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
             "id": "build",
             "capability": "context.build"
           },
@@ -1105,6 +1187,66 @@
             "to": {
               "node": "showContext",
               "input": "attachments"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "plan",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "plan",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "plan",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "build",
+              "input": "summary"
             }
           }
         ]
@@ -1515,8 +1657,19 @@
             "capability": "sessions.getHistory"
           },
           {
-            "id": "compact",
-            "capability": "context.compact"
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "manual"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
+            "id": "commit",
+            "capability": "context.commitCompaction"
           },
           {
             "id": "history",
@@ -1542,7 +1695,7 @@
               "output": "sessionId"
             },
             "to": {
-              "node": "compact",
+              "node": "plan",
               "input": "sessionId"
             }
           },
@@ -1552,13 +1705,73 @@
               "output": "entries"
             },
             "to": {
-              "node": "compact",
+              "node": "plan",
               "input": "history"
             }
           },
           {
             "from": {
-              "node": "compact",
+              "node": "before",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "commit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "replaced"
+            },
+            "to": {
+              "node": "commit",
+              "input": "replaced"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "fallback"
+            },
+            "to": {
+              "node": "commit",
+              "input": "fallback"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "commit",
+              "input": "summary"
+            }
+          },
+          {
+            "from": {
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {
@@ -1568,7 +1781,7 @@
           },
           {
             "from": {
-              "node": "compact",
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {
@@ -1598,7 +1811,7 @@
           },
           {
             "from": {
-              "node": "compact",
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {

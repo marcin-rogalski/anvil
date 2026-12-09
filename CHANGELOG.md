@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The compaction summary is the model's: `context.planCompaction` decides the fold and
+  writes the prompt, `provider.summarise` has the model write the summary, and
+  `context.commitCompaction` records it — the one path for the overflow trigger and the
+  on-demand "Compact now". The mechanical summary stays as the floor, so a failed or
+  missing summary never fails the turn.
 - The session fold pages through the log on the seq cursor: the completion check and the
   history read every fact instead of one capped slice, so a session past 100 facts no
   longer drops the result it just appended and stalls the turn (ADR-0020, epic 26 — MCP
