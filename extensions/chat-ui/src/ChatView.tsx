@@ -88,6 +88,13 @@ export function ChatView() {
         sessionId: session.id,
         isPinned: !session.isPinned,
       }),
+    onRenameSession: (session, title) =>
+      recordChatUiFact('chat-ui.renameRequested', { sessionId: session.id, title }),
+    onArchiveSession: (session) => {
+      recordChatUiFact('chat-ui.archiveRequested', { sessionId: session.id });
+      // An archived session has no row left to show its conversation under.
+      if (selectedSessionId === session.id) setSelection({ kind: 'newSession' });
+    },
     onNewSession: () => setSelection({ kind: 'newSession' }),
     onSubmitPrompt: (text) => {
       if (selectedSessionId === undefined) {

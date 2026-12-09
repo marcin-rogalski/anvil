@@ -75,6 +75,14 @@ export function ChatSurfaceSample() {
         session.id === toggled.id ? { ...session, isPinned: !session.isPinned } : session,
       ),
     );
+  const renameSession = (renamed: ChatSession, title: string): void =>
+    setSessions(
+      sessions.map((session) => (session.id === renamed.id ? { ...session, title } : session)),
+    );
+  const archiveSession = (archived: ChatSession): void => {
+    setSessions(sessions.filter((session) => session.id !== archived.id));
+    if (selectedSessionId === archived.id) setSelectedSessionId(undefined);
+  };
   return (
     <>
       <ChatSurface
@@ -92,6 +100,8 @@ export function ChatSurfaceSample() {
         actions={{
           onSelectSession: setSelectedSessionId,
           onTogglePin: togglePin,
+          onRenameSession: renameSession,
+          onArchiveSession: archiveSession,
           onNewSession: () => setSelectedSessionId(undefined),
           onSubmitPrompt: noop,
           onStop: noop,
@@ -134,7 +144,8 @@ export function ChatCanvasPage() {
         <p className="design-section-lead">
           Quiet rows: the title only, an accent bar on the open session, a glyph at the far edge for
           one working or one waiting on you, a heavier title for a reply you have not read. Pinned
-          sessions come first, then the rest under their day. The pin shows on hover.
+          sessions come first, then the rest under their day. The pin, the rename and the archive
+          show on hover.
         </p>
         <div className="cv-variants">
           <div className="cv-variant">
@@ -147,6 +158,8 @@ export function ChatCanvasPage() {
                 now={FIXTURE_NOW}
                 onSelectSession={noop}
                 onTogglePin={noop}
+                onRenameSession={noop}
+                onArchiveSession={noop}
                 onNewSession={noop}
               />
             </div>
@@ -161,6 +174,8 @@ export function ChatCanvasPage() {
                 now={FIXTURE_NOW}
                 onSelectSession={noop}
                 onTogglePin={noop}
+                onRenameSession={noop}
+                onArchiveSession={noop}
                 onNewSession={noop}
               />
             </div>

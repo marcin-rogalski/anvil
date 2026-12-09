@@ -286,12 +286,19 @@ const sessionsGetHistory = defineCapability({
 const sessionsRename = defineCapability({
   id: 'sessions.rename',
   description: 'Gives a session a new title.',
-  input: z.object({ sessionId: z.string().min(1), title: z.string().min(1) }),
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    title: z.string().min(1).optional(),
+  }),
   output: z.object({}),
   run: async (input, ctx) => {
+    const title = input.title ?? ctx.triggerFact?.payload?.title;
+    if (typeof title !== 'string' || title === '') {
+      throw new Error('no title: the input names none and the trigger fact carries none');
+    }
     await ctx.emit({
       type: 'session.renamed',
-      payload: { sessionId: input.sessionId, title: input.title },
+      payload: { sessionId: resolveSessionId(input, ctx), title },
     });
     return {};
   },
@@ -300,10 +307,13 @@ const sessionsRename = defineCapability({
 const sessionsArchive = defineCapability({
   id: 'sessions.archive',
   description: 'Takes a session out of the list.',
-  input: z.object({ sessionId: z.string().min(1) }),
+  input: z.object({ sessionId: z.string().min(1).optional() }),
   output: z.object({}),
   run: async (input, ctx) => {
-    await ctx.emit({ type: 'session.archived', payload: { sessionId: input.sessionId } });
+    await ctx.emit({
+      type: 'session.archived',
+      payload: { sessionId: resolveSessionId(input, ctx) },
+    });
     return {};
   },
 });

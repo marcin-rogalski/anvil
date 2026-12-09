@@ -169,6 +169,46 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
   }
 });
 
+test('a session is renamed and archived from its row', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    await send(window, 'Groceries for the week');
+    const row = window.locator('.anvil-list-item', { hasText: 'Groceries for the week' });
+    await expect(row).toBeVisible({ timeout: 20000 });
+    // The rename lands on a settled list, so the re-feed carries the new title and not a
+    // turn still in flight.
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0, {
+      timeout: 20000,
+    });
+
+    await row.hover();
+    await row.getByRole('button', { name: 'Rename Groceries for the week', exact: true }).click();
+    const title = window.getByRole('textbox', { name: 'New title', exact: true });
+    await title.fill('Market list');
+    await title.press('Enter');
+    await expect(window.locator('.anvil-list-item-main', { hasText: 'Market list' })).toBeVisible({
+      timeout: 15000,
+    });
+
+    const renamed = window.locator('.anvil-list-item', { hasText: 'Market list' });
+    await renamed.hover();
+    await renamed.getByRole('button', { name: 'Archive Market list', exact: true }).click();
+    await expect(window.locator('.anvil-list-item', { hasText: 'Market list' })).toHaveCount(0, {
+      timeout: 15000,
+    });
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
+
 test('a turn cut off by quitting ends as interrupted after a restart', async () => {
   test.setTimeout(120_000);
   const home = makeHome();

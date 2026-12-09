@@ -31,6 +31,14 @@
         "description": "The person pinned or unpinned a session."
       },
       {
+        "type": "chat-ui.renameRequested",
+        "description": "The person gave a session a new title."
+      },
+      {
+        "type": "chat-ui.archiveRequested",
+        "description": "The person archived a session."
+      },
+      {
         "type": "chat-ui.retryRequested",
         "description": "The person asked to retry a failed exchange."
       },
@@ -609,6 +617,36 @@
           {
             "id": "unpin",
             "capability": "sessions.unpin"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "chat.rename",
+        "name": "Rename the session",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.renameRequested"
+        },
+        "nodes": [
+          {
+            "id": "rename",
+            "capability": "sessions.rename"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "chat.archive",
+        "name": "Archive the session",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.archiveRequested"
+        },
+        "nodes": [
+          {
+            "id": "archive",
+            "capability": "sessions.archive"
           }
         ],
         "edges": []

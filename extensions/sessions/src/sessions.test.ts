@@ -300,6 +300,28 @@ describe('sessions extension', () => {
     ]);
   });
 
+  it('sessions.rename and sessions.archive read what a flow leaves to the trigger fact', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.renameRequested', {
+        sessionId: 's-1',
+        title: 'From the trigger',
+      }),
+    });
+    await capabilityOf('sessions.rename').run({}, ctx);
+    await capabilityOf('sessions.archive').run({}, ctx);
+    expect(emitted).toEqual([
+      { type: 'session.renamed', payload: { sessionId: 's-1', title: 'From the trigger' } },
+      { type: 'session.archived', payload: { sessionId: 's-1' } },
+    ]);
+  });
+
+  it('sessions.rename names the failure when no title is known', async () => {
+    await expect(capabilityOf('sessions.rename').run({}, contextFor([]))).rejects.toThrow(
+      /no title/,
+    );
+  });
+
   it('sessions.pin and sessions.unpin record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.pin').run({ sessionId: 's-1' }, contextFor(emitted));

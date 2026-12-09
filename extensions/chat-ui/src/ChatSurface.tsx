@@ -11,6 +11,8 @@ import type { LiveReply } from './TurnStream';
 export interface ChatSurfaceActions {
   readonly onSelectSession: (sessionId: string) => void;
   readonly onTogglePin: (session: ChatSession) => void;
+  readonly onRenameSession: (session: ChatSession, title: string) => void;
+  readonly onArchiveSession: (session: ChatSession) => void;
   readonly onNewSession: () => void;
   readonly onSubmitPrompt: (text: string) => void;
   readonly onStop: () => void;
@@ -99,6 +101,8 @@ export function ChatSurface({
         now={now}
         onSelectSession={actions.onSelectSession}
         onTogglePin={actions.onTogglePin}
+        onRenameSession={actions.onRenameSession}
+        onArchiveSession={actions.onArchiveSession}
         onNewSession={actions.onNewSession}
       />
       <ContextPanel

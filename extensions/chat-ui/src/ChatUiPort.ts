@@ -98,6 +98,8 @@ export interface ChatUiFactPayloads {
   'chat-ui.stopRequested': { sessionId: string; exchangeId: string; streamId: string };
   'chat-ui.sessionSelected': { sessionId: string };
   'chat-ui.pinToggled': { sessionId: string; isPinned: boolean };
+  'chat-ui.renameRequested': { sessionId: string; title: string };
+  'chat-ui.archiveRequested': { sessionId: string };
   'chat-ui.retryRequested': { sessionId: string; exchangeId: string };
   'chat-ui.compactRequested': { sessionId: string };
   'chat-ui.queuedPromptRemoved': { sessionId: string; queuedPromptId: string };

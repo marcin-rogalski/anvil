@@ -48,6 +48,8 @@ describe('the chat UI port', () => {
       'chat-ui.stopRequested',
       'chat-ui.sessionSelected',
       'chat-ui.pinToggled',
+      'chat-ui.renameRequested',
+      'chat-ui.archiveRequested',
       'chat-ui.retryRequested',
       'chat-ui.compactRequested',
       'chat-ui.queuedPromptRemoved',

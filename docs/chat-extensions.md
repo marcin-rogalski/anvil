@@ -25,6 +25,8 @@ Facts:
 - `chat-ui.stopRequested` — the person asked to stop
 - `chat-ui.sessionSelected` — the person opened a session
 - `chat-ui.pinToggled` — the person pinned or unpinned a session
+- `chat-ui.renameRequested` — the person renamed a session
+- `chat-ui.archiveRequested` — the person archived a session
 - `chat-ui.retryRequested` — the person asked to retry
 - `chat-ui.compactRequested` — the person asked to compact
 - `chat-ui.queuedPromptRemoved` — the person removed a queued prompt
@@ -55,8 +57,9 @@ even when they land after the fork. Pinning moves a session to the top without c
 when it was last updated.
 
 A capability in a flow's first node has no inbound edge, so `sessions.start`,
-`sessions.getHistory`, `sessions.pin` and `sessions.unpin` read the session id from the
-run's trigger fact when the input names none.
+`sessions.getHistory`, `sessions.rename`, `sessions.archive`, `sessions.pin` and
+`sessions.unpin` read the session id from the run's trigger fact when the input names
+none; `sessions.rename` reads the new title the same way.
 
 Fact types:
 
@@ -166,6 +169,11 @@ Nodes: `sessions.getHistory` → `context.compact` → `sessions.getHistory` →
 
 Triggers: `chat-ui.pinToggled`, filtered on `isPinned`
 Nodes: `sessions.pin` or `sessions.unpin`; `chat.sessionsChanged` re-feeds the list
+
+### chat.rename and chat.archive
+
+Triggers: `chat-ui.renameRequested`, `chat-ui.archiveRequested`
+Nodes: `sessions.rename` or `sessions.archive`; `chat.sessionsChanged` re-feeds the list
 
 ## The view feed
 

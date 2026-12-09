@@ -11,6 +11,13 @@ const SHAPES = {
       <circle cx="8" cy="11.4" r=".35" fill="currentColor" />
     </>
   ),
+  archive: (
+    <>
+      <rect x="2.25" y="2.75" width="11.5" height="3.25" rx="1" />
+      <path d="M3.5 6v6.5c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V6" />
+      <path d="M6.5 8.75h3" />
+    </>
+  ),
   arrangeDown: (
     <>
       <rect x="5.25" y="1.75" width="5.5" height="4.5" rx="1" />

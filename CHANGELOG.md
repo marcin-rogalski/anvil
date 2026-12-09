@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The session list's rows rename and archive: the pencil edits the title in the row, the
+  archive box takes the session out of the list, and archiving the open session moves the
+  view to a new one. Both run through `chat.rename` and `chat.archive` (chat follow-ups).
 - The stub provider is gone: `omlx.provider` now answers the `provider.*` capabilities,
   streaming oMLX's OpenAI-shaped reply live into the chat stream, with the server's base URL
   read from its setting. The e2e journeys point that URL at a loopback fixture, so no test

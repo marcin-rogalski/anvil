@@ -409,8 +409,8 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **The port.** The chat UI owns it. `chat-ui.showSessions`, `chat-ui.showConversation`,
   `chat-ui.showReply` (a stream id for an exchange) and `chat-ui.showContext` feed the open
   views (ADR-0017). The view records `chat-ui.opened`, `promptSubmitted`, `stopRequested`,
-  `sessionSelected`, `pinToggled`, `retryRequested`, `compactRequested` and
-  `queuedPromptRemoved`. Flows wire these to whatever extensions hold the data; the UI
+  `sessionSelected`, `pinToggled`, `renameRequested`, `archiveRequested`, `retryRequested`,
+  `compactRequested` and `queuedPromptRemoved`. Flows wire these to whatever extensions hold the data; the UI
   names none of them.
 - **Opening.** A view holds nothing until fed. It records `chat-ui.opened`, and a flow
   answers with the show capabilities.
@@ -422,7 +422,8 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
   picks one. A picked session shows once a feed for it arrives. New session clears the
   stream, and the next prompt carries no session id.
 - **Sessions.** Pinned first, then by local day, newest first, in the shared list rows; the
-  pin shows on hover and focus. Search filters titles in the view.
+  pin, the rename and the archive show on hover and focus, and the rename edits the title
+  in the row. Search filters titles in the view.
 - **Context.** The context panel collapses to its button in the same corner. The stream and
   the composer clear a whole panel on both sides, so collapsing it never moves them. Below
   1064px of surface the end side clears only the button, and the open panel floats over the

@@ -111,6 +111,20 @@ async function click(container: HTMLElement, selector: string): Promise<void> {
   await act(async () => find(container, selector).click());
 }
 
+async function typeInto(input: HTMLInputElement, text: string): Promise<void> {
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setValue?.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function pressKey(input: HTMLElement, key: string): Promise<void> {
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  });
+}
+
 async function submitPrompt(container: HTMLElement, text: string): Promise<void> {
   const prompt = find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement;
   await act(async () => {
@@ -199,6 +213,43 @@ describe('ChatView', () => {
       type: 'chat-ui.pinToggled',
       payload: { sessionId: 's-1', isPinned: true },
     });
+  });
+
+  it('records a rename with the title typed into the row', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await click(container, 'button[aria-label="Rename Digest for Tuesday"]');
+    const title = find(container, 'input[aria-label="New title"]') as HTMLInputElement;
+    await typeInto(title, 'Digest renamed');
+    await pressKey(title, 'Enter');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.renameRequested',
+      payload: { sessionId: 's-1', title: 'Digest renamed' },
+    });
+  });
+
+  it('closes the rename on Escape without recording', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await click(container, 'button[aria-label="Rename Digest for Tuesday"]');
+    const title = find(container, 'input[aria-label="New title"]') as HTMLInputElement;
+    await typeInto(title, 'Not kept');
+    await pressKey(title, 'Escape');
+    expect(container.querySelector('input[aria-label="New title"]')).toBeNull();
+    expect(container.textContent).toContain('Digest for Tuesday');
+    expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.renameRequested');
+  });
+
+  it('records an archive and moves the view when the open session goes', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label="Archive Digest for Tuesday"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.archiveRequested',
+      payload: { sessionId: 's-1' },
+    });
+    expect(container.textContent).toContain('Ask anything to start a session');
   });
 
   it('streams a reply into the exchange it answers', async () => {
