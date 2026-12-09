@@ -1,0 +1,9 @@
+{
+  "name": "@anvil/context",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@anvil/sdk": "workspace:*"
+  }
+}

@@ -35,12 +35,33 @@
       }
     ],
     "views": [
+      { "id": "chat-ui.chat", "title": "Chat", "order": 4, "icon": "chat", "region": "workspace" }
+    ],
+    "flows": [
       {
-        "id": "chat-ui.chat",
-        "title": "Chat",
-        "order": 4,
-        "icon": "chat",
-        "region": "workspace"
+        "id": "chat.sessions",
+        "name": "Sessions list",
+        "trigger": { "kind": "event", "type": "chat-ui.opened" },
+        "nodes": [
+          { "id": "list", "capability": "sessions.list" },
+          { "id": "show", "capability": "chat-ui.showSessions" }
+        ],
+        "edges": [{ "from": { "node": "list" }, "to": { "node": "show", "input": "sessions" } }]
+      },
+      {
+        "id": "chat.prompt",
+        "name": "Prompt submitted",
+        "trigger": { "kind": "event", "type": "chat-ui.promptSubmitted" },
+        "nodes": [
+          { "id": "history", "capability": "sessions.getHistory" },
+          { "id": "show-conversation", "capability": "chat-ui.showConversation" }
+        ],
+        "edges": [
+          {
+            "from": { "node": "history" },
+            "to": { "node": "show-conversation", "input": "entries" }
+          }
+        ]
       }
     ]
   }

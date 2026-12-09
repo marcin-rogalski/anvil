@@ -29,7 +29,7 @@ const contextFor = (emitted: { type: string; payload: unknown }[]): CallContext 
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
-    expect(manifest.contributions.factTypes).toHaveLength(6);
+    expect(manifest.contributions.factTypes).toHaveLength(10);
     expect(manifest.contributions.capabilities).toHaveLength(5);
   });
 
@@ -39,10 +39,40 @@ describe('sessions extension', () => {
     expect(result).toEqual({ sessions: [] });
   });
 
-  it('sessions.getHistory returns empty for now', async () => {
+  it('sessions.getHistory folds the session facts into entries', async () => {
     const capability = capabilityOf('sessions.getHistory');
-    const result = await capability.run({ sessionId: 's-1' }, contextFor([]));
-    expect(result).toEqual({ entries: [], queuedPrompts: [] });
+    const facts: FactDto[] = [
+      {
+        id: 'f-1',
+        seq: 1,
+        time: '2026-12-09T10:00:00.000Z',
+        type: 'session.prompt.submitted',
+        source: 'system',
+        traceId: 't-1',
+        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello' },
+      },
+      {
+        id: 'f-2',
+        seq: 2,
+        time: '2026-12-09T10:00:05.000Z',
+        type: 'session.reply.completed',
+        source: 'system',
+        traceId: 't-1',
+        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hi there' },
+      },
+    ];
+    const ctx = {
+      ...contextFor([]),
+      listFacts: async () => facts,
+    } as unknown as CallContext;
+    const result = await capability.run({ sessionId: 's-1' }, ctx);
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]).toMatchObject({
+      kind: 'exchange',
+      id: 'e-1',
+      prompt: 'Hello',
+      reply: { state: 'done', text: 'Hi there' },
+    });
   });
 
   it('sessions.fork records the fork fact', async () => {

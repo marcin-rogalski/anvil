@@ -1,0 +1,9 @@
+{
+  "id": "anvil.context",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["context.build", "context.describe"],
+    "factTypes": [{ "type": "context.compacted", "description": "The context was compacted." }]
+  }
+}

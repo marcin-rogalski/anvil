@@ -1,0 +1,9 @@
+{
+  "id": "anvil.provider",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["provider.chat"],
+    "factTypes": []
+  }
+}
