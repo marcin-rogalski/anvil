@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The stub provider is gone: `omlx.provider` now answers the `provider.*` capabilities,
+  streaming oMLX's OpenAI-shaped reply live into the chat stream, with the server's base URL
+  read from its setting. The e2e journeys point that URL at a loopback fixture, so no test
+  reaches a model (chat follow-ups).
 - Each session keeps its own composer draft: switching sessions swaps the unsent text, and
   sending clears the draft it was typed in (chat follow-ups).
 - A turn cut off by quitting now ends as interrupted after a restart: the shell records an

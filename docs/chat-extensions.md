@@ -89,8 +89,9 @@ Fact types:
 
 ### provider
 
-The provider extension sends completion requests to the model. It ships as a local stub that
-streams its reply in words; omlx replaces this module when its own e2e passes.
+The provider extension sends completion requests to the model. It ships as `omlx.provider`,
+which speaks oMLX's OpenAI-shaped chat completions API and reads the server's base URL from
+its setting (`baseUrl`, default `http://127.0.0.1:8099`).
 
 Capabilities:
 

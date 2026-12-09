@@ -18,7 +18,7 @@ menu is built from, and `defineView` hands the shell a React component — the a
 is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
 components: first-party views are bundled at build time, external ones render an ErrorState
 until the renderer loader exists. The provider pattern at the foot of this page is the
-recipe for any provider-like extension; the shipped `provider` stub follows it.
+recipe for any provider-like extension; the shipped `omlx.provider` follows it.
 
 ## The extension
 
@@ -171,8 +171,9 @@ with its own schema and fails loudly when the option bag is missing.
 ## The provider pattern
 
 The recipe for any provider-like extension: a flow binds a capability id, and any extension
-may answer it. The shipped `provider` is a local stub that streams its reply in words;
-`omlx-provider` replaces this module when its own e2e passes.
+may answer it. The shipped `omlx.provider` speaks oMLX's OpenAI-shaped API: it pushes each
+server-sent delta into the reply stream, and its base URL is the extension's setting. The e2e
+journeys point the setting at a loopback fixture, so no test reaches a model.
 
 - The provider ships `provider.startReply`, `provider.awaitReply` and `provider.stop`.
   `provider.startReply` takes `{ model, messages }`, opens a stream and returns

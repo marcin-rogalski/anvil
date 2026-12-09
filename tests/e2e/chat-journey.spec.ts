@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { disposeHome, launchAnvil, makeHome } from './appHarness';
+import { startOmlxStub } from './omlxStubServer';
+import type { OmlxStub } from './omlxStubServer';
 import { openSurface } from './surface';
 
 interface PreloadBridge {
@@ -24,6 +26,15 @@ async function listFacts(window: Page, types: string[]): Promise<LoggedFact[]> {
   const listed = (await invoke(window, 'facts.list', { types })) as { facts: LoggedFact[] };
   return listed.facts;
 }
+
+// The provider reads its base URL from its settings; the journeys point it at the stub.
+const pointAtOmlxStub = async (window: Page, stub: OmlxStub): Promise<void> => {
+  const saved = (await invoke(window, 'extensions.settings.save', {
+    extensionId: 'omlx.provider',
+    values: { baseUrl: stub.baseUrl },
+  })) as { status: string };
+  expect(saved.status).toBe('saved');
+};
 
 const send = async (window: Page, text: string): Promise<void> => {
   const prompt = window.getByRole('textbox', { name: 'Prompt', exact: true });
@@ -62,9 +73,11 @@ const LONG_PROMPT = Array.from({ length: 40 }, (_, index) => `word${index}`).joi
 test('the chat journey streams a reply, stops one, forks, compacts and restarts', async () => {
   test.setTimeout(240_000);
   const home = makeHome();
+  const stub = await startOmlxStub();
   let app: ElectronApplication = await launchAnvil(home, '0');
   try {
     let window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
     await openSurface(window, 'Chat');
     const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
     await expect(
@@ -151,6 +164,7 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     await expect(restored.getByText(LONG_PROMPT, { exact: true })).toBeVisible();
   } finally {
     await app.close();
+    await stub.close();
     disposeHome(home);
   }
 });
@@ -158,9 +172,11 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
 test('a turn cut off by quitting ends as interrupted after a restart', async () => {
   test.setTimeout(120_000);
   const home = makeHome();
+  const stub = await startOmlxStub();
   let app: ElectronApplication = await launchAnvil(home, '0');
   try {
     let window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
     await openSurface(window, 'Chat');
     await send(window, LONG_PROMPT);
     await expect(window.locator('.cv-reply[data-state="streaming"]')).toBeVisible({
@@ -183,6 +199,7 @@ test('a turn cut off by quitting ends as interrupted after a restart', async () 
     });
   } finally {
     await app.close();
+    await stub.close();
     disposeHome(home);
   }
 });

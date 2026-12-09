@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { disposeHome, launchAnvil, makeHome } from './appHarness';
+import { startOmlxStub } from './omlxStubServer';
+import type { OmlxStub } from './omlxStubServer';
 import { openSurface } from './surface';
 
 interface PreloadBridge {
@@ -21,12 +23,23 @@ async function listPayloads(window: Page, type: string): Promise<unknown[]> {
   return listed.facts.map((fact) => fact.payload);
 }
 
+// The provider reads its base URL from its settings; the journey points it at the stub.
+const pointAtOmlxStub = async (window: Page, stub: OmlxStub): Promise<void> => {
+  const saved = (await invoke(window, 'extensions.settings.save', {
+    extensionId: 'omlx.provider',
+    values: { baseUrl: stub.baseUrl },
+  })) as { status: string };
+  expect(saved.status).toBe('saved');
+};
+
 test('the chat draws what its show capabilities feed it and records what the person does', async () => {
   test.setTimeout(90_000);
   const home = makeHome();
+  const stub = await startOmlxStub();
   const app = await launchAnvil(home, '0');
   try {
     const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
     await openSurface(window, 'Chat');
     const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
     await expect(
