@@ -70,6 +70,28 @@ function parseCallArguments(raw, ctx) {
   }
 }
 
+// The wire is the vendor's: OpenAI shapes take tool_calls on the assistant message and
+// tool_call_id on the result, and the arguments travel as a JSON string.
+function toWireMessages(messages) {
+  return messages.map((message) => {
+    if (message.toolCalls !== undefined) {
+      return {
+        role: message.role,
+        content: message.content === '' ? null : message.content,
+        tool_calls: message.toolCalls.map((call) => ({
+          id: call.id,
+          type: 'function',
+          function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+        })),
+      };
+    }
+    if (message.toolCallId !== undefined) {
+      return { role: message.role, tool_call_id: message.toolCallId, content: message.content };
+    }
+    return { role: message.role, content: message.content };
+  });
+}
+
 // Speaks the reply into the stream as the server sends it, and answers how it ended. A
 // cancelled stream is already terminal: the loop notices through `terminated` and leaves
 // the registry's outcome alone, because a second close would record a second terminal.
@@ -86,7 +108,7 @@ async function speakReply(baseUrl, stream, input, ctx) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model: input.model,
-          messages: input.messages,
+          messages: toWireMessages(input.messages),
           stream: true,
           ...(input.tools === undefined || input.tools.length === 0 ? {} : { tools: input.tools }),
         }),
@@ -188,7 +210,22 @@ const providerStartReply = defineCapability({
   description: 'Sends the messages to the model and answers at once with the reply stream.',
   input: z.object({
     model: z.string().min(1),
-    messages: z.array(z.object({ role: z.string().min(1), content: z.string() })),
+    messages: z.array(
+      z.object({
+        role: z.string().min(1),
+        content: z.string(),
+        toolCalls: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              name: z.string().min(1),
+              arguments: z.record(z.string(), z.unknown()),
+            }),
+          )
+          .optional(),
+        toolCallId: z.string().min(1).optional(),
+      }),
+    ),
     tools: z
       .array(
         z.object({

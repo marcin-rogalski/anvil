@@ -21,6 +21,25 @@ const finishedReplySchema = z.object({
   reason: z.string().min(1).optional(),
 });
 
+const toolCallSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+const toolResultSchema = z.object({
+  callId: z.string().min(1),
+  state: z.enum(['completed', 'failed']),
+  text: z.string().optional(),
+  reason: z.string().min(1).optional(),
+});
+
+const toolHopSchema = z.object({
+  text: z.string(),
+  calls: z.array(toolCallSchema),
+  results: z.array(toolResultSchema),
+});
+
 const conversationEntrySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('exchange'),
@@ -29,6 +48,7 @@ const conversationEntrySchema = z.discriminatedUnion('kind', [
     promptedAt: z.iso.datetime(),
     workedSeconds: z.number().min(0).optional(),
     activity: z.array(activityStepSchema),
+    hops: z.array(toolHopSchema).optional(),
     reply: finishedReplySchema.optional(),
     traceId: z.string().min(1).optional(),
   }),
@@ -39,6 +59,15 @@ const conversationEntrySchema = z.discriminatedUnion('kind', [
     summary: z.string(),
   }),
 ]);
+
+// The vendor-neutral message the plan carries; the provider is the only place that knows
+// the vendor's wire shape.
+const conversationMessageSchema = z.object({
+  role: z.string().min(1),
+  content: z.string(),
+  toolCalls: z.array(toolCallSchema).optional(),
+  toolCallId: z.string().min(1).optional(),
+});
 
 // Four characters to a token: the estimate the meter and the plan share, so what the meter
 // shows and what the provider receives are the same numbers.
@@ -68,6 +97,26 @@ function listHistoryMessages(history) {
       continue;
     }
     messages.push({ role: 'user', content: entry.prompt });
+    for (const hop of entry.hops ?? []) {
+      // A hop whose calls are not all answered was never sent: the API refuses a tool
+      // call without its result, so the plan skips the hop.
+      const answered = hop.calls.every((call) =>
+        hop.results.some((result) => result.callId === call.id),
+      );
+      if (!answered) continue;
+      messages.push({
+        role: 'assistant',
+        content: hop.text,
+        ...(hop.calls.length === 0 ? {} : { toolCalls: hop.calls }),
+      });
+      for (const result of hop.results) {
+        messages.push({
+          role: 'tool',
+          content: result.text ?? result.reason ?? '',
+          toolCallId: result.callId,
+        });
+      }
+    }
     if (entry.reply !== undefined && entry.reply.text !== '') {
       messages.push({ role: 'assistant', content: entry.reply.text });
     }
@@ -76,7 +125,14 @@ function listHistoryMessages(history) {
 }
 
 function calculateMessageTokens(messages) {
-  return messages.reduce((total, message) => total + estimateTokens(message.content), 0);
+  return messages.reduce(
+    (total, message) =>
+      total +
+      estimateTokens(message.content) +
+      (message.toolCalls === undefined ? 0 : estimateTokens(JSON.stringify(message.toolCalls))) +
+      (message.toolCallId === undefined ? 0 : message.toolCallId.length),
+    0,
+  );
 }
 
 function summariseExchanges(exchanges) {
@@ -115,7 +171,7 @@ const contextBuild = defineCapability({
   }),
   output: z.object({
     model: z.string().min(1),
-    messages: z.array(z.object({ role: z.string().min(1), content: z.string() })),
+    messages: z.array(conversationMessageSchema),
     tokensUsed: z.number().int().min(0),
   }),
   run: async (input, ctx) => {

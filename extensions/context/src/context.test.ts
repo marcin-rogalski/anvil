@@ -64,6 +64,113 @@ describe('context extension', () => {
     expect(result.tokensUsed).toBeGreaterThan(0);
   });
 
+  it('context.build renders the tool-call hops with the results under them', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: 'Let me check',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [{ callId: 'call-1', state: 'completed' as const, text: '3' }],
+              },
+            ],
+            reply: {
+              state: 'done' as const,
+              text: 'The sum is 3',
+              finishedAt: '2026-12-09T10:00:05.000Z',
+            },
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages.slice(1)).toEqual([
+      { role: 'user', content: 'Add 1 and 2' },
+      {
+        role: 'assistant',
+        content: 'Let me check',
+        toolCalls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+      },
+      { role: 'tool', content: '3', toolCallId: 'call-1' },
+      { role: 'assistant', content: 'The sum is 3' },
+    ]);
+  });
+
+  it('context.build sends a refusal reason as the tool message the model reads', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: '',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [
+                  {
+                    callId: 'call-1',
+                    state: 'failed' as const,
+                    reason: 'a human rejected the call',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages[3]).toMatchObject({
+      role: 'tool',
+      content: 'a human rejected the call',
+      toolCallId: 'call-1',
+    });
+  });
+
+  it('context.build skips a hop whose calls the results never answered', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: 'Let me check',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [],
+              },
+            ],
+            reply: {
+              state: 'done' as const,
+              text: 'Done',
+              finishedAt: '2026-12-09T10:00:05.000Z',
+            },
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages.map((message) => message.role)).toEqual(['system', 'user', 'assistant']);
+  });
+
   it('context.describe answers the same plan with its layers', async () => {
     const ctx = contextFor([], {
       triggerFact: {

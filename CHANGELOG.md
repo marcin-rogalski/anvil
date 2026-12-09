@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The plan carries the tool-call thread: `context.build` renders hops as the assistant
+  message with its calls and the tool results beneath, a refusal reading as the model
+  reads it, an unanswered hop skipped because the API refuses a call without its result;
+  the omlx provider shapes the hops into the OpenAI wire — `tool_calls` with JSON-string
+  arguments, `tool_call_id` on the result (ADR-0020, epic 26 — MCP client).
 - Sessions keep the tool-call thread: an exchange holds hops — the words spoken, the calls,
   the results under them — `sessions.recordReplyOutcome` records a reply that ended with
   tool calls as `session.toolCalls` without closing the exchange, `sessions.appendToolResults`

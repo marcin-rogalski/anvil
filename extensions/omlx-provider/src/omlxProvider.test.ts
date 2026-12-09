@@ -280,6 +280,48 @@ describe('omlx provider extension', () => {
     expect(JSON.parse(String(calls[0]?.init.body))).not.toHaveProperty('tools');
   });
 
+  it('provider.startReply shapes the tool-call hop the wire expects', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([deltaFrame('Done'), 'data: [DONE]\n\n']);
+    const { calls } = stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await capabilityOf('provider.startReply').run(
+      {
+        model: 'anvil-stub',
+        messages: [
+          { role: 'user', content: 'Add 1 and 2' },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+          },
+          { role: 'tool', content: '3', toolCallId: 'call-1' },
+        ],
+      },
+      ctx,
+    );
+    release();
+    await awaitReply(ctx);
+    expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+      messages: [
+        { role: 'user', content: 'Add 1 and 2' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              id: 'call-1',
+              type: 'function',
+              function: { name: 'srv--add', arguments: '{"a":1,"b":2}' },
+            },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'call-1', content: '3' },
+      ],
+    });
+  });
+
   it('provider.awaitReply answers the calls when the reply ends with tool calls', async () => {
     const stream = fakeStream();
     const { response, release } = sseResponse([
