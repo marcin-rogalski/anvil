@@ -17,6 +17,9 @@ export interface OmlxStubOptions {
   // The calls the first completion answers with; later completions echo as before, so
   // the journey reads like a turn whose model stopped calling once the results landed.
   readonly toolCalls?: readonly OmlxStubToolCall[];
+  // The reasoning streamed as reasoning_content deltas before the reply's words, so a
+  // journey reads a turn whose model thought out loud.
+  readonly thinking?: string;
 }
 
 const WORD_PAUSE_MS = 40;
@@ -119,6 +122,7 @@ export async function startOmlxStub(options: OmlxStubOptions = {}): Promise<Omlx
       const messages = JSON.parse(body).messages as { role: string; content: string }[];
       const lastUser = [...messages].reverse().find((message) => message.role === 'user');
       const words = `Echo of "${lastUser?.content ?? ''}" from the local stub.`.split(' ');
+      const thoughts = options.thinking === undefined ? [] : options.thinking.split(' ');
       let timer: NodeJS.Timeout | undefined;
       const speak = (index: number): void => {
         const delta = index === 0 ? words[0] : ` ${words[index]}`;
@@ -130,7 +134,19 @@ export async function startOmlxStub(options: OmlxStubOptions = {}): Promise<Omlx
         }
         timer = setTimeout(() => speak(index + 1), WORD_PAUSE_MS);
       };
-      speak(0);
+      const think = (index: number): void => {
+        const delta = index === 0 ? thoughts[0] : ` ${thoughts[index]}`;
+        res.write(
+          `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: delta } }] })}\n\n`,
+        );
+        if (index + 1 >= thoughts.length) {
+          speak(0);
+          return;
+        }
+        timer = setTimeout(() => think(index + 1), WORD_PAUSE_MS);
+      };
+      if (thoughts.length === 0) speak(0);
+      else think(0);
       // The request's own close fires as soon as the body is read, so only the response
       // knows whether the client went away before the last word.
       res.on('close', () => {
