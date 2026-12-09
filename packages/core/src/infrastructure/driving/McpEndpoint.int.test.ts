@@ -31,6 +31,7 @@ const V1_TOOL_NAMES = [
   'flows.save',
   'log.getTrace',
   'log.query',
+  'log.search',
   'schedules.list',
   'schedules.runNow',
 ].sort();
@@ -178,6 +179,12 @@ describe('McpEndpoint — in-process mount', () => {
     const trace = await call('log.getTrace', { traceId: fact.traceId });
     const traceFacts = trace.facts as Array<{ id: string }>;
     expect(traceFacts.map((entry) => entry.id)).toContain(fact.id);
+
+    await call('events.emit', { type: 'system.ping', payload: { note: 'zebrafloss' } });
+    const searched = await call('log.search', { query: 'zebrafloss' });
+    const hits = searched.hits as Array<{ fact: { payload: unknown }; snippet: string }>;
+    expect(hits.map((hit) => hit.fact.payload)).toContainEqual({ note: 'zebrafloss' });
+    expect(hits[0]?.snippet).toContain('<mark>zebrafloss</mark>');
   });
 
   it('refuses an unknown fact type with the rejection fact attached', async () => {

@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type {
   EventLogPort,
   EventQuery,
+  FactSearchHit,
+  FactSearchQuery,
   NewFact,
 } from '../../application/ports/adapters/EventLogPort';
 import type { Fact, FactPriority } from '../../domain/Fact';
@@ -26,6 +28,7 @@ export class SqliteEventLog implements EventLogPort {
   readonly #db: SqliteDatabase;
   readonly #defaultLimit = 100;
   readonly #maxLimit = 1000;
+  #backfilled = false;
 
   constructor(db: SqliteDatabase) {
     this.#db = db;
@@ -49,9 +52,11 @@ export class SqliteEventLog implements EventLogPort {
         fact.priority ?? null,
         JSON.stringify(fact.payload),
       );
+    const seq = Number(info.lastInsertRowid);
+    this.#index(seq, fact.type, fact.payload);
     return {
       id,
-      seq: Number(info.lastInsertRowid),
+      seq,
       time: fact.time,
       type: fact.type,
       source: fact.source,
@@ -107,6 +112,92 @@ export class SqliteEventLog implements EventLogPort {
       )
       .all(...params, limit) as FactRow[];
     return rows.map((row) => this.#toFact(row));
+  }
+
+  async search(query: FactSearchQuery): Promise<FactSearchHit[]> {
+    await this.#backfill();
+    const match = this.#buildMatch(query.query);
+    if (match === '') {
+      return [];
+    }
+    const where = ['facts_fts MATCH ?'];
+    const params: (string | number)[] = [match];
+    if (query.types?.length) {
+      where.push(`facts.type IN (${query.types.map(() => '?').join(', ')})`);
+      params.push(...query.types);
+    }
+    const limit = Math.min(query.limit ?? 20, this.#maxLimit);
+    const rows = this.#db.connection
+      .prepare(
+        `SELECT facts.seq, facts.id, facts.time, facts.type, facts.source, facts.trace_id,
+                facts.span_id, facts.parent_span_id, facts.priority, facts.payload,
+                snippet(facts_fts, 0, '<mark>', '</mark>', '…', 12) AS snippet,
+                bm25(facts_fts) AS rank
+         FROM facts_fts
+         JOIN facts ON facts.rowid = facts_fts.rowid
+         WHERE ${where.join(' AND ')}
+         ORDER BY rank
+         LIMIT ?;`,
+      )
+      .all(...params, limit) as (FactRow & { snippet: string; rank: number })[];
+    return rows.map((row) => ({ fact: this.#toFact(row), snippet: row.snippet, rank: row.rank }));
+  }
+
+  // The index repairs itself on a process's first read or write: facts whose rows went
+  // missing (a crash between the inserts, a pre-index database) must not leave search stale.
+  async #backfill(): Promise<void> {
+    if (this.#backfilled) {
+      return;
+    }
+    this.#backfilled = true;
+    const row = this.#db.connection.prepare('SELECT max(rowid) AS last FROM facts_fts;').get() as {
+      last: number | null;
+    };
+    const missing = this.#db.connection
+      .prepare('SELECT seq, type, payload FROM facts WHERE seq > ? ORDER BY seq;')
+      .all(row.last ?? 0) as { seq: number; type: string; payload: string }[];
+    for (const entry of missing) {
+      this.#index(entry.seq, entry.type, JSON.parse(entry.payload) as unknown);
+    }
+  }
+
+  #index(seq: number, type: string, payload: unknown): void {
+    this.#db.connection
+      .prepare('INSERT INTO facts_fts (rowid, body) VALUES (?, ?);')
+      .run(seq, this.#indexText(type, payload));
+  }
+
+  // The indexed text is the fact type and every string the payload carries, so the
+  // conversation a fact holds is searchable without the JSON syntax around it.
+  #indexText(type: string, payload: unknown): string {
+    const parts: string[] = [type];
+    this.#collectStrings(payload, parts);
+    return parts.join(' ');
+  }
+
+  #collectStrings(value: unknown, out: string[]): void {
+    if (typeof value === 'string') {
+      out.push(value);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        this.#collectStrings(item, out);
+      }
+    } else if (value !== null && typeof value === 'object') {
+      for (const item of Object.values(value)) {
+        this.#collectStrings(item, out);
+      }
+    }
+  }
+
+  // The caller's words become quoted tokens, so FTS syntax in a query — quotes,
+  // parentheses, column filters — is matched as text and never parsed as a command.
+  #buildMatch(query: string): string {
+    return query
+      .trim()
+      .split(/\s+/)
+      .filter((token) => token !== '')
+      .map((token) => `"${token.replaceAll('"', '""')}"`)
+      .join(' ');
   }
 
   #toFact(row: FactRow): Fact {

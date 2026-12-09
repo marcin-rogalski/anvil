@@ -10,6 +10,7 @@ type Usecases = ReturnType<typeof composedUsecases>;
 export const DRIVING_PORTS = [
   'recordEvent',
   'listFacts',
+  'searchFacts',
   'invokeCapability',
   'saveFlow',
   'listFlows',

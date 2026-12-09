@@ -76,7 +76,7 @@ refusals so nothing disappears unnoticed.
 
 ## Reading: the query port
 
-`EventLogPort.query` is the only read path, and it is built for paged access from day one
+`EventLogPort.query` is the primary read path, built for paged access from day one
 (Monday's audit B9: full-log reads on every operation were a first-month failure):
 
 ```ts
@@ -96,6 +96,16 @@ Pagination is **keyset on `seq`** (cursor = last seen seq), not OFFSET — stabl
 concurrent appends and O(log n) at any depth. `order` picks the direction: `desc` reads
 latest-first, so "the newest fact of this type" is one bounded query, not a walk to the end
 of the log. Indexes: `seq` (primary), `time`, `type`, `source`, `trace_id`.
+
+## Searching: the full-text port
+
+`EventLogPort.search` is the second read path: a full-text match over each fact's type and
+every string its payload carries, against an FTS5 index (`facts_fts`) the adapter keeps —
+appends index as they land, and a process whose first read finds rows missing re-folds them
+from the facts table, so the index repairs itself and facts stay the source. Words match as
+an implicit AND; FTS syntax in the query is escaped to text, never parsed as a command. Hits
+come back BM25-ranked with a snippet of the matching text — the conversation lives in
+`session.prompt.submitted` and `session.reply.completed`, so those types find what was said.
 
 ## Projections
 

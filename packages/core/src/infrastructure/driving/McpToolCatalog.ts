@@ -60,6 +60,13 @@ const flowsCancelInput = z
   .object({ runId: z.string().min(1), reason: z.string().min(1).optional() })
   .strict();
 const traceInput = z.object({ traceId: z.string().min(1) }).strict();
+const searchInput = z
+  .object({
+    query: z.string().min(1),
+    types: z.array(z.string().min(1)).min(1).optional(),
+    limit: z.number().int().positive().max(100).optional(),
+  })
+  .strict();
 const eventsEmitInput = z.object({ type: z.string().min(1), payload: z.unknown() }).strict();
 
 /** The v1 tool surface: one definition per driving port question (ADR-0007), schemas
@@ -246,6 +253,24 @@ export function buildMcpTools(): McpToolDefinition[] {
           after = last.seq;
         }
         return { traceId: input.traceId, facts: facts.map(toFactDto) };
+      },
+    },
+    {
+      name: 'log.search',
+      description:
+        "Full-text search over the fact log, ranked by BM25. The words are matched as an implicit AND over each fact's own text; the conversation lives in session.prompt.submitted and session.reply.completed, so filtering to those types finds what was said. Every hit carries the fact, a snippet with the matched words marked, and its rank.",
+      port: 'searchFacts',
+      inputSchema: searchInput,
+      execute: async (args, context) => {
+        const input = searchInput.parse(args);
+        const result = await context.usecases.searchFacts.searchFacts(input);
+        return {
+          hits: result.hits.map((hit) => ({
+            fact: toFactDto(hit.fact),
+            snippet: hit.snippet,
+            rank: hit.rank,
+          })),
+        };
       },
     },
     {

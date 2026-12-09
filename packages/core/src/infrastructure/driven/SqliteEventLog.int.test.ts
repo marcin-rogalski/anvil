@@ -147,4 +147,76 @@ describe('SqliteEventLog', () => {
     clamped.close();
     expect(page).toHaveLength(1000);
   });
+
+  it('finds an appended fact by the words its payload carries', async () => {
+    const searched = new SqliteDatabase(join(directory, 'searched.db'));
+    const searchedLog = new SqliteEventLog(searched);
+    await searchedLog.append(
+      newFact('session.prompt.submitted', { payload: { text: 'the quick brown zebrafloss' } }),
+    );
+    const [hit] = await searchedLog.search({ query: 'quick zebrafloss' });
+    expect(hit?.fact.type).toBe('session.prompt.submitted');
+    // The snippet shows the indexed text, which opens with the fact type.
+    expect(hit?.snippet).toBe(
+      'session.prompt.submitted the <mark>quick</mark> brown <mark>zebrafloss</mark>',
+    );
+    // The backfill has run by now: a fact appended after it is found only because the
+    // append indexed it itself.
+    await searchedLog.append(newFact('session.reply.completed', { payload: { text: 'done' } }));
+    await searchedLog.append(
+      newFact('session.prompt.submitted', { payload: { text: 'the second zebrafloss turn' } }),
+    );
+    expect(await searchedLog.search({ query: 'zebrafloss' })).toHaveLength(2);
+    expect(await searchedLog.search({ query: 'nonexistentword' })).toEqual([]);
+    expect(await searchedLog.search({ query: '   ' })).toEqual([]);
+    searched.close();
+  });
+
+  it('ranks the denser match first', async () => {
+    const ranked = new SqliteDatabase(join(directory, 'ranked.db'));
+    const rankedLog = new SqliteEventLog(ranked);
+    await rankedLog.append(newFact('chat.b', { payload: { text: 'zebrafloss' } }));
+    await rankedLog.append(
+      newFact('chat.a', { payload: { text: 'zebrafloss amid a long tail of many other words' } }),
+    );
+    const hits = await rankedLog.search({ query: 'zebrafloss' });
+    ranked.close();
+    // The order is the contract: BM25 ascending put the short, dense match first.
+    expect(hits.map((hit) => hit.fact.type)).toEqual(['chat.b', 'chat.a']);
+  });
+
+  it('filters hits by fact type', async () => {
+    const filtered = new SqliteDatabase(join(directory, 'filtered.db'));
+    const filteredLog = new SqliteEventLog(filtered);
+    await filteredLog.append(
+      newFact('session.prompt.submitted', { payload: { text: 'zebrafloss' } }),
+    );
+    await filteredLog.append(newFact('system.ping', { payload: { text: 'zebrafloss' } }));
+    const hits = await filteredLog.search({
+      query: 'zebrafloss',
+      types: ['session.prompt.submitted'],
+    });
+    filtered.close();
+    expect(hits.map((hit) => hit.fact.type)).toEqual(['session.prompt.submitted']);
+  });
+
+  it('repairs the index from facts it never saw', async () => {
+    const repaired = new SqliteDatabase(join(directory, 'repaired.db'));
+    const first = new SqliteEventLog(repaired);
+    await first.append(newFact('system.ping', { payload: { text: 'zebrafloss' } }));
+    repaired.connection.exec('DELETE FROM facts_fts;');
+    const second = new SqliteEventLog(repaired);
+    const hits = await second.search({ query: 'zebrafloss' });
+    repaired.close();
+    expect(hits.map((hit) => hit.fact.type)).toEqual(['system.ping']);
+  });
+
+  it('matches FTS syntax in the query as text, never as a command', async () => {
+    const escaped = new SqliteDatabase(join(directory, 'escaped.db'));
+    const escapedLog = new SqliteEventLog(escaped);
+    await escapedLog.append(newFact('system.ping', { payload: { text: 'say hello now' } }));
+    expect(await escapedLog.search({ query: 'zebra" OR (floss' })).toEqual([]);
+    expect(await escapedLog.search({ query: '"hello"' })).toHaveLength(1);
+    escaped.close();
+  });
 });

@@ -13,6 +13,10 @@ detail, this file keeps the digest.
   plan names the model that writes the summary — the session's when the flow gives one, the
   extension's own default when not — so `provider.summarise` always receives one, where the
   history's bare model used to reach it undefined and the gate rejected the whole turn.
+- The log gained a full-text search: `EventLogPort.search` matches words against each
+  fact's type and payload strings through an FTS5 index that repairs itself from the
+  facts table, answers BM25-ranked with snippets, and the `log.search` MCP tool exposes
+  it — the conversation lives in `session.prompt.submitted` and `session.reply.completed`.
 
 ### 2026-12-09
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Fact } from '../../domain/Fact';
-import type { EventLogPort, EventQuery, NewFact } from '../ports/adapters/EventLogPort';
+import type {
+  EventLogPort,
+  EventQuery,
+  FactSearchHit,
+  NewFact,
+} from '../ports/adapters/EventLogPort';
 import { ListFactsUsecase } from './ListFactsUsecase';
 
 const factAt = (seq: number): Fact => ({
@@ -23,6 +28,10 @@ class StubEventLog implements EventLogPort {
 
   async append(_fact: NewFact): Promise<Fact> {
     throw new Error('the list path never appends');
+  }
+
+  async search(): Promise<FactSearchHit[]> {
+    throw new Error('the list path never searches');
   }
 
   async query(query: EventQuery): Promise<Fact[]> {

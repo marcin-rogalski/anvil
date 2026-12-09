@@ -65,7 +65,7 @@ Approvals view.
 
 ## What MCP exposes (v1 surface)
 
-Nineteen tools — every one a translation of a driving port. The parity gate (`DRIVING_PORTS`
+Twenty tools — every one a translation of a driving port. The parity gate (`DRIVING_PORTS`
 walked against the catalog, `McpParity.ts`) fails the build when a port has neither a tool
 nor a reviewed allowlist entry.
 
@@ -73,7 +73,7 @@ nor a reviewed allowlist entry.
 | ------------ | --------------------------------------------------------------------------------------------------------------- |
 | Capabilities | `capabilities.list` (with JSON Schemas); `capabilities.invoke` (only what declares no permissions)              |
 | Flows        | `flows.list`; `flows.getRevision`; `flows.save` (lands `proposed`, author `agent`); `flows.run`; `flows.cancel` |
-| Log          | `log.query` (filters, paging); `log.getTrace` (the waterfall)                                                   |
+| Log          | `log.query` (filters, paging); `log.getTrace` (the waterfall); `log.search` (BM25 full-text, snippets)          |
 | Events       | `events.emit` — the type and source registries govern; a rejection is itself a fact                             |
 | Extensions   | `extensions.list`; `extensions.getSettings` (values + JSON Schema); `extensions.saveSettings` (gated → pending) |
 | App          | `app.getPreferences`; `app.savePreferences` (gated → an agent's change is proposed and waits for a human)       |

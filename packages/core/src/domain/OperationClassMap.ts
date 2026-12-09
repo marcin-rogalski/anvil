@@ -10,6 +10,7 @@ export type OperationClassMap = Readonly<Record<string, OperationClass>>;
 /** The documented defaults; a config file's entries override these per key. */
 export const DEFAULT_OPERATION_CLASS_MAP: OperationClassMap = {
   'fact.list': 'free',
+  'fact.search': 'free',
   'flow.list': 'free',
   'extension.list': 'free',
   'approval.list': 'free',
