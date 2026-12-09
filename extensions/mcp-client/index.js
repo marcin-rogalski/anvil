@@ -517,20 +517,27 @@ const mcpHandleToolCalls = defineCapability({
   description:
     'Routes the calls a reply ended with by the routing table: a free server tool runs at once, a gated server tool becomes a pending approval, and every call is answered with its result.',
   input: z.object({
-    calls: z.array(
-      z.object({
-        id: z.string().min(1),
-        name: z.string().min(1),
-        arguments: z.record(z.string(), z.unknown()),
-      }),
-    ),
-    routes: z.array(
-      z.object({
-        name: z.string().min(1),
-        serverId: z.string().min(1),
-        tool: z.string().min(1),
-      }),
-    ),
+    // The routing flow names nothing: the trigger fact of the run carries the calls.
+    calls: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          arguments: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .optional(),
+    routes: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          serverId: z.string().min(1),
+          tool: z.string().min(1),
+        }),
+      )
+      .optional(),
+    sessionId: z.string().min(1).optional(),
+    exchangeId: z.string().min(1).optional(),
   }),
   output: z.object({
     results: z.array(
@@ -545,9 +552,17 @@ const mcpHandleToolCalls = defineCapability({
   }),
   run: async (input, ctx) => {
     const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const trigger = ctx.triggerFact?.payload ?? {};
+    const calls = input.calls ?? trigger.calls;
+    if (!Array.isArray(calls)) {
+      throw new Error('no calls: the input names none and the trigger fact carries none');
+    }
+    const routes = input.routes ?? trigger.routes ?? [];
+    const sessionId = input.sessionId ?? trigger.sessionId;
+    const exchangeId = input.exchangeId ?? trigger.exchangeId;
     const results = [];
-    for (const call of input.calls) {
-      const route = input.routes.find((one) => one.name === call.name);
+    for (const call of calls) {
+      const route = routes.find((one) => one.name === call.name);
       if (route === undefined) {
         results.push({
           callId: call.id,
@@ -575,6 +590,11 @@ const mcpHandleToolCalls = defineCapability({
             tool: route.tool,
             arguments: call.arguments,
             callId: call.id,
+            // The coordinates travel with the call: the decision resumes through a
+            // flow that reads nothing but this fact.
+            ...(typeof sessionId === 'string' && typeof exchangeId === 'string'
+              ? { sessionId, exchangeId }
+              : {}),
           },
         });
         if (outcome.status === 'pending') {
@@ -598,6 +618,75 @@ const mcpHandleToolCalls = defineCapability({
   },
 });
 
+const mcpResumeToolCall = defineCapability({
+  id: 'mcp.resumeToolCall',
+  description:
+    'Answers a decided tool call: an approved call runs through its frozen snapshot, a rejection or an expiry refuses it, and the result waits to be appended.',
+  input: z.object({}),
+  output: z.object({
+    sessionId: z.string().min(1),
+    exchangeId: z.string().min(1),
+    results: z.array(
+      z.object({
+        callId: z.string().min(1),
+        state: z.enum(['completed', 'failed']),
+        text: z.string().optional(),
+        reason: z.string().optional(),
+      }),
+    ),
+  }),
+  run: async (_input, ctx) => {
+    const fact = ctx.triggerFact;
+    const snapshot = fact?.payload?.payloadSnapshot;
+    if (typeof snapshot !== 'object' || snapshot === null) {
+      throw new Error('the decision fact carries no frozen call');
+    }
+    const { serverId, tool, callId, sessionId, exchangeId } = snapshot;
+    const frozen = [serverId, tool, callId, sessionId, exchangeId].every(
+      (one) => typeof one === 'string',
+    );
+    if (!frozen) {
+      throw new Error('the frozen call is malformed: a field is missing or not a string');
+    }
+    if (fact.type !== 'approval.approved') {
+      const reason =
+        fact.type === 'approval.rejected' ? 'a human rejected the call' : 'the approval expired';
+      return { sessionId, exchangeId, results: [{ callId, state: 'failed', reason }] };
+    }
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const entry = servers.find((one) => one.id === serverId);
+    if (entry === undefined || !entry.enabled) {
+      return {
+        sessionId,
+        exchangeId,
+        results: [
+          { callId, state: 'failed', reason: `server ${serverId} is not registered or enabled` },
+        ],
+      };
+    }
+    try {
+      const executed = await executeToolCall(entry, tool, snapshot.arguments, ctx);
+      return {
+        sessionId,
+        exchangeId,
+        results: [
+          {
+            callId,
+            state: executed.state,
+            ...(executed.text === '' ? {} : { text: executed.text }),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        sessionId,
+        exchangeId,
+        results: [{ callId, state: 'failed', reason: errorMessage(error) }],
+      };
+    }
+  },
+});
+
 // A stdio child would otherwise outlive the app; the process exit takes them down.
 process.once('exit', () => {
   for (const record of connections.values()) record.handle.close();
@@ -608,5 +697,11 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [mcpListTools, mcpToolDefinitions, mcpCallTool, mcpHandleToolCalls],
+  capabilities: [
+    mcpListTools,
+    mcpToolDefinitions,
+    mcpCallTool,
+    mcpHandleToolCalls,
+    mcpResumeToolCall,
+  ],
 });

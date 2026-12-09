@@ -161,13 +161,15 @@ function capability(id: string): { run(input: unknown, ctx: CallContext): unknow
   return found as unknown as { run(input: unknown, ctx: CallContext): unknown };
 }
 
+interface ContextOptions {
+  readonly requestApproval?: CallContext['requestApproval'];
+  readonly triggerFact?: { readonly type: string; readonly payload: Record<string, unknown> };
+}
+
 function makeContext(
   settings: unknown,
   facts: EmittedFact[],
-  requestApproval: CallContext['requestApproval'] = async () => ({
-    status: 'refused',
-    reason: 'notGated',
-  }),
+  options: ContextOptions = {},
 ): CallContext {
   return {
     settings,
@@ -175,9 +177,22 @@ function makeContext(
       facts.push({ type: fact.type, payload: fact.payload as Record<string, unknown> });
       return { status: 'recorded', factId: `fact-${facts.length}`, seq: facts.length };
     },
-    requestApproval,
+    requestApproval:
+      options.requestApproval ??
+      (async () => ({ status: 'refused' as const, reason: 'notGated' as const })),
+    triggerFact: options.triggerFact,
   } as unknown as CallContext;
 }
+
+const decisionFact = (type: string, snapshot: Record<string, unknown>) => ({
+  type,
+  payload: {
+    approvalId: 'appr-1',
+    operationId: 'mcp.callTool',
+    subject: { kind: 'operation', operationId: 'mcp.callTool' },
+    payloadSnapshot: snapshot,
+  },
+});
 
 interface ListedServer {
   readonly serverId: string;
@@ -396,9 +411,15 @@ describe('the mcp client backend', () => {
         // The routing table claims the call is free; the saved server decides.
         routes: [{ name: 'srv-gated--add', serverId: 'srv-gated', tool: 'add', class: 'free' }],
       },
-      makeContext(settings, facts, async (proposal) => {
-        proposals.push(proposal);
-        return { status: 'pending', approvalId: 'appr-1', expiresAt: '2026-12-09T00:00:00.000Z' };
+      makeContext(settings, facts, {
+        requestApproval: async (proposal) => {
+          proposals.push(proposal);
+          return {
+            status: 'pending',
+            approvalId: 'appr-1',
+            expiresAt: '2026-12-09T00:00:00.000Z',
+          };
+        },
       }),
     )) as { results: { callId: string; state: string; approvalId?: string }[] };
     expect(output.results).toEqual([{ callId: 'call-9', state: 'pending', approvalId: 'appr-1' }]);
@@ -430,7 +451,7 @@ describe('the mcp client backend', () => {
         calls: [{ id: 'call-2', name: 'srv-gated-run--add', arguments: { a: 1, b: 1 } }],
         routes: [{ name: 'srv-gated-run--add', serverId: 'srv-gated-run', tool: 'add' }],
       },
-      makeContext(settings, facts, async () => ({ status: 'refused', reason: 'notGated' })),
+      makeContext(settings, facts),
     )) as { results: { callId: string; state: string; text?: string }[] };
     expect(output.results).toEqual([{ callId: 'call-2', state: 'completed', text: '2' }]);
     expect(facts.map((one) => one.type)).toEqual(['mcp.tool.called']);
@@ -468,6 +489,174 @@ describe('the mcp client backend', () => {
     )) as { results: { callId: string; state: string; reason?: string }[] };
     expect(output.results[0]).toMatchObject({ callId: 'call-4', state: 'failed' });
     expect(output.results[0]?.reason).toBe('server srv-off-route is not registered or enabled');
+  });
+
+  it('routes the calls the trigger names and freezes the session coordinates', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [{ ...httpEntry('srv-trig', stub.url), class: 'gated' }] };
+    const facts: EmittedFact[] = [];
+    const proposals: unknown[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {},
+      makeContext(settings, facts, {
+        triggerFact: {
+          type: 'session.toolCalls',
+          payload: {
+            sessionId: 's-9',
+            exchangeId: 'e-9',
+            calls: [{ id: 'call-7', name: 'srv-trig--add', arguments: { a: 2, b: 3 } }],
+            routes: [{ name: 'srv-trig--add', serverId: 'srv-trig', tool: 'add' }],
+          },
+        },
+        requestApproval: async (proposal) => {
+          proposals.push(proposal);
+          return {
+            status: 'pending',
+            approvalId: 'appr-7',
+            expiresAt: '2026-12-09T00:00:00.000Z',
+          };
+        },
+      }),
+    )) as { results: { callId: string; state: string; approvalId?: string }[] };
+    expect(output.results).toEqual([{ callId: 'call-7', state: 'pending', approvalId: 'appr-7' }]);
+    expect(proposals[0]).toMatchObject({
+      payloadSnapshot: {
+        serverId: 'srv-trig',
+        tool: 'add',
+        callId: 'call-7',
+        sessionId: 's-9',
+        exchangeId: 'e-9',
+      },
+    });
+  });
+
+  it('names the failure when neither input nor trigger carries calls', async () => {
+    await expect(
+      capability('mcp.handleToolCalls').run({}, makeContext({ servers: [] }, [])),
+    ).rejects.toThrow(/no calls/);
+  });
+
+  it('runs the frozen call when the decision approved it', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-res', stub.url)] };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.resumeToolCall').run(
+      {},
+      makeContext(settings, facts, {
+        triggerFact: decisionFact('approval.approved', {
+          serverId: 'srv-res',
+          tool: 'add',
+          arguments: { a: 1, b: 2 },
+          callId: 'call-1',
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+        }),
+      }),
+    )) as {
+      sessionId: string;
+      exchangeId: string;
+      results: { callId: string; state: string; text?: string }[];
+    };
+    expect(output).toEqual({
+      sessionId: 's-1',
+      exchangeId: 'e-1',
+      results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+    });
+    expect(facts).toEqual([
+      {
+        type: 'mcp.tool.called',
+        payload: { serverId: 'srv-res', tool: 'add', state: 'completed' },
+      },
+    ]);
+  });
+
+  it('refuses the frozen call when the decision rejected it', async () => {
+    const facts: EmittedFact[] = [];
+    const output = (await capability('mcp.resumeToolCall').run(
+      {},
+      makeContext({ servers: [] }, facts, {
+        triggerFact: decisionFact('approval.rejected', {
+          serverId: 'srv-rej',
+          tool: 'add',
+          arguments: {},
+          callId: 'call-2',
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+        }),
+      }),
+    )) as { results: { callId: string; state: string; reason?: string }[] };
+    expect(output.results).toEqual([
+      { callId: 'call-2', state: 'failed', reason: 'a human rejected the call' },
+    ]);
+    expect(facts).toEqual([]);
+  });
+
+  it('refuses the frozen call when the approval expired', async () => {
+    const facts: EmittedFact[] = [];
+    const output = (await capability('mcp.resumeToolCall').run(
+      {},
+      makeContext({ servers: [] }, facts, {
+        triggerFact: decisionFact('approval.expired', {
+          serverId: 'srv-exp',
+          tool: 'add',
+          arguments: {},
+          callId: 'call-3',
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+        }),
+      }),
+    )) as { results: { callId: string; state: string; reason?: string }[] };
+    expect(output.results).toEqual([
+      { callId: 'call-3', state: 'failed', reason: 'the approval expired' },
+    ]);
+  });
+
+  it('fails the frozen call when its server is gone', async () => {
+    const facts: EmittedFact[] = [];
+    const output = (await capability('mcp.resumeToolCall').run(
+      {},
+      makeContext({ servers: [] }, facts, {
+        triggerFact: decisionFact('approval.approved', {
+          serverId: 'srv-gone',
+          tool: 'add',
+          arguments: {},
+          callId: 'call-4',
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+        }),
+      }),
+    )) as { results: { callId: string; state: string; reason?: string }[] };
+    expect(output.results).toEqual([
+      {
+        callId: 'call-4',
+        state: 'failed',
+        reason: 'server srv-gone is not registered or enabled',
+      },
+    ]);
+  });
+
+  it('names the malformed frozen call', async () => {
+    await expect(
+      capability('mcp.resumeToolCall').run(
+        {},
+        makeContext({ servers: [] }, [], {
+          triggerFact: decisionFact('approval.approved', { callId: 'call-5' }),
+        }),
+      ),
+    ).rejects.toThrow(/malformed/);
+  });
+
+  it('names the decision fact that carries no frozen call', async () => {
+    await expect(
+      capability('mcp.resumeToolCall').run(
+        {},
+        makeContext({ servers: [] }, [], {
+          triggerFact: { type: 'approval.approved', payload: { approvalId: 'appr-9' } },
+        }),
+      ),
+    ).rejects.toThrow(/no frozen call/);
   });
 
   it('lists and calls a stdio server through a local child process', async () => {

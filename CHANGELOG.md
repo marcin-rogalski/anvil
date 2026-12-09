@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- A decided tool call resumes: `mcp.handleToolCalls` reads the calls the trigger names and
+  freezes the session coordinates with each gated call, and `mcp.resumeToolCall` answers a
+  decision fact — an approved call runs through its frozen snapshot, a rejection or an
+  expiry refuses it — so the loop needs no re-read of the gate (ADR-0020, epic 26 — MCP
+  client).
 - The plan carries the tool-call thread: `context.build` renders hops as the assistant
   message with its calls and the tool results beneath, a refusal reading as the model
   reads it, an unanswered hop skipped because the API refuses a call without its result;
