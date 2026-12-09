@@ -49,4 +49,5 @@ new ADR that supersedes the old one and says why.
 | 0016                        | The flow designer is a workspace surface                        | Accepted |
 | 0017                        | A capability feeds its own extension's views                    | Accepted |
 | 0018                        | Sessions are facts; fork and resume replay them                 | Accepted |
+| 0019                        | MCP client: an extension that hand-writes the protocol subset   | Proposed |
 | export * from './ViewFeed'; |

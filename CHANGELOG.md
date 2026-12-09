@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- ADR-0019, proposed: the MCP client is a `mcp-client` extension that hand-writes the
+  initialize and tools subset over stdio and streamable HTTP; each server entry carries a
+  trust class, and a gated server's tool calls become pending approvals (epic 26 — MCP
+  client).
 - Auto-compaction names the exchange it keeps and the history places the marker before it,
   so the turn a compaction kept survives into later plans instead of dropping out of them
   (chat follow-ups).
