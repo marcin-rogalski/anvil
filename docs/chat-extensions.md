@@ -45,6 +45,8 @@ Capabilities:
 - `sessions.pin` — pins a session
 - `sessions.unpin` — unpins a session
 - `sessions.recordReplyOutcome` — records how a reply ended: done, stopped, or failed
+- `sessions.recordInterruptedTurns` — records a failed reply for every exchange the log
+  left without one, at start-up: a run dies with its process
 
 The history pairs each reply with its exchange by `exchangeId`, so prompts that overlap
 keep their own replies, and a reply whose exchange the history never saw is left out. A fork
@@ -116,6 +118,15 @@ Nodes: `sessions.list` → `chat-ui.showSessions`
 
 Every fact that changes a session re-feeds the list, whichever flow or MCP client recorded
 it, so no other flow re-feeds the list itself.
+
+### chat.recoverTurns
+
+Trigger: `app.started`
+Nodes: `sessions.recordInterruptedTurns`
+
+The shell records `app.started` once per process, after the extension flows are active. The
+turns the dead process left open end as failed with the reason "interrupted by quitting",
+and the list stops showing them as working.
 
 ### chat.open
 

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- A turn cut off by quitting now ends as interrupted after a restart: the shell records an
+  `app.started` fact at startup, and `chat.recoverTurns` records failed replies for the
+  exchanges the dead run left open, so no session stays "working" for ever (chat follow-ups).
 - The epic 24 audit's fixes: the reply streams live and Stop ends the running turn, through
   `provider.startReply` and `provider.awaitReply`; each reply folds onto its own exchange; the
   session list re-feeds on every session fact and the meter after every turn; compaction

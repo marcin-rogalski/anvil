@@ -360,6 +360,43 @@ const sessionsUnpin = defineCapability({
   },
 });
 
+// A run dies with its process, so an exchange the log left without a reply ended
+// interrupted; the failure fact is what takes the session back out of "working".
+const sessionsRecordInterruptedTurns = defineCapability({
+  id: 'sessions.recordInterruptedTurns',
+  description:
+    'Records a failed reply for every exchange the log left without one, and answers how many.',
+  input: z.object({}),
+  output: z.object({ interrupted: z.number().int().min(0) }),
+  run: async (_input, ctx) => {
+    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const openById = new Map();
+    for (const fact of facts) {
+      if (fact.type === 'session.prompt.submitted') {
+        openById.set(fact.payload.exchangeId, fact);
+      } else if (
+        fact.type === 'session.reply.completed' ||
+        fact.type === 'session.reply.failed' ||
+        fact.type === 'session.reply.stopped'
+      ) {
+        openById.delete(fact.payload.exchangeId);
+      }
+    }
+    for (const prompt of openById.values()) {
+      await ctx.emit({
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: prompt.payload.sessionId,
+          exchangeId: prompt.payload.exchangeId,
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      });
+    }
+    return { interrupted: openById.size };
+  },
+});
+
 const sessionsRecordReplyOutcome = defineCapability({
   id: 'sessions.recordReplyOutcome',
   description: 'Records how a reply ended: done, stopped with its partial text, or failed.',
@@ -406,5 +443,6 @@ export default defineExtension({
     sessionsPin,
     sessionsUnpin,
     sessionsRecordReplyOutcome,
+    sessionsRecordInterruptedTurns,
   ],
 });

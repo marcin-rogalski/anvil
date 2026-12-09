@@ -154,3 +154,35 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     disposeHome(home);
   }
 });
+
+test('a turn cut off by quitting ends as interrupted after a restart', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  let app: ElectronApplication = await launchAnvil(home, '0');
+  try {
+    let window = await app.firstWindow();
+    await openSurface(window, 'Chat');
+    await send(window, LONG_PROMPT);
+    await expect(window.locator('.cv-reply[data-state="streaming"]')).toBeVisible({
+      timeout: 20000,
+    });
+
+    // The quit kills the run mid-reply: the log keeps the prompt with no terminal reply.
+    await app.close();
+
+    app = await launchAnvil(home, '0');
+    window = await app.firstWindow();
+    await openSurface(window, 'Chat');
+    const row = window.locator('.anvil-list-item-main', { hasText: 'word0 word1' });
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0);
+    await row.click();
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+    await expect(conversation.getByText('interrupted by quitting', { exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+  } finally {
+    await app.close();
+    disposeHome(home);
+  }
+});

@@ -114,6 +114,21 @@
         ]
       },
       {
+        "id": "chat.recoverTurns",
+        "name": "Close turns the last run left open",
+        "trigger": {
+          "kind": "event",
+          "type": "app.started"
+        },
+        "nodes": [
+          {
+            "id": "recover",
+            "capability": "sessions.recordInterruptedTurns"
+          }
+        ],
+        "edges": []
+      },
+      {
         "id": "chat.context",
         "name": "Context plan",
         "trigger": {

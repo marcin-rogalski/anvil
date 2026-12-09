@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_CRASHED, EXTENSION_APPROVED } from '@anvil/core';
+import { APP_CRASHED, APP_STARTED, EXTENSION_APPROVED } from '@anvil/core';
 import type { IpcEventPayload, IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startShell } from './shell';
@@ -224,6 +224,18 @@ describe('startShell', () => {
     expect(page.facts[0]?.priority).toBe('critical');
     expect(page.facts[0]?.payload).toMatchObject({ where: 'main', message: 'boom' });
     expect(pushedFacts.map((fact) => fact.type)).toContain(APP_CRASHED.type);
+  });
+
+  it('records app.started once at startup, after the extension flows are active', async () => {
+    writeExtensionFixture(join(firstPartyRoot, 'demo.extension'));
+    const running = await start();
+
+    const page = (await running.handle('facts.list', {
+      types: [APP_STARTED.type],
+    })) as IpcResponse<'facts.list'>;
+    expect(page.facts).toHaveLength(1);
+    expect(page.facts[0]?.source).toBe('system');
+    expect(pushedFacts.map((fact) => fact.type)).toContain(APP_STARTED.type);
   });
 
   describe('the listener port', () => {

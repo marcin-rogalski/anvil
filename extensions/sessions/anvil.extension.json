@@ -12,7 +12,8 @@
       "sessions.fork",
       "sessions.pin",
       "sessions.unpin",
-      "sessions.recordReplyOutcome"
+      "sessions.recordReplyOutcome",
+      "sessions.recordInterruptedTurns"
     ],
     "factTypes": [
       { "type": "session.started", "description": "A conversation opens." },

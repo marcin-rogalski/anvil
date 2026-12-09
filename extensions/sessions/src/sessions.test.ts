@@ -310,6 +310,59 @@ describe('sessions extension', () => {
     ]);
   });
 
+  it('sessions.recordInterruptedTurns records a failed reply for each exchange left open', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'First' }),
+      fact(2, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Done' }),
+      fact(3, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'Cut off' }),
+      fact(4, 'session.prompt.submitted', {
+        sessionId: 's-2',
+        exchangeId: 'e-3',
+        text: 'Also cut',
+      }),
+    ];
+    const result = await capabilityOf('sessions.recordInterruptedTurns').run(
+      {},
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ interrupted: 2 });
+    expect(emitted).toEqual([
+      {
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: 's-1',
+          exchangeId: 'e-2',
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      },
+      {
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: 's-2',
+          exchangeId: 'e-3',
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      },
+    ]);
+  });
+
+  it('sessions.recordInterruptedTurns records nothing when every exchange has its reply', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'First' }),
+      fact(2, 'session.reply.stopped', { sessionId: 's-1', exchangeId: 'e-1', partialText: 'Hi' }),
+    ];
+    const result = await capabilityOf('sessions.recordInterruptedTurns').run(
+      {},
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ interrupted: 0 });
+    expect(emitted).toHaveLength(0);
+  });
+
   it('sessions.recordReplyOutcome records the state the flow names', async () => {
     const completed: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.recordReplyOutcome').run(
