@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- The model's reasoning streams beside the reply: `provider.startReply` opens a
+  `provider.thinking` stream and pushes the `reasoning_content` deltas into it, closing it on
+  every exit path; `provider.awaitReply` answers the thought, and
+  `sessions.recordReplyOutcome` records it with the completed reply, so a history fold carries
+  the reasoning that led to each answer (epic 26 — MCP client).
 - A turn on a session with no model picked yet no longer dies at the compaction plan: the
   plan names the model that writes the summary — the session's when the flow gives one, the
   extension's own default when not — so `provider.summarise` always receives one, where the

@@ -36,7 +36,11 @@ function findDeltas(event) {
   if (payload === '[DONE]') return null;
   try {
     const choice = JSON.parse(payload).choices?.[0];
-    return { content: choice?.delta?.content, toolCalls: choice?.delta?.tool_calls };
+    return {
+      content: choice?.delta?.content,
+      reasoning: choice?.delta?.reasoning_content,
+      toolCalls: choice?.delta?.tool_calls,
+    };
   } catch {
     return undefined;
   }
@@ -95,11 +99,20 @@ function toWireMessages(messages) {
 // Speaks the reply into the stream as the server sends it, and answers how it ended. A
 // cancelled stream is already terminal: the loop notices through `terminated` and leaves
 // the registry's outcome alone, because a second close would record a second terminal.
-async function speakReply(baseUrl, stream, input, ctx) {
+// The reasoning rides a second stream, closed on every path so no view waits on it forever.
+async function speakReply(baseUrl, stream, thinkingStream, input, ctx) {
   let spoken = '';
+  let thought = '';
   let wasStopped = false;
   void stream.terminated.then(() => {
     wasStopped = true;
+  });
+  const stopThinking = () => thinkingStream.close({ kind: 'completed', text: thought });
+  const endedWith = (state, text, reason) => ({
+    state,
+    text,
+    ...(thought === '' ? {} : { thinking: thought }),
+    ...(reason === undefined ? {} : { reason }),
   });
   try {
     const response = await Promise.race([
@@ -116,7 +129,10 @@ async function speakReply(baseUrl, stream, input, ctx) {
       }),
       stream.terminated.then(() => null),
     ]);
-    if (response === null) return { state: 'stopped', text: spoken };
+    if (response === null) {
+      await stopThinking();
+      return endedWith('stopped', spoken);
+    }
     if (!response.ok) {
       throw new Error(`oMLX answered ${response.status}`);
     }
@@ -139,6 +155,10 @@ async function speakReply(baseUrl, stream, input, ctx) {
           finished = true;
           break;
         }
+        if (typeof deltas?.reasoning === 'string' && deltas.reasoning !== '') {
+          thinkingStream.push(deltas.reasoning);
+          thought += deltas.reasoning;
+        }
         if (typeof deltas?.content === 'string' && deltas.content !== '') {
           stream.push(deltas.content);
           spoken += deltas.content;
@@ -149,7 +169,8 @@ async function speakReply(baseUrl, stream, input, ctx) {
     }
     if (wasStopped) {
       await reader.cancel().catch(() => {});
-      return { state: 'stopped', text: spoken };
+      await stopThinking();
+      return endedWith('stopped', spoken);
     }
     const calls = [...collectedCalls.entries()]
       .sort((left, right) => left[0] - right[0])
@@ -162,14 +183,17 @@ async function speakReply(baseUrl, stream, input, ctx) {
       replyToolCalls.set(stream.streamId, calls);
     }
     await stream.close({ kind: 'completed', text: spoken });
-    return { state: 'completed', text: spoken };
+    await stopThinking();
+    return endedWith('completed', spoken);
   } catch (error) {
     if (wasStopped || ctx.signal.aborted) {
-      return { state: 'stopped', text: spoken };
+      await stopThinking();
+      return endedWith('stopped', spoken);
     }
     const reason = error instanceof Error ? error.message : String(error);
     await stream.close({ kind: 'failed', error: 'provider', reason });
-    return { state: 'failed', text: spoken, reason };
+    await stopThinking();
+    return endedWith('failed', spoken, reason);
   }
 }
 
@@ -207,7 +231,8 @@ const providerListModels = defineCapability({
 
 const providerStartReply = defineCapability({
   id: 'provider.startReply',
-  description: 'Sends the messages to the model and answers at once with the reply stream.',
+  description:
+    'Sends the messages to the model and answers at once with the reply stream id and the reasoning stream id.',
   input: z.object({
     model: z.string().min(1),
     messages: z.array(
@@ -239,23 +264,28 @@ const providerStartReply = defineCapability({
       )
       .optional(),
   }),
-  output: z.object({ streamId: z.string().min(1) }),
+  output: z.object({
+    streamId: z.string().min(1),
+    thinkingStreamId: z.string().min(1),
+  }),
   run: async (input, ctx) => {
     const { baseUrl } = settingsSchema.parse(ctx.settings ?? {});
     const stream = await ctx.openStream({ kind: 'provider.reply' });
-    runningReplies.set(stream.streamId, speakReply(baseUrl, stream, input, ctx));
-    return { streamId: stream.streamId };
+    const thinkingStream = await ctx.openStream({ kind: 'provider.thinking' });
+    runningReplies.set(stream.streamId, speakReply(baseUrl, stream, thinkingStream, input, ctx));
+    return { streamId: stream.streamId, thinkingStreamId: thinkingStream.streamId };
   },
 });
 
 const providerAwaitReply = defineCapability({
   id: 'provider.awaitReply',
   description:
-    'Waits for a reply stream to end, and answers its text, the calls it ended with, and how it ended.',
+    'Waits for a reply stream to end, and answers its text, the reasoning it thought, the calls it ended with, and how it ended.',
   input: z.object({ streamId: z.string().min(1) }),
   output: z.object({
     state: z.enum(['completed', 'stopped', 'failed', 'toolCalls']),
     text: z.string(),
+    thinking: z.string().optional(),
     calls: z
       .array(
         z.object({
@@ -276,7 +306,12 @@ const providerAwaitReply = defineCapability({
       const result = await outcome;
       const calls = replyToolCalls.get(input.streamId);
       if (calls !== undefined && result.state === 'completed') {
-        return { state: 'toolCalls', text: result.text, calls };
+        return {
+          state: 'toolCalls',
+          text: result.text,
+          ...(result.thinking === undefined ? {} : { thinking: result.thinking }),
+          calls,
+        };
       }
       return result;
     } finally {

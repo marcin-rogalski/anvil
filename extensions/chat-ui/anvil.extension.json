@@ -526,6 +526,16 @@
           },
           {
             "from": {
+              "node": "await",
+              "output": "thinking"
+            },
+            "to": {
+              "node": "record",
+              "input": "thinking"
+            }
+          },
+          {
+            "from": {
               "node": "tools",
               "output": "routes"
             },
@@ -1057,6 +1067,16 @@
             "to": {
               "node": "record",
               "input": "calls"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "thinking"
+            },
+            "to": {
+              "node": "record",
+              "input": "thinking"
             }
           },
           {

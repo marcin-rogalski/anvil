@@ -61,7 +61,8 @@ Capabilities:
 - `sessions.fork` — forks a session at a fact, or where the fork is made when it names none
 - `sessions.pin` — pins a session
 - `sessions.unpin` — unpins a session
-- `sessions.recordReplyOutcome` — records how a reply ended: done, stopped, or failed
+- `sessions.recordReplyOutcome` — records how a reply ended: done, carrying the reasoning
+  it thought, stopped, or failed
 - `sessions.recordInterruptedTurns` — records a failed reply for every exchange the log
   left without one, at start-up: a run dies with its process
 
@@ -146,10 +147,11 @@ Capabilities:
 
 - `provider.listModels` — lists the models oMLX serves that can chat, with their context
   sizes; embedding and audio models stay out
-- `provider.startReply` — opens the reply stream and answers its id at once; the reply
-  keeps streaming after it returns
-- `provider.awaitReply` — waits for the stream to end and answers its text and how it
-  ended: completed, stopped with the words spoken before the stop, or failed
+- `provider.startReply` — opens the reply stream and the reasoning stream and answers both
+  ids at once; the reply keeps streaming after it returns
+- `provider.awaitReply` — waits for the stream to end and answers its text, the reasoning
+  it thought, and how it ended: completed, stopped with the words spoken before the stop,
+  or failed
 - `provider.summarise` — asks the model for one short piece of text in a single
   non-streaming call, the compaction summary; an empty prompt asks nothing and answers
   empty, and a failed call answers empty so the compaction falls back to its mechanical
@@ -200,7 +202,8 @@ Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation`
 
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
-turn records completed or stopped itself, and the meter follows every turn. The plan and its
+turn records completed or stopped itself, and the meter follows every turn. The reasoning the
+model thought rides a second stream and lands with the completed reply. The plan and its
 compaction are measured against the model the history names, so the picked model's window
 governs the turn.
 

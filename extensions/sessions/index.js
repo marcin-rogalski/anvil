@@ -12,6 +12,7 @@ const activityStepSchema = z.discriminatedUnion('kind', [
 const finishedReplySchema = z.object({
   state: z.enum(['done', 'stopped', 'failed']),
   text: z.string(),
+  thinking: z.string().optional(),
   finishedAt: z.iso.datetime(),
   reason: z.string().min(1).optional(),
 });
@@ -121,7 +122,12 @@ function replyOf(fact) {
   const payload = fact.payload;
   switch (fact.type) {
     case 'session.reply.completed':
-      return { state: 'done', text: payload.text, finishedAt: fact.time };
+      return {
+        state: 'done',
+        text: payload.text,
+        ...(payload.thinking === undefined ? {} : { thinking: payload.thinking }),
+        finishedAt: fact.time,
+      };
     case 'session.reply.failed':
       return {
         state: 'failed',
@@ -697,6 +703,7 @@ const sessionsRecordReplyOutcome = defineCapability({
     exchangeId: z.string().min(1).optional(),
     state: z.enum(['completed', 'stopped', 'failed', 'toolCalls']),
     text: z.string().optional(),
+    thinking: z.string().optional(),
     reason: z.string().min(1).optional(),
     calls: z.array(toolCallSchema).optional(),
     routes: z.array(routeSchema).optional(),
@@ -732,7 +739,14 @@ const sessionsRecordReplyOutcome = defineCapability({
           : 'session.reply.failed';
     const payload =
       input.state === 'completed'
-        ? { sessionId, exchangeId, text: input.text ?? '' }
+        ? {
+            sessionId,
+            exchangeId,
+            text: input.text ?? '',
+            ...(input.thinking === undefined || input.thinking === ''
+              ? {}
+              : { thinking: input.thinking }),
+          }
         : { sessionId, exchangeId, partialText: input.text ?? '', reason: input.reason };
     await ctx.emit({ type: factType, payload });
     return { sessionId };

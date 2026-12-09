@@ -22,6 +22,7 @@ const activityStepSchema = z.discriminatedUnion('kind', [
 const finishedReplySchema = z.object({
   state: z.enum(['done', 'stopped', 'failed']),
   text: z.string(),
+  thinking: z.string().optional(),
   finishedAt: z.iso.datetime(),
   reason: z.string().min(1).optional(),
 });

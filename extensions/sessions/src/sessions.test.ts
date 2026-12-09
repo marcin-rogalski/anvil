@@ -198,6 +198,28 @@ describe('sessions extension', () => {
     expect((result.entries[2] as { reply?: unknown }).reply).toBeUndefined();
   });
 
+  it('sessions.getHistory folds the thought into the reply that carried it', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello' }),
+      fact(2, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hi there',
+        thinking: 'Greeted warmly',
+      }),
+      fact(3, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'Again' }),
+      fact(4, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-2', text: 'Hi again' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries[0]).toMatchObject({
+      reply: { state: 'done', text: 'Hi there', thinking: 'Greeted warmly' },
+    });
+    expect((result.entries[1] as { reply?: unknown }).reply).not.toHaveProperty('thinking');
+  });
+
   it('sessions.getHistory reads the session from the trigger when the input names none', async () => {
     const facts = [
       fact(1, 'session.prompt.submitted', {
@@ -842,6 +864,35 @@ describe('sessions extension', () => {
       type: 'session.reply.stopped',
       payload: { sessionId: 's-1', exchangeId: 'e-1', partialText: 'Half' },
     });
+  });
+
+  it('sessions.recordReplyOutcome records the thought only when the reply thought one', async () => {
+    const withThought: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        state: 'completed',
+        text: 'Done',
+        thinking: 'I weighed the options',
+      },
+      contextFor(withThought),
+    );
+    const without: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      { sessionId: 's-1', exchangeId: 'e-1', state: 'completed', text: 'Done' },
+      contextFor(without),
+    );
+    expect(withThought[0]).toEqual({
+      type: 'session.reply.completed',
+      payload: {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Done',
+        thinking: 'I weighed the options',
+      },
+    });
+    expect(without[0].payload).not.toHaveProperty('thinking');
   });
 
   it('sessions.recordReplyOutcome records a reply that ended with tool calls', async () => {
