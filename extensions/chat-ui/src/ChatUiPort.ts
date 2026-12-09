@@ -42,16 +42,12 @@ const toolCallSchema = z.object({
   arguments: z.record(z.string(), z.unknown()),
 });
 
-export type ToolCall = z.infer<typeof toolCallSchema>;
-
 const toolResultSchema = z.object({
   callId: z.string().min(1),
   state: z.enum(['completed', 'failed']),
   text: z.string().optional(),
   reason: z.string().min(1).optional(),
 });
-
-export type ToolResult = z.infer<typeof toolResultSchema>;
 
 const toolHopSchema = z.object({
   text: z.string(),

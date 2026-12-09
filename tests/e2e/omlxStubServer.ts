@@ -7,7 +7,7 @@ export interface OmlxStub {
   close(): Promise<void>;
 }
 
-export interface OmlxStubToolCall {
+interface OmlxStubToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: Record<string, unknown>;

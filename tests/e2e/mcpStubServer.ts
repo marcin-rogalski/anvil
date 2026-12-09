@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 
-export interface McpCall {
+interface McpCall {
   readonly name: string;
   readonly args: Record<string, unknown>;
 }
