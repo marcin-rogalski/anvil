@@ -48,7 +48,7 @@ const fact = (
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
-    expect(manifest.contributions.factTypes).toHaveLength(11);
+    expect(manifest.contributions.factTypes).toHaveLength(13);
     expect(manifest.contributions.capabilities).toEqual(
       extension.capabilities.map((entry) => entry.descriptor.id),
     );
@@ -366,6 +366,170 @@ describe('sessions extension', () => {
       contextFor([], { facts }),
     );
     expect(unselected.model).toBeUndefined();
+  });
+
+  it('sessions.enqueue records the waiting prompt the trigger carries', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.promptQueued', {
+        sessionId: 's-1',
+        text: 'While you work',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+    });
+    const result = await capabilityOf('sessions.enqueue').run({}, ctx);
+    expect(result.sessionId).toBe('s-1');
+    expect(result.queuedPromptId).toMatch(/^q-/);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      type: 'session.prompt.queued',
+      payload: {
+        sessionId: 's-1',
+        queuedPromptId: result.queuedPromptId,
+        text: 'While you work',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      },
+    });
+  });
+
+  it('sessions.enqueue leaves the model off when the trigger names none', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.enqueue').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptQueued', { sessionId: 's-1', text: 'Hello' }),
+      }),
+    );
+    expect('model' in (emitted[0].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.enqueue names the failure when the trigger carries no prompt', async () => {
+    await expect(
+      capabilityOf('sessions.enqueue').run(
+        {},
+        contextFor([], {
+          triggerFact: fact(1, 'chat-ui.promptQueued', { sessionId: 's-1' }),
+        }),
+      ),
+    ).rejects.toThrow(/no prompt/);
+  });
+
+  it('sessions.unqueue records the queued prompt leaving, as the removal fact names it', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.queuedPromptRemoved', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+      }),
+    });
+    const result = await capabilityOf('sessions.unqueue').run({}, ctx);
+    expect(result).toEqual({ sessionId: 's-1', queuedPromptId: 'q-1' });
+    expect(emitted).toEqual([
+      { type: 'session.prompt.unqueued', payload: { sessionId: 's-1', queuedPromptId: 'q-1' } },
+    ]);
+  });
+
+  it('sessions.unqueue names the failure when no queued prompt is named', async () => {
+    await expect(
+      capabilityOf('sessions.unqueue').run({ sessionId: 's-1' }, contextFor([])),
+    ).rejects.toThrow(/no queued prompt id/);
+  });
+
+  it('sessions.dequeue pops the head and records it leaving', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'First',
+      }),
+      fact(2, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-2',
+        text: 'Second',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+      fact(3, 'session.prompt.unqueued', { sessionId: 's-1', queuedPromptId: 'q-1' }),
+    ];
+    const ctx = contextFor(emitted, {
+      facts,
+      triggerFact: fact(4, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Done',
+      }),
+    });
+    const result = await capabilityOf('sessions.dequeue').run({}, ctx);
+    expect(result).toEqual({
+      sessionId: 's-1',
+      queuedPromptId: 'q-2',
+      text: 'Second',
+      model: 'stub-tiny',
+      contextTokens: 4096,
+    });
+    expect(emitted).toEqual([
+      { type: 'session.prompt.unqueued', payload: { sessionId: 's-1', queuedPromptId: 'q-2' } },
+    ]);
+  });
+
+  it('sessions.dequeue answers the session alone when the queue is empty', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('sessions.dequeue').run(
+      { sessionId: 's-1' },
+      contextFor(emitted),
+    );
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([]);
+  });
+
+  it('sessions.getHistory folds the queue in the order the prompts arrived', async () => {
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'First',
+      }),
+      fact(2, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-2',
+        text: 'Second',
+      }),
+      fact(3, 'session.prompt.unqueued', { sessionId: 's-1', queuedPromptId: 'q-1' }),
+      fact(4, 'session.prompt.queued', {
+        sessionId: 's-2',
+        queuedPromptId: 'q-3',
+        text: 'Another session',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.queuedPrompts).toEqual([{ id: 'q-2', text: 'Second' }]);
+  });
+
+  it('sessions.getHistory gives a fork an empty queue', async () => {
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'Parent waits',
+      }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: null,
+        newSessionId: 's-2',
+        newTitle: null,
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(result.queuedPrompts).toEqual([]);
   });
 
   it('sessions.rename and sessions.archive record their facts', async () => {

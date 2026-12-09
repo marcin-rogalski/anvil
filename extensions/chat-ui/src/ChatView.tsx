@@ -138,6 +138,16 @@ export function ChatView() {
         recordChatUiFact('chat-ui.promptSubmitted', { text, ...model });
         return;
       }
+      const lastEntry = shownConversation?.entries.at(-1);
+      const isWorking = lastEntry?.kind === 'exchange' && lastEntry.reply === undefined;
+      if (isWorking) {
+        recordChatUiFact('chat-ui.promptQueued', {
+          sessionId: selectedSessionId,
+          text,
+          ...model,
+        });
+        return;
+      }
       recordChatUiFact('chat-ui.promptSubmitted', {
         sessionId: selectedSessionId,
         text,

@@ -80,6 +80,7 @@ const SESSIONS: ShowSessionsInput = {
   ],
 };
 
+// One exchange without its reply: the session works, and the next prompt queues.
 const CONVERSATION: ShowConversationInput = {
   sessionId: 's-1',
   entries: [
@@ -89,6 +90,21 @@ const CONVERSATION: ShowConversationInput = {
       prompt: 'Summarise yesterday in one line.',
       promptedAt: new Date().toISOString(),
       activity: [],
+    },
+  ],
+  queuedPrompts: [],
+};
+
+const IDLE_CONVERSATION: ShowConversationInput = {
+  sessionId: 's-1',
+  entries: [
+    {
+      kind: 'exchange',
+      id: 'e-0',
+      prompt: 'Earlier question.',
+      promptedAt: new Date().toISOString(),
+      activity: [],
+      reply: { state: 'done', text: 'Done.', finishedAt: new Date().toISOString() },
     },
   ],
   queuedPrompts: [],
@@ -193,11 +209,36 @@ describe('ChatView', () => {
 
   it('records a prompt for the open session', async () => {
     const container = await mount();
-    await feed('conversation', CONVERSATION);
+    await feed('conversation', IDLE_CONVERSATION);
     await submitPrompt(container, 'And the sensors?');
     expect(recorded()).toContainEqual({
       type: 'chat-ui.promptSubmitted',
       payload: { sessionId: 's-1', text: 'And the sensors?' },
+    });
+  });
+
+  it('queues the prompt while the session works instead of starting a second turn', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await submitPrompt(container, 'And the sensors?');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptQueued',
+      payload: { sessionId: 's-1', text: 'And the sensors?' },
+    });
+    expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.promptSubmitted');
+  });
+
+  it('shows the queue and records the removal of a queued prompt', async () => {
+    const container = await mount();
+    await feed('conversation', {
+      ...CONVERSATION,
+      queuedPrompts: [{ id: 'q-1', text: 'And the sensors?' }],
+    });
+    expect(find(container, '.cv-queue').textContent).toContain('And the sensors?');
+    await click(container, 'button[aria-label="Remove the queued prompt"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.queuedPromptRemoved',
+      payload: { sessionId: 's-1', queuedPromptId: 'q-1' },
     });
   });
 
@@ -446,7 +487,7 @@ describe('ChatView', () => {
 
   it('clears the draft when the prompt is sent', async () => {
     const container = await mount();
-    await feed('conversation', CONVERSATION);
+    await feed('conversation', IDLE_CONVERSATION);
     await submitPrompt(container, 'Send me');
     expect((find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement).value).toBe(
       '',

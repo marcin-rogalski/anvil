@@ -110,6 +110,12 @@ export interface ChatUiFactPayloads {
     model?: string;
     contextTokens?: number;
   };
+  'chat-ui.promptQueued': {
+    sessionId: string;
+    text: string;
+    model?: string;
+    contextTokens?: number;
+  };
   'chat-ui.modelSelected': { sessionId: string; model: string; contextTokens: number };
   'chat-ui.stopRequested': { sessionId: string; exchangeId: string; streamId: string };
   'chat-ui.sessionSelected': { sessionId: string };

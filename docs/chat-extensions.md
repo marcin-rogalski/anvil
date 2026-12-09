@@ -8,9 +8,9 @@ knows no other extension.
 ### chat-ui
 
 The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, the
-`chat-ui.replayPrompt` capability the retry flow drives, and eleven `chat-ui.*` facts for
-what the person does. The view feeds from the capabilities and records the facts. It knows
-no other extension.
+`chat-ui.replayPrompt` and `chat-ui.submitQueuedPrompt` capabilities the retry and drain
+flows drive, and twelve `chat-ui.*` facts for what the person does. The view feeds from the
+capabilities and records the facts. It knows no other extension.
 
 Capabilities:
 
@@ -21,11 +21,14 @@ Capabilities:
 - `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
 - `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
   the turn on the session's model
+- `chat-ui.submitQueuedPrompt` — records the queued prompt the drain popped, so the flow
+  runs the turn; an empty queue records nothing
 
 Facts:
 
 - `chat-ui.opened` — the view opened and holds nothing yet
 - `chat-ui.promptSubmitted` — the person sent a prompt
+- `chat-ui.promptQueued` — the person sent a prompt while the session works; it waits
 - `chat-ui.stopRequested` — the person asked to stop
 - `chat-ui.sessionSelected` — the person opened a session
 - `chat-ui.pinToggled` — the person pinned or unpinned a session
@@ -46,6 +49,11 @@ Capabilities:
 - `sessions.start` — opens a session and records its first prompt, from the trigger fact
 - `sessions.list` — lists the sessions, forks included, pinned first then newest
 - `sessions.getHistory` — returns the history for one session, a fork carrying its parent's
+- `sessions.enqueue` — records a prompt waiting for the session, for the queue the composer
+  shows
+- `sessions.unqueue` — removes a prompt from the session queue
+- `sessions.dequeue` — pops the head of the queue and records it leaving, answering the
+  prompt it held
 - `sessions.selectModel` — records the model a session runs on, with its context size
 - `sessions.rename` — gives a session a new title
 - `sessions.archive` — takes a session out of the list
@@ -65,18 +73,24 @@ when it was last updated.
 The history also answers the model the session runs on and its context size: the last
 selection the log carries, whether the prompt brought it or the picker recorded it.
 
+And the queue: the prompts recorded while the session works, in the order they arrived,
+minus the ones removed or drained. The queue is the session's own live state, so a fork
+starts with an empty one.
+
 A capability in a flow's first node has no inbound edge, so `sessions.start`,
-`sessions.getHistory`, `sessions.rename`, `sessions.archive`, `sessions.pin`,
-`sessions.unpin` and `sessions.selectModel` read the session id from the run's trigger fact
-when the input names none; `sessions.rename` reads the new title the same way, and
-`sessions.selectModel` the model and the context size.
+`sessions.getHistory`, `sessions.enqueue`, `sessions.unqueue`, `sessions.dequeue`,
+`sessions.rename`, `sessions.archive`, `sessions.pin`, `sessions.unpin` and
+`sessions.selectModel` read the session id from the run's trigger fact when the input names
+none; `sessions.rename` reads the new title the same way, `sessions.selectModel` the model
+and the context size, `sessions.enqueue` the prompt, and `sessions.unqueue` the queued
+prompt id.
 
 Fact types:
 
 - `session.started`, `session.renamed`, `session.pinned`, `session.unpinned`,
   `session.archived`, `session.forked`, `session.modelSelected`
-- `session.prompt.submitted`, `session.reply.completed`, `session.reply.failed`,
-  `session.reply.stopped`
+- `session.prompt.submitted`, `session.prompt.queued`, `session.prompt.unqueued`,
+  `session.reply.completed`, `session.reply.failed`, `session.reply.stopped`
 
 ### context
 
@@ -185,6 +199,30 @@ Nodes: `sessions.getHistory` → `chat-ui.replayPrompt`
 The history carries the failed exchange's prompt and the session's model to the replay, and
 the prompt it records again re-triggers `chat.prompt`: the replayed turn runs as a new
 exchange on the same model, and the failed one stays in the log.
+
+### chat.enqueue
+
+Trigger: `chat-ui.promptQueued`
+Nodes: `sessions.enqueue` → `sessions.getHistory` → `chat-ui.showConversation`
+
+A prompt sent while the session works waits in the queue, and the re-feed shows it above
+the composer with the model it carries for its turn.
+
+### chat.unqueue
+
+Trigger: `chat-ui.queuedPromptRemoved`
+Nodes: `sessions.unqueue` → `sessions.getHistory` → `chat-ui.showConversation`
+
+The removed prompt leaves the queue before it can run.
+
+### chat.drain
+
+Trigger: any `session.reply.*` fact
+Nodes: `sessions.dequeue` → `chat-ui.submitQueuedPrompt`
+
+Every turn's end drains the queue: the dequeue pops the head and records it leaving, and
+the prompt `chat-ui.submitQueuedPrompt` records again re-triggers `chat.prompt`, so the
+queued turns run in order on the model they waited on. An empty queue answers nothing.
 
 ### chat.context
 

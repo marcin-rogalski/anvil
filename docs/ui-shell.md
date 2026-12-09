@@ -409,16 +409,17 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **The port.** The chat UI owns it. `chat-ui.showSessions`, `chat-ui.showConversation`,
   `chat-ui.showReply` (a stream id for an exchange), `chat-ui.showContext` and
   `chat-ui.showModels` feed the open views (ADR-0017). The view records `chat-ui.opened`,
-  `promptSubmitted`, `stopRequested`, `sessionSelected`, `pinToggled`, `renameRequested`,
-  `archiveRequested`, `retryRequested`, `compactRequested`, `queuedPromptRemoved` and
-  `modelSelected`. Flows wire these to whatever extensions hold the data; the UI
-  names none of them.
+  `promptSubmitted`, `promptQueued`, `stopRequested`, `sessionSelected`, `pinToggled`,
+  `renameRequested`, `archiveRequested`, `retryRequested`, `compactRequested`,
+  `queuedPromptRemoved` and `modelSelected`. Flows wire these to whatever extensions hold
+  the data; the UI names none of them.
 - **Opening.** A view holds nothing until fed. It records `chat-ui.opened`, and a flow
   answers with the show capabilities.
 - **Flows.** The shipped `chat.*` flows answer the port: opening lists the sessions; picking
   one feeds the conversation and the context panel; a prompt runs the turn, re-feeds the
   session list and re-feeds the completed exchange; Stop, pin and compaction each re-feed
-  what changed, and Retry replays a failed turn as a new exchange
+  what changed, Retry replays a failed turn as a new exchange, and a prompt sent while the
+  session works queues above the composer and the queue drains in order as turns end
   (`docs/chat-extensions.md`).
 - **Selection.** The view follows the session the conversation feed names until the person
   picks one. A picked session shows once a feed for it arrives. New session clears the

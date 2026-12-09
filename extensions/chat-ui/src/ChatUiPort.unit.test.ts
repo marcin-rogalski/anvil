@@ -30,7 +30,18 @@ function contextReplaying(
   } as unknown as CallContext;
 }
 
+function contextRecording(
+  emitted: { type: string; payload: Record<string, unknown> }[],
+): CallContext {
+  return {
+    emit: async (fact: { type: string; payload: Record<string, unknown> }) => {
+      emitted.push(fact);
+    },
+  } as unknown as CallContext;
+}
+
 const replayOf = () => capabilityOf('chat-ui.replayPrompt');
+const submitQueuedOf = () => capabilityOf('chat-ui.submitQueuedPrompt');
 
 const ENTRIES = [
   {
@@ -48,9 +59,9 @@ describe('the chat UI port', () => {
     expect(extension.id).toBe(CHAT_UI_EXTENSION_ID);
   });
 
-  it('registers the show capabilities the view reads and the replay the flow drives', () => {
+  it('registers the show capabilities the view reads and the commands the flows drive', () => {
     const moduleIds = extension.capabilities.map((capability) => capability.descriptor.id);
-    const expected = [...feedIds, 'chat-ui.replayPrompt'].toSorted();
+    const expected = [...feedIds, 'chat-ui.replayPrompt', 'chat-ui.submitQueuedPrompt'].toSorted();
     expect(moduleIds.toSorted()).toEqual(expected);
     expect(manifest.contributions.capabilities.toSorted()).toEqual(expected);
   });
@@ -114,10 +125,46 @@ describe('the chat UI port', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('records the queued prompt the drain popped, with the model it waited on', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await submitQueuedOf().run(
+      { sessionId: 's-1', text: 'Second question', model: 'stub-tiny', contextTokens: 4096 },
+      contextRecording(emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'chat-ui.promptSubmitted',
+        payload: {
+          sessionId: 's-1',
+          text: 'Second question',
+          model: 'stub-tiny',
+          contextTokens: 4096,
+        },
+      },
+    ]);
+  });
+
+  it('omits the model the queued prompt waited on when it names none', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await submitQueuedOf().run(
+      { sessionId: 's-1', text: 'Second question' },
+      contextRecording(emitted),
+    );
+    expect(emitted[0]?.payload).toEqual({ sessionId: 's-1', text: 'Second question' });
+    expect(emitted[0]?.payload).not.toHaveProperty('model');
+  });
+
+  it('records nothing when the drain popped no prompt', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await submitQueuedOf().run({ sessionId: 's-1' }, contextRecording(emitted));
+    expect(emitted).toEqual([]);
+  });
+
   it('declares every fact type the view records', () => {
     const recorded: (keyof ChatUiFactPayloads)[] = [
       'chat-ui.opened',
       'chat-ui.promptSubmitted',
+      'chat-ui.promptQueued',
       'chat-ui.stopRequested',
       'chat-ui.sessionSelected',
       'chat-ui.pinToggled',

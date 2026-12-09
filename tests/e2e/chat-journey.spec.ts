@@ -381,6 +381,72 @@ test('Retry replays a failed turn as a new one', async () => {
   }
 });
 
+test('a prompt sent while the session works queues, and the queue drains in order', async () => {
+  test.setTimeout(180_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+    const queue = window.getByRole('list', { name: 'Queued prompts', exact: true });
+
+    // The stub speaks a word every 40ms, so a 200-word prompt keeps the session working
+    // long enough to queue into while it speaks.
+    const slowPrompt = Array.from({ length: 200 }, (_, index) => `word${index}`).join(' ');
+    await send(window, slowPrompt);
+    await expect(conversation.locator('.cv-reply[data-state="streaming"]')).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // A queued prompt can be removed before it ever runs.
+    await send(window, 'Removed one');
+    await expect(queue.locator('li')).toHaveCount(1);
+    await queue.getByRole('button', { name: 'Remove the queued prompt', exact: true }).click();
+    await expect(queue.locator('li')).toHaveCount(0);
+
+    // Two more prompts wait while the turn still speaks.
+    await send(window, 'Second question');
+    await expect(queue.locator('li')).toHaveCount(1);
+    await send(window, 'Third question');
+    await expect(queue.locator('li')).toHaveCount(2);
+
+    // The queue drains as the turns end: the second runs, then the third, in order.
+    await expect(conversation.getByText(replyTo('Second question'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(conversation.getByText(replyTo('Third question'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(queue.locator('li')).toHaveCount(0);
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+
+    // The removed prompt never ran: the log carries the three prompts that did.
+    const prompts = await listFacts(window, ['session.prompt.submitted']);
+    expect(prompts.map((fact) => fact.payload.text)).toEqual([
+      slowPrompt,
+      'Second question',
+      'Third question',
+    ]);
+    const queued = await listFacts(window, ['session.prompt.queued']);
+    expect(queued.map((fact) => fact.payload.text)).toEqual([
+      'Removed one',
+      'Second question',
+      'Third question',
+    ]);
+    const unqueued = await listFacts(window, ['session.prompt.unqueued']);
+    expect(unqueued).toHaveLength(3);
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
+
 test('the model picker picks a model and the plan compacts to its window', async () => {
   test.setTimeout(120_000);
   const home = makeHome();

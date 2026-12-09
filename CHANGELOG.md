@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- A prompt sent while the session works queues: the queue shows above the composer, every
+  row removable before it runs, and `chat.drain` pops the queue as each turn ends, so the
+  queued turns run in order on the model they waited on (chat follow-ups).
 - Retry replays a failed turn: the `chat.retry` flow records the failed exchange's prompt
   again, so `chat.prompt` runs the turn anew on the session's model, and the failed turn
   stays in the log (chat follow-ups).

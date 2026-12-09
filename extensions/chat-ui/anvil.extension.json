@@ -9,7 +9,8 @@
       "chat-ui.showReply",
       "chat-ui.showContext",
       "chat-ui.showModels",
-      "chat-ui.replayPrompt"
+      "chat-ui.replayPrompt",
+      "chat-ui.submitQueuedPrompt"
     ],
     "factTypes": [
       {
@@ -19,6 +20,10 @@
       {
         "type": "chat-ui.promptSubmitted",
         "description": "The person sent a prompt; no session id means a new session."
+      },
+      {
+        "type": "chat-ui.promptQueued",
+        "description": "The person sent a prompt while the session works; it waits in the queue."
       },
       {
         "type": "chat-ui.stopRequested",
@@ -1156,6 +1161,194 @@
             },
             "to": {
               "node": "replay",
+              "input": "contextTokens"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.enqueue",
+        "name": "Queue a prompt",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.promptQueued"
+        },
+        "nodes": [
+          {
+            "id": "enqueue",
+            "capability": "sessions.enqueue"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "enqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "enqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.unqueue",
+        "name": "Remove a queued prompt",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.queuedPromptRemoved"
+        },
+        "nodes": [
+          {
+            "id": "unqueue",
+            "capability": "sessions.unqueue"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "unqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "unqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.drain",
+        "name": "Drain the queue",
+        "trigger": {
+          "kind": "event",
+          "type": "session.reply.*"
+        },
+        "nodes": [
+          {
+            "id": "dequeue",
+            "capability": "sessions.dequeue"
+          },
+          {
+            "id": "submit",
+            "capability": "chat-ui.submitQueuedPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "submit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "text"
+            },
+            "to": {
+              "node": "submit",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "model"
+            },
+            "to": {
+              "node": "submit",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "submit",
               "input": "contextTokens"
             }
           }

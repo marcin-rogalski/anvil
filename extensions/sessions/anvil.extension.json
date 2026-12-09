@@ -7,6 +7,9 @@
       "sessions.start",
       "sessions.list",
       "sessions.getHistory",
+      "sessions.enqueue",
+      "sessions.unqueue",
+      "sessions.dequeue",
       "sessions.selectModel",
       "sessions.rename",
       "sessions.archive",
@@ -48,6 +51,14 @@
       {
         "type": "session.prompt.submitted",
         "description": "The person sent a prompt in a session."
+      },
+      {
+        "type": "session.prompt.queued",
+        "description": "A prompt waits for the session's turn."
+      },
+      {
+        "type": "session.prompt.unqueued",
+        "description": "A queued prompt left the queue, removed or drained."
       },
       {
         "type": "session.reply.completed",

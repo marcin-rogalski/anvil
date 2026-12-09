@@ -127,6 +127,33 @@ const chatUiReplayPrompt = defineCapability({
   },
 });
 
+const chatUiSubmitQueuedPrompt = defineCapability({
+  id: 'chat-ui.submitQueuedPrompt',
+  description: 'Records the queued prompt the drain popped, so the flow runs the turn.',
+  input: z.object({
+    sessionId: z.string().min(1),
+    text: z.string().optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({}),
+  run: async (input, ctx) => {
+    // The drain found no queued prompt: the turn that ended had nothing waiting for it.
+    if (input.text === undefined) return {};
+    await ctx.emit({
+      type: 'chat-ui.promptSubmitted',
+      payload: {
+        sessionId: input.sessionId,
+        text: input.text,
+        ...(input.model === undefined
+          ? {}
+          : { model: input.model, contextTokens: input.contextTokens }),
+      },
+    });
+    return {};
+  },
+});
+
 export default defineExtension({
   id: 'anvil.chat-ui',
   version: '1.0.0',
@@ -163,5 +190,6 @@ export default defineExtension({
       showModelsInputSchema,
     ),
     chatUiReplayPrompt,
+    chatUiSubmitQueuedPrompt,
   ],
 });

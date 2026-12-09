@@ -104,6 +104,27 @@ function foldModel(facts, sessionId) {
   return { model, contextTokens };
 }
 
+// The queue is the session's own live state: a fork starts with an empty one, so the fold
+// reads the session's own facts and not the inherited ones.
+function listQueuedPrompts(facts, sessionId) {
+  const queued = [];
+  for (const fact of facts) {
+    if (sessionIdOf(fact) !== sessionId) continue;
+    if (fact.type === 'session.prompt.queued') {
+      queued.push({
+        id: fact.payload.queuedPromptId,
+        text: fact.payload.text,
+        model: fact.payload.model,
+        contextTokens: fact.payload.contextTokens,
+      });
+    } else if (fact.type === 'session.prompt.unqueued') {
+      const at = queued.findIndex((item) => item.id === fact.payload.queuedPromptId);
+      if (at !== -1) queued.splice(at, 1);
+    }
+  }
+  return queued;
+}
+
 function calculateWorkedSeconds(promptedAt, finishedAt) {
   const worked = (Date.parse(finishedAt) - Date.parse(promptedAt)) / 1000;
   return Math.max(0, Math.round(worked));
@@ -309,8 +330,93 @@ const sessionsGetHistory = defineCapability({
     return {
       sessionId,
       entries: foldEntries(facts, sessionId),
-      queuedPrompts: [],
+      queuedPrompts: listQueuedPrompts(facts, sessionId).map(({ id, text }) => ({ id, text })),
       ...foldModel(facts, sessionId),
+    };
+  },
+});
+
+const sessionsEnqueue = defineCapability({
+  id: 'sessions.enqueue',
+  description: 'Records a prompt waiting for the session, for the queue the composer shows.',
+  input: z.object({}),
+  output: z.object({ sessionId: z.string().min(1), queuedPromptId: z.string().min(1) }),
+  run: async (_input, ctx) => {
+    const sessionId = resolveSessionId({}, ctx);
+    const payload = ctx.triggerFact?.payload ?? {};
+    const text = payload.text;
+    if (typeof text !== 'string' || text === '') {
+      throw new Error('no prompt: the trigger fact carries none');
+    }
+    const model = typeof payload.model === 'string' ? payload.model : undefined;
+    const contextTokens =
+      typeof payload.contextTokens === 'number' ? payload.contextTokens : undefined;
+    const queuedPromptId = `q-${crypto.randomUUID()}`;
+    await ctx.emit({
+      type: 'session.prompt.queued',
+      payload: {
+        sessionId,
+        queuedPromptId,
+        text,
+        ...(model === undefined ? {} : { model, contextTokens }),
+      },
+    });
+    return { sessionId, queuedPromptId };
+  },
+});
+
+const sessionsUnqueue = defineCapability({
+  id: 'sessions.unqueue',
+  description: 'Removes a prompt from the session queue.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    queuedPromptId: z.string().min(1).optional(),
+  }),
+  output: z.object({ sessionId: z.string().min(1), queuedPromptId: z.string().min(1) }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const queuedPromptId = input.queuedPromptId ?? ctx.triggerFact?.payload?.queuedPromptId;
+    if (typeof queuedPromptId !== 'string' || queuedPromptId === '') {
+      throw new Error(
+        'no queued prompt id: the input names none and the trigger fact carries none',
+      );
+    }
+    await ctx.emit({
+      type: 'session.prompt.unqueued',
+      payload: { sessionId, queuedPromptId },
+    });
+    return { sessionId, queuedPromptId };
+  },
+});
+
+const sessionsDequeue = defineCapability({
+  id: 'sessions.dequeue',
+  description:
+    'Pops the head of the session queue and records it leaving, answering the prompt it held.',
+  input: z.object({ sessionId: z.string().min(1).optional() }),
+  output: z.object({
+    sessionId: z.string().min(1),
+    queuedPromptId: z.string().min(1).optional(),
+    text: z.string().optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const [head] = listQueuedPrompts(facts, sessionId);
+    if (head === undefined) return { sessionId };
+    await ctx.emit({
+      type: 'session.prompt.unqueued',
+      payload: { sessionId, queuedPromptId: head.id },
+    });
+    const { id, text, model, contextTokens } = head;
+    return {
+      sessionId,
+      queuedPromptId: id,
+      text,
+      ...(model === undefined ? {} : { model }),
+      ...(contextTokens === undefined ? {} : { contextTokens }),
     };
   },
 });
@@ -503,6 +609,9 @@ export default defineExtension({
     sessionsStart,
     sessionsList,
     sessionsGetHistory,
+    sessionsEnqueue,
+    sessionsUnqueue,
+    sessionsDequeue,
     sessionsSelectModel,
     sessionsRename,
     sessionsArchive,
