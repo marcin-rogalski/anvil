@@ -452,7 +452,7 @@ describe('ChatView', () => {
     });
   });
 
-  it('draws the tool path inline while the turn works', async () => {
+  it('folds the tool path to one row while the turn works and opens it to the calls', async () => {
     const container = await mount();
     await feed('conversation', {
       sessionId: 's-1',
@@ -474,6 +474,10 @@ describe('ChatView', () => {
       ],
       queuedPrompts: [],
     } satisfies ShowConversationInput);
+    // Folded: the row names what the model reached for and that it is still waiting.
+    expect(find(container, '.cv-tool-fold-toggle').textContent).toContain('Working · calc--add');
+    expect(container.querySelectorAll('.cv-tool-call')).toHaveLength(0);
+    await click(container, '.cv-tool-fold-toggle');
     expect(find(container, '.cv-hop-text').textContent).toBe('Let me add that.');
     expect(find(container, '.cv-tool-call .cv-step-call').textContent).toBe('calc--add');
     expect(find(container, '.cv-tool-call').getAttribute('data-state')).toBe('waiting');
@@ -510,6 +514,10 @@ describe('ChatView', () => {
       ],
       queuedPrompts: [],
     } satisfies ShowConversationInput);
+    // Folded once the turn is done: the row counts the calls; opening it shows each result.
+    expect(find(container, '.cv-tool-fold-toggle').textContent).toContain('Used 2 calls');
+    expect(container.querySelectorAll('.cv-tool-call')).toHaveLength(0);
+    await click(container, '.cv-tool-fold-toggle');
     expect(container.querySelectorAll('.cv-hop-text')).toHaveLength(0);
     const calls = [...container.querySelectorAll<HTMLElement>('.cv-tool-call')];
     expect(calls).toHaveLength(2);

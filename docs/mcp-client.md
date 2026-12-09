@@ -91,8 +91,9 @@ The session holds the thread: an exchange's hops — the words, the calls, the r
 them. `context.build` renders a hop as the assistant message with its calls and the tool
 results beneath, a refusal reason reading as the tool message the model reads, and skips a
 hop whose calls are not all answered, because the API refuses a call without its result.
-The view shows the tool path inline in the exchange — waiting, the result text, or the
-refusal reason — while the Approvals section stays the global queue.
+The view folds the tool path to one row between the exchange's prompts and replies,
+labelled while it works or with the calls it used; opening it shows the waiting calls,
+the result text, or the refusal reason — while the Approvals section stays the global queue.
 
 One rough edge: a turn interrupted by quitting ends as interrupted, and a decision that
 arrives after the restart lands in the log but its exchange no longer re-sends.

@@ -150,7 +150,8 @@
 }
 
 .cv-activity-toggle,
-.cv-compacted-toggle {
+.cv-compacted-toggle,
+.cv-tool-fold-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--anvil-space-1);
@@ -164,16 +165,19 @@
 }
 
 .cv-activity-toggle:hover,
-.cv-compacted-toggle:hover {
+.cv-compacted-toggle:hover,
+.cv-tool-fold-toggle:hover {
   color: var(--anvil-fg);
 }
 
-.cv-activity-toggle svg {
+.cv-activity-toggle svg,
+.cv-tool-fold-toggle svg {
   transform: rotate(-90deg);
   transition: transform 120ms ease;
 }
 
-.cv-activity-toggle[aria-expanded="true"] svg {
+.cv-activity-toggle[aria-expanded="true"] svg,
+.cv-tool-fold-toggle[aria-expanded="true"] svg {
   transform: none;
 }
 
@@ -508,6 +512,7 @@
 .cv-meter:focus-visible,
 .cv-activity-toggle:focus-visible,
 .cv-compacted-toggle:focus-visible,
+.cv-tool-fold-toggle:focus-visible,
 .cv-link:focus-visible {
   outline: 2px solid var(--anvil-accent);
   outline-offset: 2px;

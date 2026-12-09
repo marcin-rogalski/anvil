@@ -137,7 +137,8 @@ test("a free server's call runs inside the turn and feeds its result back", asyn
       timeout: 60_000,
     });
 
-    // The path shows inline: the call and the result the server gave.
+    // The path folds to one row; opening it shows the call and the result the server gave.
+    await conversation.locator('.cv-tool-fold-toggle').click();
     const call = conversation.locator('.cv-tool-call', { hasText: 'srv-free--add' });
     await expect(call).toHaveAttribute('data-state', 'completed');
     await expect(call.locator('.cv-step-meta')).toHaveText('4');
@@ -211,6 +212,7 @@ test("a gated server's call waits on the approval and runs when the person appro
     expect(results[0]?.payload.results).toMatchObject([
       { callId: 'call-9', state: 'completed', text: '7' },
     ]);
+    await conversation.locator('.cv-tool-fold-toggle').click();
     const call = conversation.locator('.cv-tool-call', { hasText: 'srv-gated--add' });
     await expect(call).toHaveAttribute('data-state', 'completed');
     await expect(call.locator('.cv-step-meta')).toHaveText('7');

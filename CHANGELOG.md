@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The thread folds the tool path to one row between the turns — "Working · calc--add" while
+  a call waits, "Used N calls · …" once they land — so a tool-heavy exchange reads as its
+  prompts and replies; opening the row shows the original hops, the call states and the
+  result text (epic 26 — MCP client).
 - The compaction summary is the model's: `context.planCompaction` decides the fold and
   writes the prompt, `provider.summarise` has the model write the summary, and
   `context.commitCompaction` records it — the one path for the overflow trigger and the
