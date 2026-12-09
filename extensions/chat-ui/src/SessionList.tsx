@@ -1,48 +1,45 @@
+import { useState } from 'react';
 import { Icon, IconButton, Input } from '@anvil/ui';
-import type { SessionFixture } from './chatFixtures';
+import type { ChatSession } from './ChatUiPort';
+import { calculateSessionGroups } from './sessionGroups';
 
-const noop = (): void => {};
-
-const DAYS = ['Today', 'Yesterday', 'Earlier'] as const;
-
-function groupSessions(
-  sessions: readonly SessionFixture[],
-  pinnedSessionIds: ReadonlySet<string>,
-): { readonly label: string; readonly sessions: readonly SessionFixture[] }[] {
-  const pinned = sessions.filter((session) => pinnedSessionIds.has(session.id));
-  const unpinned = sessions.filter((session) => !pinnedSessionIds.has(session.id));
-  return [
-    { label: 'Pinned', sessions: pinned },
-    ...DAYS.map((day) => ({
-      label: day,
-      sessions: unpinned.filter((session) => session.day === day),
-    })),
-  ].filter((group) => group.sessions.length > 0);
-}
-
-/** The sidebar slot: pinned sessions first, then every other one under its day. */
+/** The floating session list: pinned first, then every other session under its day. */
 export function SessionList({
   sessions,
   selectedSessionId,
-  pinnedSessionIds,
+  now,
   onSelectSession,
   onTogglePin,
+  onNewSession,
 }: {
-  sessions: readonly SessionFixture[];
-  selectedSessionId: string;
-  pinnedSessionIds: ReadonlySet<string>;
+  sessions: readonly ChatSession[];
+  selectedSessionId: string | undefined;
+  now: Date;
   onSelectSession: (sessionId: string) => void;
-  onTogglePin: (sessionId: string) => void;
+  onTogglePin: (session: ChatSession) => void;
+  onNewSession: () => void;
 }) {
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const matching =
+    needle === ''
+      ? sessions
+      : sessions.filter((session) => session.title.toLowerCase().includes(needle));
+  const groups = calculateSessionGroups(matching, now);
   return (
     <aside className="cv-sessions" aria-label="Sessions">
       <div className="cv-panel-head">
         <h3 className="cv-panel-label">Sessions</h3>
-        <IconButton icon="plus" label="New session" onClick={noop} />
+        <IconButton icon="plus" label="New session" onClick={onNewSession} />
       </div>
-      <Input ariaLabel="Search sessions" placeholder="Search" value="" onChange={noop} />
+      <Input ariaLabel="Search sessions" placeholder="Search" value={search} onChange={setSearch} />
       <div className="cv-session-groups">
-        {groupSessions(sessions, pinnedSessionIds).map((group) => (
+        {groups.length === 0 ? (
+          <p className="cv-session-empty">
+            {sessions.length === 0 ? 'No sessions yet' : 'No session matches'}
+          </p>
+        ) : null}
+        {groups.map((group) => (
           <section className="cv-session-group" key={group.label} aria-label={group.label}>
             <h4 className="cv-session-day">{group.label}</h4>
             <ul className="cv-session-list">
@@ -51,9 +48,8 @@ export function SessionList({
                   key={session.id}
                   session={session}
                   isSelected={session.id === selectedSessionId}
-                  isPinned={pinnedSessionIds.has(session.id)}
                   onSelect={() => onSelectSession(session.id)}
-                  onTogglePin={() => onTogglePin(session.id)}
+                  onTogglePin={() => onTogglePin(session)}
                 />
               ))}
             </ul>
@@ -67,13 +63,11 @@ export function SessionList({
 function SessionRow({
   session,
   isSelected,
-  isPinned,
   onSelect,
   onTogglePin,
 }: {
-  session: SessionFixture;
+  session: ChatSession;
   isSelected: boolean;
-  isPinned: boolean;
   onSelect: () => void;
   onTogglePin: () => void;
 }) {
@@ -90,7 +84,7 @@ function SessionRow({
             <Icon name="pulse" size={12} />
           </span>
         ) : null}
-        {session.status === 'needs-input' ? (
+        {session.status === 'needsInput' ? (
           <span
             className="cv-session-glyph"
             data-tone="attention"
@@ -104,8 +98,8 @@ function SessionRow({
       <button
         type="button"
         className="cv-pin"
-        aria-label={isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
-        aria-pressed={isPinned}
+        aria-label={session.isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
+        aria-pressed={session.isPinned}
         onClick={onTogglePin}
       >
         <Icon name="pin" size={12} />

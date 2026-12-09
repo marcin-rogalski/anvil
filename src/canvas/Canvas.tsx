@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import { FlowDesignerCanvasPage } from '@anvil/flow-designer/canvas';
 import { Tabs, ThemeProvider } from '@anvil/ui';
 import type { ThemeName } from '@anvil/ui';
-import { ChatCanvasPage } from './chat/ChatCanvasPage';
+import { ChatCanvasPage } from '@anvil/chat-ui/canvas';
 
 interface CanvasPage {
   readonly id: string;

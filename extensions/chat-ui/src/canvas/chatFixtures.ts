@@ -1,98 +1,75 @@
 import type { FactDto } from '@anvil/sdk';
+import type {
+  ChatSession,
+  ConversationEntry,
+  ShowContextInput,
+  ShowConversationInput,
+} from '../ChatUiPort';
 
-type SessionStatus = 'working' | 'needs-input' | 'completed';
+// Local wall-clock times, so the page reads 10:03 in any time zone it is drawn in.
+export const FIXTURE_NOW = new Date(2026, 11, 8, 10, 10);
 
-export interface SessionFixture {
-  readonly id: string;
-  readonly title: string;
-  readonly status: SessionStatus;
-  readonly isUnread: boolean;
-  readonly day: 'Today' | 'Yesterday' | 'Earlier';
+function localAt(day: number, hour: number, minute: number): string {
+  return new Date(2026, 11, day, hour, minute).toISOString();
 }
 
-export const SESSION_FIXTURES: readonly SessionFixture[] = [
+export const SESSION_FIXTURES: readonly ChatSession[] = [
   {
     id: 's-1',
     title: 'Digest for Tuesday',
     status: 'working',
     isUnread: false,
-    day: 'Today',
+    isPinned: false,
+    updatedAt: localAt(8, 10, 9),
   },
   {
     id: 's-2',
     title: 'Why did the webhook drop?',
-    status: 'needs-input',
+    status: 'needsInput',
     isUnread: false,
-    day: 'Today',
+    isPinned: false,
+    updatedAt: localAt(8, 9, 40),
   },
   {
     id: 's-3',
     title: 'Rename the inbox flow',
-    status: 'completed',
+    status: 'idle',
     isUnread: true,
-    day: 'Today',
+    isPinned: false,
+    updatedAt: localAt(8, 8, 15),
   },
   {
     id: 's-4',
     title: 'Summarise yesterday sensors',
-    status: 'completed',
+    status: 'idle',
     isUnread: false,
-    day: 'Yesterday',
+    isPinned: false,
+    updatedAt: localAt(7, 18, 2),
   },
   {
     id: 's-5',
     title: 'Draft a cron for the backup',
-    status: 'completed',
+    status: 'idle',
     isUnread: false,
-    day: 'Yesterday',
+    isPinned: false,
+    updatedAt: localAt(7, 11, 30),
   },
   {
     id: 's-6',
     title: 'What does context.build trim first?',
-    status: 'completed',
+    status: 'idle',
     isUnread: false,
-    day: 'Earlier',
+    isPinned: true,
+    updatedAt: localAt(1, 16, 45),
   },
 ];
 
-export const PINNED_SESSION_IDS: readonly string[] = ['s-6'];
-
-export const MODEL_LABEL = 'qwen3-32b';
-
-export type ActivityStep =
-  | { readonly kind: 'thinking'; readonly seconds: number; readonly summary: string }
-  | { readonly kind: 'call'; readonly capability: string; readonly meta: string };
-
-export interface ReplyFixture {
-  readonly state: 'done' | 'streaming' | 'stopped' | 'failed';
-  readonly text: string;
-  readonly time: string;
-  readonly reason?: string | undefined;
-}
-
-export type StreamEntry =
-  | {
-      readonly kind: 'exchange';
-      readonly id: string;
-      readonly prompt: string;
-      readonly time: string;
-      readonly workedSeconds: number;
-      readonly activity: readonly ActivityStep[];
-      readonly reply: ReplyFixture;
-    }
-  | {
-      readonly kind: 'compacted';
-      readonly id: string;
-      readonly replaced: number;
-      readonly summary: string;
-    };
-
-export const STREAM_FIXTURES: readonly StreamEntry[] = [
+export const CONVERSATION_FIXTURES: ConversationEntry[] = [
   {
     kind: 'exchange',
     id: 'e-1',
     prompt: 'Run the digest for Tuesday and tell me what it found.',
-    time: '10:02',
+    promptedAt: localAt(8, 10, 2),
     workedSeconds: 9,
     activity: [
       {
@@ -106,8 +83,9 @@ export const STREAM_FIXTURES: readonly StreamEntry[] = [
     reply: {
       state: 'done',
       text: 'The digest found one dropped webhook and three late sensors. The flow finished in 41 seconds, and nothing needs your approval.',
-      time: '10:03',
+      finishedAt: localAt(8, 10, 3),
     },
+    traceId: 'trace-chat-1',
   },
   {
     kind: 'compacted',
@@ -119,22 +97,26 @@ export const STREAM_FIXTURES: readonly StreamEntry[] = [
     kind: 'exchange',
     id: 'e-2',
     prompt: 'Stop — I meant the sensors only.',
-    time: '10:06',
+    promptedAt: localAt(8, 10, 6),
     workedSeconds: 1,
     activity: [],
-    reply: { state: 'stopped', text: 'Yesterday the sensors were quiet except', time: '10:06' },
+    reply: {
+      state: 'stopped',
+      text: 'Yesterday the sensors were quiet except',
+      finishedAt: localAt(8, 10, 6),
+    },
   },
   {
     kind: 'exchange',
     id: 'e-3',
     prompt: 'And if the listener was down, say so.',
-    time: '10:08',
+    promptedAt: localAt(8, 10, 8),
     workedSeconds: 2,
     activity: [{ kind: 'call', capability: 'context.build', meta: '2,310 tokens' }],
     reply: {
       state: 'failed',
       text: 'The listener was down since',
-      time: '10:08',
+      finishedAt: localAt(8, 10, 8),
       reason: 'The provider refused the turn: the context no longer fit the window.',
     },
   },
@@ -142,48 +124,40 @@ export const STREAM_FIXTURES: readonly StreamEntry[] = [
     kind: 'exchange',
     id: 'e-4',
     prompt: 'Summarise yesterday in one line.',
-    time: '10:09',
-    workedSeconds: 3,
+    promptedAt: localAt(8, 10, 9),
     activity: [
       { kind: 'thinking', seconds: 2, summary: 'One line, so the late sensors stay out.' },
       { kind: 'call', capability: 'context.build', meta: '1,240 tokens' },
     ],
-    reply: {
-      state: 'streaming',
-      text: 'Yesterday: one dropped webhook, recovered at 06:12',
-      time: '10:09',
-    },
   },
 ];
 
-export const CONTEXT_LAYERS: readonly { readonly name: string; readonly tokens: number }[] = [
-  { name: 'Persona', tokens: 180 },
-  { name: 'Summary', tokens: 90 },
-  { name: 'History', tokens: 550 },
-  { name: 'Attachments', tokens: 240 },
-  { name: 'Prompt', tokens: 160 },
-];
+export const LIVE_REPLY_FIXTURE = {
+  exchangeId: 'e-4',
+  text: 'Yesterday: one dropped webhook, recovered at 06:12',
+};
 
-export const CONTEXT_WINDOW_TOKENS = 2048;
-
-export const CONTEXT_TOKENS = CONTEXT_LAYERS.reduce((sum, layer) => sum + layer.tokens, 0);
-
-export const CONTEXT_PERCENT = Math.round((CONTEXT_TOKENS / CONTEXT_WINDOW_TOKENS) * 100);
-
-// The meter stays out of the composer below half the window, where it has nothing to warn of.
-export const METER_VISIBLE_PERCENT = 50;
-
-export type AttachmentKind = 'flow' | 'fact' | 'file';
-
-export const ATTACHMENTS: readonly { readonly kind: AttachmentKind; readonly label: string }[] = [
-  { kind: 'flow', label: 'daily-digest' },
-  { kind: 'fact', label: 'sensor.note 06:12' },
-];
-
-export const QUEUED_PROMPTS: readonly { readonly id: string; readonly text: string }[] = [
+export const QUEUED_PROMPT_FIXTURES: ShowConversationInput['queuedPrompts'] = [
   { id: 'q-1', text: 'Then file a note on the dropped webhook.' },
   { id: 'q-2', text: 'And tell me when the digest flow is active again.' },
 ];
+
+export const CONTEXT_FIXTURE: ShowContextInput = {
+  sessionId: 's-1',
+  model: 'qwen3-32b',
+  windowTokens: 2048,
+  layers: [
+    { name: 'Persona', tokens: 180 },
+    { name: 'Summary', tokens: 90 },
+    { name: 'History', tokens: 550 },
+    { name: 'Attachments', tokens: 240 },
+    { name: 'Prompt', tokens: 160 },
+  ],
+  attachments: [
+    { kind: 'flow', label: 'daily-digest' },
+    { kind: 'fact', label: 'sensor.note 06:12' },
+  ],
+};
 
 const TRACE_START = Date.parse('2026-12-08T10:02:10.000Z');
 

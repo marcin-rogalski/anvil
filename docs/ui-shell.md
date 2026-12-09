@@ -329,6 +329,7 @@ system notification (`docs/mcp.md`).
 | `extensions`    | shell-provided: the settings surface, and the inspector's read-only registry                          | approve/revoke, on/off switch                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `settings`      | shell-provided surface with the app's sections and the ones extensions contribute (epic 22, ADR-0014) | app-level and contributed settings                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `flow-designer` | shipped — `extensions/flow-designer`; workspace tab                                                   | the canvas: React Flow (xyflow) editor over flow documents, as the background; the flows list floating over its left edge, re-read on every flow fact, each row's pencil editing the flow's name and description in a modal; a floating panel on the right carrying the toolbox and the inspector, one tab each; typed-edge validation; schema-driven node and binding forms; proposal review; run and waterfall (see "The flow designer" below) |
+| `chat-ui`       | shipped — `extensions/chat-ui`; workspace tab                                                         | the chat: a conversation under floating sessions and context panels, drawn from what flows feed its show capabilities; it records what the person does as `chat-ui.*` facts and knows no other extension (see "The chat" below)                                                                                                                                                                                                                  |
 | `schedules`     | planned                                                                                               | manage cron/once triggers and their flows                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 The designer is deliberately _not_ special: it is a view over the same flow data the engine,
@@ -366,6 +367,28 @@ extension's view is built from the same components (epic 23).
   over the canvas' right edge, without a backdrop; Escape closes it.
 
 Revision history is hidden in this layout; it returns in a later epic.
+
+### The chat
+
+The design canvas's Chat page and the `chat-ui` view draw the same components (epic 24).
+
+- **The port.** The chat UI owns it. `chat-ui.showSessions`, `chat-ui.showConversation`,
+  `chat-ui.showReply` (a stream id for an exchange) and `chat-ui.showContext` feed the open
+  views (ADR-0017). The view records `chat-ui.opened`, `promptSubmitted`, `stopRequested`,
+  `sessionSelected`, `pinToggled`, `retryRequested`, `compactRequested` and
+  `queuedPromptRemoved`. Flows wire these to whatever extensions hold the data; the UI
+  names none of them.
+- **Opening.** A view holds nothing until fed. It records `chat-ui.opened`, and a flow
+  answers with the show capabilities.
+- **Selection.** The view follows the session the conversation feed names until the person
+  picks one. A picked session shows once a feed for it arrives. New session clears the
+  stream, and the next prompt carries no session id.
+- **Sessions.** Pinned first, then by local day, newest first; the pin shows on hover and
+  focus. Search filters titles in the view.
+- **Stream.** An exchange with no reply is working. Its live text comes from the stream the
+  reply feed names, until a conversation feed carries the finished reply.
+- **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the
+  box is empty, Send becomes Stop. Attach and the model picker draw only when wired.
 
 ## Windows and residency
 

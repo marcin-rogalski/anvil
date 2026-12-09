@@ -80,6 +80,9 @@ provider is proven against a local stub before omlx is restored.
       a compaction entry, an error and a stopped turn — accepted 2026-12-09: the conversation
       fills the surface under floating panels, the work between turns folds to one row, and
       sessions list in quiet rows, pinned first, then by day
+- [x] chat-ui: the chat as its own extension with its own port — show capabilities fed to
+      the views over the view feed (ADR-0017), and `chat-ui.*` facts for what the person
+      does; the canvas page draws the same components
 - [ ] ADR: views that fill another extension's slots (decision 1)
 - [ ] ADR: a conversation is facts; fork and resume replay them (decision 3)
 - [ ] core: slots — a manifest declares them, another extension's view fills one, the shell

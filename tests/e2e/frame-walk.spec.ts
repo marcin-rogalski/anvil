@@ -10,10 +10,11 @@ test('the frame lands on the flow designer, swaps the settings sidebar and keeps
     const strip = window.getByRole('tablist', { name: 'Surfaces', exact: true });
     const settings = strip.getByRole('tab', { name: 'Settings', exact: true });
 
-    // The flow designer is the one workspace surface, so the window opens on it.
+    // The flow designer leads the strip, so the window opens on it; the chat follows.
     const designer = strip.getByRole('tab', { name: 'Flow designer', exact: true });
     await expect(settings).toBeVisible({ timeout: 15000 });
-    await expect(strip.getByRole('tab')).toHaveCount(2);
+    await expect(strip.getByRole('tab')).toHaveCount(3);
+    await expect(strip.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
     await expect(designer).toHaveAttribute('aria-selected', 'true');
     await expect(designer.locator('svg[data-icon="flow"]')).toBeVisible();
     await expect(

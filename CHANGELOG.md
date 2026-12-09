@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The chat is a workspace tab: `extensions/chat-ui` owns its port, four `chat-ui.show*`
+  capabilities a flow calls and eight `chat-ui.*` facts it records, and names no other
+  extension. The canvas page draws the same components (epic 24, chat-ui).
 - A capability can feed its own extension's open views: `ctx.feedViews` broadcasts a signal
   the gate stamps with the extension id, the shell forwards it as `views.fed`, and a view
   reads it with `useViewFeed`. Nothing is logged (epic 24, ADR-0017).

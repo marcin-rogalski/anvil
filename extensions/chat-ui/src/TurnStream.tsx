@@ -1,0 +1,224 @@
+import { useState } from 'react';
+import { Icon } from '@anvil/ui';
+import type { ActivityStep, ConversationEntry, FinishedReply } from './ChatUiPort';
+
+type Exchange = Extract<ConversationEntry, { kind: 'exchange' }>;
+
+/** A reply still arriving: the text so far, for the exchange it answers. */
+export interface LiveReply {
+  readonly exchangeId: string;
+  readonly text: string;
+}
+
+const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** The conversation: prompts and replies in full, the work between them folded to one row. */
+export function TurnStream({
+  entries,
+  liveReply,
+  onViewTrace,
+  onRetry,
+  isActivityOpen = false,
+}: {
+  entries: readonly ConversationEntry[];
+  liveReply: LiveReply | undefined;
+  onViewTrace: (traceId: string) => void;
+  onRetry: (exchangeId: string) => void;
+  isActivityOpen?: boolean | undefined;
+}) {
+  return (
+    <ol className="cv-stream-list">
+      {entries.map((entry) =>
+        entry.kind === 'compacted' ? (
+          <li key={entry.id}>
+            <CompactionDivider replaced={entry.replaced} summary={entry.summary} />
+          </li>
+        ) : (
+          <ExchangeItem
+            key={entry.id}
+            exchange={entry}
+            liveText={liveReply?.exchangeId === entry.id ? liveReply.text : undefined}
+            isActivityOpen={isActivityOpen}
+            onViewTrace={onViewTrace}
+            onRetry={() => onRetry(entry.id)}
+          />
+        ),
+      )}
+    </ol>
+  );
+}
+
+function ExchangeItem({
+  exchange,
+  liveText,
+  isActivityOpen,
+  onViewTrace,
+  onRetry,
+}: {
+  exchange: Exchange;
+  liveText: string | undefined;
+  isActivityOpen: boolean;
+  onViewTrace: (traceId: string) => void;
+  onRetry: () => void;
+}) {
+  const isWorking = exchange.reply === undefined;
+  const traceId = exchange.traceId;
+  return (
+    <li className="cv-exchange">
+      <p className="cv-prompt">{exchange.prompt}</p>
+      {exchange.activity.length === 0 && !isWorking ? null : (
+        <ActivityRow
+          steps={exchange.activity}
+          workedSeconds={exchange.workedSeconds}
+          isWorking={isWorking}
+          isInitiallyOpen={isActivityOpen}
+        />
+      )}
+      {exchange.reply !== undefined ? (
+        <Reply
+          reply={exchange.reply}
+          onViewTrace={traceId === undefined ? undefined : () => onViewTrace(traceId)}
+          onRetry={onRetry}
+        />
+      ) : null}
+      {isWorking && liveText !== undefined ? (
+        <div className="cv-reply" data-state="streaming" aria-busy="true">
+          <p className="cv-reply-text">
+            {liveText}
+            <span className="anvil-message-cursor" aria-hidden="true" />
+          </p>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function summariseActivity(steps: readonly ActivityStep[]): string {
+  const calls = steps.filter((step) => step.kind === 'call').length;
+  const parts = [
+    ...(steps.some((step) => step.kind === 'thinking') ? ['thought'] : []),
+    ...(calls === 0 ? [] : [`${calls} ${calls === 1 ? 'call' : 'calls'}`]),
+  ];
+  return parts.join(', ');
+}
+
+function labelActivity(
+  steps: readonly ActivityStep[],
+  workedSeconds: number | undefined,
+  isWorking: boolean,
+): string {
+  if (isWorking) {
+    const lastStep = steps.at(-1);
+    return `Working · ${lastStep?.kind === 'call' ? lastStep.capability : 'thinking'}`;
+  }
+  const summary = summariseActivity(steps);
+  return workedSeconds === undefined
+    ? `Worked · ${summary}`
+    : `Worked ${workedSeconds}s · ${summary}`;
+}
+
+function ActivityRow({
+  steps,
+  workedSeconds,
+  isWorking,
+  isInitiallyOpen,
+}: {
+  steps: readonly ActivityStep[];
+  workedSeconds: number | undefined;
+  isWorking: boolean;
+  isInitiallyOpen: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(isInitiallyOpen);
+  const canOpen = steps.length > 0;
+  return (
+    <div className="cv-activity" data-working={isWorking ? 'true' : undefined}>
+      <button
+        type="button"
+        className="cv-activity-toggle"
+        aria-expanded={canOpen ? isOpen : undefined}
+        disabled={!canOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        {isWorking ? <span className="cv-activity-pulse" aria-hidden="true" /> : null}
+        <span>{labelActivity(steps, workedSeconds, isWorking)}</span>
+        {canOpen ? <Icon name="chevron" size={12} /> : null}
+      </button>
+      {isOpen && canOpen ? (
+        <ul className="cv-activity-steps">
+          {steps.map((step, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: steps are a fixed, ordered record
+            <li key={index}>
+              {step.kind === 'thinking' ? (
+                <>
+                  <span className="cv-step-name">Thought {step.seconds}s</span>
+                  <span className="cv-step-meta">{step.summary}</span>
+                </>
+              ) : (
+                <>
+                  <span className="cv-step-name cv-step-call">{step.capability}</span>
+                  <span className="cv-step-meta">{step.meta}</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Reply({
+  reply,
+  onViewTrace,
+  onRetry,
+}: {
+  reply: FinishedReply;
+  onViewTrace: (() => void) | undefined;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="cv-reply" data-state={reply.state}>
+      <p className="cv-reply-text">{reply.text}</p>
+      {reply.state === 'done' ? (
+        <p className="cv-reply-meta">
+          {clockFormat.format(Date.parse(reply.finishedAt))}
+          {onViewTrace === undefined ? null : (
+            <>
+              {' · '}
+              <button type="button" className="cv-link" onClick={onViewTrace}>
+                View trace
+              </button>
+            </>
+          )}
+        </p>
+      ) : null}
+      {reply.state === 'stopped' ? <p className="cv-reply-meta">Stopped by you</p> : null}
+      {reply.state === 'failed' ? (
+        <p className="cv-reply-meta cv-reply-failed">
+          <Icon name="alert" size={12} />
+          <span>{reply.reason ?? 'The reply failed.'}</span>
+          <button type="button" className="cv-link" onClick={onRetry}>
+            Retry
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function CompactionDivider({ replaced, summary }: { replaced: number; summary: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div className="cv-compacted">
+      <button
+        type="button"
+        className="cv-compacted-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        Context compacted · {replaced} {replaced === 1 ? 'turn' : 'turns'} summarised
+      </button>
+      {isOpen ? <p className="cv-compacted-summary">{summary}</p> : null}
+    </div>
+  );
+}

@@ -1,0 +1,134 @@
+import './chat.css';
+import { useEffect, useState } from 'react';
+import { getIpcClient } from '@anvil/sdk';
+import { useFacts, useViewFeed } from '@anvil/sdk/react';
+import { ChatSurface } from './ChatSurface';
+import type { ChatSurfaceActions } from './ChatSurface';
+import {
+  CHAT_UI_EXTENSION_ID,
+  CHAT_UI_FEEDS,
+  showContextInputSchema,
+  showConversationInputSchema,
+  showReplyInputSchema,
+  showSessionsInputSchema,
+} from './ChatUiPort';
+import type { ChatUiFactPayloads } from './ChatUiPort';
+import { TraceDrawer } from './TraceDrawer';
+import { useStreamText } from './useStreamText';
+
+type Selection =
+  | { readonly kind: 'followFeed' }
+  | { readonly kind: 'newSession' }
+  | { readonly kind: 'session'; readonly sessionId: string };
+
+function recordChatUiFact<T extends keyof ChatUiFactPayloads>(
+  type: T,
+  payload: ChatUiFactPayloads[T],
+): void {
+  void getIpcClient().invoke('facts.record', { type, payload, traceId: crypto.randomUUID() });
+}
+
+/** The chat as the shell shows it: drawn from what flows feed it, reporting what the person does. */
+export function ChatView() {
+  const sessions = useViewFeed(
+    CHAT_UI_EXTENSION_ID,
+    CHAT_UI_FEEDS['chat-ui.showSessions'].key,
+    showSessionsInputSchema,
+  );
+  const conversation = useViewFeed(
+    CHAT_UI_EXTENSION_ID,
+    CHAT_UI_FEEDS['chat-ui.showConversation'].key,
+    showConversationInputSchema,
+  );
+  const reply = useViewFeed(
+    CHAT_UI_EXTENSION_ID,
+    CHAT_UI_FEEDS['chat-ui.showReply'].key,
+    showReplyInputSchema,
+  );
+  const context = useViewFeed(
+    CHAT_UI_EXTENSION_ID,
+    CHAT_UI_FEEDS['chat-ui.showContext'].key,
+    showContextInputSchema,
+  );
+  const [selection, setSelection] = useState<Selection>({ kind: 'followFeed' });
+  const [openTraceId, setOpenTraceId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    recordChatUiFact('chat-ui.opened', {});
+  }, []);
+
+  const selectedSessionId =
+    selection.kind === 'session'
+      ? selection.sessionId
+      : selection.kind === 'followFeed'
+        ? conversation?.sessionId
+        : undefined;
+  const shownConversation =
+    conversation?.sessionId === selectedSessionId ? conversation : undefined;
+  const shownReply =
+    reply !== undefined && reply.sessionId === selectedSessionId ? reply : undefined;
+  const liveText = useStreamText(shownReply?.streamId);
+  const recordForSession = <T extends keyof ChatUiFactPayloads>(
+    type: T,
+    payloadFor: (sessionId: string) => ChatUiFactPayloads[T],
+  ): void => {
+    if (selectedSessionId !== undefined) recordChatUiFact(type, payloadFor(selectedSessionId));
+  };
+
+  const actions: ChatSurfaceActions = {
+    onSelectSession: (sessionId) => {
+      setSelection({ kind: 'session', sessionId });
+      recordChatUiFact('chat-ui.sessionSelected', { sessionId });
+    },
+    onTogglePin: (session) =>
+      recordChatUiFact('chat-ui.pinToggled', {
+        sessionId: session.id,
+        isPinned: !session.isPinned,
+      }),
+    onNewSession: () => setSelection({ kind: 'newSession' }),
+    onSubmitPrompt: (text) => {
+      if (selectedSessionId === undefined) {
+        setSelection({ kind: 'followFeed' });
+        recordChatUiFact('chat-ui.promptSubmitted', { text });
+        return;
+      }
+      recordChatUiFact('chat-ui.promptSubmitted', { sessionId: selectedSessionId, text });
+    },
+    onStop: () => recordForSession('chat-ui.stopRequested', (sessionId) => ({ sessionId })),
+    onRetry: (exchangeId) =>
+      recordForSession('chat-ui.retryRequested', (sessionId) => ({ sessionId, exchangeId })),
+    onCompact: () => recordForSession('chat-ui.compactRequested', (sessionId) => ({ sessionId })),
+    onRemoveQueuedPrompt: (queuedPromptId) =>
+      recordForSession('chat-ui.queuedPromptRemoved', (sessionId) => ({
+        sessionId,
+        queuedPromptId,
+      })),
+    onViewTrace: setOpenTraceId,
+  };
+
+  return (
+    <>
+      <ChatSurface
+        sessions={sessions?.sessions ?? []}
+        selectedSessionId={selectedSessionId}
+        conversation={shownConversation}
+        liveReply={
+          shownReply === undefined || liveText === undefined
+            ? undefined
+            : { exchangeId: shownReply.exchangeId, text: liveText }
+        }
+        context={context?.sessionId === selectedSessionId ? context : undefined}
+        now={new Date()}
+        actions={actions}
+      />
+      {openTraceId === undefined ? null : (
+        <LiveTraceDrawer traceId={openTraceId} onClose={() => setOpenTraceId(undefined)} />
+      )}
+    </>
+  );
+}
+
+function LiveTraceDrawer({ traceId, onClose }: { traceId: string; onClose: () => void }) {
+  const { facts } = useFacts({ traceId });
+  return <TraceDrawer facts={facts} isOpen onClose={onClose} />;
+}

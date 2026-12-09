@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@anvil/approvals": "workspace:*",
+    "@anvil/chat-ui": "workspace:*",
     "@anvil/core": "workspace:*",
     "@anvil/flow-designer": "workspace:*",
     "@anvil/log-explorer": "workspace:*",

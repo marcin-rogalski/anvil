@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createIpcClient, setIpcClient } from '@anvil/sdk';
+import type { RawIpcBridge } from '@anvil/sdk';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ChatView } from './ChatView';
+import { CHAT_UI_EXTENSION_ID } from './ChatUiPort';
+import type { ShowConversationInput, ShowSessionsInput } from './ChatUiPort';
+
+type Listener = (payload: unknown) => void;
+
+let listeners: Map<string, Listener[]>;
+let requests: { channel: string; request: unknown }[];
+let cleanup: (() => void) | undefined;
+
+const RESPONSES: Record<string, unknown> = {
+  'facts.record': { status: 'recorded' },
+  'facts.list': { facts: [], hasMore: false },
+  'streams.attach': { status: 'attached' },
+  'streams.detach': { status: 'detached' },
+};
+
+const raw: RawIpcBridge = {
+  invoke: async (channel: string, request: unknown) => {
+    requests.push({ channel, request });
+    return RESPONSES[channel];
+  },
+  on: (event: string, handler: Listener) => {
+    listeners.set(event, [...(listeners.get(event) ?? []), handler]);
+    return () => {
+      listeners.set(
+        event,
+        (listeners.get(event) ?? []).filter((entry) => entry !== handler),
+      );
+    };
+  },
+};
+
+async function push(event: string, payload: unknown): Promise<void> {
+  await act(async () => {
+    for (const handler of listeners.get(event) ?? []) handler(payload);
+  });
+}
+
+const feed = (key: string, data: unknown) =>
+  push('views.fed', { extensionId: CHAT_UI_EXTENSION_ID, key, data });
+
+const recorded = () =>
+  requests
+    .filter((entry) => entry.channel === 'facts.record')
+    .map((entry) => {
+      const { type, payload } = entry.request as { type: string; payload: unknown };
+      return { type, payload };
+    });
+
+const SESSIONS: ShowSessionsInput = {
+  sessions: [
+    {
+      id: 's-1',
+      title: 'Digest for Tuesday',
+      status: 'working',
+      isUnread: false,
+      isPinned: false,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 's-2',
+      title: 'Rename the inbox flow',
+      status: 'idle',
+      isUnread: false,
+      isPinned: false,
+      updatedAt: new Date().toISOString(),
+    },
+  ],
+};
+
+const CONVERSATION: ShowConversationInput = {
+  sessionId: 's-1',
+  entries: [
+    {
+      kind: 'exchange',
+      id: 'e-1',
+      prompt: 'Summarise yesterday in one line.',
+      promptedAt: new Date().toISOString(),
+      activity: [],
+    },
+  ],
+  queuedPrompts: [],
+};
+
+async function mount(): Promise<HTMLElement> {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<ChatView />));
+  cleanup = () => {
+    act(() => root.unmount());
+    container.remove();
+  };
+  return container;
+}
+
+function find(container: HTMLElement, selector: string): HTMLElement {
+  const found = container.querySelector<HTMLElement>(selector);
+  if (found === null) throw new Error(`nothing matches ${selector}`);
+  return found;
+}
+
+async function click(container: HTMLElement, selector: string): Promise<void> {
+  await act(async () => find(container, selector).click());
+}
+
+async function submitPrompt(container: HTMLElement, text: string): Promise<void> {
+  const prompt = find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement;
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    setValue?.call(prompt, text);
+    prompt.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(container, 'button[aria-label="Send"]');
+}
+
+beforeEach(() => {
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  listeners = new Map();
+  requests = [];
+  setIpcClient(createIpcClient(raw));
+});
+
+afterEach(() => cleanup?.());
+
+describe('ChatView', () => {
+  it('records that it opened, so a flow can feed it', async () => {
+    await mount();
+    expect(recorded()).toEqual([{ type: 'chat-ui.opened', payload: {} }]);
+  });
+
+  it('draws the sessions and the conversation flows feed it', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    expect(container.textContent).toContain('Digest for Tuesday');
+    expect(container.textContent).toContain('Summarise yesterday in one line.');
+    expect(find(container, '.cv-session-row[aria-current="true"]').textContent).toBe(
+      'Digest for Tuesday',
+    );
+  });
+
+  it('ignores a feed for another extension', async () => {
+    const container = await mount();
+    await push('views.fed', { extensionId: 'acme.other', key: 'sessions', data: SESSIONS });
+    expect(container.textContent).not.toContain('Digest for Tuesday');
+  });
+
+  it('records a prompt for the open session', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await submitPrompt(container, 'And the sensors?');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { sessionId: 's-1', text: 'And the sensors?' },
+    });
+  });
+
+  it('records a prompt with no session after New session', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label="New session"]');
+    expect(container.textContent).toContain('Ask anything to start a session');
+    await submitPrompt(container, 'Start over');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { text: 'Start over' },
+    });
+  });
+
+  it('records a selection and waits for that session to be fed', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    const other = [...container.querySelectorAll<HTMLElement>('.cv-session')].find(
+      (row) => row.textContent === 'Rename the inbox flow',
+    );
+    await act(async () => other?.click());
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.sessionSelected',
+      payload: { sessionId: 's-2' },
+    });
+    expect(container.textContent).not.toContain('Summarise yesterday in one line.');
+  });
+
+  it('records a pin as the state the person asked for', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await click(container, 'button[aria-label="Pin Digest for Tuesday"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.pinToggled',
+      payload: { sessionId: 's-1', isPinned: true },
+    });
+  });
+
+  it('streams a reply into the exchange it answers', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await feed('reply', { sessionId: 's-1', exchangeId: 'e-1', streamId: 'stream-1' });
+    expect(requests).toContainEqual({
+      channel: 'streams.attach',
+      request: { streamId: 'stream-1' },
+    });
+    await push('streams.chunk', { streamId: 'stream-1', chunks: ['One dropped ', 'webhook'] });
+    await push('streams.chunk', { streamId: 'other', chunks: ['noise'] });
+    expect(find(container, '.cv-reply[data-state="streaming"]').textContent).toBe(
+      'One dropped webhook',
+    );
+  });
+
+  it('records Stop for the working session', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label="Stop"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.stopRequested',
+      payload: { sessionId: 's-1' },
+    });
+  });
+});

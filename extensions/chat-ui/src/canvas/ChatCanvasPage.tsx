@@ -1,22 +1,34 @@
-import './chat.css';
-import { ATTACHMENTS, PINNED_SESSION_IDS, SESSION_FIXTURES, STREAM_FIXTURES } from './chatFixtures';
-import type { StreamEntry } from './chatFixtures';
-import { ChatSurface } from './ChatSurface';
-import { Composer } from './Composer';
-import { ContextPanel } from './ContextPanel';
-import { SessionList } from './SessionList';
-import { TurnStream } from './TurnStream';
+import '../chat.css';
+import { useState } from 'react';
+import type { ChatSession, ConversationEntry } from '../ChatUiPort';
+import { ChatSurface } from '../ChatSurface';
+import { Composer } from '../Composer';
+import { ContextPanel } from '../ContextPanel';
+import { SessionList } from '../SessionList';
+import { TraceDrawer } from '../TraceDrawer';
+import { TurnStream } from '../TurnStream';
+import {
+  CHAT_TRACE_FACTS,
+  CONTEXT_FIXTURE,
+  CONVERSATION_FIXTURES,
+  FIXTURE_NOW,
+  LIVE_REPLY_FIXTURE,
+  QUEUED_PROMPT_FIXTURES,
+  SESSION_FIXTURES,
+} from './chatFixtures';
 
 const noop = (): void => {};
 
-function entriesById(...ids: readonly string[]): StreamEntry[] {
-  return STREAM_FIXTURES.filter((entry) => ids.includes(entry.id));
+function entriesById(...ids: readonly string[]): ConversationEntry[] {
+  return CONVERSATION_FIXTURES.filter((entry) => ids.includes(entry.id));
 }
+
+const UNPINNED_SESSIONS = SESSION_FIXTURES.map((session) => ({ ...session, isPinned: false }));
 
 const STREAM_STATES: readonly {
   title: string;
   note: string;
-  entries: readonly StreamEntry[];
+  entries: readonly ConversationEntry[];
   isActivityOpen?: boolean;
 }[] = [
   {
@@ -52,6 +64,53 @@ const STREAM_STATES: readonly {
   },
 ];
 
+/** The surface on the canvas: the fixtures, with selection and pins kept in local state. */
+export function ChatSurfaceSample() {
+  const [selectedSessionId, setSelectedSessionId] = useState<string | undefined>('s-1');
+  const [sessions, setSessions] = useState<readonly ChatSession[]>(SESSION_FIXTURES);
+  const [isTraceOpen, setIsTraceOpen] = useState(false);
+  const togglePin = (toggled: ChatSession): void =>
+    setSessions(
+      sessions.map((session) =>
+        session.id === toggled.id ? { ...session, isPinned: !session.isPinned } : session,
+      ),
+    );
+  return (
+    <>
+      <ChatSurface
+        sessions={sessions}
+        selectedSessionId={selectedSessionId}
+        conversation={{
+          sessionId: 's-1',
+          entries: CONVERSATION_FIXTURES,
+          queuedPrompts: QUEUED_PROMPT_FIXTURES,
+        }}
+        liveReply={LIVE_REPLY_FIXTURE}
+        context={CONTEXT_FIXTURE}
+        now={FIXTURE_NOW}
+        actions={{
+          onSelectSession: setSelectedSessionId,
+          onTogglePin: togglePin,
+          onNewSession: () => setSelectedSessionId(undefined),
+          onSubmitPrompt: noop,
+          onStop: noop,
+          onRetry: noop,
+          onCompact: noop,
+          onRemoveQueuedPrompt: noop,
+          onViewTrace: () => setIsTraceOpen(true),
+          onAttach: noop,
+          onRemoveAttachment: noop,
+        }}
+      />
+      <TraceDrawer
+        facts={CHAT_TRACE_FACTS}
+        isOpen={isTraceOpen}
+        onClose={() => setIsTraceOpen(false)}
+      />
+    </>
+  );
+}
+
 /** The chat's page on the design canvas: the surface, then each part on its own. */
 export function ChatCanvasPage() {
   return (
@@ -62,7 +121,9 @@ export function ChatCanvasPage() {
           The conversation is the surface. Sessions float on the left, the context plan on the
           right, the prompt docks at the bottom.
         </p>
-        <ChatSurface />
+        <div className="cv-surface-frame">
+          <ChatSurfaceSample />
+        </div>
       </section>
 
       <section className="design-section" aria-label="Session list">
@@ -79,20 +140,22 @@ export function ChatCanvasPage() {
             <SessionList
               sessions={SESSION_FIXTURES}
               selectedSessionId="s-1"
-              pinnedSessionIds={new Set(PINNED_SESSION_IDS)}
+              now={FIXTURE_NOW}
               onSelectSession={noop}
               onTogglePin={noop}
+              onNewSession={noop}
             />
           </div>
           <div className="cv-variant">
             <h3 className="cv-variant-title">Nothing pinned</h3>
             <p className="cv-state-note">The Pinned group is absent, not empty.</p>
             <SessionList
-              sessions={SESSION_FIXTURES}
+              sessions={UNPINNED_SESSIONS}
               selectedSessionId="s-3"
-              pinnedSessionIds={new Set()}
+              now={FIXTURE_NOW}
               onSelectSession={noop}
               onTogglePin={noop}
+              onNewSession={noop}
             />
           </div>
         </div>
@@ -110,7 +173,9 @@ export function ChatCanvasPage() {
               <p className="cv-state-note">{state.note}</p>
               <TurnStream
                 entries={state.entries}
+                liveReply={LIVE_REPLY_FIXTURE}
                 onViewTrace={noop}
+                onRetry={noop}
                 isActivityOpen={state.isActivityOpen}
               />
             </div>
@@ -128,12 +193,35 @@ export function ChatCanvasPage() {
           <div className="cv-state">
             <h3 className="cv-variant-title">Quiet</h3>
             <p className="cv-state-note">Under half the window, nothing attached.</p>
-            <Composer isWorking={false} meterPercent={30} attachments={[]} onOpenContext={noop} />
+            <Composer
+              isWorking={false}
+              modelLabel={CONTEXT_FIXTURE.model}
+              meterPercent={30}
+              attachments={[]}
+              queuedPrompts={[]}
+              onSubmitPrompt={noop}
+              onStop={noop}
+              onOpenContext={noop}
+              onRemoveQueuedPrompt={noop}
+              onAttach={noop}
+            />
           </div>
           <div className="cv-state">
             <h3 className="cv-variant-title">Working</h3>
             <p className="cv-state-note">Stop in place of Send; the queue sits above the box.</p>
-            <Composer isWorking meterPercent={60} attachments={ATTACHMENTS} onOpenContext={noop} />
+            <Composer
+              isWorking
+              modelLabel={CONTEXT_FIXTURE.model}
+              meterPercent={60}
+              attachments={CONTEXT_FIXTURE.attachments}
+              queuedPrompts={QUEUED_PROMPT_FIXTURES}
+              onSubmitPrompt={noop}
+              onStop={noop}
+              onOpenContext={noop}
+              onRemoveQueuedPrompt={noop}
+              onAttach={noop}
+              onRemoveAttachment={noop}
+            />
           </div>
         </div>
       </section>
@@ -145,26 +233,23 @@ export function ChatCanvasPage() {
           the compaction the meter also reaches.
         </p>
         <div className="cv-context-sample">
-          <ContextPanel onClose={noop} />
+          <ContextPanel context={CONTEXT_FIXTURE} onClose={noop} onCompact={noop} />
         </div>
       </section>
 
-      <section className="design-section" aria-label="Open decisions">
-        <h2 className="design-section-title">Open decisions</h2>
+      <section className="design-section" aria-label="Decisions">
+        <h2 className="design-section-title">Decisions</h2>
         <ul className="design-decisions">
           <li>
-            Where a pin lives: recommended, a fact the `sessions` extension writes, like a rename,
-            so a pin survives a restart and replays with the session.
+            The chat UI owns its port: show capabilities a flow calls, and facts it records for
+            flows to answer. It knows no other extension.
           </li>
           <li>
-            How one surface shows views from three extensions: recommended, slots — `chat` declares
-            them, `sessions` and `context` fill them. An ADR first.
+            A show capability feeds the open views over the view feed, never through the log
+            (ADR-0017).
           </li>
-          <li>
-            Where the turn runs: recommended, a flow document with no tool use in this epic; an
-            agent that calls capabilities as tools waits for its own ADR.
-          </li>
-          <li>Where sessions live: recommended, facts in the log; fork and resume replay them.</li>
+          <li>A pin is a session fact, so it survives a restart and replays with the session.</li>
+          <li>Attach and the model picker draw only when a flow can answer them.</li>
         </ul>
       </section>
     </div>

@@ -6,12 +6,17 @@
   --cv-left-clearance: calc(var(--anvil-space-3) + 248px + var(--anvil-space-4));
   --cv-right-clearance: calc(var(--anvil-space-3) + 264px + var(--anvil-space-4));
   position: relative;
-  height: 660px;
-  border: var(--anvil-border-width) solid var(--anvil-border);
-  border-radius: var(--anvil-radius-lg);
+  height: 100%;
+  min-height: 0;
   background: var(--anvil-bg);
   overflow: hidden;
   font-family: var(--anvil-font-ui);
+}
+
+.cv-surface-frame > .cv-surface {
+  height: 660px;
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
 }
 
 .cv-surface[data-context-open="false"] {
@@ -89,6 +94,11 @@
   align-items: center;
   justify-content: space-between;
   min-height: 24px;
+  /* The rule runs edge to edge of the panel, past its padding. */
+  margin: 0 calc(-1 * var(--anvil-space-3));
+  padding: 0 var(--anvil-space-3) var(--anvil-space-3);
+  border-bottom: var(--anvil-border-width) solid
+    color-mix(in srgb, var(--anvil-border) 60%, transparent);
 }
 
 .cv-panel-label {
@@ -192,7 +202,9 @@
 
 /* The pin takes no room until asked for, so titles keep their full width. */
 .cv-pin {
-  display: none;
+  /* Transparent rather than display: none, so Tab still reaches the pin. */
+  display: inline-grid;
+  opacity: 0;
   place-items: center;
   flex: none;
   width: 22px;
@@ -213,7 +225,7 @@
 
 .cv-session-row:hover .cv-pin,
 .cv-session-row:focus-within .cv-pin {
-  display: inline-grid;
+  opacity: 1;
 }
 
 .cv-session-row .cv-session:focus-visible,
@@ -499,7 +511,6 @@
   cursor: pointer;
 }
 
-.cv-model:hover,
 .cv-meter:hover {
   background: color-mix(in srgb, var(--anvil-fg) 6%, transparent);
   color: var(--anvil-fg);
@@ -739,4 +750,18 @@
 
 .cv-context-sample {
   width: 264px;
+}
+
+.cv-session-empty,
+.cv-context-empty,
+.cv-stream-empty {
+  margin: 0;
+  padding: var(--anvil-space-2);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-md);
+}
+
+.cv-stream-empty {
+  padding-top: var(--anvil-space-8);
+  text-align: center;
 }

@@ -1,0 +1,47 @@
+{
+  "id": "anvil.chat-ui",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [
+      "chat-ui.showSessions",
+      "chat-ui.showConversation",
+      "chat-ui.showReply",
+      "chat-ui.showContext"
+    ],
+    "factTypes": [
+      { "type": "chat-ui.opened", "description": "A chat view opened and holds nothing yet." },
+      {
+        "type": "chat-ui.promptSubmitted",
+        "description": "The person sent a prompt; no session id means a new session."
+      },
+      {
+        "type": "chat-ui.stopRequested",
+        "description": "The person asked to stop the session's work."
+      },
+      { "type": "chat-ui.sessionSelected", "description": "The person opened a session." },
+      { "type": "chat-ui.pinToggled", "description": "The person pinned or unpinned a session." },
+      {
+        "type": "chat-ui.retryRequested",
+        "description": "The person asked to retry a failed exchange."
+      },
+      {
+        "type": "chat-ui.compactRequested",
+        "description": "The person asked to compact the session's context."
+      },
+      {
+        "type": "chat-ui.queuedPromptRemoved",
+        "description": "The person removed a prompt waiting in the queue."
+      }
+    ],
+    "views": [
+      {
+        "id": "chat-ui.chat",
+        "title": "Chat",
+        "order": 4,
+        "icon": "chat",
+        "region": "workspace"
+      }
+    ]
+  }
+}

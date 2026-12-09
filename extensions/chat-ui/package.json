@@ -1,0 +1,24 @@
+{
+  "name": "@anvil/chat-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./view": {
+      "types": "./src/view.tsx",
+      "default": "./src/view.tsx"
+    },
+    "./canvas": {
+      "types": "./src/canvas/ChatCanvasPage.tsx",
+      "default": "./src/canvas/ChatCanvasPage.tsx"
+    }
+  },
+  "dependencies": {
+    "@anvil/sdk": "workspace:*",
+    "@anvil/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "react": "19.3.1"
+  }
+}

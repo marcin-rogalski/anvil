@@ -4,8 +4,7 @@ import type { ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ChatCanvasPage } from './ChatCanvasPage';
-import { ChatSurface } from './ChatSurface';
+import { ChatCanvasPage, ChatSurfaceSample } from './ChatCanvasPage';
 
 const markup = renderToStaticMarkup(<ChatCanvasPage />);
 
@@ -68,14 +67,14 @@ describe('ChatCanvasPage', () => {
   });
 
   it('opens the folded work on click', async () => {
-    const container = await mount(<ChatSurface />);
+    const container = await mount(<ChatSurfaceSample />);
     expect(container.textContent).not.toContain('flows.run daily-digest');
     await click(container, 'button[aria-expanded="false"].cv-activity-toggle');
     expect(container.textContent).toContain('flows.run daily-digest');
   });
 
   it('closes the context panel and reopens it from the surface', async () => {
-    const container = await mount(<ChatSurface />);
+    const container = await mount(<ChatSurfaceSample />);
     await click(container, 'button[aria-label="Close the context panel"]');
     expect(container.querySelector('[aria-label="Context"]')).toBeNull();
     await click(container, 'button[aria-label="Open the context panel"]');
@@ -83,7 +82,7 @@ describe('ChatCanvasPage', () => {
   });
 
   it('moves a session into Pinned and back to its day', async () => {
-    const container = await mount(<ChatSurface />);
+    const container = await mount(<ChatSurfaceSample />);
     const groupOf = (title: string) =>
       [...container.querySelectorAll('.cv-session-row')]
         .find((row) => row.textContent === title)
@@ -97,7 +96,7 @@ describe('ChatCanvasPage', () => {
   });
 
   it('drops the Pinned group once nothing is pinned', async () => {
-    const container = await mount(<ChatSurface />);
+    const container = await mount(<ChatSurfaceSample />);
     await click(container, 'button[aria-label="Unpin What does context.build trim first?"]');
     expect(container.querySelector('section[aria-label="Pinned"]')).toBeNull();
     expect(container.querySelector('section[aria-label="Earlier"]')).not.toBeNull();

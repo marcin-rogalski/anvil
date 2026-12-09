@@ -1,0 +1,113 @@
+import { defineCapability, defineExtension, z } from '@anvil/sdk';
+
+// The module cannot import a second file, so these shapes repeat src/ChatUiPort.ts;
+// ChatUiPort.unit.test fails the build when the two drift apart.
+
+const chatSessionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  status: z.enum(['idle', 'working', 'needsInput']),
+  isUnread: z.boolean(),
+  isPinned: z.boolean(),
+  updatedAt: z.iso.datetime(),
+});
+
+const showSessionsInputSchema = z.object({ sessions: z.array(chatSessionSchema) });
+
+const activityStepSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('thinking'), seconds: z.number().min(0), summary: z.string() }),
+  z.object({ kind: z.literal('call'), capability: z.string().min(1), meta: z.string() }),
+]);
+
+const finishedReplySchema = z.object({
+  state: z.enum(['done', 'stopped', 'failed']),
+  text: z.string(),
+  finishedAt: z.iso.datetime(),
+  reason: z.string().min(1).optional(),
+});
+
+const conversationEntrySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('exchange'),
+    id: z.string().min(1),
+    prompt: z.string(),
+    promptedAt: z.iso.datetime(),
+    workedSeconds: z.number().min(0).optional(),
+    activity: z.array(activityStepSchema),
+    reply: finishedReplySchema.optional(),
+    traceId: z.string().min(1).optional(),
+  }),
+  z.object({
+    kind: z.literal('compacted'),
+    id: z.string().min(1),
+    replaced: z.number().int().min(1),
+    summary: z.string(),
+  }),
+]);
+
+const showConversationInputSchema = z.object({
+  sessionId: z.string().min(1),
+  entries: z.array(conversationEntrySchema),
+  queuedPrompts: z.array(z.object({ id: z.string().min(1), text: z.string() })),
+});
+
+const showReplyInputSchema = z.object({
+  sessionId: z.string().min(1),
+  exchangeId: z.string().min(1),
+  streamId: z.string().min(1),
+});
+
+const showContextInputSchema = z.object({
+  sessionId: z.string().min(1),
+  model: z.string().min(1),
+  windowTokens: z.number().int().positive(),
+  layers: z.array(z.object({ name: z.string().min(1), tokens: z.number().int().min(0) })),
+  attachments: z.array(
+    z.object({ kind: z.enum(['flow', 'fact', 'file']), label: z.string().min(1) }),
+  ),
+});
+
+function defineShowCapability(id, description, key, input) {
+  return defineCapability({
+    id,
+    description,
+    input,
+    output: z.object({}),
+    run: (shown, ctx) => {
+      ctx.feedViews({ key, data: shown });
+      return {};
+    },
+  });
+}
+
+export default defineExtension({
+  id: 'anvil.chat-ui',
+  version: '1.0.0',
+  api: '^1',
+  capabilities: [
+    defineShowCapability(
+      'chat-ui.showSessions',
+      'Shows the session list in the open chat views.',
+      'sessions',
+      showSessionsInputSchema,
+    ),
+    defineShowCapability(
+      'chat-ui.showConversation',
+      'Shows one session’s conversation in the open chat views.',
+      'conversation',
+      showConversationInputSchema,
+    ),
+    defineShowCapability(
+      'chat-ui.showReply',
+      'Streams a reply into its exchange in the open chat views.',
+      'reply',
+      showReplyInputSchema,
+    ),
+    defineShowCapability(
+      'chat-ui.showContext',
+      'Shows the context plan, the model and the attachments in the open chat views.',
+      'context',
+      showContextInputSchema,
+    ),
+  ],
+});
