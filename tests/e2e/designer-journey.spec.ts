@@ -287,6 +287,24 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     const startCard = window.locator('.react-flow__node', {
       has: window.locator('.dv-card.is-start'),
     });
+    // Its links are derived, so its dot draws none: a drag from it to a step leaves the links
+    // as they were and refuses nothing.
+    const links = window.locator('.react-flow__edge');
+    const linkCount = await links.count();
+    const startDot = await startCard.locator('.dv-port.is-out').first().boundingBox();
+    const stepDot = await window
+      .locator('.react-flow__node[data-id="echo"] .dv-port.is-in')
+      .first()
+      .boundingBox();
+    if (startDot === null || stepDot === null) throw new Error('a dot is not on screen');
+    await window.mouse.move(startDot.x + startDot.width / 2, startDot.y + startDot.height / 2);
+    await window.mouse.down();
+    await window.mouse.move(stepDot.x + stepDot.width / 2, stepDot.y + stepDot.height / 2, {
+      steps: 5,
+    });
+    await window.mouse.up();
+    await expect(window.getByText(/not on the canvas/)).toHaveCount(0);
+    await expect(links).toHaveCount(linkCount);
     await startCard.click();
     await expect(window.locator('.dl-inspector-title', { hasText: 'Trigger' })).toBeVisible();
     await expect(window.locator('.designer-trigger-editor')).toBeVisible();
@@ -309,8 +327,21 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(modal).toBeHidden();
     const openRow = flowList.locator('[aria-current="true"]');
     await expect(openRow).toContainText('Renamed flow', { timeout: 10000 });
+
+    // A node dragged by hand keeps its spot through the save that remounts the canvas.
+    const echoNode = window.locator('.react-flow__node[data-id="echo"]');
+    const echoBox = await echoNode.boundingBox();
+    if (echoBox === null) throw new Error('the echo node is not on screen');
+    await window.mouse.move(echoBox.x + 40, echoBox.y + 14);
+    await window.mouse.down();
+    await window.mouse.move(echoBox.x + 40, echoBox.y + 104, { steps: 6 });
+    await window.mouse.up();
+    const draggedSpot = await echoNode.evaluate((node) => (node as HTMLElement).style.transform);
     await canvasSave.click();
     await expect(canvasSave).toBeDisabled({ timeout: 10000 });
+    await expect
+      .poll(() => echoNode.evaluate((node) => (node as HTMLElement).style.transform))
+      .toBe(draggedSpot);
     await expect(
       flowList.locator('.anvil-list-item-main', { hasText: 'Renamed flow' }),
     ).toBeVisible();

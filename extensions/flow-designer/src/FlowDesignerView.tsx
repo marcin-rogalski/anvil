@@ -75,8 +75,8 @@ export function FlowDesignerView() {
   const [waterfallOpen, setWaterfallOpen] = useState(false);
   const [proposalReviewOpen, setProposalReviewOpen] = useState(false);
   const activeTraceRef = useRef<string | undefined>(undefined);
-  // Placements the canvas should honour: a drop's position, until a drag or the derived
-  // layout takes over. Ephemeral by design — the document carries no positions.
+  // Where a node was dropped or dragged by hand, kept across a save's remount; an arrange or
+  // another flow forgets them, and the document carries none.
   const [positions, setPositions] = useState<Readonly<Record<string, XYPosition>>>({});
   // Kept with the revision it was raised on: a save or another flow drops it unshown.
   const [connectionProblem, setConnectionProblem] = useState<
@@ -356,10 +356,18 @@ export function FlowDesignerView() {
       setSaveError(undefined);
       if (response.revision !== undefined) {
         const savedRevisionId = response.revision.revisionId;
+        const savedFlowId = opened.flowId;
         setOpened((current) =>
           current === undefined
             ? current
             : { ...current, revisionId: savedRevisionId, dirty: false },
+        );
+        // Until the refresh lands, the list still names the old head, and a clean canvas
+        // reopens on a head it disagrees with: the save would reopen the old revision.
+        setListings((current) =>
+          current?.map((flow) =>
+            flow.flowId === savedFlowId ? { ...flow, headRevisionId: savedRevisionId } : flow,
+          ),
         );
       }
       refresh();
@@ -477,6 +485,7 @@ export function FlowDesignerView() {
                 )
               }
               onArrange={handleArrange}
+              onMoveNodes={(moved) => setPositions((current) => ({ ...current, ...moved }))}
             />
           )}
         </div>

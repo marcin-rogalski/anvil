@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- An e2e run no longer takes the screen: each window opens off every display without the
+  focus, still painting (epic 25, e2e windows).
+- The start card's dot takes no pointer, so a drag from it no longer ends in "not on the
+  canvas"; its links stay derived (epic 25, start dot).
+- A card dragged by hand keeps its spot through Save, and a save no longer reopens the
+  previous revision for a moment while the list catches up (epic 25, drag positions).
 - Epic 24 merges to `main` (f5741e7..3d111a4): the chat as four extensions, `chat-ui`,
   `sessions`, `context` and a stub provider, wired by `chat.*` flows (epic 24).
 - Epic 25's first part merges to `main` (3d111a4..f6b891e): one design system in `@anvil/ui`

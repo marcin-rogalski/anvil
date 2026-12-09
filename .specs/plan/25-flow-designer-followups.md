@@ -38,11 +38,11 @@ the content, an inspector sheet lifted off the frame); and e2e windows that open
 - [x] chat context: the context panel floats and collapses to its button; the stream and the
       composer clear a whole panel on both sides, so the composer never resizes; the empty
       line stands in the middle of the stream (`ChatSurface.tsx`, `chat.css`)
-- [ ] e2e windows: launch the app's windows off-screen so a test run never steals the screen
-- [ ] start dot: the start card's derived dot takes the pointer and refuses a drawn link with
+- [x] e2e windows: launch the app's windows off-screen so a test run never steals the screen
+- [x] start dot: the start card's derived dot takes the pointer and refuses a drawn link with
       "the connection points at a node that is not on the canvas"; it should take no pointer, or
       refuse with that start links are derived (`FlowCanvas.tsx`, `connections.ts`)
-- [ ] drag positions: Save remounts the canvas (`key={opened.revisionId}`) and drops the
+- [x] drag positions: Save remounts the canvas (`key={opened.revisionId}`) and drops the
       hand-dragged positions; they should survive a save within the session
       (`FlowDesignerView.tsx`)
 

@@ -80,3 +80,45 @@ test('the inspector opens from the header and holds the extension registry', asy
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('a test run opens the window off every display and leaves the focus where it was', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'anvil-e2e-'));
+  const app = await electron.launch({
+    args: ['.'],
+    env: {
+      ...process.env,
+      ANVIL_DB_PATH: join(home, 'anvil.db'),
+      ANVIL_FIRST_PARTY_EXTENSIONS: join(home, 'extensions-first'),
+      ANVIL_EXTERNAL_EXTENSIONS: join(home, 'extensions-external'),
+    },
+  });
+  try {
+    const window = await app.firstWindow();
+    await expect(window.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();
+    const placement = await app.evaluate(({ BrowserWindow, screen }) => {
+      const [shown] = BrowserWindow.getAllWindows();
+      const bounds = shown?.getBounds();
+      const isOnAnyDisplay =
+        bounds !== undefined &&
+        screen.getAllDisplays().some(({ bounds: display }) => {
+          const overlapsX =
+            bounds.x < display.x + display.width && bounds.x + bounds.width > display.x;
+          const overlapsY =
+            bounds.y < display.y + display.height && bounds.y + bounds.height > display.y;
+          return overlapsX && overlapsY;
+        });
+      return { isVisible: shown?.isVisible(), isFocused: shown?.isFocused(), isOnAnyDisplay };
+    });
+    expect(placement).toEqual({ isVisible: true, isFocused: false, isOnAnyDisplay: false });
+    // The page still paints and animates while nothing can see it.
+    expect(await window.evaluate(() => document.visibilityState)).toBe('visible');
+    expect(
+      await window.evaluate(
+        () => new Promise<boolean>((done) => requestAnimationFrame(() => done(true))),
+      ),
+    ).toBe(true);
+  } finally {
+    await app.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

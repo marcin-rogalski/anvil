@@ -386,7 +386,8 @@ extension's view is built from the same components (epic 23).
   or arrow keys, and collapses to its button in the same corner, which opens it again. Its
   width and open state live in the view's layout state (ADR-0015).
 - **Cards and links.** Start, step and end cards. The start is the trigger: its edges are
-  derived, to every step with no inputs, and are never stored. A step with no named output
+  derived, to every step with no inputs, and are never stored, so its dot takes no pointer. A
+  card dragged by hand keeps its spot through a save, until an arrange or another flow. A step with no named output
   draws as the end card. A card with more than one field a side folds them into one dot; every
   flow opens folded, and unfolding is not saved. Links are drawn and moved by pointer, each
   landing runs the typed-edge check, and a refused one shows its reason. A selected link goes
@@ -456,4 +457,5 @@ Shipped extensions live inside the app bundle, not here. Every path takes an env
 override for tests (`ANVIL_DB_PATH`, `ANVIL_EXTERNAL_EXTENSIONS`, and the rest in
 `src/main/index.ts`). A redirected `ANVIL_DB_PATH` also moves Electron's own storage to a
 `user-data/` folder beside the database, so a test never shares the renderer's storage, such
-as the last surface shown, with the user's app.
+as the last surface shown, with the user's app. The e2e run sets `ANVIL_OFFSCREEN_WINDOWS`,
+so each window opens off every display without taking the focus; set it to `0` to watch.

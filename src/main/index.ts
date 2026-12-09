@@ -19,6 +19,13 @@ if (process.env.ANVIL_DB_PATH !== undefined) {
 }
 
 const windows = new Set<BrowserWindow>();
+const isOffscreen = process.env.ANVIL_OFFSCREEN_WINDOWS === '1';
+const OFFSCREEN_X_PX = -32_000;
+
+const revealWindow = (window: BrowserWindow): void => {
+  if (isOffscreen) window.showInactive();
+  else window.show();
+};
 const trayStatus = new TrayStatus();
 let tray: TrayHandle | undefined;
 
@@ -81,6 +88,8 @@ const createWindow = (settings: boolean): void => {
     minHeight: 480,
     // Shown once the first frame is painted, so a light theme never flashes the dark default.
     show: false,
+    // macOS pulls a shown window back onto a display unless it may be larger than the screen.
+    ...(isOffscreen ? { x: OFFSCREEN_X_PX, y: 0, enableLargerThanScreen: true } : {}),
     // The renderer's header is the title bar; macOS keeps its traffic lights over it.
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
     webPreferences: {
@@ -88,20 +97,22 @@ const createWindow = (settings: boolean): void => {
       // electron-vite emits the preload as ESM, which a sandboxed preload cannot load;
       // the bridge stays isolated by contextIsolation regardless. Epic 19 revisits.
       sandbox: false,
+      // An off-screen window counts as occluded, and a throttled one would stop painting.
+      backgroundThrottling: !isOffscreen,
     },
   });
   windows.add(window);
-  window.once('ready-to-show', () => window.show());
+  window.once('ready-to-show', () => revealWindow(window));
   // ready-to-show is known to go missing; a finished or failed load must never leave it hidden.
-  window.webContents.once('did-finish-load', () => window.show());
-  window.webContents.once('did-fail-load', () => window.show());
+  window.webContents.once('did-finish-load', () => revealWindow(window));
+  window.webContents.once('did-fail-load', () => revealWindow(window));
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   // The renderer restarts into an error state of its own making; the core never stopped.
   window.webContents.on('render-process-gone', (_event, details) => {
     if (window.isDestroyed()) return;
     // A renderer that died before its first frame never fires ready-to-show.
-    window.show();
+    revealWindow(window);
     shell?.recordCrash({ where: 'renderer', reason: details.reason, exitCode: details.exitCode });
     if (devServerUrl) {
       void window.loadURL(`${devServerUrl}#crashed`);
@@ -126,8 +137,8 @@ const showWindow = (settings: boolean): void => {
     createWindow(settings);
     return;
   }
-  existing.show();
-  existing.focus();
+  revealWindow(existing);
+  if (!isOffscreen) existing.focus();
   if (settings) void existing.webContents.executeJavaScript('window.location.hash = "settings"');
 };
 

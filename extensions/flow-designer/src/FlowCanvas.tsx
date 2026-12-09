@@ -57,6 +57,7 @@ interface FlowCanvasProps {
   readonly onRemoveEdges: (edges: readonly FlowEdge[]) => void;
   readonly onConnectionProblemChange: (problem: string | undefined) => void;
   readonly onArrange: (direction: ArrangeDirection) => void;
+  readonly onMoveNodes: (moved: Readonly<Record<string, XYPosition>>) => void;
 }
 
 export function FlowCanvas(props: FlowCanvasProps) {
@@ -89,13 +90,11 @@ function FlowCanvasInner({
   onRemoveEdges,
   onConnectionProblemChange,
   onArrange,
+  onMoveNodes,
 }: FlowCanvasProps) {
   const [nodes, setNodes] = useState<Node[]>([]);
   const { fitView, screenToFlowPosition, setEdges } = useReactFlow();
   const selectedRef = useRef<string | undefined>(undefined);
-  // The nodes the user moved by hand keep that spot; every other node follows the derived
-  // layout on each re-seed, so a committed link or a new node re-arranges the graph.
-  const movedRef = useRef<ReadonlySet<string>>(new Set());
   const dropZone = useContext(CanvasDropContext);
   const frameRef = useRef<HTMLElement>(null);
 
@@ -107,16 +106,14 @@ function FlowCanvasInner({
     selectedRef.current = selectedNodeId;
   }, [selectedNodeId]);
 
-  // The document is the source; the canvas state is a view of it. A re-seed keeps
-  // wherever a node was dragged (local state first), then a dropped placement, then
-  // the derived layout — positions are ephemeral and never enter the document.
+  // The document is the source; the canvas state is a view of it. A node dropped or dragged
+  // by hand keeps that spot, and every other node follows the derived layout on each re-seed.
   const [arrangeCount, setArrangeCount] = useState(0);
   const fittedArrangeCountRef = useRef(0);
   const reseed = useCallback((): void => {
     const graph = toCanvasGraph(flow, arrangeDirection);
     const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
-    setNodes((current) => {
-      const dragged = new Map(current.map((node) => [node.id, node.position]));
+    setNodes(() => {
       const steps = graph.nodes.map((node) => {
         const documentNode = nodesById.get(node.id);
         const handles = handlesForNode(
@@ -126,9 +123,7 @@ function FlowCanvasInner({
         return {
           id: node.id,
           type: 'design',
-          position: movedRef.current.has(node.id)
-            ? (dragged.get(node.id) ?? node.position)
-            : (positions[node.id] ?? node.position),
+          position: positions[node.id] ?? node.position,
           selected: node.id === selectedRef.current,
           data: {
             // The trigger's card is the only start; a step with no named output reads as an end.
@@ -192,7 +187,6 @@ function FlowCanvasInner({
   // An arrange forgets every hand-placed spot, so the whole flow follows the layout again.
   // The fit waits for the re-seed that sees the view's new direction and cleared drops.
   const arrange = (direction: ArrangeDirection): void => {
-    movedRef.current = new Set();
     onArrange(direction);
     setArrangeCount((count) => count + 1);
   };
@@ -256,8 +250,8 @@ function FlowCanvasInner({
           defaultEdges={NO_EDGES}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
-          onNodeDragStop={(_event, node) => {
-            movedRef.current = new Set(movedRef.current).add(node.id);
+          onNodeDragStop={(_event, _node, dragged) => {
+            onMoveNodes(Object.fromEntries(dragged.map((node) => [node.id, node.position])));
           }}
           onNodesDelete={(deleted) => onRemoveNodes(deleted.map((node) => node.id))}
           onEdgesDelete={(deleted) => {
@@ -324,7 +318,22 @@ function DesignerNode({ id, data, selected }: NodeProps) {
       isSelected={selected}
       isExpanded={isExpanded}
       onToggleFields={toggleFields}
-      Port={card.isEditable ? HandlePort : ConnectPort}
+      Port={card.kind === 'start' ? DerivedPort : card.isEditable ? HandlePort : ConnectPort}
+    />
+  );
+}
+
+// The start card's links are derived from the flow, so no pointer draws one from its dot or
+// lands one on it; the derived links still anchor to it.
+function DerivedPort(props: PortProps) {
+  return (
+    <Handle
+      type={props.type}
+      id={props.id}
+      position={props.type === 'target' ? Position.Left : Position.Right}
+      isConnectable={false}
+      className={getPortClassName(props)}
+      style={{ top: props.topPx }}
     />
   );
 }
