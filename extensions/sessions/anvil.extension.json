@@ -17,7 +17,8 @@
       "sessions.pin",
       "sessions.unpin",
       "sessions.recordReplyOutcome",
-      "sessions.recordInterruptedTurns"
+      "sessions.recordInterruptedTurns",
+      "sessions.appendToolResults"
     ],
     "factTypes": [
       {
@@ -71,6 +72,18 @@
       {
         "type": "session.reply.stopped",
         "description": "The person stopped a reply."
+      },
+      {
+        "type": "session.toolCalls",
+        "description": "A reply ended with tool calls; the hop names them and the routing table."
+      },
+      {
+        "type": "session.toolResults",
+        "description": "Results landed under the tool calls of one hop."
+      },
+      {
+        "type": "session.toolRoundComplete",
+        "description": "Every tool call of the round has its result; the turn sends itself again."
       }
     ]
   }

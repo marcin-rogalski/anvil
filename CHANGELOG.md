@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Sessions keep the tool-call thread: an exchange holds hops — the words spoken, the calls,
+  the results under them — `sessions.recordReplyOutcome` records a reply that ended with
+  tool calls as `session.toolCalls` without closing the exchange, `sessions.appendToolResults`
+  stores results and completes the round only when every call has one, and
+  `sessions.getHistory` names the exchange a turn is still working on (ADR-0020, epic 26 —
+  MCP client).
 - Approval decision facts carry the frozen payload: `approval.approved` and
   `approval.rejected` record what the proposal froze, so the resume flow over the decision
   facts (ADR-0020) executes or refuses the call without re-reading the gate, and the log

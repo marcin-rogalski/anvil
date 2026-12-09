@@ -36,6 +36,31 @@ const finishedReplySchema = z.object({
 
 export type FinishedReply = z.infer<typeof finishedReplySchema>;
 
+const toolCallSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+export type ToolCall = z.infer<typeof toolCallSchema>;
+
+const toolResultSchema = z.object({
+  callId: z.string().min(1),
+  state: z.enum(['completed', 'failed']),
+  text: z.string().optional(),
+  reason: z.string().min(1).optional(),
+});
+
+export type ToolResult = z.infer<typeof toolResultSchema>;
+
+const toolHopSchema = z.object({
+  text: z.string(),
+  calls: z.array(toolCallSchema),
+  results: z.array(toolResultSchema),
+});
+
+export type ToolHop = z.infer<typeof toolHopSchema>;
+
 const conversationEntrySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('exchange'),
@@ -44,6 +69,7 @@ const conversationEntrySchema = z.discriminatedUnion('kind', [
     promptedAt: z.iso.datetime(),
     workedSeconds: z.number().min(0).optional(),
     activity: z.array(activityStepSchema),
+    hops: z.array(toolHopSchema).optional(),
     reply: finishedReplySchema.optional(),
     traceId: z.string().min(1).optional(),
   }),
