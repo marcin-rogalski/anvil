@@ -172,6 +172,29 @@ describe('toCanvasGraph', () => {
     });
   });
 
+  it('lays the depths out as rows when arranged top to bottom, the trigger above the roots', () => {
+    const graph = toCanvasGraph(
+      flowWith(
+        [
+          { id: 'left', capability: 'system.echo' },
+          { id: 'right', capability: 'system.echo' },
+          { id: 'sink' },
+        ],
+        [
+          { from: { node: 'left' }, to: { node: 'sink', input: 'x' } },
+          { from: { node: 'right' }, to: { node: 'sink', input: 'y' } },
+        ],
+      ),
+      'down',
+    );
+    expect(graph.nodes.map((node) => [node.id, node.position.x, node.position.y])).toEqual([
+      ['left', 0, 0],
+      ['right', 280, 0],
+      ['sink', 0, 220],
+    ]);
+    expect(graph.start?.position).toEqual({ x: 140, y: -220 });
+  });
+
   it('links every step with no inbound edge to the trigger, and only those', () => {
     const graph = toCanvasGraph(
       flowWith(

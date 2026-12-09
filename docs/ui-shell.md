@@ -11,9 +11,8 @@ The app window frame is fixed by the shell, not by extensions:
 ```
 ┌────────────────────────────────────────────────────────────┐
 │ ● ● ●  Anvil  Chat        [approvals] [inspector]  header  │
-│              ( Chat │ Notes │ ⚙ )       surface tabs       │
 ├──────────┬─────────────────────────────┬───────────────────┤
-│ sidebar  │                             │ inspector drawer  │
+│ sidebar  │   ( Chat │ Flows │ ⚙ )      │ inspector drawer  │
 │ (surface │      content (surface)      │ (off by default:  │
 │ optional)│                             │ log, approvals,   │
 │          │  ┌─────────────────────┐    │ flows, registry)  │
@@ -25,11 +24,16 @@ The app window frame is fixed by the shell, not by extensions:
 ```
 
 - **Header** — the window's title bar. On macOS the window opens with the `hiddenInset`
-  title bar, so the traffic lights sit over the header; header and strip drag the window,
-  their controls do not.
-- **Surface tabs** — one segmented pill, centred under the header, one tab per view an
-  approved extension's manifest contributes, ordered by the contribution's `order`. The strip
-  scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by position.
+  title bar, so the traffic lights sit over the header; the header drags the window, its
+  controls do not.
+- **Surface tabs** — one segmented pill floating over the top of the content, centred, one
+  tab per view an
+  approved extension's manifest contributes, ordered by the contribution's `order` until a
+  human reorders them. A tab drags to a new place, and `⌥⇧←`/`⌥⇧→` move the selected one;
+  the order lives in the shell's layout state (ADR-0015), and a surface it has never seen
+  goes last. The strip scrolls when the tabs overflow. `⌘1`–`⌘9` select a tab by its shown
+  position. A padded view starts below the pill; a canvas surface runs under it, and its
+  floating panels start below it (`--anvil-floating-top`).
 - **Settings gear** — the pill's last segment, pinned while the strip scrolls; it and `⌘,`
   open the shell-provided settings surface on General. Its sidebar lists the app's sections —
   General, Appearance, Listener and MCP, Extensions — then, past a divider, the sections
@@ -93,11 +97,13 @@ The app window frame is fixed by the shell, not by extensions:
   "Listener stopped: port N is in use" (danger, with an alert icon) when no port could be
   bound.
 - **Inspector drawer** — off by default; the header's Inspector button and `⌥⌘I` toggle it.
-  It swipes in from the right edge and out again on close, floats a touch taller than the
-  content row on its sheet shadow, lists the views whose contribution says
+  It swipes in from the right edge and out again on close, and stands a little past the
+  content on its top, right and bottom, framed on every side on its sheet shadow, with the
+  footer still showing below it; a press anywhere outside it folds it, except in the header,
+  where only the Inspector button does; lists the views whose contribution says
   `region: inspector`, each tab drawing the icon the view declares, and ends with the shell's
-  read-only extension registry; while it is open the header, the content, the sidebar and
-  the footer blur and dim behind it, the blur easing in and out with the swipe, and reduced
+  read-only extension registry; while it is open the content, the surface tabs, the sidebar
+  and the footer blur and dim behind it, while the header stays sharp, the blur easing in and out with the swipe, and reduced
   motion gets both without the move; it resizes by dragging its inner edge,
   stopping short of the full frame and never narrower than its 440px floor, so no view
   scrolls sideways inside it; the keyboard steps it in 32px. Its tabs take one Tab stop: arrows, Home and End move between them,
@@ -117,7 +123,8 @@ the IPC data path all ship. Clicking the Settings tab again leaves settings, so 
 without workspace surfaces is not trapped in them. `tests/e2e/frame-walk.spec.ts` walks the
 frame, including the settings swap and the empty frame such a shell lands on;
 `tests/e2e/strip-overflow.spec.ts` scrolls an overflowing strip past a pinned gear and checks
-that a surface without a sidebar leaves no gutter; and
+that a surface without a sidebar leaves no gutter;
+`tests/e2e/surface-order.spec.ts` drags a tab and finds it in place after a restart; and
 `tests/e2e/approvals.spec.ts` covers the prompt.
 A view is two artifacts — the manifest contribution, the declarative half discovery and the
 tab strip read, and the `defineView` component the renderer bundles from the extension's `./view`
@@ -290,7 +297,9 @@ colour — checked by the contrast gate like every other mode.
 **Components**, each in its own folder with jsdom tests covering the states a design system
 is judged by: Button (primary/secondary/ghost/danger; disabled and loading; a compact `sm`
 size), Input, Textarea, Select, NumberField, Toggle, Tag (a tone is the badge use; the
-`attention` tone marks only a pending decision), Card, List/ListItem, Table, Tabs (one Tab
+`attention` tone marks only a pending decision), Card, List/ListGroup/ListItem (one row for
+every list: a title, a meta line, leading and trailing marks, and actions that show on hover,
+focus or selection; a selectable row is a button named by its title), Table, Tabs (one Tab
 stop, arrow keys between tabs, and given a `panelId` it links each tab to that panel), Dialog (a
 side-placed Dialog is the sheet), Tooltip, Spinner, ProgressBar, Skeleton, EmptyState,
 ErrorState, and the shared Field frame that binds label, description and announced error to
@@ -303,6 +312,22 @@ Settings gear as its last segment), SidebarSection/SidebarItem, SurfaceHeader, S
 (a footer chip: a dot or an icon and words, never a control), Message/MessageEvent,
 Notice (a polite, non-blocking prompt), Drawer (a titled panel that closes on Escape and can
 widen), SettingsPage/SettingsGroup/SettingsRow and ChoiceGroup.
+
+A surface that is a canvas draws three more. CanvasSurface fills the content edge to edge.
+FloatingPanel is the one panel for either edge of it, start or end: a title or tabs, header
+actions, a body that scrolls, an optional inner edge that resizes it, and an optional
+collapse that shrinks it to its icon button in the same corner, folding into that corner
+first unless reduced motion is asked for. ScrollArea is the one scroll
+body; the panels, the drawer, the shell's view and sidebar, and the chat's stream draw
+through it. The chat and the flow designer are built from these, the same as a third
+party's extension would be.
+
+**Scrollbars.** Every scroll area draws a thin scrollbar with no track, and its thumb shows
+only while the pointer is over the area or focus is inside it; high contrast always shows
+it. The rule sits in `component.css` at zero specificity, so a component's own scrollbar
+rule wins. It matters where macOS is set to always show scrollbars: Chromium then draws
+classic ones that take layout width. ScrollArea also keeps a stable gutter and contains
+overscroll, so a body never shifts when its scrollbar appears.
 
 **Contrast gate.** `.scripts/check-contrast.mjs` checks every semantic pair components put
 text or meaning on — text and muted text on window, panel, field, chrome, raised and
@@ -342,17 +367,24 @@ The design canvas is the reference: `make canvas` draws the flow designer page, 
 extension's view is built from the same components (epic 23).
 
 - **Frame.** The canvas fills the workspace tab and is the background. The flows list, the
-  panel and the drawer float 12px in from its edges, framed on every side, so the canvas
-  shows around them as it pans. Fit view keeps the graph clear of the list.
-- **Strip.** Above the canvas: the flow's name, Run now, Save and the Designer panel toggle;
-  under them the proposed notice with Review proposal, the trigger bar, and the run's status
-  with View trace.
-- **Flows list.** New flow, Refresh, search and a status filter over the rows. A row's
+  panel and the drawer are floating panels 12px in from its edges, so the canvas
+  shows around them as it pans. Fit view keeps the graph clear of the list. Nothing sits
+  above the canvas: the flow's name is its row in the list, and its trigger is the start card.
+- **Toolbar.** Run now and Save sit in a bar at the bottom right, under the panel, as wide as
+  its buttons and lifted as high as the panel. Over the canvas' top edge stack the proposed notice with Review proposal, a
+  refused link's reason, a save or run error, and the run's status with View trace.
+- **Empty, loading and error states.** No flow selected, the spinner and a load error stand
+  in the middle of the canvas, as the chat's empty line does in the middle of its stream.
+- **Arrange.** Two buttons under the zoom controls lay the flow out again, left to right or
+  top to bottom, forget every hand-placed card, and fit the view. The direction lives in the
+  view's layout state; cards keep their dots on the sides in either direction.
+- **Flows list.** New flow, Refresh, search and a status filter over the shared list rows,
+  each with the flow's status, id and trigger on its meta line. A row's
   pencil opens the details modal for the name and description; a proposed flow's details
   are read-only until a human activates it.
 - **Panel.** Toolbox and Inspector, one tab each. It resizes by its inner edge, by pointer
-  or arrow keys, and opens and closes from the strip's toggle or its close button. Its width
-  and open state live in the view's layout state (ADR-0015).
+  or arrow keys, and collapses to its button in the same corner, which opens it again. Its
+  width and open state live in the view's layout state (ADR-0015).
 - **Cards and links.** Start, step and end cards. The start is the trigger: its edges are
   derived, to every step with no inputs, and are never stored. A step with no named output
   draws as the end card. A card with more than one field a side folds them into one dot; every
@@ -387,8 +419,10 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **Selection.** The view follows the session the conversation feed names until the person
   picks one. A picked session shows once a feed for it arrives. New session clears the
   stream, and the next prompt carries no session id.
-- **Sessions.** Pinned first, then by local day, newest first; the pin shows on hover and
-  focus. Search filters titles in the view.
+- **Sessions.** Pinned first, then by local day, newest first, in the shared list rows; the
+  pin shows on hover and focus. Search filters titles in the view.
+- **Context.** The context panel collapses to its button in the same corner. The stream and
+  the composer clear a whole panel on both sides, so collapsing it never moves them.
 - **Stream.** An exchange with no reply is working. Its live text comes from the stream the
   reply feed names, until a conversation feed carries the finished reply.
 - **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon, IconButton, Input } from '@anvil/ui';
+import { FloatingPanel, Icon, IconButton, Input, ListGroup, ListItem } from '@anvil/ui';
 import type { ChatSession } from './ChatUiPort';
 import { calculateSessionGroups } from './sessionGroups';
 
@@ -27,83 +27,61 @@ export function SessionList({
       : sessions.filter((session) => session.title.toLowerCase().includes(needle));
   const groups = calculateSessionGroups(matching, now);
   return (
-    <aside className="cv-sessions" aria-label="Sessions">
-      <div className="cv-panel-head">
-        <h3 className="cv-panel-label">Sessions</h3>
-        <IconButton icon="plus" label="New session" onClick={onNewSession} />
+    <FloatingPanel
+      side="start"
+      label="Sessions"
+      title="Sessions"
+      actions={<IconButton icon="plus" label="New session" onClick={onNewSession} />}
+    >
+      <div className="cv-session-search">
+        <Input
+          ariaLabel="Search sessions"
+          placeholder="Search"
+          value={search}
+          onChange={setSearch}
+        />
       </div>
-      <Input ariaLabel="Search sessions" placeholder="Search" value={search} onChange={setSearch} />
-      <div className="cv-session-groups">
-        {groups.length === 0 ? (
-          <p className="cv-session-empty">
-            {sessions.length === 0 ? 'No sessions yet' : 'No session matches'}
-          </p>
-        ) : null}
-        {groups.map((group) => (
-          <section className="cv-session-group" key={group.label} aria-label={group.label}>
-            <h4 className="cv-session-day">{group.label}</h4>
-            <ul className="cv-session-list">
-              {group.sessions.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  isSelected={session.id === selectedSessionId}
-                  onSelect={() => onSelectSession(session.id)}
-                  onTogglePin={() => onTogglePin(session)}
+      {groups.length === 0 ? (
+        <p className="cv-session-empty">
+          {sessions.length === 0 ? 'No sessions yet' : 'No session matches'}
+        </p>
+      ) : null}
+      {groups.map((group) => (
+        <ListGroup key={group.label} label={group.label}>
+          {group.sessions.map((session) => (
+            <ListItem
+              key={session.id}
+              title={session.title}
+              trailing={
+                session.status === 'idle' ? undefined : <SessionGlyph status={session.status} />
+              }
+              isSelected={session.id === selectedSessionId}
+              isEmphasised={session.isUnread}
+              onSelect={() => onSelectSession(session.id)}
+              actions={
+                <IconButton
+                  icon="pin"
+                  label={session.isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
+                  pressed={session.isPinned}
+                  onClick={() => onTogglePin(session)}
                 />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </aside>
+              }
+            />
+          ))}
+        </ListGroup>
+      ))}
+    </FloatingPanel>
   );
 }
 
-function SessionRow({
-  session,
-  isSelected,
-  onSelect,
-  onTogglePin,
-}: {
-  session: ChatSession;
-  isSelected: boolean;
-  onSelect: () => void;
-  onTogglePin: () => void;
-}) {
-  return (
-    <li
-      className="cv-session-row"
-      aria-current={isSelected ? 'true' : undefined}
-      data-unread={session.isUnread ? 'true' : undefined}
-    >
-      <button type="button" className="cv-session" onClick={onSelect}>
-        <span className="cv-session-title">{session.title}</span>
-        {session.status === 'working' ? (
-          <span className="cv-session-glyph" role="img" aria-label="Working">
-            <Icon name="pulse" size={12} />
-          </span>
-        ) : null}
-        {session.status === 'needsInput' ? (
-          <span
-            className="cv-session-glyph"
-            data-tone="attention"
-            role="img"
-            aria-label="Needs input"
-          >
-            <Icon name="alert" size={12} />
-          </span>
-        ) : null}
-      </button>
-      <button
-        type="button"
-        className="cv-pin"
-        aria-label={session.isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
-        aria-pressed={session.isPinned}
-        onClick={onTogglePin}
-      >
-        <Icon name="pin" size={12} />
-      </button>
-    </li>
+function SessionGlyph({ status }: { status: 'working' | 'needsInput' }) {
+  return status === 'working' ? (
+    <span className="cv-session-glyph" role="img" aria-label="Working">
+      <Icon name="pulse" size={12} />
+    </span>
+  ) : (
+    <span className="cv-session-glyph" data-tone="attention" role="img" aria-label="Needs input">
+      <Icon name="alert" size={12} />
+    </span>
   );
 }

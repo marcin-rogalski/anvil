@@ -35,7 +35,7 @@ test('the inspector sheet slides in, and reduced motion skips the slide', async 
   }
 });
 
-test('the sheet floats a little taller than the content beneath it', async () => {
+test('the sheet stands a little past the content, with the footer still below it', async () => {
   const home = makeHome();
   try {
     const app = await launchAnvil(home, '0');
@@ -45,8 +45,13 @@ test('the sheet floats a little taller than the content beneath it', async () =>
       const sheet = await window
         .getByRole('complementary', { name: 'Inspector', exact: true })
         .boundingBox();
-      const body = await window.locator('.shell-body').boundingBox();
-      expect(sheet !== null && body !== null && sheet.height > body.height).toBe(true);
+      const content = await window.locator('.shell-content').boundingBox();
+      const footer = await window.getByRole('contentinfo').boundingBox();
+      if (sheet === null || content === null || footer === null) throw new Error('no layout');
+      expect(sheet.y).toBeLessThan(content.y);
+      expect(sheet.y + sheet.height).toBeGreaterThan(content.y + content.height);
+      expect(sheet.x + sheet.width).toBeGreaterThan(content.x + content.width);
+      expect(sheet.y + sheet.height).toBeLessThan(footer.y + footer.height / 2);
     } finally {
       await app.close();
     }
@@ -154,7 +159,7 @@ test('every inspector view tab carries the icon its extension declares', async (
   }
 });
 
-test('the frame blurs and dims while the sheet is open', async () => {
+test('the frame blurs and dims while the sheet is open, all but the title bar', async () => {
   const home = makeHome();
   try {
     const app = await launchAnvil(home, '0');
@@ -165,10 +170,30 @@ test('the frame blurs and dims while the sheet is open', async () => {
       await expect(footer).toHaveCSS('filter', 'none');
       await openInspectorView(window, 'Log explorer');
       await expect(footer).toHaveCSS('filter', /blur/);
-      await expect(header).toHaveCSS('filter', /blur/);
+      await expect(window.locator('.shell-strip')).toHaveCSS('filter', /blur/);
+      await expect(header).toHaveCSS('filter', 'none');
       await window.getByRole('button', { name: 'Close the inspector', exact: true }).click();
       await expect(footer).toHaveCSS('filter', 'none');
-      await expect(header).toHaveCSS('filter', 'none');
+    } finally {
+      await app.close();
+    }
+  } finally {
+    disposeHome(home);
+  }
+});
+
+test('a press outside the sheet folds it, but a press in the title bar does not', async () => {
+  const home = makeHome();
+  try {
+    const app = await launchAnvil(home, '0');
+    try {
+      const window = await app.firstWindow();
+      const close = window.getByRole('button', { name: 'Close the inspector', exact: true });
+      await openInspectorView(window, 'Log explorer');
+      await window.locator('.shell-title').click();
+      await expect(close).toBeVisible();
+      await window.locator('.shell-view').click({ position: { x: 40, y: 200 } });
+      await expect(close).toBeHidden();
     } finally {
       await app.close();
     }

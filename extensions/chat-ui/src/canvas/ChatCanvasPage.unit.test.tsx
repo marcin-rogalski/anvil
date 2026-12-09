@@ -59,7 +59,7 @@ describe('ChatCanvasPage', () => {
   });
 
   it('lists pinned sessions first, then the rest under their day', () => {
-    const groups = [...markup.matchAll(/<h4 class="cv-session-day">([^<]+)</g)]
+    const groups = [...markup.matchAll(/<h4 class="anvil-list-heading">([^<]+)</g)]
       .slice(0, 3)
       .map((match) => match[1]);
     expect(groups).toEqual(['Pinned', 'Today', 'Yesterday']);
@@ -73,9 +73,9 @@ describe('ChatCanvasPage', () => {
     expect(container.textContent).toContain('flows.run daily-digest');
   });
 
-  it('closes the context panel and reopens it from the surface', async () => {
+  it('collapses the context panel to its button and opens it again', async () => {
     const container = await mount(<ChatSurfaceSample />);
-    await click(container, 'button[aria-label="Close the context panel"]');
+    await click(container, 'button[aria-label="Collapse the context panel"]');
     expect(container.querySelector('[aria-label="Context"]')).toBeNull();
     await click(container, 'button[aria-label="Open the context panel"]');
     expect(container.querySelector('[aria-label="Context"]')).not.toBeNull();
@@ -84,7 +84,7 @@ describe('ChatCanvasPage', () => {
   it('moves a session into Pinned and back to its day', async () => {
     const container = await mount(<ChatSurfaceSample />);
     const groupOf = (title: string) =>
-      [...container.querySelectorAll('.cv-session-row')]
+      [...container.querySelectorAll('.anvil-list-item')]
         .find((row) => row.textContent === title)
         ?.closest('section')
         ?.getAttribute('aria-label');

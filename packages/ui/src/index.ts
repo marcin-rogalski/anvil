@@ -1,5 +1,6 @@
 export { Badge } from './components/Badge/Badge';
 export { Button, type ButtonSize, type ButtonVariant } from './components/Button/Button';
+export { CanvasSurface } from './components/CanvasSurface/CanvasSurface';
 export { Card } from './components/Card/Card';
 export { type Choice, ChoiceGroup } from './components/ChoiceGroup/ChoiceGroup';
 export { Dialog } from './components/Dialog/Dialog';
@@ -7,14 +8,22 @@ export { Drawer } from './components/Drawer/Drawer';
 export { EmptyState } from './components/EmptyState/EmptyState';
 export { ErrorState } from './components/ErrorState/ErrorState';
 export { ExpandableRow } from './components/ExpandableRow/ExpandableRow';
+export {
+  calculatePanelWidth,
+  FloatingPanel,
+  type PanelCollapse,
+  type PanelResize,
+  type PanelSide,
+} from './components/FloatingPanel/FloatingPanel';
 export { Icon, type IconName } from './components/Icon/Icon';
 export { IconButton } from './components/IconButton/IconButton';
 export { Input, type InputType } from './components/Input/Input';
-export { List, ListItem } from './components/List/List';
+export { List, ListGroup, ListItem } from './components/List/List';
 export { Message, MessageEvent, type MessageSpeaker } from './components/Message/Message';
 export { Notice } from './components/Notice/Notice';
 export { NumberField } from './components/NumberField/NumberField';
 export { ProgressBar } from './components/Progress/ProgressBar';
+export { ScrollArea } from './components/ScrollArea/ScrollArea';
 export { SchemaForm, type JsonSchemaNode } from './components/SchemaForm/SchemaForm';
 export { useSchemaForm, type SchemaFormErrors } from './components/SchemaForm/useSchemaForm';
 export type { UiHint } from './components/SchemaForm/SchemaForm';

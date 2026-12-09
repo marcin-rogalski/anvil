@@ -135,8 +135,8 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await window.getByLabel('Binding', { exact: true }).fill('$input.text');
 
     // The floating panel holds the canvas's room, so the wire is drawn with the panel
-    // closed and the canvas refit to the width it leaves.
-    await window.getByRole('button', { name: 'Close the designer panel', exact: true }).click();
+    // collapsed and the canvas refit to the width it leaves.
+    await window.getByRole('button', { name: 'Collapse the designer panel', exact: true }).click();
     await window.getByRole('button', { name: 'Fit View', exact: true }).click();
 
     // The wire: the first node's text output feeds the binding node's path root. Handles
@@ -227,6 +227,29 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       timeout: 10000,
     });
 
+    // Arranging moves the cards and leaves the document as saved.
+    const firstCard = window.locator('.react-flow__node[data-id="echo"]');
+    const secondCard = window.locator('.react-flow__node[data-id="echo-2"]');
+    const arrangeDown = window.getByRole('button', { name: 'Arrange top to bottom', exact: true });
+    await arrangeDown.click();
+    await expect(arrangeDown).toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .poll(async () => {
+        const upper = await firstCard.boundingBox();
+        const lower = await secondCard.boundingBox();
+        return upper !== null && lower !== null && lower.y > upper.y + upper.height;
+      })
+      .toBe(true);
+    await window.getByRole('button', { name: 'Arrange left to right', exact: true }).click();
+    await expect
+      .poll(async () => {
+        const left = await firstCard.boundingBox();
+        const right = await secondCard.boundingBox();
+        return left !== null && right !== null && right.x > left.x + left.width;
+      })
+      .toBe(true);
+    await expect(window.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
     // Run now awaits the run; the waterfall opens with the whole trace — and the binding
     // node only finishes if the wire landed: its capability id came over that edge.
     await window.getByRole('button', { name: 'Run now', exact: true }).click();
@@ -249,17 +272,17 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await expect(
       window
         .getByRole('list', { name: 'Flows', exact: true })
-        .locator('.designer-flow', { hasText: 'Journey flow' }),
+        .locator('.anvil-list-item-main', { hasText: 'Journey flow' }),
     ).toBeVisible({ timeout: 10000 });
     await window
       .getByRole('list', { name: 'Flows', exact: true })
-      .locator('.designer-flow', { hasText: 'Journey flow' })
+      .locator('.anvil-list-item-main', { hasText: 'Journey flow' })
       .click();
     await expect(window.getByRole('button', { name: 'Run now', exact: true })).toBeVisible();
 
-    // The start card is the canvas' only route to the trigger. The panel closed for the wire,
-    // so it reopens from the header toggle before the inspector tab is read.
-    await window.getByRole('button', { name: 'Designer panel', exact: true }).click();
+    // The start card is the canvas' only route to the trigger. The panel collapsed for the
+    // wire, so it opens again from its button before the inspector tab is read.
+    await window.getByRole('button', { name: 'Open the designer panel', exact: true }).click();
     await panelTabs.getByRole('tab', { name: 'Inspector', exact: true }).click();
     const startCard = window.locator('.react-flow__node', {
       has: window.locator('.dv-card.is-start'),
@@ -284,17 +307,25 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     await modal.getByLabel('Name', { exact: true }).fill('Renamed flow');
     await modal.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(modal).toBeHidden();
-    await expect(window.locator('.dl-flow-name')).toHaveText('Renamed flow', { timeout: 10000 });
+    const openRow = flowList.locator('[aria-current="true"]');
+    await expect(openRow).toContainText('Renamed flow', { timeout: 10000 });
     await canvasSave.click();
     await expect(canvasSave).toBeDisabled({ timeout: 10000 });
-    await expect(flowList.locator('.designer-flow', { hasText: 'Renamed flow' })).toBeVisible();
-    await expect(flowList.locator('.designer-flow', { hasText: 'Journey flow' })).toHaveCount(0);
+    await expect(
+      flowList.locator('.anvil-list-item-main', { hasText: 'Renamed flow' }),
+    ).toBeVisible();
+    await expect(
+      flowList.locator('.anvil-list-item-main', { hasText: 'Journey flow' }),
+    ).toHaveCount(0);
 
-    // New flow wins over the row clicked last: the draft stays on the canvas.
+    // New flow wins over the row clicked last: the empty draft stays on the canvas, and the
+    // renamed flow's nodes never come back over it.
     await window.getByRole('button', { name: 'New flow', exact: true }).click();
-    await expect(window.locator('.dl-flow-name')).toHaveText('Untitled flow');
+    await expect(openRow).toHaveCount(0);
+    await expect(window.locator('.react-flow__node[data-id="echo"]')).toHaveCount(0);
     await window.waitForTimeout(500);
-    await expect(window.locator('.dl-flow-name')).toHaveText('Untitled flow');
+    await expect(openRow).toHaveCount(0);
+    await expect(window.locator('.react-flow__node[data-id="echo"]')).toHaveCount(0);
   } finally {
     await app.close();
     rmSync(home, { recursive: true, force: true });

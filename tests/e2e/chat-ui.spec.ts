@@ -29,7 +29,9 @@ test('the chat draws what its show capabilities feed it and records what the per
     const window = await app.firstWindow();
     await openSurface(window, 'Chat');
     const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
-    await expect(conversation.getByText('Ask anything to start a session')).toBeVisible();
+    await expect(
+      window.getByText('Ask anything to start a session', { exact: true }),
+    ).toBeVisible();
     await expect.poll(() => listPayloads(window, 'chat-ui.opened')).toHaveLength(1);
 
     const now = new Date().toISOString();

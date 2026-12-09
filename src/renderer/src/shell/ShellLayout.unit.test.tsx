@@ -299,6 +299,22 @@ describe('ShellLayout', () => {
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('folds the inspector on a press outside it, but not on one in the title bar or the sheet', async () => {
+    await renderShell();
+    const press = (target: Element | null) =>
+      act(async () => {
+        target?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      });
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Inspector"]')?.click(),
+    );
+    await press(container.querySelector('.shell-title'));
+    await press(container.querySelector('aside[aria-label="Inspector"] [role="tabpanel"]'));
+    expect(container.querySelector('aside[aria-label="Inspector"]')).not.toBeNull();
+    await press(container.querySelector('.shell-view'));
+    expect(container.querySelector('aside[aria-label="Inspector"]')).toBeNull();
+  });
+
   it('toggles the inspector with ⌥⌘I', async () => {
     await renderShell();
     const press = () =>

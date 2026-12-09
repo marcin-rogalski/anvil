@@ -7,6 +7,7 @@ import {
   Spinner,
   StatusChip,
   SurfaceTabs,
+  useViewLayout,
 } from '@anvil/ui';
 import { getIpcClient } from '@anvil/sdk';
 import type { IpcResponse } from '@anvil/sdk';
@@ -23,6 +24,7 @@ import {
   SETTINGS_SECTIONS,
   type ResolvedSettingsSection,
 } from './settingsSections';
+import { sortSurfacesBySavedOrder } from './surfaceOrder';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { useAppPreferences } from './appPreferences';
 import { findLastSurfaceId, saveLastSurfaceId } from './lastSurface';
@@ -48,6 +50,9 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [reviewedApprovalId, setReviewedApprovalId] = useState<string | undefined>(undefined);
+  const [shellLayout, changeShellLayout] = useViewLayout('shell', {
+    surfaceOrder: [] as readonly string[],
+  });
   const preferences = useAppPreferences();
   const isApprovalNoticeShown = preferences?.showApprovalPrompt ?? true;
   // Fixed at the first render: a later change in Settings must not move the surface.
@@ -108,7 +113,10 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
         : settingsSectionId === undefined || listing !== undefined
           ? { kind: 'app', section: FIRST_SETTINGS_SECTION }
           : undefined;
-  const surfaces = entries.filter((entry) => entry.region === 'workspace');
+  const surfaces = sortSurfacesBySavedOrder(
+    entries.filter((entry) => entry.region === 'workspace'),
+    shellLayout.surfaceOrder,
+  );
   const inspectorViews = entries.filter((entry) => entry.region === 'inspector');
   const selected =
     surfaces.find((entry) => entry.id === selectedId) ??
@@ -150,6 +158,19 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
     setSelectedId(id);
     onNavigate('');
   };
+
+  // A press outside the sheet folds it. The title bar is left alone, so its own toggle
+  // decides there, and a dialog opened over the frame does not count as outside.
+  useEffect(() => {
+    if (!isInspectorOpen) return;
+    const foldOnOutsidePress = (event: PointerEvent): void => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest('.anvil-drawer, .shell-header, [role="dialog"]') !== null) return;
+      setIsInspectorOpen(false);
+    };
+    document.addEventListener('pointerdown', foldOnOutsidePress);
+    return () => document.removeEventListener('pointerdown', foldOnOutsidePress);
+  }, [isInspectorOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -194,22 +215,27 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
           />
         </div>
       </header>
-      <div className="shell-strip">
-        <SurfaceTabs
-          tabs={surfaces.map((entry) => ({ id: entry.id, label: entry.title, icon: entry.icon }))}
-          value={activeTabId}
-          onChange={selectSurface}
-        />
-      </div>
       <div className="shell-body" data-sidebar={sidebar === undefined ? 'none' : undefined}>
         {sidebar === undefined ? null : (
-          <aside className="shell-sidebar" aria-label={`${sidebarTitle} sidebar`}>
+          <aside className="shell-sidebar anvil-scroll" aria-label={`${sidebarTitle} sidebar`}>
             {sidebar}
           </aside>
         )}
         <main className="shell-content">
+          <div className="shell-strip">
+            <SurfaceTabs
+              tabs={surfaces.map((entry) => ({
+                id: entry.id,
+                label: entry.title,
+                icon: entry.icon,
+              }))}
+              value={activeTabId}
+              onChange={selectSurface}
+              onReorder={(ids) => changeShellLayout({ surfaceOrder: ids })}
+            />
+          </div>
           <div
-            className="shell-view"
+            className="shell-view anvil-scroll"
             role="tabpanel"
             aria-labelledby={activeTabId === '' ? undefined : `surface-tab-${activeTabId}`}
           >

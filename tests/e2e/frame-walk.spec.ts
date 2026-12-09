@@ -24,7 +24,7 @@ test('the frame lands on the flow designer, swaps the settings sidebar and keeps
       .poll(() =>
         window.evaluate(() => {
           let worst = 0;
-          for (const el of document.querySelectorAll('.dl-sidebar, .dl-side-panel-body')) {
+          for (const el of document.querySelectorAll('.anvil-floating-panel-body')) {
             worst = Math.max(worst, el.scrollWidth - el.clientWidth);
           }
           return worst;

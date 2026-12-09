@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { IconButton, Tabs } from '@anvil/ui';
-import { ColumnResizeHandle } from './ColumnResizeHandle';
+import { FloatingPanel, Tabs } from '@anvil/ui';
 import { PANEL_WIDTH } from './designerColumns';
 
 const TABS = [
@@ -11,43 +10,47 @@ const TABS = [
 
 type PanelTab = (typeof TABS)[number]['id'];
 
-/** The floating panel on the canvas' right edge: the toolbox and the inspector, one tab each. */
+/** The panel on the canvas' end edge: the toolbox and the inspector, one tab each. Collapsed,
+    it is one button in the same corner. */
 export function DesignerSidePanel({
-  isOpen,
+  isCollapsed,
   widthPx,
   onResize,
-  onClose,
+  onCollapsedChange,
   toolbox,
   inspector,
 }: {
-  isOpen: boolean;
+  isCollapsed: boolean;
   widthPx: number;
   onResize: (widthPx: number) => void;
-  onClose: () => void;
+  onCollapsedChange: (isCollapsed: boolean) => void;
   toolbox: ReactNode;
   inspector: ReactNode;
 }) {
   const [tab, setTab] = useState<PanelTab>('toolbox');
-  if (!isOpen) return null;
   return (
-    <aside className="dl-side-panel" aria-label="Designer panel" style={{ width: widthPx }}>
-      <ColumnResizeHandle
-        label="Resize the designer panel"
-        edge="start"
-        widthPx={widthPx}
-        {...PANEL_WIDTH}
-        onResize={onResize}
-      />
-      <header className="dl-side-panel-head">
+    <FloatingPanel
+      side="end"
+      label="Designer panel"
+      title={
         <Tabs
           tabs={TABS}
           value={tab}
           onChange={(id) => setTab(id as PanelTab)}
           ariaLabel="Designer panel sections"
         />
-        <IconButton icon="close" label="Close the designer panel" onClick={onClose} />
-      </header>
-      <div className="dl-side-panel-body">{tab === 'toolbox' ? toolbox : inspector}</div>
-    </aside>
+      }
+      widthPx={widthPx}
+      resize={{ label: 'Resize the designer panel', ...PANEL_WIDTH, onResize }}
+      collapse={{
+        isCollapsed,
+        icon: 'inspector',
+        collapseLabel: 'Collapse the designer panel',
+        expandLabel: 'Open the designer panel',
+        onCollapsedChange,
+      }}
+    >
+      {tab === 'toolbox' ? toolbox : inspector}
+    </FloatingPanel>
   );
 }

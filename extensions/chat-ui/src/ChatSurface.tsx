@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { IconButton } from '@anvil/ui';
+import { CanvasSurface, ScrollArea } from '@anvil/ui';
 import type { ChatSession, ShowContextInput, ShowConversationInput } from './ChatUiPort';
 import { Composer } from './Composer';
 import { ContextPanel, calculateContextPercent } from './ContextPanel';
@@ -42,7 +42,7 @@ export function ChatSurface({
   now: Date;
   actions: ChatSurfaceActions;
 }) {
-  const [isContextOpen, setIsContextOpen] = useState(true);
+  const [isContextCollapsed, setIsContextCollapsed] = useState(false);
   const streamRef = useRef<HTMLDivElement>(null);
   const entries = conversation?.entries ?? [];
   const lastEntry = entries.at(-1);
@@ -53,14 +53,10 @@ export function ChatSurface({
     if (stream !== null) stream.scrollTop = stream.scrollHeight;
   }, [entries.length, liveReply?.text]);
   return (
-    <div className="cv-surface" data-context-open={isContextOpen ? 'true' : 'false'}>
-      <div className="cv-stream" role="log" aria-label="Conversation" ref={streamRef}>
+    <CanvasSurface className="cv-surface">
+      <ScrollArea className="cv-stream" logLabel="Conversation" ref={streamRef}>
         <div className="cv-column">
-          {entries.length === 0 ? (
-            <p className="cv-stream-empty">
-              {selectedSessionId === undefined ? 'Ask anything to start a session' : 'Loading…'}
-            </p>
-          ) : (
+          {entries.length === 0 ? null : (
             <TurnStream
               entries={entries}
               liveReply={liveReply}
@@ -69,7 +65,12 @@ export function ChatSurface({
             />
           )}
         </div>
-      </div>
+      </ScrollArea>
+      {entries.length === 0 ? (
+        <p className="cv-stream-empty">
+          {selectedSessionId === undefined ? 'Ask anything to start a session' : 'Loading…'}
+        </p>
+      ) : null}
       <div className="cv-dock">
         <div className="cv-column">
           <Composer
@@ -80,7 +81,7 @@ export function ChatSurface({
             queuedPrompts={conversation?.queuedPrompts ?? []}
             onSubmitPrompt={actions.onSubmitPrompt}
             onStop={actions.onStop}
-            onOpenContext={() => setIsContextOpen(true)}
+            onOpenContext={() => setIsContextCollapsed(false)}
             onRemoveQueuedPrompt={actions.onRemoveQueuedPrompt}
             onAttach={actions.onAttach}
             onRemoveAttachment={actions.onRemoveAttachment}
@@ -95,21 +96,12 @@ export function ChatSurface({
         onTogglePin={actions.onTogglePin}
         onNewSession={actions.onNewSession}
       />
-      {isContextOpen ? (
-        <ContextPanel
-          context={context}
-          onClose={() => setIsContextOpen(false)}
-          onCompact={actions.onCompact}
-        />
-      ) : (
-        <span className="cv-context-reopen">
-          <IconButton
-            icon="inspector"
-            label="Open the context panel"
-            onClick={() => setIsContextOpen(true)}
-          />
-        </span>
-      )}
-    </div>
+      <ContextPanel
+        context={context}
+        isCollapsed={isContextCollapsed}
+        onCollapsedChange={setIsContextCollapsed}
+        onCompact={actions.onCompact}
+      />
+    </CanvasSurface>
   );
 }

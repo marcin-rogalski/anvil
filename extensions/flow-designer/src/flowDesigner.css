@@ -13,59 +13,6 @@
   gap: var(--anvil-space-3);
 }
 
-.designer-flow-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.designer-flow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--anvil-space-1);
-  width: 100%;
-  padding: var(--anvil-space-2) var(--anvil-space-3);
-  background: transparent;
-  border: var(--anvil-border-width) solid var(--anvil-border);
-  border-radius: var(--anvil-radius-md);
-  color: var(--anvil-fg);
-  text-align: left;
-  cursor: pointer;
-}
-
-.designer-flow:hover {
-  background: color-mix(in srgb, var(--anvil-fg) 5%, transparent);
-}
-
-.designer-flow.is-open {
-  border-color: var(--anvil-accent);
-}
-
-.designer-flow:focus-visible {
-  outline: var(--anvil-ring-width) solid var(--anvil-focus);
-  outline-offset: 2px;
-}
-
-.designer-flow-name {
-  font-size: var(--anvil-text-md);
-  font-weight: 600;
-}
-
-.designer-flow-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--anvil-space-2);
-  flex-wrap: wrap;
-}
-
-.designer-flow-trigger {
-  color: var(--anvil-fg-muted);
-  font-size: var(--anvil-text-xs);
-}
-
 .designer-mono {
   font-family: var(--anvil-font-mono);
   font-size: var(--anvil-text-xs);
@@ -136,26 +83,12 @@
 
 /* The controls clear the floating flow list, its inset included, on the canvas' left edge. */
 .react-flow__panel.react-flow__controls.designer-canvas-controls {
-  left: calc(260px + var(--anvil-space-3) + var(--anvil-space-4));
-}
-
-.designer-connection-error {
-  position: absolute;
-  top: var(--anvil-space-3);
-  left: var(--anvil-space-3);
-  right: var(--anvil-space-3);
-  z-index: 10;
-  margin: 0;
-  padding: var(--anvil-space-2) var(--anvil-space-3);
-  background: color-mix(in srgb, var(--anvil-danger) 12%, transparent);
-  border: var(--anvil-border-width) solid var(--anvil-danger);
-  border-radius: var(--anvil-radius-sm);
-  color: var(--anvil-fg);
-  font-size: var(--anvil-text-sm);
+  left: calc(var(--anvil-panel-width) + var(--anvil-space-3) + var(--anvil-space-4));
 }
 
 .designer-notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--anvil-space-2);
   margin: 0;
@@ -164,25 +97,6 @@
   border: var(--anvil-border-width) solid var(--anvil-accent);
   border-radius: var(--anvil-radius-sm);
   font-size: var(--anvil-text-sm);
-}
-
-.designer-trigger-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--anvil-space-2);
-  padding: var(--anvil-space-2) var(--anvil-space-3);
-  border: var(--anvil-border-width) solid var(--anvil-border);
-  border-radius: var(--anvil-radius-sm);
-  font-size: var(--anvil-text-sm);
-}
-
-.designer-trigger-summary {
-  color: var(--anvil-fg-muted);
-  font-family: var(--anvil-font-mono);
-  font-size: var(--anvil-text-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .designer-trigger-actions {
@@ -367,6 +281,12 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Between the list and the panel the canvas can be narrow: the button wraps under the text
+   rather than squeezing it into a column. */
+.designer-notice-text {
+  flex: 1 1 12rem;
 }
 
 .designer-notice .anvil-button {

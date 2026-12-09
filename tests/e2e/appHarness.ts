@@ -1,13 +1,28 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 
 const repoExtensions = fileURLToPath(new URL('../../extensions', import.meta.url));
+const webhookIntakeFixture = fileURLToPath(
+  new URL('../fixtures/extensions/webhook-intake', import.meta.url),
+);
+
+// The shipped extensions plus the test-only webhook intake: a first-party root approves
+// itself, which an external folder would not, and no shipped extension owns an HTTP flow.
+export const makeFirstPartyRootWithWebhookIntake = (home: string): string => {
+  const root = join(home, 'first-party');
+  cpSync(repoExtensions, root, {
+    recursive: true,
+    filter: (source) => basename(source) !== 'node_modules',
+  });
+  cpSync(webhookIntakeFixture, join(root, 'webhook-intake'), { recursive: true });
+  return root;
+};
 
 export async function freePort(): Promise<number> {
   const server = createServer();

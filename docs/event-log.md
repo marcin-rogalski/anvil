@@ -12,8 +12,8 @@ interface Fact {
   id: string; // ULID — time-ordered, globally unique
   seq: number; // monotonic per-database sequence — the real ordering spine
   time: string; // ISO 8601, when it happened (may differ from append time)
-  type: string; // namespaced, registered: "sensor.note", "extension.approved"
-  source: string; // registered source id: "marcin", "ha-bridge", "flow:sensor-note"
+  type: string; // namespaced, registered: "chat-ui.promptSubmitted", "extension.approved"
+  source: string; // registered source id: "marcin", "ha-bridge", "flow:chat.prompt"
   traceId: string; // one conversation/run/workflow; OTel-style correlation
   spanId?: string;
   parentSpanId?: string;
@@ -31,12 +31,12 @@ choose one.
 
 One bus carries two grades of message:
 
-|                   | Fact                                                    | Signal                                         |
-| ----------------- | ------------------------------------------------------- | ---------------------------------------------- |
-| Logged            | yes — durable, queryable, replayable                    | no — ephemeral                                 |
-| Dispatched on bus | yes                                                     | yes                                            |
-| Consumers         | everyone (filtered by type)                             | only attached subscribers (e.g. `stream:<id>`) |
-| Examples          | `sensor.note`, `extension.approved`, `trigger.rejected` | stream chunks, cursor/typing indicators        |
+|                   | Fact                                                                | Signal                                         |
+| ----------------- | ------------------------------------------------------------------- | ---------------------------------------------- |
+| Logged            | yes — durable, queryable, replayable                                | no — ephemeral                                 |
+| Dispatched on bus | yes                                                                 | yes                                            |
+| Consumers         | everyone (filtered by type)                                         | only attached subscribers (e.g. `stream:<id>`) |
+| Examples          | `chat-ui.promptSubmitted`, `extension.approved`, `trigger.rejected` | stream chunks, cursor/typing indicators        |
 
 The distinction is what keeps the log from exploding: a long provider reply writes **one**
 completion fact, while its chunks travel as signals (see `docs/streaming.md`).

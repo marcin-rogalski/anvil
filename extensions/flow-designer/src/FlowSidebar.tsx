@@ -16,7 +16,7 @@ import { FlowList } from './FlowList';
 
 type FlowSummary = IpcResponse<'flows.list'>['flows'][number];
 
-/** The shell's left menu for the designer: the list, its filters, and the details modal. */
+/** The flow list panel's body: the list, its filters, and the details modal. */
 export function FlowSidebar() {
   const selectedFlowId = useSelectedFlowId();
   const [listings, setListings] = useState<FlowSummary[] | undefined>(undefined);

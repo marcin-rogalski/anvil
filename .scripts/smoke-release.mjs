@@ -1,11 +1,13 @@
 // The release gate, run against the packaged artifact: window, log, listener, MCP mount,
 // extensions and scheduler must behave as in dev, and no build-machine path may survive
-// packaging. Two starts: the first creates the schema, the second runs every check.
+// packaging. Three starts: the first creates the schema, the second runs every check, the
+// third proves the HTTP listener through a fixture extension.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { _electron as electron } from '@playwright/test';
 
@@ -111,13 +113,6 @@ const window = await second.firstWindow({ timeout: 30000 });
 await window.getByRole('button', { name: 'Chat', exact: true }).waitFor({ timeout: 15000 });
 check('shell renders', true);
 
-const webhook = await fetch(`http://127.0.0.1:${secondPort}/hooks/sensor-note`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ note: 'smoke', threadId: 'chat' }),
-});
-check('webhook answers', webhook.status === 202, String(webhook.status));
-
 const initialised = await mcpCall(secondPort, 'initialize', {
   protocolVersion: '2025-06-18',
   capabilities: {},
@@ -143,7 +138,7 @@ const capabilities = await mcpCall(
   session,
 );
 const capabilityText = JSON.stringify(capabilities.message?.result ?? {});
-check('approved extension loaded', capabilityText.includes('sensor.record'));
+check('approved extension loaded', capabilityText.includes('sessions.start'));
 
 await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
 await window.getByRole('row').first().waitFor({ timeout: 10000 });
@@ -162,6 +157,45 @@ for (let i = 0; i < 40; i += 1) {
 smokeDb.close();
 check('scheduled flow fires', fired > 0, String(fired));
 
+await second.close();
+
+// Start three: no shipped extension owns an HTTP flow, so the listener is proved with the
+// test-only webhook intake fixture as the first-party root, on a database of its own.
+const intakeRoot = fileURLToPath(new URL('../tests/fixtures/extensions', import.meta.url));
+const intakeDbPath = join(profile, 'intake.db');
+const intakePort = await freePort();
+const third = await electron.launch({
+  executablePath: binary,
+  args: launchArgs,
+  env: {
+    ...process.env,
+    ANVIL_DB_PATH: intakeDbPath,
+    ANVIL_WEBHOOK_PORT: String(intakePort),
+    ANVIL_FIRST_PARTY_EXTENSIONS: intakeRoot,
+  },
+});
+await third.firstWindow({ timeout: 30000 });
+const webhook = await fetch(`http://127.0.0.1:${intakePort}/hooks/webhook-intake`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ note: 'smoke', threadId: 'chat' }),
+});
+check('webhook answers', webhook.status === 202, String(webhook.status));
+
+const intakeDb = new DatabaseSync(intakeDbPath, { readOnly: true });
+let notes = 0;
+for (let i = 0; i < 40; i += 1) {
+  const rows = intakeDb
+    .prepare("SELECT COUNT(*) AS n FROM facts WHERE type = 'webhookIntake.noteReceived'")
+    .all();
+  notes = Number(rows[0]?.n ?? 0);
+  if (notes > 0) break;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+intakeDb.close();
+check('webhook note recorded', notes > 0, String(notes));
+await third.close();
+
 let machinePaths = '';
 try {
   machinePaths = execFileSync('grep', ['-rl', process.env.HOME ?? '/Users/build', appPath], {
@@ -173,7 +207,6 @@ try {
 }
 check('no build-machine paths', machinePaths === '', machinePaths.split('\n')[0] ?? '');
 
-await second.close();
 rmSync(home, { recursive: true, force: true });
 
 console.log(JSON.stringify({ failures, details }, null, 2));

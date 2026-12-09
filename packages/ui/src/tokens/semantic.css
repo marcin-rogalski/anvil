@@ -67,6 +67,8 @@
   --anvil-sidebar-width: 232px;
   --anvil-footer-height: 28px;
   --anvil-drawer-width: 440px;
+  --anvil-panel-width: 264px;
+  --anvil-floating-top: var(--anvil-space-3);
 }
 
 [data-theme="light"] {

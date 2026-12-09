@@ -9,6 +9,29 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The sensors extension is gone. The webhook e2e and the release smoke load a test-only
+  intake fixture as first-party, and the architecture's worked example is one chat turn
+  (epic 25, sensors).
+- Scrollbars are thin and trackless everywhere; the thumb shows on hover or focus, and always
+  in high contrast, so a classic macOS scrollbar no longer covers a list (epic 25, scrollbars).
+- The designer has no strip above the canvas: Run now and Save sit at the bottom right
+  under the panel, the notices float over the top edge, and an empty, loading or error
+  canvas shows its message in the middle (epic 25, designer header).
+- The canvas controls arrange a flow left to right or top to bottom, dropping hand-placed
+  cards and fitting the view (epic 25, auto-arrange).
+- Surface tabs reorder by drag or `⌥⇧` and the arrows; the order is kept across restarts
+  (epic 25, surface tabs).
+- `@anvil/ui` draws a canvas surface's panels: `FloatingPanel` serves either edge, resizes,
+  and can collapse to its button in the same corner, folding into it unless reduced motion
+  is asked for; the designer and the chat use it, so a collapsed panel leaves a button where
+  it was (epic 25, floating panel).
+- One list row, `ListItem`, with `ListGroup` for headed groups, draws the flow list and the
+  session list; row actions show on hover, focus or selection (epic 25, list).
+- The surface tabs float over the content, the inspector sheet stands past the content with
+  the footer below its bottom edge, a press outside it folds it, and it no longer blurs the
+  title bar; every scroll body draws through `ScrollArea` (epic 25, shell tabs and sheet).
+- Collapsing the chat's context panel no longer resizes the composer, and the empty stream's
+  line stands in its middle (epic 25, chat context).
 - The chat is a workspace tab: `extensions/chat-ui` owns its port, four `chat-ui.show*`
   capabilities a flow calls and eight `chat-ui.*` facts it records, and names no other
   extension. The canvas page draws the same components (epic 24, chat-ui).

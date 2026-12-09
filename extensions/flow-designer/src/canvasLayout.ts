@@ -39,8 +39,12 @@ export interface CanvasGraph {
 // A document node may well be called "start"; the trigger's card cannot collide with one.
 export const TRIGGER_NODE_ID = '__start';
 
+export type ArrangeDirection = 'right' | 'down';
+
 const COLUMN_WIDTH = 280;
 const ROW_HEIGHT = 140;
+// Cards are taller than a row once their fields show; a layer going down leaves room for them.
+const LAYER_HEIGHT = 220;
 
 export function filterFlows<T extends FlowListItem>(
   flows: readonly T[],
@@ -56,7 +60,11 @@ export function filterFlows<T extends FlowListItem>(
 
 // Flow documents carry no positions: the layout derives from the graph's shape, so the
 // same document always opens the same way and reopening a flow never moves a node.
-export function toCanvasGraph(flow: Flow): CanvasGraph {
+export function toCanvasGraph(flow: Flow, direction: ArrangeDirection = 'right'): CanvasGraph {
+  const placeAt = (depth: number, rank: number) =>
+    direction === 'down'
+      ? { x: rank * COLUMN_WIDTH, y: depth * LAYER_HEIGHT }
+      : { x: depth * COLUMN_WIDTH, y: rank * ROW_HEIGHT };
   const depths = layoutDepths(flow);
   const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
   const columns = new Map<number, string[]>();
@@ -76,7 +84,7 @@ export function toCanvasGraph(flow: Flow): CanvasGraph {
       const node = nodesById.get(nodeId);
       nodes.push({
         id: nodeId,
-        position: { x: depth * COLUMN_WIDTH, y: row * ROW_HEIGHT },
+        position: placeAt(depth, row),
         data: { label: nodeId, detail: node?.capability ?? node?.binding ?? 'step' },
       });
     });
@@ -99,16 +107,13 @@ export function toCanvasGraph(flow: Flow): CanvasGraph {
     target: node.id,
     label: '',
   }));
-  const firstColumn = nodes.filter((node) => node.position.x === 0);
+  const firstLayerSize = nodes.filter((node) => (depths.get(node.id) ?? 0) === 0).length;
   const start: CanvasNode | undefined =
     nodes.length === 0
       ? undefined
       : {
           id: TRIGGER_NODE_ID,
-          position: {
-            x: -COLUMN_WIDTH,
-            y: ((firstColumn.length - 1) / 2) * ROW_HEIGHT,
-          },
+          position: placeAt(-1, (firstLayerSize - 1) / 2),
           data: { label: 'Start', detail: flow.trigger.kind },
         };
   return { nodes, edges, start, derivedEdges };

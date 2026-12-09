@@ -81,7 +81,7 @@ describe('FlowSidebar', () => {
     const { container, unmount } = await mountSidebar(() => ({
       flows: [summaryOf('flow-1', 'Digest', 'active'), summaryOf('flow-2', 'Echo', 'proposed')],
     }));
-    expect(container.querySelectorAll('.dl-flow-row')).toHaveLength(2);
+    expect(container.querySelectorAll('.anvil-list-item')).toHaveLength(2);
     expect(container.textContent).toContain('Digest');
     expect(container.textContent).toContain('Echo');
     const pencil = container.querySelector('button[aria-label="Edit details of Echo"]');
@@ -102,7 +102,7 @@ describe('FlowSidebar', () => {
       setValue?.call(search, 'Echo');
       search?.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(container.querySelectorAll('.dl-flow-row')).toHaveLength(1);
+    expect(container.querySelectorAll('.anvil-list-item')).toHaveLength(1);
     expect(container.textContent).toContain('Echo');
     await act(async () => {
       setValue?.call(search, 'nothing');

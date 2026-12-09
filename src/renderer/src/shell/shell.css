@@ -3,7 +3,7 @@
 .shell {
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: var(--anvil-header-height) auto minmax(0, 1fr) var(--anvil-footer-height);
+  grid-template-rows: var(--anvil-header-height) minmax(0, 1fr) var(--anvil-footer-height);
   height: 100vh;
   overflow: hidden;
   background: var(--anvil-chrome);
@@ -19,15 +19,13 @@
   box-sizing: border-box;
 }
 
-/* The header and strip are the window's title bar: they drag the window, their controls do not. */
-.shell-header,
-.shell-strip {
+/* The header is the window's title bar: it drags the window, its controls do not. */
+.shell-header {
   -webkit-app-region: drag;
   user-select: none;
 }
 
-.shell-header button,
-.shell-strip [role="tablist"] {
+.shell-header button {
   -webkit-app-region: no-drag;
 }
 
@@ -62,12 +60,23 @@
   white-space: nowrap;
 }
 
+/* The surface tabs float over the top of the content; only the pill takes the pointer. */
 .shell-strip {
+  position: absolute;
+  top: var(--anvil-space-3);
+  right: 0;
+  left: 0;
+  z-index: 4;
   display: flex;
-  align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: var(--anvil-space-1) var(--anvil-space-4) var(--anvil-space-3);
+  padding: 0 var(--anvil-space-4);
+  pointer-events: none;
+}
+
+.shell-strip > .anvil-surface-tabs {
+  box-shadow: var(--anvil-shadow-raised);
+  pointer-events: auto;
 }
 
 .shell-body {
@@ -83,12 +92,20 @@
 }
 
 .shell-sidebar {
-  min-height: 0;
-  overflow: auto;
   padding: 0 var(--anvil-space-2) var(--anvil-space-3) var(--anvil-space-3);
 }
 
+/* Content and floating panels start below the tab pill: its inset, its height and a gap. */
 .shell-content {
+  --anvil-floating-top: calc(
+    var(--anvil-space-3) +
+    var(--anvil-tab-height) +
+    6px +
+    var(--anvil-border-width) *
+    2 +
+    var(--anvil-space-2)
+  );
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -102,9 +119,19 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  padding: var(--anvil-space-5);
-  overflow: auto;
+  padding: var(--anvil-floating-top) var(--anvil-space-5) var(--anvil-space-5);
+}
+
+/* A canvas surface fills the content edge to edge and scrolls inside its own panels. */
+.shell-view:has(> .anvil-canvas-surface) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+
+.shell-view > .anvil-canvas-surface {
+  flex: 1;
+  margin: 0;
 }
 
 .shell-view > :first-child {
@@ -112,9 +139,9 @@
   margin-bottom: auto;
 }
 
-/* A settings page reads from the top, and its own padding is the frame's. */
+/* A settings page reads from the top, and its own padding is the frame's below the tabs. */
 .shell-view:has(> .anvil-settings-page) {
-  padding: 0;
+  padding: calc(var(--anvil-floating-top) - var(--anvil-space-5)) 0 0;
 }
 
 .shell-view > .anvil-settings-page {
@@ -163,32 +190,33 @@
   overflow: clip;
 }
 
-/* While the sheet is open the frame steps back: blur and dim everything it floats over,
-   the header included. A closing sheet is excluded so the scrim fades out with its swipe. */
-.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) > .shell-header,
+/* While the sheet is open the frame steps back: blur and dim everything it floats over but
+   the title bar. A closing sheet is excluded so the scrim fades out with its swipe. */
 .shell:has(> .shell-body > .anvil-drawer:not([data-closing])) > .shell-footer,
 .shell:has(> .shell-body > .anvil-drawer:not([data-closing])) .shell-sidebar,
+.shell:has(> .shell-body > .anvil-drawer:not([data-closing])) .shell-strip,
 .shell:has(> .shell-body > .anvil-drawer:not([data-closing])) .shell-view {
   filter: blur(3px) brightness(0.75);
 }
 
 /* The scrim eases in and out with the sheet; reduced motion snaps it. */
 @media (prefers-reduced-motion: no-preference) {
-  .shell-header,
   .shell-footer,
   .shell-sidebar,
+  .shell-strip,
   .shell-view {
     transition: filter 240ms ease;
   }
 }
 
-/* The sheet runs a little past the content row so it reads floating over the frame. */
+/* The sheet stands a little past the content on three sides so it reads lifted off the
+   frame; the footer stays below it, so its bottom edge shows. */
 .shell-body > .anvil-drawer {
   position: absolute;
   z-index: 5;
-  top: 0;
-  right: 0;
-  bottom: calc(-1 * var(--anvil-space-3));
+  top: calc(-1 * var(--anvil-space-1));
+  right: var(--anvil-space-1);
+  bottom: calc(-1 * var(--anvil-space-1));
 }
 
 .shell-footer-system {

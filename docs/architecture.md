@@ -60,7 +60,8 @@ packages/sdk       public extension API: defineCapability, defineView, blackboar
 packages/ui        design system: tokens (three layers), components, schema→form renderer,
                    log explorer components
 src/               Electron shell (workspace root package): main, preload, renderer (React)
-extensions/        first-party: approvals, flow-designer (canvas), log-explorer, sensors
+extensions/        first-party: approvals, chat-ui, context, flow-designer (canvas), log-explorer,
+                   provider, sessions
 ```
 
 The composition root follows the standard three-way split: `composedDriven.ts`,
@@ -95,18 +96,22 @@ Cross-cutting: **streaming** (`docs/streaming.md`) for high-volume ephemeral con
                             └───────────────────────────────────┘
 ```
 
-## Walkthrough: one webhook turn
+## Walkthrough: one chat turn
 
-1. An external system POSTs to `/hooks/sensor-note` → the sensors extension records the fact
-   `sensor.note` carrying `{ note, threadId }` under a fresh `traceId`.
-2. `FactConsumer` (driving) matches it against active flows: flow `sensor.note` has
-   `trigger: { kind: "http", … }` → `StartFlowRunUsecase` begins a run **under the fact's
-   trace**: one intake is one trace, and its waterfall is the intake.
-3. The flow's nodes execute in order — `sensor.record` appends the note to the log — and the
-   run's facts close the trace beside the trigger fact.
-4. Attached views see the append at once: the bridge pushes `facts.appended` to every surface
-   that listens, and the log explorer folds it into its open page.
-5. The exchange stays bounded: one fact per intake, never one per field.
+1. A person sends a prompt in the chat view → the view records the fact
+   `chat-ui.promptSubmitted` carrying the prompt and the session, under a fresh `traceId`.
+2. `FactConsumer` (driving) matches it against active flows: the shipped flow `chat.prompt`
+   has `trigger: { kind: "event", type: "chat-ui.promptSubmitted" }` → `StartFlowRunUsecase`
+   begins a run **under the fact's trace**: one prompt is one trace, and its waterfall is
+   the turn.
+3. The flow's nodes execute in order — `sessions.start` → `sessions.getHistory` →
+   `context.build` → `provider.chat` → `sessions.recordReplyOutcome` — and the run's facts
+   close the trace beside the trigger fact.
+4. `provider.chat` streams the reply over a stream: its chunks are signals, and the log
+   keeps one completion fact (`docs/streaming.md`). The view attaches and shows the reply as
+   it grows.
+5. Attached views see every append at once: the bridge pushes `facts.appended` to every
+   surface that listens, and the log explorer folds it into its open page.
 
-The same mechanics serve a temperature sensor (HTTP trigger → flow → notify capability) and
+The same mechanics serve an HTTP webhook (HTTP trigger → flow → notify capability) and
 a cron job (schedule trigger → condition node → capabilities). One system, no special cases.

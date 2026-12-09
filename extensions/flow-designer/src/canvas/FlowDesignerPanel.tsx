@@ -1,16 +1,17 @@
-import { useCallback, useState } from 'react';
+import { type CSSProperties, useCallback, useState } from 'react';
 import type { Trigger } from '@anvil/sdk';
 import {
   Button,
   buildTraceTree,
+  CanvasSurface,
   Drawer,
   EmptyState,
-  IconButton,
+  FloatingPanel,
   Select,
   Tag,
   TraceWaterfall,
 } from '@anvil/ui';
-import { INITIAL_COLUMNS } from '../designerColumns';
+import { calculatePanelClearance, INITIAL_COLUMNS } from '../designerColumns';
 import type { DesignerColumns } from '../designerColumns';
 import { DesignerSidePanel } from '../DesignerSidePanel';
 import { FlowDetailsForm } from '../FlowDetailsModal';
@@ -51,7 +52,7 @@ function findFlowBy(flowId: string): FlowFixture {
   return FLOW_LIST_FIXTURES.find((flow) => flow.flowId === flowId) ?? FIRST_FLOW;
 }
 
-/** The designer as the app draws it: the strip above, the canvas behind, the panels over it. */
+/** The designer as the app draws it: the canvas behind, the panels and the toolbar over it. */
 export function FlowDesignerPanel({
   initialFlowId = FIRST_FLOW.flowId,
   initialOverlay,
@@ -74,113 +75,105 @@ export function FlowDesignerPanel({
   const detailsFlow = findFlowBy(detailsFlowId);
   return (
     <DropZoneScope>
-      <section className="dl-editor">
-        <header className="dl-editor-header">
-          <span className="dl-flow-name">{flow.name}</span>
-          <div className="dl-editor-header-end">
-            <FlowActions size="sm" onRun={() => setHasRun(true)} />
-            <IconButton
-              icon="inspector"
-              label="Designer panel"
-              pressed={columns.isPanelOpen}
-              onClick={() => changeColumns({ isPanelOpen: !columns.isPanelOpen })}
-            />
-          </div>
-        </header>
-        <div className="dl-flow-meta">
-          {flow.status === 'proposed' ? (
-            <p className="designer-notice" role="status">
-              <Tag tone="accent">proposed</Tag> The head is an agent proposal — this shows the
-              document as proposed; it fires only once a human activates it.
-              <Button variant="secondary" onClick={() => setOverlay('proposal')}>
-                Review proposal
+      <CanvasSurface
+        className="dl-editor has-toolbar"
+        style={{ '--dl-panel-clearance': calculatePanelClearance(columns) } as CSSProperties}
+      >
+        <FloatingPanel side="start" label="Flow list" title="Flows">
+          <div className="dl-sidebar">
+            <div className="dl-sidebar-head">
+              <Button variant="primary" size="sm" onClick={noop}>
+                New flow
               </Button>
-            </p>
-          ) : null}
-          <div className="designer-trigger-bar">
-            <Tag tone="neutral">{flow.triggerKind}</Tag>
-            <span className="designer-trigger-summary">{flow.triggerDetail}</span>
-          </div>
-          {hasRun ? (
-            <p className="designer-run-status" role="status">
-              <span>{runOutcomeText('completed', undefined, undefined)}</span>
-              <Button variant="ghost" onClick={() => setOverlay('trace')}>
-                View trace
+              <Button variant="secondary" size="sm" onClick={noop}>
+                Refresh
               </Button>
-            </p>
-          ) : null}
-        </div>
-        <div className="dl-editor-body">
-          <aside className="dl-flow-panel" aria-label="Flow list">
-            <div className="dl-sidebar">
-              <div className="dl-sidebar-head">
-                <Button variant="primary" size="sm" onClick={noop}>
-                  New flow
-                </Button>
-                <Button variant="secondary" size="sm" onClick={noop}>
-                  Refresh
-                </Button>
-              </div>
-              <FlowSearch />
-              <Select
-                label="Status"
-                value="all"
-                onChange={noop}
-                options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'active', label: 'Active' },
-                ]}
-              />
-              <FlowList
-                flows={FLOW_LIST_FIXTURES}
-                selectedFlowId={selectedFlowId}
-                onSelectFlow={setSelectedFlowId}
-                onEditDetails={(flowId) => {
-                  setDetailsFlowId(flowId);
-                  setOverlay('details');
-                }}
-              />
             </div>
-          </aside>
-          <div className="designer-canvas">
-            <DesignFrame
-              fragment={PANEL_FRAGMENT}
-              isExpanded={false}
-              isInteractive
-              onSelectNode={setSelectedNode}
+            <FlowSearch />
+            <Select
+              label="Status"
+              value="all"
+              onChange={noop}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'active', label: 'Active' },
+              ]}
+            />
+            <FlowList
+              flows={FLOW_LIST_FIXTURES}
+              selectedFlowId={selectedFlowId}
+              onSelectFlow={setSelectedFlowId}
+              onEditDetails={(flowId) => {
+                setDetailsFlowId(flowId);
+                setOverlay('details');
+              }}
             />
           </div>
-          <DesignerSidePanel
-            isOpen={columns.isPanelOpen}
-            widthPx={columns.panelWidthPx}
-            onResize={(panelWidthPx) => changeColumns({ panelWidthPx })}
-            onClose={() => changeColumns({ isPanelOpen: false })}
-            toolbox={
-              <section className="designer-section">
-                <h3 className="designer-section-title">Toolbox</h3>
-                <DesignPalette groups={PALETTE_GROUPS} />
-              </section>
-            }
-            inspector={<EditorInspector selectedNode={selectedNode} />}
+        </FloatingPanel>
+        <div className="designer-canvas">
+          <DesignFrame
+            fragment={PANEL_FRAGMENT}
+            isExpanded={false}
+            isInteractive
+            onSelectNode={setSelectedNode}
           />
-          <Drawer
-            open={overlay === 'trace' || overlay === 'proposal'}
-            onClose={closeOverlay}
-            title={overlay === 'proposal' ? 'Proposal review' : 'Trace'}
-          >
-            {overlay === 'proposal' ? (
-              <ProposalDecision
-                meta={PROPOSAL_META}
-                diff={PROPOSAL_DIFF}
-                onDecide={async () => closeOverlay()}
-              />
-            ) : (
-              <div className="designer-trace-panel">
-                <TraceWaterfall nodes={RUN_TRACE} onSelect={noop} />
-              </div>
-            )}
-          </Drawer>
         </div>
+        <div className="dl-canvas-top">
+          <div className="dl-canvas-notices">
+            {flow.status === 'proposed' ? (
+              <p className="designer-notice" role="status">
+                <Tag tone="accent">proposed</Tag>
+                <span className="designer-notice-text">
+                  An agent proposed this flow. It runs once a human activates it.
+                </span>
+                <Button variant="secondary" onClick={() => setOverlay('proposal')}>
+                  Review proposal
+                </Button>
+              </p>
+            ) : null}
+            {hasRun ? (
+              <p className="designer-run-status" role="status">
+                <span>{runOutcomeText('completed', undefined, undefined)}</span>
+                <Button variant="ghost" onClick={() => setOverlay('trace')}>
+                  View trace
+                </Button>
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="dl-canvas-toolbar" role="toolbar" aria-label="Flow actions">
+          <FlowActions size="sm" onRun={() => setHasRun(true)} />
+        </div>
+        <DesignerSidePanel
+          isCollapsed={!columns.isPanelOpen}
+          widthPx={columns.panelWidthPx}
+          onResize={(panelWidthPx) => changeColumns({ panelWidthPx })}
+          onCollapsedChange={(isCollapsed) => changeColumns({ isPanelOpen: !isCollapsed })}
+          toolbox={
+            <section className="designer-section">
+              <h3 className="designer-section-title">Toolbox</h3>
+              <DesignPalette groups={PALETTE_GROUPS} />
+            </section>
+          }
+          inspector={<EditorInspector selectedNode={selectedNode} />}
+        />
+        <Drawer
+          open={overlay === 'trace' || overlay === 'proposal'}
+          onClose={closeOverlay}
+          title={overlay === 'proposal' ? 'Proposal review' : 'Trace'}
+        >
+          {overlay === 'proposal' ? (
+            <ProposalDecision
+              meta={PROPOSAL_META}
+              diff={PROPOSAL_DIFF}
+              onDecide={async () => closeOverlay()}
+            />
+          ) : (
+            <div className="designer-trace-panel">
+              <TraceWaterfall nodes={RUN_TRACE} onSelect={noop} />
+            </div>
+          )}
+        </Drawer>
         {overlay === 'details' ? (
           <FramedDialog title="Flow details">
             <FlowDetailsForm
@@ -191,7 +184,7 @@ export function FlowDesignerPanel({
             />
           </FramedDialog>
         ) : null}
-      </section>
+      </CanvasSurface>
     </DropZoneScope>
   );
 }

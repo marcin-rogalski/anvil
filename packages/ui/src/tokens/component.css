@@ -20,6 +20,29 @@
   }
 }
 
+/* Scrollbars stay thin and trackless, and the thumb shows only where the pointer or focus
+   is. :where() keeps a component's own scrollbar rule in charge. */
+:where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+:where(*:hover, *:focus-within) {
+  scrollbar-color: var(--anvil-border-strong) transparent;
+}
+
+/* A panel drag owns the pointer: no text selects and the cursor holds over everything. */
+:root[data-anvil-resizing],
+:root[data-anvil-resizing] * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* High contrast never hides where a scroll area ends. */
+:where([data-theme="high-contrast"] *) {
+  scrollbar-color: var(--anvil-border-strong) transparent;
+}
+
 .anvil-placeholder {
   padding: var(--anvil-space-2) var(--anvil-space-4);
   color: var(--anvil-fg);
@@ -249,28 +272,312 @@
   padding: var(--anvil-space-4);
 }
 
-/* list */
+/* list: one row shape for every list, built in or extension */
 .anvil-list {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.anvil-list-group + .anvil-list-group {
+  margin-top: var(--anvil-space-3);
+}
+
+.anvil-list-heading {
+  margin: 0;
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .anvil-list-item {
-  padding: var(--anvil-space-2) var(--anvil-space-3);
-  border-bottom: var(--anvil-border-width) solid var(--anvil-border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: var(--anvil-border-width) solid transparent;
+  border-radius: var(--anvil-radius-sm);
   color: var(--anvil-fg);
   font-size: var(--anvil-text-md);
 }
 
-.anvil-list-item:last-child {
-  border-bottom: none;
+.anvil-list-item:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 6%, transparent);
 }
 
 .anvil-list-item[data-selected] {
-  background: color-mix(in srgb, var(--anvil-accent) 12%, transparent);
+  background: var(--anvil-selected);
+}
+
+[data-theme="high-contrast"] .anvil-list-item[data-selected] {
+  border-color: var(--anvil-fg);
+}
+
+.anvil-list-item-main {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  min-width: 0;
+  min-height: 30px;
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.anvil-list-item-main {
+  cursor: pointer;
+}
+
+button.anvil-list-item-main:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: -2px;
+}
+
+.anvil-list-item-leading,
+.anvil-list-item-trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--anvil-space-1);
+  color: var(--anvil-fg-muted);
+}
+
+.anvil-list-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.anvil-list-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anvil-list-item[data-selected] .anvil-list-item-title,
+.anvil-list-item[data-emphasised] .anvil-list-item-title {
+  font-weight: 600;
+}
+
+.anvil-list-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--anvil-space-1) var(--anvil-space-2);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-sm);
+}
+
+/* Row actions stay out of the way until the row is pointed at, focused or selected;
+   a pressed action, like a pin, stays visible because it carries state. */
+.anvil-list-item-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding-right: var(--anvil-space-1);
+}
+
+.anvil-list-item-actions > :not([aria-pressed="true"]) {
+  opacity: 0;
+}
+
+.anvil-list-item:hover .anvil-list-item-actions > *,
+.anvil-list-item:focus-within .anvil-list-item-actions > *,
+.anvil-list-item[data-selected] .anvil-list-item-actions > * {
+  opacity: 1;
+}
+
+/* scroll area: the one scroll body, so every scrolling region shows the same thumb */
+.anvil-scroll {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* canvas surface: the view fills the content edge to edge and panels float over it */
+.anvil-canvas-surface {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* floating panel: one panel for either edge of a canvas surface */
+.anvil-floating-panel {
+  position: absolute;
+  top: var(--anvil-floating-top);
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--anvil-panel-width);
+  max-width: calc(100% - var(--anvil-space-3) * 2);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised);
+  box-shadow: var(--anvil-shadow-sheet);
+  color: var(--anvil-fg);
+}
+
+.anvil-floating-panel[data-side="start"] {
+  left: var(--anvil-space-3);
+}
+
+.anvil-floating-panel[data-side="end"] {
+  right: var(--anvil-space-3);
+}
+
+.anvil-floating-panel[data-height="fill"] {
+  bottom: var(--anvil-space-3);
+}
+
+.anvil-floating-panel[data-height="content"] {
+  max-height: calc(100% - var(--anvil-floating-top) - var(--anvil-space-3));
+}
+
+.anvil-floating-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--anvil-space-2);
+  min-height: var(--anvil-control-height);
+  padding: var(--anvil-space-2) var(--anvil-space-2) var(--anvil-space-1) var(--anvil-space-3);
+}
+
+.anvil-floating-panel-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--anvil-text-md);
+  font-weight: 600;
+}
+
+.anvil-floating-panel-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--anvil-space-1);
+  margin-left: auto;
+}
+
+.anvil-floating-panel-body {
+  flex: 1;
+  padding: var(--anvil-space-1) var(--anvil-space-2) var(--anvil-space-3);
+}
+
+.anvil-floating-panel-collapsed {
+  position: absolute;
+  top: var(--anvil-floating-top);
+  z-index: 3;
+  padding: var(--anvil-space-1);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised);
+  box-shadow: var(--anvil-shadow-sheet);
+}
+
+.anvil-floating-panel-collapsed[data-side="start"] {
+  left: var(--anvil-space-3);
+}
+
+.anvil-floating-panel-collapsed[data-side="end"] {
+  right: var(--anvil-space-3);
+}
+
+/* A fold clips the panel down to its button's box in the same corner, and an unfold plays it
+   back; reduced motion swaps them at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .anvil-floating-panel[data-motion] {
+    --panel-fold-keep: calc(
+      100% -
+      var(--anvil-control-height) -
+      var(--anvil-space-2) -
+      var(--anvil-border-width) *
+      2
+    );
+    pointer-events: none;
+  }
+
+  .anvil-floating-panel[data-side="end"][data-motion="folding"] {
+    animation: anvil-panel-fold-end 200ms ease-in forwards;
+  }
+
+  .anvil-floating-panel[data-side="end"][data-motion="unfolding"] {
+    animation: anvil-panel-fold-end 220ms ease-out reverse;
+  }
+
+  .anvil-floating-panel[data-side="start"][data-motion="folding"] {
+    animation: anvil-panel-fold-start 200ms ease-in forwards;
+  }
+
+  .anvil-floating-panel[data-side="start"][data-motion="unfolding"] {
+    animation: anvil-panel-fold-start 220ms ease-out reverse;
+  }
+}
+
+@keyframes anvil-panel-fold-end {
+  from {
+    clip-path: inset(0 0 0 0 round var(--anvil-radius-lg));
+  }
+
+  to {
+    clip-path: inset(
+      0 0 var(--panel-fold-keep) var(--panel-fold-keep) round var(--anvil-radius-lg)
+    );
+    opacity: 0.6;
+  }
+}
+
+@keyframes anvil-panel-fold-start {
+  from {
+    clip-path: inset(0 0 0 0 round var(--anvil-radius-lg));
+  }
+
+  to {
+    clip-path: inset(
+      0 var(--panel-fold-keep) var(--panel-fold-keep) 0 round var(--anvil-radius-lg)
+    );
+    opacity: 0.6;
+  }
+}
+
+/* The drag handle straddles the panel's inner edge; the keyboard steps it instead. */
+.anvil-floating-panel-resize {
+  position: absolute;
+  top: var(--anvil-radius-lg);
+  bottom: var(--anvil-radius-lg);
+  z-index: 1;
+  width: 8px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: col-resize;
+}
+
+.anvil-floating-panel-resize:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+}
+
+.anvil-floating-panel[data-side="start"] > .anvil-floating-panel-resize {
+  right: -5px;
+}
+
+.anvil-floating-panel[data-side="end"] > .anvil-floating-panel-resize {
+  left: -5px;
 }
 
 /* table */
@@ -815,6 +1122,33 @@
   color: var(--anvil-fg);
 }
 
+.anvil-surface-tab[draggable="true"] {
+  position: relative;
+}
+
+.anvil-surface-tab[data-dragging] {
+  opacity: 0.5;
+}
+
+/* The bar sits inside the pill: the scroll strip clips anything past the first tab's edge. */
+.anvil-surface-tab[data-drop]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--anvil-accent);
+}
+
+.anvil-surface-tab[data-drop="before"]::after {
+  left: 0;
+}
+
+.anvil-surface-tab[data-drop="after"]::after {
+  right: 0;
+}
+
 .anvil-surface-tab[aria-selected="true"] {
   border-color: var(--anvil-segment-thumb-border);
   background: var(--anvil-segment-thumb);
@@ -1137,16 +1471,15 @@
   margin-top: var(--anvil-space-2);
 }
 
-/* drawer: a raised panel that slides over the content from the right */
+/* drawer: a raised sheet that slides over the content from the right */
 .anvil-drawer {
   position: relative;
   display: flex;
   flex-direction: column;
   width: var(--anvil-drawer-width);
   max-width: 100%;
-  border-top: var(--anvil-border-width) solid var(--anvil-border);
-  border-left: var(--anvil-border-width) solid var(--anvil-border);
-  border-top-left-radius: var(--anvil-radius-lg);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
   background: var(--anvil-raised);
   box-shadow: var(--anvil-shadow-sheet);
   color: var(--anvil-fg);
@@ -1217,8 +1550,6 @@
 
 .anvil-drawer-body {
   flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 
 .anvil-drawer .anvil-table th {

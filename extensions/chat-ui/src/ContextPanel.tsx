@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@anvil/ui';
+import { Button, FloatingPanel } from '@anvil/ui';
 import type { ShowContextInput } from './ChatUiPort';
 
 // chat.css colours five layers; a sixth reuses the first colour.
@@ -10,28 +10,41 @@ export function calculateContextPercent(context: ShowContextInput): number {
   return Math.round((used / context.windowTokens) * 100);
 }
 
-/** The floating context panel: the plan the model will see, layer by layer. */
+/** The floating context panel: the plan the model will see, layer by layer. Collapsed, it is
+    one button in the same corner. */
 export function ContextPanel({
   context,
-  onClose,
+  isCollapsed,
+  onCollapsedChange,
   onCompact,
 }: {
   context: ShowContextInput | undefined;
-  onClose: () => void;
+  isCollapsed: boolean;
+  onCollapsedChange: (isCollapsed: boolean) => void;
   onCompact: () => void;
 }) {
   return (
-    <aside className="cv-context" aria-label="Context">
-      <div className="cv-panel-head">
-        <h3 className="cv-panel-label">Context</h3>
-        <IconButton icon="close" label="Close the context panel" onClick={onClose} />
+    <FloatingPanel
+      side="end"
+      label="Context"
+      title="Context"
+      height="content"
+      collapse={{
+        isCollapsed,
+        icon: 'inspector',
+        collapseLabel: 'Collapse the context panel',
+        expandLabel: 'Open the context panel',
+        onCollapsedChange,
+      }}
+    >
+      <div className="cv-context">
+        {context === undefined ? (
+          <p className="cv-context-empty">Nothing measured yet</p>
+        ) : (
+          <ContextPlan context={context} onCompact={onCompact} />
+        )}
       </div>
-      {context === undefined ? (
-        <p className="cv-context-empty">Nothing measured yet</p>
-      ) : (
-        <ContextPlan context={context} onCompact={onCompact} />
-      )}
-    </aside>
+    </FloatingPanel>
   );
 }
 

@@ -58,7 +58,7 @@ test('the canvas renders and pans a 200-node flow', async () => {
     await window.getByRole('button', { name: 'Refresh', exact: true }).click();
     await window
       .getByRole('list', { name: 'Flows', exact: true })
-      .locator('.designer-flow', { hasText: 'Perf smoke' })
+      .locator('.anvil-list-item-main', { hasText: 'Perf smoke' })
       .click();
 
     // The render budget: every node of the chain, plus the trigger's card, appears within
@@ -67,16 +67,16 @@ test('the canvas renders and pans a 200-node flow', async () => {
       timeout: 10000,
     });
 
-    // Pan from the pane's top area, 40px right of the floating flow list: the chain is one
-    // row the fit centres vertically, so the top holds no node — the drag moves the canvas,
-    // not a node. The bottom-left holds the zoom controls and the right edge the panel.
+    // Pan from a quarter down the pane, 40px right of the floating flow list: the chain is
+    // one row the fit centres vertically, so the drag moves the canvas, not a node. The top
+    // edge holds the proposed notice, the bottom-left the zoom controls, the right the panel.
     const viewport = window.locator('.react-flow__viewport');
     const before = await viewport.getAttribute('style');
     const pane = await window.locator('.react-flow__pane').boundingBox();
     if (pane === null) {
       throw new Error('the canvas pane is not on screen');
     }
-    const from = { x: pane.x + 300, y: pane.y + 40 };
+    const from = { x: pane.x + 300, y: pane.y + pane.height / 4 };
     await window.mouse.move(from.x, from.y);
     await window.mouse.down();
     for (let step = 1; step <= 5; step += 1) {

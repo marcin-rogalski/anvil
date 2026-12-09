@@ -353,12 +353,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
 
-  extensions/sensors:
-    dependencies:
-      '@anvil/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-
   extensions/sessions:
     dependencies:
       '@anvil/sdk':

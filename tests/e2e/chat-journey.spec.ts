@@ -35,13 +35,17 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     let window = await app.firstWindow();
     await openSurface(window, 'Chat');
     const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
-    await expect(conversation.getByText('Ask anything to start a session')).toBeVisible();
+    await expect(
+      window.getByText('Ask anything to start a session', { exact: true }),
+    ).toBeVisible();
 
     // One turn: the prompt streams back as the stub speaks it, word by word.
     await send(window, 'Hello, world');
     await expect(conversation.getByText('from the local stub')).toBeVisible({ timeout: 20000 });
     await expect.poll(() => listFacts(window, ['session.reply.completed'])).toHaveLength(1);
-    await expect(window.locator('.cv-session', { hasText: 'Hello, world' })).toBeVisible();
+    await expect(
+      window.locator('.anvil-list-item-main', { hasText: 'Hello, world' }),
+    ).toBeVisible();
 
     // Stop: the second reply is cut off mid-stream, and the partial text stays in the log.
     await send(window, 'Second prompt');
@@ -85,7 +89,7 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     window = await app.firstWindow();
     await openSurface(window, 'Chat');
     const restored = window.getByRole('log', { name: 'Conversation', exact: true });
-    await window.locator('.cv-session', { hasText: 'Hello, world' }).click();
+    await window.locator('.anvil-list-item-main', { hasText: 'Hello, world' }).click();
     await expect(restored.getByText('Hello, world', { exact: true })).toBeVisible({
       timeout: 15000,
     });

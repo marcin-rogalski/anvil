@@ -142,7 +142,7 @@ describe('ChatView', () => {
     await feed('conversation', CONVERSATION);
     expect(container.textContent).toContain('Digest for Tuesday');
     expect(container.textContent).toContain('Summarise yesterday in one line.');
-    expect(find(container, '.cv-session-row[aria-current="true"]').textContent).toBe(
+    expect(find(container, '.anvil-list-item[data-selected]').textContent).toBe(
       'Digest for Tuesday',
     );
   });
@@ -180,7 +180,7 @@ describe('ChatView', () => {
     const container = await mount();
     await feed('sessions', SESSIONS);
     await feed('conversation', CONVERSATION);
-    const other = [...container.querySelectorAll<HTMLElement>('.cv-session')].find(
+    const other = [...container.querySelectorAll<HTMLElement>('.anvil-list-item-main')].find(
       (row) => row.textContent === 'Rename the inbox flow',
     );
     await act(async () => other?.click());

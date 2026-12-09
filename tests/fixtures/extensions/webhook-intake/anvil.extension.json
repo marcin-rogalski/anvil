@@ -1,0 +1,28 @@
+{
+  "id": "fixture.webhook-intake",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["webhookIntake.recordNote"],
+    "factTypes": [
+      {
+        "type": "webhookIntake.noteReceived",
+        "description": "A note an external system posted into a thread."
+      }
+    ],
+    "flows": [
+      {
+        "id": "webhookIntake.note",
+        "name": "Webhook note intake",
+        "trigger": {
+          "kind": "http",
+          "method": "POST",
+          "path": "/hooks/webhook-intake",
+          "body": { "note": "string", "threadId": "string" }
+        },
+        "nodes": [{ "id": "record", "capability": "webhookIntake.recordNote" }],
+        "edges": []
+      }
+    ]
+  }
+}

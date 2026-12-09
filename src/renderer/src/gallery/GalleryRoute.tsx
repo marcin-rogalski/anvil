@@ -366,9 +366,9 @@ export function GalleryRoute() {
               }
             >
               <List ariaLabel="Recent flows">
-                <ListItem selected>sensor-bridge</ListItem>
-                <ListItem>nightly-report</ListItem>
-                <ListItem>inbox-triage</ListItem>
+                <ListItem title="webhook-intake" meta="active" isSelected onSelect={() => {}} />
+                <ListItem title="nightly-report" meta="inactive" onSelect={() => {}} />
+                <ListItem title="inbox-triage" meta="proposed" onSelect={() => {}} />
               </List>
             </Card>
             <Card>body without a header</Card>

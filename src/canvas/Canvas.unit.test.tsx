@@ -37,26 +37,27 @@ describe('Canvas', () => {
 
   it('floats the list and the panel over the canvas, as the app draws them', () => {
     const sidebar = panel.slice(
-      panel.indexOf('class="dl-flow-panel"'),
+      panel.indexOf('class="anvil-floating-panel" data-side="start"'),
       panel.indexOf('class="designer-canvas"'),
     );
+    expect(sidebar).toContain('aria-label="Flow list"');
     expect(sidebar).toContain('aria-label="Flows"');
     expect(sidebar).toContain('data-icon="pencil"');
     expect(panel).toContain('aria-label="Designer panel"');
     expect(panel).toContain('aria-label="Resize the designer panel"');
-    expect(panel).toContain('aria-label="Close the designer panel"');
+    expect(panel).toContain('aria-label="Collapse the designer panel"');
     expect(panel).not.toContain('All flows');
   });
 
-  it('keeps the editor header to the flow name, running, saving and the panel switch', () => {
-    const header = panel.slice(
-      panel.indexOf('class="dl-editor-header"'),
-      panel.indexOf('class="dl-editor-body"'),
+  it('floats running and saving over the canvas, with no strip above it and no panel switch', () => {
+    const toolbar = panel.slice(panel.indexOf('class="dl-canvas-toolbar"'));
+    expect(panel).not.toContain('class="dl-editor-header"');
+    expect(panel.indexOf('class="anvil-canvas-surface dl-editor"')).toBeLessThan(
+      panel.indexOf('class="dl-canvas-toolbar"'),
     );
-    expect(header).toContain('>Morning digest<');
-    expect(header).not.toContain('>active<');
-    expect(panel).toContain('>Run now<');
-    expect(panel).toContain('aria-label="Designer panel" aria-pressed="true"');
+    expect(toolbar).toContain('>Run now<');
+    expect(toolbar).toContain('>Save<');
+    expect(panel).not.toContain('aria-label="Designer panel" aria-pressed');
     expect(panel).not.toContain('>Edit trigger<');
     expect(panel).not.toContain('>History<');
   });

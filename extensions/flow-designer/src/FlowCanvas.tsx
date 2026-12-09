@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Edge, Node, NodeChangeset, NodeProps, XYPosition } from '@xyflow/react';
 import {
   Background,
+  ControlButton,
   Controls,
   Handle,
   Position,
@@ -12,6 +13,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Flow, FlowEdge } from '@anvil/sdk';
+import { Icon } from '@anvil/ui';
 import { CanvasDropContext } from './canvas/canvasDrop';
 import { getPortClassName, HandlePort, NodeCard, useFoldedFields } from './canvas/designNode';
 import type { DesignNodeData, PortProps } from './canvas/designNode';
@@ -19,6 +21,7 @@ import './canvas/designNode.css';
 import { CursorNode, LinkDropSinkProvider } from './canvas/linkDrag';
 import type { LinkDrop } from './canvas/linkDrag';
 import { toCanvasGraph } from './canvasLayout';
+import type { ArrangeDirection } from './canvasLayout';
 import { CANVAS_FIT_PADDING } from './designerColumns';
 import {
   edgeForAttempt,
@@ -40,43 +43,26 @@ interface NodeCardData {
   readonly isEditable: boolean;
 }
 
-export function FlowCanvas({
-  flow,
-  positions,
-  schemas,
-  canEdit,
-  selectedNodeId,
-  onSelectNode,
-  onDropCapability,
-  onRemoveNodes,
-  onConnectEdge,
-  onRemoveEdges,
-}: {
-  flow: Flow;
-  positions: Readonly<Record<string, XYPosition>>;
-  schemas: ReadonlyMap<string, CapabilitySchemas>;
-  canEdit: boolean;
-  selectedNodeId: string | undefined;
-  onSelectNode: (nodeId: string | undefined) => void;
-  onDropCapability: (capabilityId: string, position: XYPosition) => void;
-  onRemoveNodes: (nodeIds: readonly string[]) => void;
-  onConnectEdge: (edge: FlowEdge) => void;
-  onRemoveEdges: (edges: readonly FlowEdge[]) => void;
-}) {
+interface FlowCanvasProps {
+  readonly flow: Flow;
+  readonly positions: Readonly<Record<string, XYPosition>>;
+  readonly schemas: ReadonlyMap<string, CapabilitySchemas>;
+  readonly canEdit: boolean;
+  readonly selectedNodeId: string | undefined;
+  readonly arrangeDirection: ArrangeDirection;
+  readonly onSelectNode: (nodeId: string | undefined) => void;
+  readonly onDropCapability: (capabilityId: string, position: XYPosition) => void;
+  readonly onRemoveNodes: (nodeIds: readonly string[]) => void;
+  readonly onConnectEdge: (edge: FlowEdge) => void;
+  readonly onRemoveEdges: (edges: readonly FlowEdge[]) => void;
+  readonly onConnectionProblemChange: (problem: string | undefined) => void;
+  readonly onArrange: (direction: ArrangeDirection) => void;
+}
+
+export function FlowCanvas(props: FlowCanvasProps) {
   return (
     <ReactFlowProvider>
-      <FlowCanvasInner
-        flow={flow}
-        positions={positions}
-        schemas={schemas}
-        canEdit={canEdit}
-        selectedNodeId={selectedNodeId}
-        onSelectNode={onSelectNode}
-        onDropCapability={onDropCapability}
-        onRemoveNodes={onRemoveNodes}
-        onConnectEdge={onConnectEdge}
-        onRemoveEdges={onRemoveEdges}
-      />
+      <FlowCanvasInner {...props} />
     </ReactFlowProvider>
   );
 }
@@ -95,26 +81,17 @@ function FlowCanvasInner({
   schemas,
   canEdit,
   selectedNodeId,
+  arrangeDirection,
   onSelectNode,
   onDropCapability,
   onRemoveNodes,
   onConnectEdge,
   onRemoveEdges,
-}: {
-  flow: Flow;
-  positions: Readonly<Record<string, XYPosition>>;
-  schemas: ReadonlyMap<string, CapabilitySchemas>;
-  canEdit: boolean;
-  selectedNodeId: string | undefined;
-  onSelectNode: (nodeId: string | undefined) => void;
-  onDropCapability: (capabilityId: string, position: XYPosition) => void;
-  onRemoveNodes: (nodeIds: readonly string[]) => void;
-  onConnectEdge: (edge: FlowEdge) => void;
-  onRemoveEdges: (edges: readonly FlowEdge[]) => void;
-}) {
+  onConnectionProblemChange,
+  onArrange,
+}: FlowCanvasProps) {
   const [nodes, setNodes] = useState<Node[]>([]);
-  const [connectionError, setConnectionError] = useState<string | undefined>(undefined);
-  const { screenToFlowPosition, setEdges } = useReactFlow();
+  const { fitView, screenToFlowPosition, setEdges } = useReactFlow();
   const selectedRef = useRef<string | undefined>(undefined);
   // The nodes the user moved by hand keep that spot; every other node follows the derived
   // layout on each re-seed, so a committed link or a new node re-arranges the graph.
@@ -133,8 +110,10 @@ function FlowCanvasInner({
   // The document is the source; the canvas state is a view of it. A re-seed keeps
   // wherever a node was dragged (local state first), then a dropped placement, then
   // the derived layout — positions are ephemeral and never enter the document.
+  const [arrangeCount, setArrangeCount] = useState(0);
+  const fittedArrangeCountRef = useRef(0);
   const reseed = useCallback((): void => {
-    const graph = toCanvasGraph(flow);
+    const graph = toCanvasGraph(flow, arrangeDirection);
     const nodesById = new Map(flow.nodes.map((node) => [node.id, node]));
     setNodes((current) => {
       const dragged = new Map(current.map((node) => [node.id, node.position]));
@@ -208,11 +187,23 @@ function FlowCanvasInner({
         className: 'designer-derived-edge',
       })),
     ]);
-  }, [flow, positions, schemas, setEdges, canEdit]);
+  }, [flow, positions, schemas, setEdges, canEdit, arrangeDirection]);
+
+  // An arrange forgets every hand-placed spot, so the whole flow follows the layout again.
+  // The fit waits for the re-seed that sees the view's new direction and cleared drops.
+  const arrange = (direction: ArrangeDirection): void => {
+    movedRef.current = new Set();
+    onArrange(direction);
+    setArrangeCount((count) => count + 1);
+  };
 
   useEffect(() => {
     reseed();
-  }, [reseed]);
+    if (arrangeCount === fittedArrangeCountRef.current) return;
+    fittedArrangeCountRef.current = arrangeCount;
+    // xyflow applies a fit with the next node update: the one this re-seed just queued.
+    void fitView({ padding: CANVAS_FIT_PADDING });
+  }, [reseed, arrangeCount, fitView]);
 
   useEffect(() => {
     const element = frameRef.current;
@@ -241,14 +232,14 @@ function FlowCanvasInner({
       const attempt = attemptOf(edge);
       const problem = findConnectionProblem(flow, schemas, attempt);
       if (problem !== undefined) {
-        setConnectionError(problem);
+        onConnectionProblemChange(problem);
         reseed();
         return;
       }
       const flowEdge = edgeForAttempt(attempt);
       if (flowEdge !== undefined) added.push(flowEdge);
     }
-    setConnectionError(undefined);
+    onConnectionProblemChange(undefined);
     if (removedEdges.length > 0) onRemoveEdges(removedEdges);
     for (const edge of added) onConnectEdge(edge);
   };
@@ -259,11 +250,6 @@ function FlowCanvasInner({
       className={canEdit ? 'designer-canvas-frame' : 'designer-canvas-frame is-readonly'}
       aria-label="Flow canvas"
     >
-      {connectionError === undefined ? null : (
-        <p className="designer-connection-error" role="alert">
-          {connectionError}
-        </p>
-      )}
       <LinkDropSinkProvider value={canEdit ? commitDrop : undefined}>
         <ReactFlow
           nodes={nodes}
@@ -282,7 +268,7 @@ function FlowCanvasInner({
             if (canEdit) onSelectNode(node.id);
           }}
           onPaneClick={() => {
-            setConnectionError(undefined);
+            onConnectionProblemChange(undefined);
             if (canEdit) onSelectNode(undefined);
           }}
           nodesDraggable={canEdit}
@@ -298,7 +284,24 @@ function FlowCanvasInner({
             showInteractive={false}
             className="designer-canvas-controls"
             fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
-          />
+          >
+            <ControlButton
+              aria-label="Arrange left to right"
+              title="Arrange left to right"
+              aria-pressed={arrangeDirection === 'right'}
+              onClick={() => arrange('right')}
+            >
+              <Icon name="arrangeRight" />
+            </ControlButton>
+            <ControlButton
+              aria-label="Arrange top to bottom"
+              title="Arrange top to bottom"
+              aria-pressed={arrangeDirection === 'down'}
+              onClick={() => arrange('down')}
+            >
+              <Icon name="arrangeDown" />
+            </ControlButton>
+          </Controls>
         </ReactFlow>
       </LinkDropSinkProvider>
     </section>

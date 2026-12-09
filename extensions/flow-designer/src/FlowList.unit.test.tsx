@@ -21,7 +21,7 @@ describe('FlowList', () => {
         onEditDetails={() => {}}
       />,
     );
-    expect(markup.match(/class="dl-flow-row( is-selected)?"/g)).toHaveLength(2);
+    expect(markup.match(/<li class="anvil-list-item"/g)).toHaveLength(2);
     expect(markup).toContain('>Digest<');
     expect(markup).toContain('>Echo<');
     expect(markup).toContain('flow-1');
@@ -41,7 +41,7 @@ describe('FlowList', () => {
         onEditDetails={() => {}}
       />,
     );
-    expect(markup.match(/class="dl-flow-row is-selected"/g)).toHaveLength(1);
+    expect(markup.match(/data-selected="true"/g)).toHaveLength(1);
     expect(markup.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
@@ -62,7 +62,7 @@ describe('FlowList', () => {
         />,
       ),
     );
-    const rowButton = container.querySelector('.dl-flow-row .designer-flow');
+    const rowButton = container.querySelector<HTMLButtonElement>('button.anvil-list-item-main');
     await act(async () => rowButton?.click());
     expect(onSelectFlow).toHaveBeenCalledWith('flow-1');
     const pencil = container.querySelector('button[aria-label="Edit details of Echo"]');

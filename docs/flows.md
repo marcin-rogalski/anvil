@@ -19,7 +19,7 @@ interface Flow {
 
 interface FlowNode {
   id: string;
-  capability?: string; // fixed capability id, e.g. "sensor.record"
+  capability?: string; // fixed capability id, e.g. "sessions.start"
   binding?: string; // dynamic binding: capability id resolved from this
   // expression over incoming data (e.g. "$input.modelRef")
   // exactly one of capability | binding per node
@@ -90,8 +90,8 @@ rejected and why.
 
 ## Shipped flows
 
-Extensions may ship flows as part of their package (data, not code). The sensors extension
-ships its `sensor.note` intake flow; a schedules extension will ship its rule flows.
+Extensions may ship flows as part of their package (data, not code). The chat UI extension
+ships the `chat.prompt` flow and its siblings; a schedules extension will ship its rule flows.
 Installing an extension therefore installs its workflows — registered into the flow store,
 subject to the same approval gate as the extension itself.
 

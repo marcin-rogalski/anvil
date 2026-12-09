@@ -187,15 +187,15 @@ describe('startShell', () => {
       expect(entry.status).toBe('approved');
       expect(entry.loaded).toBe(true);
     }
-    expect(extensions.map((entry) => entry.extensionId)).toContain('anvil.sensors');
+    expect(extensions.map((entry) => entry.extensionId)).toContain('anvil.chat-ui');
   });
 
-  it('installs the sensor intake flow active at startup', async () => {
+  it('installs the shipped chat flows active at startup', async () => {
     const running = await startAgainstRepository();
 
     const listed = (await running.handle('flows.list', {})) as IpcResponse<'flows.list'>;
-    const sensor = listed.flows.find((flow) => flow.flowId === 'sensor.note');
-    expect(sensor?.status).toBe('active');
+    const sessions = listed.flows.find((flow) => flow.flowId === 'chat.sessions');
+    expect(sessions?.status).toBe('active');
   });
 
   it('serves the startup facts over facts.list', async () => {

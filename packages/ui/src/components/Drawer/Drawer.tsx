@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { IconButton } from '../IconButton/IconButton';
+import { ScrollArea } from '../ScrollArea/ScrollArea';
 
 // The sheet stops short of the whole frame: a drag never covers more than three
 // quarters of the body. The floor matches the --anvil-drawer-width token, so the
@@ -168,7 +169,7 @@ export function Drawer({
         />
       </div>
       {tabs}
-      <div className="anvil-drawer-body">{children}</div>
+      <ScrollArea className="anvil-drawer-body">{children}</ScrollArea>
     </aside>
   );
 }

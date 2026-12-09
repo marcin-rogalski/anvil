@@ -137,26 +137,30 @@ export function ChatCanvasPage() {
           <div className="cv-variant">
             <h3 className="cv-variant-title">As drawn</h3>
             <p className="cv-state-note">One pinned session; the working one open.</p>
-            <SessionList
-              sessions={SESSION_FIXTURES}
-              selectedSessionId="s-1"
-              now={FIXTURE_NOW}
-              onSelectSession={noop}
-              onTogglePin={noop}
-              onNewSession={noop}
-            />
+            <div className="cv-panel-sample">
+              <SessionList
+                sessions={SESSION_FIXTURES}
+                selectedSessionId="s-1"
+                now={FIXTURE_NOW}
+                onSelectSession={noop}
+                onTogglePin={noop}
+                onNewSession={noop}
+              />
+            </div>
           </div>
           <div className="cv-variant">
             <h3 className="cv-variant-title">Nothing pinned</h3>
             <p className="cv-state-note">The Pinned group is absent, not empty.</p>
-            <SessionList
-              sessions={UNPINNED_SESSIONS}
-              selectedSessionId="s-3"
-              now={FIXTURE_NOW}
-              onSelectSession={noop}
-              onTogglePin={noop}
-              onNewSession={noop}
-            />
+            <div className="cv-panel-sample">
+              <SessionList
+                sessions={UNPINNED_SESSIONS}
+                selectedSessionId="s-3"
+                now={FIXTURE_NOW}
+                onSelectSession={noop}
+                onTogglePin={noop}
+                onNewSession={noop}
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -232,8 +236,13 @@ export function ChatCanvasPage() {
           The plan the model will see: one strip against the window, each layer with its tokens, and
           the compaction the meter also reaches.
         </p>
-        <div className="cv-context-sample">
-          <ContextPanel context={CONTEXT_FIXTURE} onClose={noop} onCompact={noop} />
+        <div className="cv-panel-sample">
+          <ContextPanel
+            context={CONTEXT_FIXTURE}
+            isCollapsed={false}
+            onCollapsedChange={noop}
+            onCompact={noop}
+          />
         </div>
       </section>
 

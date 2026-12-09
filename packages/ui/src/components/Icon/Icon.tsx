@@ -11,6 +11,20 @@ const SHAPES = {
       <circle cx="8" cy="11.4" r=".35" fill="currentColor" />
     </>
   ),
+  arrangeDown: (
+    <>
+      <rect x="5.25" y="1.75" width="5.5" height="4.5" rx="1" />
+      <rect x="5.25" y="9.75" width="5.5" height="4.5" rx="1" />
+      <path d="M8 6.25v3.5" />
+    </>
+  ),
+  arrangeRight: (
+    <>
+      <rect x="1.75" y="5.25" width="4.5" height="5.5" rx="1" />
+      <rect x="9.75" y="5.25" width="4.5" height="5.5" rx="1" />
+      <path d="M6.25 8h3.5" />
+    </>
+  ),
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   blocks: (
     <>
