@@ -24,11 +24,13 @@ describe('the mcp client extension', () => {
       'mcp.listTools',
       'mcp.toolDefinitions',
       'mcp.callTool',
+      'mcp.handleToolCalls',
     ]);
     expect(manifest.contributions.capabilities).toEqual([
       'mcp.listTools',
       'mcp.toolDefinitions',
       'mcp.callTool',
+      'mcp.handleToolCalls',
     ]);
   });
 

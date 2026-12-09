@@ -36,8 +36,19 @@ Connections are cached per server and rebuilt when the entry changes; a server t
 removed, disabled or edited loses its connection. Every connection ends in a fact —
 `mcp.server.connected` or `mcp.server.failed`, recorded once per change of state — and
 every tool call records `mcp.tool.called`, however it ended. The trust class is not
-enforced here: a call this extension receives runs. Gating a `gated` server's calls behind
-approvals belongs to the chat's tool loop, the epic's next task.
+enforced in `mcp.callTool`: a call this capability receives runs. Enforcement belongs to
+the routing capability below.
+
+## Routing the calls
+
+`mcp.handleToolCalls` takes the calls a reply ended with and the routing table, and answers
+one result per call. The saved server entry decides the trust class — the routing table is
+flow data, never the decision, so a shaped table cannot unlock a gated server. A `free`
+server's tool runs at once and records `mcp.tool.called`; a `gated` server's becomes a
+pending approval carrying the call frozen as `{ serverId, tool, arguments, callId }`, and
+the result answers `pending` with the approval id. A gate refusal means the gate does not
+hold the operation, and the call runs as a free one. A call with no route, or whose server
+is disabled or gone, fails with a reason and touches nothing.
 
 ## The injection into the chat
 
@@ -52,6 +63,6 @@ as before.
 
 ## What lands next
 
-The agent's tool loop — the model's calls routing back through `mcp.callTool`, a free call
-running at once, a `gated` call becoming a pending approval — is the epic's remaining
-task; this doc grows with it.
+The rest of the tool loop (ADR-0020): a turn re-sends itself once its calls are answered,
+tool exchanges land in the session and render inline in the thread, and an approved call
+resumes through a flow over the decision facts. This doc grows with it.

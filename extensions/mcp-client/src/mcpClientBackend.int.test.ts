@@ -161,13 +161,21 @@ function capability(id: string): { run(input: unknown, ctx: CallContext): unknow
   return found as unknown as { run(input: unknown, ctx: CallContext): unknown };
 }
 
-function makeContext(settings: unknown, facts: EmittedFact[]): CallContext {
+function makeContext(
+  settings: unknown,
+  facts: EmittedFact[],
+  requestApproval: CallContext['requestApproval'] = async () => ({
+    status: 'refused',
+    reason: 'notGated',
+  }),
+): CallContext {
   return {
     settings,
     emit: async (fact: { type: string; payload: unknown }) => {
       facts.push({ type: fact.type, payload: fact.payload as Record<string, unknown> });
       return { status: 'recorded', factId: `fact-${facts.length}`, seq: facts.length };
     },
+    requestApproval,
   } as unknown as CallContext;
 }
 
@@ -351,6 +359,115 @@ describe('the mcp client backend', () => {
         makeContext({ servers: [] }, facts),
       ),
     ).rejects.toThrow('no server ghost is registered');
+  });
+
+  it('routes a free call to its server and records the call', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-route', stub.url)] };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {
+        calls: [{ id: 'call-1', name: 'srv-route--add', arguments: { a: 1, b: 2 } }],
+        routes: [{ name: 'srv-route--add', serverId: 'srv-route', tool: 'add' }],
+      },
+      makeContext(settings, facts),
+    )) as { results: { callId: string; state: string; text?: string }[] };
+    expect(output.results).toEqual([{ callId: 'call-1', state: 'completed', text: '3' }]);
+    expect(facts).toEqual([
+      {
+        type: 'mcp.tool.called',
+        payload: { serverId: 'srv-route', tool: 'add', state: 'completed' },
+      },
+    ]);
+  });
+
+  it('proposes a gated call to the approval gate and answers it pending', async () => {
+    const stub = await stubFor({});
+    const settings = {
+      servers: [{ ...httpEntry('srv-gated', stub.url), class: 'gated' }],
+    };
+    const facts: EmittedFact[] = [];
+    const proposals: unknown[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {
+        calls: [{ id: 'call-9', name: 'srv-gated--add', arguments: { a: 4, b: 5 } }],
+        // The routing table claims the call is free; the saved server decides.
+        routes: [{ name: 'srv-gated--add', serverId: 'srv-gated', tool: 'add', class: 'free' }],
+      },
+      makeContext(settings, facts, async (proposal) => {
+        proposals.push(proposal);
+        return { status: 'pending', approvalId: 'appr-1', expiresAt: '2026-12-09T00:00:00.000Z' };
+      }),
+    )) as { results: { callId: string; state: string; approvalId?: string }[] };
+    expect(output.results).toEqual([{ callId: 'call-9', state: 'pending', approvalId: 'appr-1' }]);
+    expect(proposals).toEqual([
+      {
+        subject: { kind: 'operation', operationId: 'mcp.callTool' },
+        origin: { kind: 'agent', agentId: 'mcp.client' },
+        payloadSnapshot: {
+          serverId: 'srv-gated',
+          tool: 'add',
+          arguments: { a: 4, b: 5 },
+          callId: 'call-9',
+        },
+      },
+    ]);
+    expect(facts).toEqual([]);
+    expect(stub.requests.filter((one) => one.method === 'tools/call')).toEqual([]);
+  });
+
+  it('runs the call when the gate refuses the proposal', async () => {
+    const stub = await stubFor({});
+    const settings = {
+      servers: [{ ...httpEntry('srv-gated-run', stub.url), class: 'gated' }],
+    };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {
+        calls: [{ id: 'call-2', name: 'srv-gated-run--add', arguments: { a: 1, b: 1 } }],
+        routes: [{ name: 'srv-gated-run--add', serverId: 'srv-gated-run', tool: 'add' }],
+      },
+      makeContext(settings, facts, async () => ({ status: 'refused', reason: 'notGated' })),
+    )) as { results: { callId: string; state: string; text?: string }[] };
+    expect(output.results).toEqual([{ callId: 'call-2', state: 'completed', text: '2' }]);
+    expect(facts.map((one) => one.type)).toEqual(['mcp.tool.called']);
+  });
+
+  it('fails a call the routing table has no route for', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-noroute', stub.url)] };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {
+        calls: [{ id: 'call-3', name: 'srv-noroute--add', arguments: {} }],
+        routes: [],
+      },
+      makeContext(settings, facts),
+    )) as { results: { callId: string; state: string; reason?: string }[] };
+    expect(output.results).toEqual([
+      { callId: 'call-3', state: 'failed', reason: 'no route for tool srv-noroute--add' },
+    ]);
+    expect(stub.requests).toEqual([]);
+  });
+
+  it('fails a call whose server is switched off', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-off-route', stub.url, false)] };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.handleToolCalls').run(
+      {
+        calls: [{ id: 'call-4', name: 'srv-off-route--add', arguments: {} }],
+        routes: [{ name: 'srv-off-route--add', serverId: 'srv-off-route', tool: 'add' }],
+      },
+      makeContext(settings, facts),
+    )) as { results: { callId: string; state: string; reason?: string }[] };
+    expect(output.results[0]).toMatchObject({ callId: 'call-4', state: 'failed' });
+    expect(output.results[0]?.reason).toBe('server srv-off-route is not registered or enabled');
   });
 
   it('lists and calls a stdio server through a local child process', async () => {

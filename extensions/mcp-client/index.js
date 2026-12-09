@@ -451,6 +451,39 @@ const mcpToolDefinitions = defineCapability({
   },
 });
 
+// Runs one call and records it as a fact, whether the server answered or the transport
+// failed: the fact is the receipt of the attempt, so both ends leave a trace.
+async function executeToolCall(entry, toolName, args, ctx) {
+  try {
+    const handle = await handleFor(entry);
+    const result = await handle.request(
+      'tools/call',
+      { name: toolName, arguments: args ?? {} },
+      CALLING_TIMEOUT_MS,
+    );
+    const content = result?.content ?? [];
+    const failed = result?.isError === true;
+    await ctx.emit({
+      type: 'mcp.tool.called',
+      payload: { serverId: entry.id, tool: toolName, state: failed ? 'failed' : 'completed' },
+    });
+    return {
+      state: failed ? 'failed' : 'completed',
+      text: content
+        .filter((part) => part?.type === 'text' && typeof part.text === 'string')
+        .map((part) => part.text)
+        .join('\n'),
+      content,
+    };
+  } catch (error) {
+    await ctx.emit({
+      type: 'mcp.tool.called',
+      payload: { serverId: entry.id, tool: toolName, state: 'failed' },
+    });
+    throw error;
+  }
+}
+
 const mcpCallTool = defineCapability({
   id: 'mcp.callTool',
   description:
@@ -471,34 +504,97 @@ const mcpCallTool = defineCapability({
     const entry = servers.find((one) => one.id === input.serverId);
     if (entry === undefined) throw new Error(`no server ${input.serverId} is registered`);
     try {
-      const handle = await handleFor(entry);
-      const result = await handle.request(
-        'tools/call',
-        { name: input.tool, arguments: input.arguments ?? {} },
-        CALLING_TIMEOUT_MS,
-      );
-      const content = result?.content ?? [];
-      const failed = result?.isError === true;
-      await ctx.emit({
-        type: 'mcp.tool.called',
-        payload: { serverId: entry.id, tool: input.tool, state: failed ? 'failed' : 'completed' },
-      });
-      return {
-        state: failed ? 'failed' : 'completed',
-        text: content
-          .filter((part) => part?.type === 'text' && typeof part.text === 'string')
-          .map((part) => part.text)
-          .join('\n'),
-        content,
-      };
+      const executed = await executeToolCall(entry, input.tool, input.arguments, ctx);
+      return { state: executed.state, text: executed.text, content: executed.content };
     } catch (error) {
-      const reason = errorMessage(error);
-      await ctx.emit({
-        type: 'mcp.tool.called',
-        payload: { serverId: entry.id, tool: input.tool, state: 'failed' },
-      });
-      return { state: 'failed', text: '', content: [], reason };
+      return { state: 'failed', text: '', content: [], reason: errorMessage(error) };
     }
+  },
+});
+
+const mcpHandleToolCalls = defineCapability({
+  id: 'mcp.handleToolCalls',
+  description:
+    'Routes the calls a reply ended with by the routing table: a free server tool runs at once, a gated server tool becomes a pending approval, and every call is answered with its result.',
+  input: z.object({
+    calls: z.array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        arguments: z.record(z.string(), z.unknown()),
+      }),
+    ),
+    routes: z.array(
+      z.object({
+        name: z.string().min(1),
+        serverId: z.string().min(1),
+        tool: z.string().min(1),
+      }),
+    ),
+  }),
+  output: z.object({
+    results: z.array(
+      z.object({
+        callId: z.string().min(1),
+        state: z.enum(['completed', 'pending', 'failed']),
+        text: z.string().optional(),
+        reason: z.string().optional(),
+        approvalId: z.string().optional(),
+      }),
+    ),
+  }),
+  run: async (input, ctx) => {
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const results = [];
+    for (const call of input.calls) {
+      const route = input.routes.find((one) => one.name === call.name);
+      if (route === undefined) {
+        results.push({
+          callId: call.id,
+          state: 'failed',
+          reason: `no route for tool ${call.name}`,
+        });
+        continue;
+      }
+      const entry = servers.find((one) => one.id === route.serverId);
+      if (entry === undefined || !entry.enabled) {
+        results.push({
+          callId: call.id,
+          state: 'failed',
+          reason: `server ${route.serverId} is not registered or enabled`,
+        });
+        continue;
+      }
+      // The saved server decides the class, never the routing table a caller could shape.
+      if (entry.class === 'gated') {
+        const outcome = await ctx.requestApproval({
+          subject: { kind: 'operation', operationId: 'mcp.callTool' },
+          origin: { kind: 'agent', agentId: 'mcp.client' },
+          payloadSnapshot: {
+            serverId: entry.id,
+            tool: route.tool,
+            arguments: call.arguments,
+            callId: call.id,
+          },
+        });
+        if (outcome.status === 'pending') {
+          results.push({ callId: call.id, state: 'pending', approvalId: outcome.approvalId });
+          continue;
+        }
+        // The gate is the authority on gating: a refusal means no human decision is owed.
+      }
+      try {
+        const executed = await executeToolCall(entry, route.tool, call.arguments, ctx);
+        results.push({
+          callId: call.id,
+          state: executed.state,
+          ...(executed.text === '' ? {} : { text: executed.text }),
+        });
+      } catch (error) {
+        results.push({ callId: call.id, state: 'failed', reason: errorMessage(error) });
+      }
+    }
+    return { results };
   },
 });
 
@@ -512,5 +608,5 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [mcpListTools, mcpToolDefinitions, mcpCallTool],
+  capabilities: [mcpListTools, mcpToolDefinitions, mcpCallTool, mcpHandleToolCalls],
 });

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- `mcp.handleToolCalls` routes the calls a reply ended with: the saved server decides the
+  trust class, a free server's tool runs at once and records the call, a gated server's
+  becomes a pending approval with its payload frozen, and a gate refusal runs the call
+  (ADR-0020, epic 26 — MCP client).
 - The omlx provider reads the model's tool calls: a reply that ends with `tool_calls` closes
   its stream as spoken and answers `provider.awaitReply` with state `toolCalls` and the
   calls, fragments reassembled and arguments parsed (ADR-0020, epic 26 — MCP client).
