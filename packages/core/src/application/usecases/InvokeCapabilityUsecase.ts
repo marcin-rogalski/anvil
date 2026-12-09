@@ -20,6 +20,7 @@ import type {
   InvokeCapabilityResult,
   InvokeRejectionReason,
 } from '../ports/usecases/InvokeCapabilityPort';
+import type { RequestApprovalPort } from '../ports/usecases/RequestApprovalPort';
 import { Blackboard } from '../services/Blackboard';
 import type { EventBus } from '../services/EventBus';
 import type { StreamRegistry } from '../services/StreamRegistry';
@@ -30,6 +31,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
   readonly #streams: StreamRegistry;
   readonly #eventLog: EventLogPort;
   readonly #settings: GetExtensionSettingsPort;
+  readonly #approvals: RequestApprovalPort;
 
   constructor(deps: {
     registry: CapabilityRegistryPort;
@@ -37,12 +39,14 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     streams: StreamRegistry;
     eventLog: EventLogPort;
     settings: GetExtensionSettingsPort;
+    approvals: RequestApprovalPort;
   }) {
     this.#registry = deps.registry;
     this.#bus = deps.bus;
     this.#streams = deps.streams;
     this.#eventLog = deps.eventLog;
     this.#settings = deps.settings;
+    this.#approvals = deps.approvals;
   }
 
   async invokeCapability(input: InvokeCapabilityInput): Promise<InvokeCapabilityResult> {
@@ -103,6 +107,13 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
       signal: input.signal ?? new AbortController().signal,
       settings,
       emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
+      requestApproval: (proposal) =>
+        this.#approvals.requestApproval({
+          subject: proposal.subject,
+          origin: proposal.origin,
+          payloadSnapshot: proposal.payloadSnapshot,
+          traceId: input.traceId,
+        }),
       broadcast: (signal) => {
         this.#bus.broadcast({ topic: signal.topic, payload: signal.payload });
       },

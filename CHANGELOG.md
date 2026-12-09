@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Capabilities can propose: the capability context carries `requestApproval`, wired to the
+  approval gate, so an extension's gated operation becomes a pending request with its payload
+  frozen and executes nothing until a human decides (ADR-0020, epic 26 — MCP client).
 - The chat injects the MCP servers' tools: `mcp.toolDefinitions` answers the OpenAI-shaped
   definitions of the enabled servers with a routing table back to server, tool and trust
   class, the `chat.prompt` flow carries them to `provider.startReply`, and the completion

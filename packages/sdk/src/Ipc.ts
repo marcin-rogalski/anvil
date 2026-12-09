@@ -20,7 +20,7 @@ export const factSchema = z.object({
 export type FactDto = z.infer<typeof factSchema>;
 
 /** The wire form of an approval subject: what a proposal asks to execute once decided. */
-const approvalSubjectSchema = z.discriminatedUnion('kind', [
+export const approvalSubjectSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('flowRevision'),
     flowId: z.string().min(1),
@@ -30,11 +30,27 @@ const approvalSubjectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('operation'), operationId: z.string().min(1) }),
 ]);
 
+export type ApprovalSubjectDto = z.infer<typeof approvalSubjectSchema>;
+
 /** The wire form of an approval origin: a human at the surface, or a named agent. */
-const approvalOriginSchema = z.discriminatedUnion('kind', [
+export const approvalOriginSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('human') }),
   z.object({ kind: z.literal('agent'), agentId: z.string().min(1) }),
 ]);
+
+export type ApprovalOriginDto = z.infer<typeof approvalOriginSchema>;
+
+/** What a capability proposes to the gate: the subject, the origin, and the input frozen
+ * at proposal time. The gate answers whether a human must decide before it runs. */
+export interface RequestApprovalInput {
+  readonly subject: ApprovalSubjectDto;
+  readonly origin: ApprovalOriginDto;
+  readonly payloadSnapshot: unknown;
+}
+
+export type RequestApprovalOutcome =
+  | { readonly status: 'pending'; readonly approvalId: string; readonly expiresAt: string }
+  | { readonly status: 'refused'; readonly reason: 'notGated' | 'humanOrigin' };
 
 /** The wire form of the app preferences; the core's domain schema is the same shape, and
  * the sdk cannot import the core. */

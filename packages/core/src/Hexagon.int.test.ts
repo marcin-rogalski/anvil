@@ -3174,6 +3174,57 @@ export default defineExtension({
       ).toHaveLength(0);
     });
 
+    it('lets a capability propose a gated operation through its context', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.proposes',
+          description: 'Proposes an operation through the capability context.',
+          input: z.object({}),
+          output: z.object({ status: z.string(), approvalId: z.string().optional() }),
+          run: async (_input, ctx) => {
+            const outcome = await ctx.requestApproval({
+              subject: { kind: 'operation', operationId: 'mcp.callTool' },
+              origin: { kind: 'agent', agentId: 'mcp.client' },
+              payloadSnapshot: { serverId: 'srv-1', tool: 'add', arguments: { a: 1 } },
+            });
+            return outcome.status === 'pending'
+              ? { status: 'pending', approvalId: outcome.approvalId }
+              : { status: outcome.status };
+          },
+        }),
+      );
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.proposes',
+        input: {},
+        traceId: 'trace-proposal',
+        grantedPermissions: [],
+      });
+      expect(result.status).toBe('invoked');
+      if (result.status !== 'invoked') throw new Error('expected the invocation to run');
+      expect(result.output).toMatchObject({ status: 'pending' });
+      const approvalId = (result.output as { approvalId?: string }).approvalId;
+      expect(approvalId).toBeTruthy();
+
+      const pending = await usecases.listApprovals.listApprovals();
+      expect(pending.approvals).toHaveLength(1);
+      expect(pending.approvals[0]).toMatchObject({
+        id: approvalId,
+        status: 'pending',
+        subject: { kind: 'operation', operationId: 'mcp.callTool' },
+        origin: { kind: 'agent', agentId: 'mcp.client' },
+      });
+
+      const decided = await usecases.decideApproval.decideApproval({
+        approvalId: approvalId ?? '',
+        decision: 'approve',
+      });
+      expect(decided.status).toBe('decided');
+      const facts = await driven.eventLog.query({ traceId: 'trace-proposal' });
+      expect(facts.map((fact) => fact.type)).toContain('approval.pending');
+      expect(facts.map((fact) => fact.type)).toContain('approval.approved');
+    });
+
     it('expires a proposal that outlives its ttl', async () => {
       const stale: ApprovalRequest = {
         id: 'approval-stale',
