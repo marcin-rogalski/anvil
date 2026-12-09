@@ -344,6 +344,54 @@ describe('ChatView', () => {
     );
   });
 
+  it('links each finished turn to its waterfall, however the reply ended', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-done',
+          prompt: 'One',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-done',
+          reply: { state: 'done', text: 'Done reply', finishedAt: at },
+        },
+        {
+          kind: 'exchange',
+          id: 'e-stopped',
+          prompt: 'Two',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-stopped',
+          reply: { state: 'stopped', text: 'Half a reply', finishedAt: at },
+        },
+        {
+          kind: 'exchange',
+          id: 'e-failed',
+          prompt: 'Three',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-failed',
+          reply: { state: 'failed', text: '', finishedAt: at, reason: 'The server refused.' },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    const traceLinks = [...container.querySelectorAll<HTMLElement>('.cv-link')].filter(
+      (button) => button.textContent === 'View trace',
+    );
+    expect(traceLinks).toHaveLength(3);
+    await act(async () => traceLinks[2]?.click());
+    expect(find(container, '.anvil-drawer-title').textContent).toBe('Trace');
+    expect(requests).toContainEqual({
+      channel: 'facts.list',
+      request: { traceId: 'trace-failed' },
+    });
+  });
+
   it('records no Stop while the reply feed still names the previous exchange', async () => {
     const container = await mount();
     await feed('conversation', {

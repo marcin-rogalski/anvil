@@ -105,7 +105,9 @@ test('the chat journey streams a reply, stops one, forks, compacts and restarts'
     await send(window, LONG_PROMPT);
     await expect(conversation.locator('.cv-reply[data-state="streaming"]')).toContainText('Echo');
     await window.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(conversation.getByText('Stopped by you', { exact: true })).toBeVisible();
+    await expect(
+      conversation.locator('.cv-reply-meta', { hasText: 'Stopped by you' }),
+    ).toBeVisible();
     const prompts = await listFacts(window, ['session.prompt.submitted']);
     const longExchangeId = prompts.find((fact) => fact.payload.text === LONG_PROMPT)?.payload
       .exchangeId;
@@ -278,6 +280,51 @@ test('the session compacts itself when the plan no longer fits the window', asyn
     const compacted = await listFacts(window, ['context.compacted']);
     expect(compacted).toHaveLength(1);
     expect(compacted[0]?.payload.replaced).toBe(1);
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
+
+test('each finished turn links to its waterfall', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+    const drawer = window.locator('aside[aria-label="Trace"]');
+
+    // The completed turn's waterfall carries the turn: its prompt and its reply's outcome.
+    await send(window, 'Hello, world');
+    await expect(conversation.getByText(replyTo('Hello, world'), { exact: true })).toBeVisible({
+      timeout: 20000,
+    });
+    await conversation.getByRole('button', { name: 'View trace', exact: true }).click();
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.locator('.anvil-trace-row-type', { hasText: 'session.prompt.submitted' }),
+    ).toBeVisible();
+    await expect(
+      drawer.locator('.anvil-trace-row-type', { hasText: 'session.reply.completed' }),
+    ).toBeVisible();
+    await window.getByRole('button', { name: 'Close the trace', exact: true }).click();
+
+    // The stopped turn links too: its waterfall ends with the stopped reply.
+    await send(window, LONG_PROMPT);
+    await expect(conversation.locator('.cv-reply[data-state="streaming"]')).toContainText('Echo');
+    await window.getByRole('button', { name: 'Stop', exact: true }).click();
+    const stoppedMeta = conversation.locator('.cv-reply-meta', { hasText: 'Stopped by you' });
+    await expect(stoppedMeta).toBeVisible();
+    await stoppedMeta.getByRole('button', { name: 'View trace', exact: true }).click();
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.locator('.anvil-trace-row-type', { hasText: 'session.reply.stopped' }),
+    ).toBeVisible();
   } finally {
     await app.close();
     await stub.close();

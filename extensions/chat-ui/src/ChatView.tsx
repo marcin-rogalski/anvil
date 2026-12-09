@@ -172,27 +172,26 @@ export function ChatView() {
   };
 
   return (
-    <>
-      <ChatSurface
-        sessions={sessions?.sessions ?? []}
-        selectedSessionId={selectedSessionId}
-        draft={drafts[draftKey] ?? ''}
-        conversation={shownConversation}
-        liveReply={
-          shownReply === undefined || liveText === undefined
-            ? undefined
-            : { exchangeId: shownReply.exchangeId, text: liveText }
-        }
-        context={context?.sessionId === selectedSessionId ? context : undefined}
-        models={listedModels}
-        selectedModel={selectedModel}
-        now={new Date()}
-        actions={actions}
-      />
+    <ChatSurface
+      sessions={sessions?.sessions ?? []}
+      selectedSessionId={selectedSessionId}
+      draft={drafts[draftKey] ?? ''}
+      conversation={shownConversation}
+      liveReply={
+        shownReply === undefined || liveText === undefined
+          ? undefined
+          : { exchangeId: shownReply.exchangeId, text: liveText }
+      }
+      context={context?.sessionId === selectedSessionId ? context : undefined}
+      models={listedModels}
+      selectedModel={selectedModel}
+      now={new Date()}
+      actions={actions}
+    >
       {openTraceId === undefined ? null : (
         <LiveTraceDrawer traceId={openTraceId} onClose={() => setOpenTraceId(undefined)} />
       )}
-    </>
+    </ChatSurface>
   );
 }
 

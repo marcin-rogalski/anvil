@@ -407,10 +407,11 @@ Revision history is hidden in this layout; it returns in a later epic.
 The design canvas's Chat page and the `chat-ui` view draw the same components (epic 24).
 
 - **The port.** The chat UI owns it. `chat-ui.showSessions`, `chat-ui.showConversation`,
-  `chat-ui.showReply` (a stream id for an exchange) and `chat-ui.showContext` feed the open
-  views (ADR-0017). The view records `chat-ui.opened`, `promptSubmitted`, `stopRequested`,
-  `sessionSelected`, `pinToggled`, `renameRequested`, `archiveRequested`, `retryRequested`,
-  `compactRequested` and `queuedPromptRemoved`. Flows wire these to whatever extensions hold the data; the UI
+  `chat-ui.showReply` (a stream id for an exchange), `chat-ui.showContext` and
+  `chat-ui.showModels` feed the open views (ADR-0017). The view records `chat-ui.opened`,
+  `promptSubmitted`, `stopRequested`, `sessionSelected`, `pinToggled`, `renameRequested`,
+  `archiveRequested`, `retryRequested`, `compactRequested`, `queuedPromptRemoved` and
+  `modelSelected`. Flows wire these to whatever extensions hold the data; the UI
   names none of them.
 - **Opening.** A view holds nothing until fed. It records `chat-ui.opened`, and a flow
   answers with the show capabilities.
@@ -429,7 +430,9 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
   1064px of surface the end side clears only the button, and the open panel floats over the
   top of the stream, so the composer keeps its width at the smallest window.
 - **Stream.** An exchange with no reply is working. Its live text comes from the stream the
-  reply feed names, until a conversation feed carries the finished reply.
+  reply feed names, until a conversation feed carries the finished reply. Every finished
+  turn links to its waterfall: the trace drawer floats over the conversation and lists the
+  turn's facts, however the reply ended.
 - **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the
   box is empty, Send becomes Stop. Attach and the model picker draw only when wired. Each
   session keeps its own draft: switching sessions swaps the unsent text, and sending clears

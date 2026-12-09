@@ -176,23 +176,28 @@ function Reply({
   onViewTrace: (() => void) | undefined;
   onRetry: () => void;
 }) {
+  // Every finished turn links to its waterfall, however the reply ended.
+  const traceLink =
+    onViewTrace === undefined ? null : (
+      <>
+        {' · '}
+        <button type="button" className="cv-link" onClick={onViewTrace}>
+          View trace
+        </button>
+      </>
+    );
   return (
     <div className="cv-reply" data-state={reply.state}>
       <p className="cv-reply-text">{reply.text}</p>
       {reply.state === 'done' ? (
         <p className="cv-reply-meta">
           {clockFormat.format(Date.parse(reply.finishedAt))}
-          {onViewTrace === undefined ? null : (
-            <>
-              {' · '}
-              <button type="button" className="cv-link" onClick={onViewTrace}>
-                View trace
-              </button>
-            </>
-          )}
+          {traceLink}
         </p>
       ) : null}
-      {reply.state === 'stopped' ? <p className="cv-reply-meta">Stopped by you</p> : null}
+      {reply.state === 'stopped' ? (
+        <p className="cv-reply-meta">Stopped by you{traceLink}</p>
+      ) : null}
       {reply.state === 'failed' ? (
         <p className="cv-reply-meta cv-reply-failed">
           <Icon name="alert" size={12} />
@@ -200,6 +205,7 @@ function Reply({
           <button type="button" className="cv-link" onClick={onRetry}>
             Retry
           </button>
+          {traceLink}
         </p>
       ) : null}
     </div>

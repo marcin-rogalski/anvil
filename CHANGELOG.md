@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Every finished turn links to its waterfall: the stopped and the failed reply carry the
+  link too, and the trace drawer floats over the conversation instead of being pushed into
+  the layout below the surface (chat follow-ups).
 - The composer's model picker chooses the model a session runs on: `omlx.provider` lists the
   chat models oMLX serves with their context sizes, and the pick rides with the prompt or is
   recorded for an open session, so plans and compaction are measured against the picked

@@ -85,47 +85,46 @@ export function ChatSurfaceSample() {
     if (selectedSessionId === archived.id) setSelectedSessionId(undefined);
   };
   return (
-    <>
-      <ChatSurface
-        sessions={sessions}
-        selectedSessionId={selectedSessionId}
-        draft=""
-        conversation={{
-          sessionId: 's-1',
-          entries: CONVERSATION_FIXTURES,
-          queuedPrompts: QUEUED_PROMPT_FIXTURES,
-        }}
-        liveReply={LIVE_REPLY_FIXTURE}
-        context={CONTEXT_FIXTURE}
-        models={MODEL_FIXTURES}
-        selectedModel={
-          MODEL_FIXTURES.find((entry) => entry.model === CONTEXT_FIXTURE.model) ?? MODEL_FIXTURES[0]
-        }
-        now={FIXTURE_NOW}
-        actions={{
-          onSelectSession: setSelectedSessionId,
-          onTogglePin: togglePin,
-          onRenameSession: renameSession,
-          onArchiveSession: archiveSession,
-          onNewSession: () => setSelectedSessionId(undefined),
-          onSubmitPrompt: noop,
-          onStop: noop,
-          onRetry: noop,
-          onCompact: noop,
-          onRemoveQueuedPrompt: noop,
-          onViewTrace: () => setIsTraceOpen(true),
-          onPromptChange: noop,
-          onSelectModel: noop,
-          onAttach: noop,
-          onRemoveAttachment: noop,
-        }}
-      />
+    <ChatSurface
+      sessions={sessions}
+      selectedSessionId={selectedSessionId}
+      draft=""
+      conversation={{
+        sessionId: 's-1',
+        entries: CONVERSATION_FIXTURES,
+        queuedPrompts: QUEUED_PROMPT_FIXTURES,
+      }}
+      liveReply={LIVE_REPLY_FIXTURE}
+      context={CONTEXT_FIXTURE}
+      models={MODEL_FIXTURES}
+      selectedModel={
+        MODEL_FIXTURES.find((entry) => entry.model === CONTEXT_FIXTURE.model) ?? MODEL_FIXTURES[0]
+      }
+      now={FIXTURE_NOW}
+      actions={{
+        onSelectSession: setSelectedSessionId,
+        onTogglePin: togglePin,
+        onRenameSession: renameSession,
+        onArchiveSession: archiveSession,
+        onNewSession: () => setSelectedSessionId(undefined),
+        onSubmitPrompt: noop,
+        onStop: noop,
+        onRetry: noop,
+        onCompact: noop,
+        onRemoveQueuedPrompt: noop,
+        onViewTrace: () => setIsTraceOpen(true),
+        onPromptChange: noop,
+        onSelectModel: noop,
+        onAttach: noop,
+        onRemoveAttachment: noop,
+      }}
+    >
       <TraceDrawer
         facts={CHAT_TRACE_FACTS}
         isOpen={isTraceOpen}
         onClose={() => setIsTraceOpen(false)}
       />
-    </>
+    </ChatSurface>
   );
 }
 

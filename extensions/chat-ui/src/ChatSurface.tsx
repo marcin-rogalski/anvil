@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CanvasSurface, ScrollArea } from '@anvil/ui';
 import type { ChatModel, ChatSession, ShowContextInput, ShowConversationInput } from './ChatUiPort';
 import { Composer } from './Composer';
@@ -40,6 +41,7 @@ export function ChatSurface({
   selectedModel,
   now,
   actions,
+  children,
 }: {
   sessions: readonly ChatSession[];
   selectedSessionId: string | undefined;
@@ -51,6 +53,8 @@ export function ChatSurface({
   selectedModel: ChatModel | undefined;
   now: Date;
   actions: ChatSurfaceActions;
+  /** What floats over the conversation, as the CSS rule for the surface's drawer expects. */
+  children?: ReactNode;
 }) {
   const [isContextCollapsed, setIsContextCollapsed] = useState(false);
   const streamRef = useRef<HTMLDivElement>(null);
@@ -118,6 +122,7 @@ export function ChatSurface({
         onCollapsedChange={setIsContextCollapsed}
         onCompact={actions.onCompact}
       />
+      {children}
     </CanvasSurface>
   );
 }
