@@ -1353,6 +1353,66 @@
             }
           }
         ]
+      },
+      {
+        "id": "chat.drainQueued",
+        "name": "Drain the queue when a prompt is queued",
+        "trigger": {
+          "kind": "event",
+          "type": "session.prompt.queued"
+        },
+        "nodes": [
+          {
+            "id": "dequeue",
+            "capability": "sessions.dequeue"
+          },
+          {
+            "id": "submit",
+            "capability": "chat-ui.submitQueuedPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "submit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "text"
+            },
+            "to": {
+              "node": "submit",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "model"
+            },
+            "to": {
+              "node": "submit",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "submit",
+              "input": "contextTokens"
+            }
+          }
+        ]
       }
     ]
   }

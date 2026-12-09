@@ -96,7 +96,7 @@ async function compactToFit(history, sessionId, ctx) {
   const summary = summariseExchanges(older);
   await ctx.emit({
     type: 'context.compacted',
-    payload: { sessionId, replaced: older.length, summary },
+    payload: { sessionId, replaced: older.length, summary, keptExchangeId: current.id },
   });
   return listHistoryMessages([{ kind: 'compacted', summary }, current]);
 }

@@ -532,6 +532,133 @@ describe('sessions extension', () => {
     expect(result.queuedPrompts).toEqual([]);
   });
 
+  it('sessions.getHistory places a compaction before the exchange it kept', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Older',
+      }),
+      fact(
+        2,
+        'session.reply.completed',
+        { sessionId: 's-1', exchangeId: 'e-1', text: 'Older answer' },
+        '2026-12-09T10:00:05.000Z',
+      ),
+      fact(3, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-2',
+        text: 'In flight',
+      }),
+      fact(4, 'context.compacted', {
+        sessionId: 's-1',
+        replaced: 1,
+        summary: 'One turn',
+        keptExchangeId: 'e-2',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(
+      result.entries.map((entry) => (entry.kind === 'compacted' ? 'compacted' : entry.id)),
+    ).toEqual(['e-1', 'compacted', 'e-2']);
+  });
+
+  it('sessions.getHistory places a compaction it names no kept exchange where it landed', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hello',
+      }),
+      fact(2, 'context.compacted', {
+        sessionId: 's-1',
+        replaced: 1,
+        summary: 'One turn',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries.map((entry) => entry.kind)).toEqual(['exchange', 'compacted']);
+  });
+
+  it('sessions.dequeue waits while the session has an exchange still open', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'Waiting',
+      }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Working',
+      }),
+    ];
+    const result = await capabilityOf('sessions.dequeue').run(
+      { sessionId: 's-1' },
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([]);
+  });
+
+  it('sessions.start leaves off a model and a window the history could not carry', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', {
+          text: 'Hello',
+          model: '',
+          contextTokens: 1.5,
+        }),
+      }),
+    );
+    expect('model' in (emitted[1].payload as Record<string, unknown>)).toBe(false);
+    expect('contextTokens' in (emitted[1].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.enqueue leaves off a window the history could not carry', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.enqueue').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptQueued', {
+          sessionId: 's-1',
+          text: 'Hello',
+          model: 'stub-chat',
+          contextTokens: 0,
+        }),
+      }),
+    );
+    expect(emitted[0]).toMatchObject({
+      type: 'session.prompt.queued',
+      payload: { model: 'stub-chat' },
+    });
+    expect((emitted[0].payload as Record<string, unknown>).contextTokens).toBeUndefined();
+  });
+
+  it('sessions.selectModel names the failure when the window is not a positive whole number', async () => {
+    await expect(
+      capabilityOf('sessions.selectModel').run(
+        {},
+        contextFor([], {
+          triggerFact: fact(1, 'chat-ui.modelSelected', {
+            sessionId: 's-1',
+            model: 'stub-chat',
+            contextTokens: 1.5,
+          }),
+        }),
+      ),
+    ).rejects.toThrow(/no model/);
+  });
+
   it('sessions.rename and sessions.archive record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.rename').run(

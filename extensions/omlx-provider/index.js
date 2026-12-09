@@ -14,7 +14,7 @@ const runningReplies = new Map();
 // models are listed by the server too.
 const CHAT_MODEL_TYPES = new Set(['llm', 'vlm']);
 
-function sseEvents(buffer) {
+function parseSseEvents(buffer) {
   const events = [];
   let rest = buffer;
   let boundary = rest.indexOf('\n\n');
@@ -26,7 +26,7 @@ function sseEvents(buffer) {
   return { events, rest };
 }
 
-function deltaOf(event) {
+function findDelta(event) {
   if (!event.startsWith('data: ')) return undefined;
   const payload = event.slice(6);
   if (payload === '[DONE]') return null;
@@ -70,10 +70,10 @@ async function speakReply(baseUrl, stream, input, ctx) {
       const { done, value } = next;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const { events, rest } = sseEvents(buffer);
+      const { events, rest } = parseSseEvents(buffer);
       buffer = rest;
       for (const event of events) {
-        const delta = deltaOf(event);
+        const delta = findDelta(event);
         if (delta === null) {
           finished = true;
           break;

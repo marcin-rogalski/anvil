@@ -125,6 +125,44 @@ function listQueuedPrompts(facts, sessionId) {
   return queued;
 }
 
+// The exchanges the log recorded a prompt for but no reply yet, per session: a session is
+// working while its set is not empty.
+function openExchangesBySession(facts) {
+  const openBySession = new Map();
+  for (const fact of facts) {
+    const sessionId = sessionIdOf(fact);
+    if (typeof sessionId !== 'string') continue;
+    let openById = openBySession.get(sessionId);
+    if (openById === undefined) {
+      openById = new Map();
+      openBySession.set(sessionId, openById);
+    }
+    if (fact.type === 'session.prompt.submitted') {
+      openById.set(fact.payload.exchangeId, fact);
+    } else if (
+      fact.type === 'session.reply.completed' ||
+      fact.type === 'session.reply.failed' ||
+      fact.type === 'session.reply.stopped'
+    ) {
+      openById.delete(fact.payload.exchangeId);
+    }
+  }
+  return openBySession;
+}
+
+// A trigger payload the log would reject downstream: the run keeps going without it.
+function modelOf(payload) {
+  return typeof payload.model === 'string' && payload.model !== '' ? payload.model : undefined;
+}
+
+function isValidWindow(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function contextTokensOf(payload) {
+  return isValidWindow(payload.contextTokens) ? payload.contextTokens : undefined;
+}
+
 function calculateWorkedSeconds(promptedAt, finishedAt) {
   const worked = (Date.parse(finishedAt) - Date.parse(promptedAt)) / 1000;
   return Math.max(0, Math.round(worked));
@@ -158,12 +196,19 @@ function foldEntries(facts, sessionId) {
   const exchangesById = new Map();
   for (const fact of listSourceFacts(facts, sessionId)) {
     if (fact.type === 'context.compacted') {
-      entries.push({
+      const compacted = {
         kind: 'compacted',
         id: `c-${fact.seq}`,
         replaced: fact.payload.replaced ?? 0,
         summary: fact.payload.summary ?? '',
-      });
+      };
+      // An auto-compaction lands after the exchange it keeps: the summary covers the turns
+      // before it, so the marker goes before the kept exchange, not where the fact landed.
+      const keptAt = entries.findIndex(
+        (entry) => entry.id === fact.payload.keptExchangeId && entry.kind === 'exchange',
+      );
+      if (keptAt === -1) entries.push(compacted);
+      else entries.splice(keptAt, 0, compacted);
       continue;
     }
     if (fact.type === 'session.prompt.submitted') {
@@ -286,9 +331,8 @@ const sessionsStart = defineCapability({
       });
     }
     const exchangeId = `e-${crypto.randomUUID()}`;
-    const model = typeof payload.model === 'string' ? payload.model : undefined;
-    const contextTokens =
-      typeof payload.contextTokens === 'number' ? payload.contextTokens : undefined;
+    const model = modelOf(payload);
+    const contextTokens = contextTokensOf(payload);
     await ctx.emit({
       type: 'session.prompt.submitted',
       payload: {
@@ -348,9 +392,8 @@ const sessionsEnqueue = defineCapability({
     if (typeof text !== 'string' || text === '') {
       throw new Error('no prompt: the trigger fact carries none');
     }
-    const model = typeof payload.model === 'string' ? payload.model : undefined;
-    const contextTokens =
-      typeof payload.contextTokens === 'number' ? payload.contextTokens : undefined;
+    const model = modelOf(payload);
+    const contextTokens = contextTokensOf(payload);
     const queuedPromptId = `q-${crypto.randomUUID()}`;
     await ctx.emit({
       type: 'session.prompt.queued',
@@ -404,6 +447,9 @@ const sessionsDequeue = defineCapability({
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
     const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    // A session with an exchange still open is mid-turn: the queue waits for it to end, so
+    // a prompt queued into an idle session runs at once and a queued one never races the turn.
+    if ((openExchangesBySession(facts).get(sessionId)?.size ?? 0) > 0) return { sessionId };
     const [head] = listQueuedPrompts(facts, sessionId);
     if (head === undefined) return { sessionId };
     await ctx.emit({
@@ -434,7 +480,7 @@ const sessionsSelectModel = defineCapability({
     const sessionId = resolveSessionId(input, ctx);
     const model = input.model ?? ctx.triggerFact?.payload?.model;
     const contextTokens = input.contextTokens ?? ctx.triggerFact?.payload?.contextTokens;
-    if (typeof model !== 'string' || model === '' || typeof contextTokens !== 'number') {
+    if (typeof model !== 'string' || model === '' || !isValidWindow(contextTokens)) {
       throw new Error('no model: the input names none and the trigger fact carries none');
     }
     await ctx.emit({
@@ -543,16 +589,8 @@ const sessionsRecordInterruptedTurns = defineCapability({
   run: async (_input, ctx) => {
     const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
     const openById = new Map();
-    for (const fact of facts) {
-      if (fact.type === 'session.prompt.submitted') {
-        openById.set(fact.payload.exchangeId, fact);
-      } else if (
-        fact.type === 'session.reply.completed' ||
-        fact.type === 'session.reply.failed' ||
-        fact.type === 'session.reply.stopped'
-      ) {
-        openById.delete(fact.payload.exchangeId);
-      }
+    for (const sessionExchanges of openExchangesBySession(facts).values()) {
+      for (const [exchangeId, prompt] of sessionExchanges) openById.set(exchangeId, prompt);
     }
     for (const prompt of openById.values()) {
       await ctx.emit({

@@ -20,7 +20,8 @@ Capabilities:
 - `chat-ui.showContext` — feeds the context panel
 - `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
 - `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
-  the turn on the session's model
+  the turn on the session's model; while a later turn still works the replay joins the
+  queue instead of racing it
 - `chat-ui.submitQueuedPrompt` — records the queued prompt the drain popped, so the flow
   runs the turn; an empty queue records nothing
 
@@ -111,7 +112,9 @@ exchanges after it, so the meter drops when a session is compacted.
 When the plan `context.build` plans no longer fits the window it compacts first: the turns
 before the one in flight become one summary, and that turn is kept so the model still sees
 the question it must answer. The compaction is recorded as the same `context.compacted`
-fact a manual one is, so it shows as an entry in the stream.
+fact a manual one is, so it shows as an entry in the stream, and an auto-compaction names
+the exchange it keeps: the history places the marker before it, so later plans still carry
+the kept turn.
 
 Build and describe measure against the model the flow names — the session's, from the
 history — and fall back to the extension's own model and window when none is named.
@@ -198,15 +201,17 @@ Nodes: `sessions.getHistory` → `chat-ui.replayPrompt`
 
 The history carries the failed exchange's prompt and the session's model to the replay, and
 the prompt it records again re-triggers `chat.prompt`: the replayed turn runs as a new
-exchange on the same model, and the failed one stays in the log.
+exchange on the same model, and the failed one stays in the log. A replay while a later
+turn still works joins the queue instead, so the retry never runs a second turn beside the
+one in flight.
 
 ### chat.enqueue
 
 Trigger: `chat-ui.promptQueued`
 Nodes: `sessions.enqueue` → `sessions.getHistory` → `chat-ui.showConversation`
 
-A prompt sent while the session works waits in the queue, and the re-feed shows it above
-the composer with the model it carries for its turn.
+A prompt sent while the session works waits in the queue, and the re-feed shows the row
+above the composer. The queued prompt carries the model its turn will run on.
 
 ### chat.unqueue
 
@@ -222,7 +227,18 @@ Nodes: `sessions.dequeue` → `chat-ui.submitQueuedPrompt`
 
 Every turn's end drains the queue: the dequeue pops the head and records it leaving, and
 the prompt `chat-ui.submitQueuedPrompt` records again re-triggers `chat.prompt`, so the
-queued turns run in order on the model they waited on. An empty queue answers nothing.
+queued turns run in order on the model they waited on. An empty queue answers nothing. A
+stopped reply and the recovery's failure facts end turns too, so stopping a turn hands the
+queue to the next prompt, and the prompts a quit left queued run after the recovery.
+
+### chat.drainQueued
+
+Trigger: `session.prompt.queued`
+Nodes: `sessions.dequeue` → `chat-ui.submitQueuedPrompt`
+
+A prompt queued into an idle session runs at once: the dequeue answers the prompt the moment
+it is recorded. A prompt queued while the session works waits — the dequeue answers the
+session alone while an exchange is open — and `chat.drain` runs it when the turn ends.
 
 ### chat.context
 

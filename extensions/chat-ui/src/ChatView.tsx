@@ -86,13 +86,15 @@ export function ChatView() {
   };
 
   const listedModels = models?.models ?? [];
+  // The context of the session on screen: another session's plan must not decide the pick.
+  const contextForSession = context?.sessionId === selectedSessionId ? context : undefined;
   // What the next turn runs on: the person's pick, else the session's model when the server
   // lists it, else the first model the server lists.
   const selectedModel =
     pendingModel ??
-    (context === undefined
+    (contextForSession === undefined
       ? undefined
-      : listedModels.find((entry) => entry.model === context.model)) ??
+      : listedModels.find((entry) => entry.model === contextForSession.model)) ??
     listedModels[0];
 
   const draftKey = selectedSessionId ?? 'new';
@@ -192,7 +194,7 @@ export function ChatView() {
           ? undefined
           : { exchangeId: shownReply.exchangeId, text: liveText }
       }
-      context={context?.sessionId === selectedSessionId ? context : undefined}
+      context={contextForSession}
       models={listedModels}
       selectedModel={selectedModel}
       now={new Date()}

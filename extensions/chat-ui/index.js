@@ -115,8 +115,12 @@ const chatUiReplayPrompt = defineCapability({
       throw new Error(`no exchange ${exchangeId} in the history`);
     }
     const model = typeof input.model === 'string' ? input.model : undefined;
+    // A replay while a later turn still works would run a second turn beside it: the
+    // replay joins the queue and the drain runs it when the session goes idle.
+    const last = input.entries.at(-1);
+    const isWorking = last !== undefined && last.kind === 'exchange' && last.reply === undefined;
     await ctx.emit({
-      type: 'chat-ui.promptSubmitted',
+      type: isWorking ? 'chat-ui.promptQueued' : 'chat-ui.promptSubmitted',
       payload: {
         sessionId,
         text: exchange.prompt,

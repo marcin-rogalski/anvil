@@ -167,10 +167,54 @@ describe('context extension', () => {
     expect(emitted).toEqual([
       {
         type: 'context.compacted',
-        payload: { sessionId: 's-1', replaced: 1, summary: expect.stringContaining('Turn one') },
+        payload: {
+          sessionId: 's-1',
+          replaced: 1,
+          summary: expect.stringContaining('Turn one'),
+          keptExchangeId: 'e-2',
+        },
       },
     ]);
     expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: 'Does it fit?' });
+  });
+
+  it('context.build carries the exchange a compaction kept into the later plan', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    // The history the fold answers after an auto-compaction: the marker sits before the
+    // exchange it kept, so the next plan still carries that turn's question and answer.
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          ...history,
+          { kind: 'compacted' as const, id: 'c-2', replaced: 1, summary: 'They said hello' },
+          {
+            ...history[0],
+            id: 'e-2',
+            prompt: 'The kept turn',
+            reply: {
+              state: 'done' as const,
+              text: 'Its answer',
+              finishedAt: '2026-12-09T10:01:05.000Z',
+            },
+          },
+          {
+            kind: 'exchange' as const,
+            id: 'e-3',
+            prompt: 'And now?',
+            promptedAt: '2026-12-09T10:02:00.000Z',
+            activity: [],
+            reply: undefined,
+          },
+        ],
+      },
+      contextFor(emitted),
+    );
+    const contents = result.messages.map((message) => message.content);
+    expect(contents.some((content) => content === 'The kept turn')).toBe(true);
+    expect(contents.some((content) => content === 'Its answer')).toBe(true);
+    expect(contents.at(-1)).toBe('And now?');
+    expect(emitted).toHaveLength(0);
   });
 
   it('context.describe reports the model and window the flow names', async () => {
@@ -225,6 +269,7 @@ describe('context extension', () => {
           sessionId: 's-1',
           replaced: olderTurns,
           summary: expect.stringContaining('Turn 1'),
+          keptExchangeId: 'e-current',
         },
       },
     ]);

@@ -280,6 +280,21 @@ test('the session compacts itself when the plan no longer fits the window', asyn
     const compacted = await listFacts(window, ['context.compacted']);
     expect(compacted).toHaveLength(1);
     expect(compacted[0]?.payload.replaced).toBe(1);
+
+    // The turn the compaction kept survives into the next plan: the meter grows past the
+    // post-compaction reading by the new turn. Without the kept turn in the plan it shrinks.
+    await expect.poll(() => readHistoryTokens(window)).toBeLessThan(5000);
+    const tokensAfterCompacting = await readHistoryTokens(window);
+    await send(window, 'Now?');
+    await expect(conversation.getByText(replyTo('Now?'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect
+      .poll(async () => (await readHistoryTokens(window)) > tokensAfterCompacting, {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    expect(await listFacts(window, ['context.compacted'])).toHaveLength(1);
   } finally {
     await app.close();
     await stub.close();

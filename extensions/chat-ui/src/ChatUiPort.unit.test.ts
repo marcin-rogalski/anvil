@@ -43,6 +43,7 @@ function contextRecording(
 const replayOf = () => capabilityOf('chat-ui.replayPrompt');
 const submitQueuedOf = () => capabilityOf('chat-ui.submitQueuedPrompt');
 
+// The failed exchange a retry replays: the log gave it its reply already.
 const ENTRIES = [
   {
     kind: 'exchange',
@@ -50,6 +51,12 @@ const ENTRIES = [
     prompt: 'Summarise yesterday.',
     promptedAt: new Date().toISOString(),
     activity: [],
+    reply: {
+      state: 'failed',
+      text: '',
+      finishedAt: new Date().toISOString(),
+      reason: 'The server refused.',
+    },
   },
 ];
 
@@ -104,6 +111,38 @@ describe('the chat UI port', () => {
     );
     expect(emitted[0]?.payload).toEqual({ sessionId: 's-1', text: 'Summarise yesterday.' });
     expect(emitted[0]?.payload).not.toHaveProperty('model');
+  });
+
+  it('queues the replay while a later turn still works', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await replayOf().run(
+      {
+        entries: [
+          ...ENTRIES,
+          {
+            kind: 'exchange',
+            id: 'e-2',
+            prompt: 'A turn in flight',
+            promptedAt: new Date().toISOString(),
+            activity: [],
+          },
+        ],
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      },
+      contextReplaying({ sessionId: 's-1', exchangeId: 'e-1' }, emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'chat-ui.promptQueued',
+        payload: {
+          sessionId: 's-1',
+          text: 'Summarise yesterday.',
+          model: 'stub-tiny',
+          contextTokens: 4096,
+        },
+      },
+    ]);
   });
 
   it('rejects when the history holds no such exchange', async () => {

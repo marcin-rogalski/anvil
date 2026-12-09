@@ -9,6 +9,13 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Auto-compaction names the exchange it keeps and the history places the marker before it,
+  so the turn a compaction kept survives into later plans instead of dropping out of them
+  (chat follow-ups).
+- Retry queues while a later turn still works instead of racing it, a prompt queued into an
+  idle session runs at once, the model picker no longer reads another session's context,
+  and the sessions leave off a model window the history could not carry instead of killing
+  the turn (chat follow-ups).
 - A prompt sent while the session works queues: the queue shows above the composer, every
   row removable before it runs, and `chat.drain` pops the queue as each turn ends, so the
   queued turns run in order on the model they waited on (chat follow-ups).
@@ -24,7 +31,7 @@ detail, this file keeps the digest.
   model's window (chat follow-ups).
 - A turn whose plan would overflow the model window compacts itself: `context.build` sums up
   the turns before the one in flight, keeps the question being answered, and records the
-  compaction as a stream entry, so the plan sent always fits the window (chat follow-ups).
+  compaction as a stream entry (chat follow-ups).
 - The session list's rows rename and archive: the pencil edits the title in the row, the
   archive box takes the session out of the list, and archiving the open session moves the
   view to a new one. Both run through `chat.rename` and `chat.archive` (chat follow-ups).

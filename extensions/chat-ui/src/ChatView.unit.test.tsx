@@ -252,6 +252,25 @@ describe('ChatView', () => {
     expect(label()).toBe('stub-tiny');
   });
 
+  it('keeps the model pick inside the session it belongs to', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    await feed('context', CONTEXT);
+    const other = [...container.querySelectorAll<HTMLElement>('.anvil-list-item-main')].find(
+      (row) => row.textContent === 'Rename the inbox flow',
+    );
+    await act(async () => other?.click());
+    // The other session's context has not arrived: the picker falls back to the first
+    // listed model instead of carrying the former session's pick into the new prompt.
+    await submitPrompt(container, 'Over there');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { sessionId: 's-2', text: 'Over there', model: 'stub-chat', contextTokens: 8192 },
+    });
+  });
+
   it('records the model pick as a fact for the open session', async () => {
     const container = await mount();
     await feed('models', MODELS);
