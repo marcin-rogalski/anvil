@@ -1,20 +1,3 @@
-## 2026-12-09
-
-- ADR-0018: sessions are facts, not a store. The log carries every fact; the list and the
-  history are projections that replay them.
-- The sessions extension with list, history, fork, pin, and unpin capabilities. The
-  capabilities fold the session facts into state directly.
-- The context extension with build and describe stubs. The context extension builds the
-  context plan and describes it without sending it.
-- The provider extension with a chat stub. The provider sends completion requests to the
-  model.
-- The chat-ui extension with its port: four show capabilities a flow calls, and eight facts
-  for what the person does. The view feeds from the capabilities and records the facts.
-- Four flows wiring the extensions together: chat.sessions, chat.prompt, chat.turn, and
-  chat.context.
-- Two chat journey e2e tests: one basic, one more complete.
-- Documentation explaining the extensions and their flows.
-
 # Changelog
 
 What changed and exactly when. Monthly sections, day-dated entries: one to three lines,
@@ -36,6 +19,28 @@ detail, this file keeps the digest.
   surface, and sessions and the context plan float over it. The work between a prompt and its
   reply folds to one row, and the prompt box is one line. Sessions list in quiet rows, pinned
   first and the rest under their day; `@anvil/ui` gains a pin icon (epic 24, canvas).
+- ADR-0018: sessions are facts, not a store. The log carries every fact; the list and the
+  history fold them, and a restart replays them (epic 24, ADR).
+- The sessions extension with nine capabilities — start, list, getHistory, rename, archive,
+  fork, pin, unpin and recordReplyOutcome. The folds live in the capabilities: an extension
+  cannot register a core projection (epic 24, sessions).
+- The context extension builds and describes the plan on a shared four-characters-to-a-token
+  estimate, and compacts: `context.compact` replaces the turns before a summary (epic 24,
+  context).
+- The provider extension streams a stub reply in words and stops mid-stream, keeping the
+  partial text. omlx replaces it when its own e2e passes (epic 24, provider).
+- Eight `chat.*` flows wire the port to the extensions: sessions, open, prompt, stop,
+  context, compact, pin and unpin. The prompt flow re-feeds the session list and the
+  completed exchange around the turn (epic 24, flows).
+- The MCP `events.emit` tool records and dispatches, so a prompt sent over MCP drives the
+  same flows the view drives — proven by a parity e2e that lists sessions and sends a prompt
+  over MCP (epic 24, MCP).
+- The e2e journey starts a session, streams a reply, stops one, forks, compacts and finds it
+  all again after a restart; the designer journey scrolls a palette entry into view before
+  dragging it (epic 24, tests).
+- Documentation: `docs/chat-extensions.md`, the glossary's product nouns (Session, Turn,
+  ContextPlan), and `docs/ui-shell.md` and `docs/capabilities.md` synced to what ships
+  (epic 24, docs).
 
 ### 2026-12-08
 

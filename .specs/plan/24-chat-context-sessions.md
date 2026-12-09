@@ -6,8 +6,9 @@
 is the surface and its port: show capabilities a flow calls, facts it records for flows to
 react to. `sessions` holds every conversation as facts: listed, renamed, pinned, archived,
 forked and resumed after a restart. `context` decides what the model sees: the plan, the
-meter, the layers and compaction. `omlx-provider` is the local model. Flows are the
-composition root — they wire the ports together and nothing above the core knows the others.
+meter, the layers and compaction. `provider` streams a local stub model; `omlx-provider`
+replaces it when its own e2e passes. Flows are the composition root — they wire the ports
+together and nothing above the core knows the others.
 
 ## Starting point
 
@@ -31,12 +32,16 @@ the composition root, `chat-ui` owning its own port and knowing no other extensi
                                    └─ session list
 
  flows (the composition root, shipped by chat-ui):
- chat.turn     chat-ui.showConversation → sessions.getHistory → context.build → provider.chat
- chat.prompt   chat-ui.promptSubmitted → sessions.getHistory → context.build → provider.chat
- chat.reply    provider stream → chat-ui.showReply (streamId)
- chat.context  context.describe → chat-ui.showContext
- chat.sessions sessions.list → chat-ui.showSessions
- chat.pin      chat-ui.pinToggled → sessions.pin / sessions.unpin
+ chat.sessions  chat-ui.opened → sessions.list → chat-ui.showSessions
+ chat.open      chat-ui.sessionSelected → sessions.getHistory → chat-ui.showConversation
+ chat.prompt    chat-ui.promptSubmitted → sessions.start → sessions.getHistory →
+                context.build → provider.chat → sessions.recordReplyOutcome →
+                sessions.getHistory → chat-ui.showConversation (the re-feeds)
+ chat.stop      chat-ui.stopRequested → provider.stop → sessions.recordReplyOutcome
+ chat.context   chat-ui.sessionSelected → context.describe → chat-ui.showContext
+ chat.compact   chat-ui.compactRequested → context.compact → sessions.getHistory → showConversation
+ chat.pin       chat-ui.pinToggled (pinned) → sessions.pin → the list re-fed
+ chat.unpin     chat-ui.pinToggled (unpinned) → sessions.unpin → the list re-fed
 ```
 
 - **`chat-ui` owns its port.** Four `chat-ui.show*` capabilities feed the open views over
@@ -80,23 +85,30 @@ the composition root, `chat-ui` owning its own port and knowing no other extensi
 - [x] chat-ui: the chat as its own extension with its own port — show capabilities fed to
       the views over the view feed (ADR-0017), and `chat-ui.*` facts for what the person
       does; the canvas page draws the same components
-- [ ] ADR: a conversation is facts; fork and resume replay them
-- [ ] sessions: the facts and their projections; `sessions.list`, `sessions.getHistory`,
+- [x] ADR: a conversation is facts; fork and resume replay them — ADR-0018
+- [x] sessions: the facts and their projections; `sessions.list`, `sessions.getHistory`,
       `sessions.fork`, `sessions.pin`, `sessions.unpin`; the session list fed through
       `chat-ui.showSessions` with status, search, rename, pin, archive, and a title from
-      the first prompt
-- [ ] context: `context.build` and `context.describe`; `@` attachments for a flow, a fact
+      the first prompt — the folds live in the capabilities: an extension cannot register a
+      core projection. Rename and archive ship as capabilities; the view rows do not expose
+      them yet (follow-up)
+- [x] context: `context.build` and `context.describe`; `@` attachments for a flow, a fact
       or a file; the meter past half the window and the layers panel; `/compact` and
-      compaction when the plan no longer fits
-- [ ] provider: the turn proven against a local stub provider first; `omlx-provider`
-      restored only when its own e2e passes, since the owner reports it was failing
-- [ ] flows: `chat.*` shipped by `chat-ui`, wiring the port to sessions, context and
+      compaction when the plan no longer fits — the meter, the layers panel and compaction
+      ship; `@` attachments and compaction when the plan no longer fits are deferred
+      (follow-up); the attachments layer is declared and empty
+- [x] provider: the turn proven against a local stub provider first; `omlx-provider`
+      restored only when its own e2e passes, since the owner reports it was failing — the
+      stub streams, stops and records; omlx stays deferred until its own e2e passes
+- [x] flows: `chat.*` shipped by `chat-ui`, wiring the port to sessions, context and
       provider; live streaming, Stop, queued prompts, failed and stopped turns; each turn
-      links to its waterfall
-- [ ] MCP parity: sessions listed and a prompt sent over MCP, through the same capabilities
-- [ ] tests: unit for every part; the e2e journey starts a session, streams a reply, stops
+      links to its waterfall — streaming, Stop, stopped turns, pin, compaction and the
+      post-turn re-feed ship; queued prompts, the retry flow, the waterfall link and
+      automatic failed-turn recording are deferred (follow-up)
+- [x] MCP parity: sessions listed and a prompt sent over MCP, through the same capabilities
+- [x] tests: unit for every part; the e2e journey starts a session, streams a reply, stops
       one, forks, compacts and finds it all again after a restart — against the stub provider
-- [ ] docs: glossary (Session, Turn, ContextPlan), `docs/ui-shell.md`,
+- [x] docs: glossary (Session, Turn, ContextPlan), `docs/ui-shell.md`,
       `docs/capabilities.md`, and the changelog
 
 ## Acceptance

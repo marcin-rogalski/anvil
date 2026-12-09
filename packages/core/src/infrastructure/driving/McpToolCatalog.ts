@@ -251,12 +251,14 @@ export function buildMcpTools(): McpToolDefinition[] {
     {
       name: 'events.emit',
       description:
-        'Emit a fact into the log under the mcp source. The type registry refuses unknown types and payload mismatches, and the refusal comes back as a fact — nothing is dropped silently.',
+        'Emit a fact into the log under the mcp source and dispatch it like any other, so a flow whose trigger names the type runs. The type registry refuses unknown types and payload mismatches, and the refusal comes back as a fact — nothing is dropped silently.',
       port: 'recordEvent',
       inputSchema: eventsEmitInput,
       execute: async (args, context) => {
         const input = eventsEmitInput.parse(args);
-        const result = await context.usecases.recordEvent.recordEvent({
+        // Through the bus, not the record usecase: a fact that never dispatches starts no
+        // flow, and a prompt sent over MCP would land in the log and stop there.
+        const result = await context.usecases.eventBus.emit({
           type: input.type,
           source: MCP_SOURCE,
           traceId: randomUUID(),

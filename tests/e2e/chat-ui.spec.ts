@@ -72,6 +72,14 @@ test('the chat draws what its show capabilities feed it and records what the per
     ).toBeVisible();
     await expect(conversation.getByText('One dropped webhook.', { exact: true })).toBeVisible();
 
+    // Pin before any prompt: the flows re-feed the session list from the log, and s-1 lives
+    // only in the feed above, so one flow run and the row is gone.
+    await sessions.getByRole('button', { name: 'Digest for Tuesday', exact: true }).hover();
+    await sessions.getByRole('button', { name: 'Pin Digest for Tuesday', exact: true }).click();
+    await expect
+      .poll(() => listPayloads(window, 'chat-ui.pinToggled'))
+      .toEqual([{ sessionId: 's-1', isPinned: true }]);
+
     const prompt = window.getByRole('textbox', { name: 'Prompt', exact: true });
     await prompt.fill('And the sensors?');
     await prompt.press('Enter');
@@ -80,11 +88,16 @@ test('the chat draws what its show capabilities feed it and records what the per
       .poll(() => listPayloads(window, 'chat-ui.promptSubmitted'))
       .toEqual([{ sessionId: 's-1', text: 'And the sensors?' }]);
 
-    await sessions.getByRole('button', { name: 'Digest for Tuesday', exact: true }).hover();
-    await sessions.getByRole('button', { name: 'Pin Digest for Tuesday', exact: true }).click();
+    // The flow the view drives from the canvas answers the same fact: the reply is recorded
+    // and the conversation re-fed with it, so the completed exchange reaches the view.
     await expect
-      .poll(() => listPayloads(window, 'chat-ui.pinToggled'))
-      .toEqual([{ sessionId: 's-1', isPinned: true }]);
+      .poll(() => listPayloads(window, 'session.reply.completed'))
+      .toEqual([expect.objectContaining({ sessionId: 's-1' })]);
+    await expect(
+      conversation
+        .getByText('Echo of "And the sensors?" from the local stub.', { exact: true })
+        .first(),
+    ).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

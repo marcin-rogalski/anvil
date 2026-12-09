@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["context.build", "context.describe"],
-    "factTypes": [{ "type": "context.compacted", "description": "The context was compacted." }]
+    "capabilities": ["context.build", "context.describe", "context.compact"],
+    "factTypes": [
+      {
+        "type": "context.compacted",
+        "description": "The context was compacted."
+      }
+    ]
   }
 }

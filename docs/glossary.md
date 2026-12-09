@@ -44,6 +44,14 @@ mold pins _identifiers_ — the full mold and its review checklist: `docs/naming
 | **System status**  | Where the listener stands, derived from the live process and never logged as a fact: its state, the port it bound, the port asked for, whether the environment fixed it, and the MCP address. The window reads it over `system.status` and follows `system.statusChanged`           | ui-shell  |
 | **Settings**       | Per-extension option values, validated against the extension's zod schema on every read; rendered by the schema→form engine                                                                                                                                                         | ui-shell  |
 
+## Product nouns
+
+| Term            | Definition                                                                                                                                                                                                                                    | Doc             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Session**     | A conversation between a person and the assistant, kept as a sequence of `session.*` facts in the log; the list and the history fold from the log, and no store stands beside it (ADR-0018)                                                   | chat-extensions |
+| **Turn**        | One prompt and the reply it drew, recorded as `session.prompt.submitted` plus one terminal `session.reply.*` fact; the folded unit the history shows is an _exchange_ (`e-…`)                                                                 | chat-extensions |
+| **ContextPlan** | The messages a turn sends to the model, with their token estimate: `context.build` returns it to the provider, `context.describe` answers the same plan as layers, meter and attachments. The estimate is four characters to a token, shared. | chat-extensions |
+
 ## Boundary nouns
 
 | Term                   | Definition                                                                                                                                                                                                | Doc          |

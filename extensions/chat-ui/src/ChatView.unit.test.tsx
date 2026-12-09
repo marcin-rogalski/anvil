@@ -219,10 +219,11 @@ describe('ChatView', () => {
   it('records Stop for the working session', async () => {
     const container = await mount();
     await feed('conversation', CONVERSATION);
+    await feed('reply', { sessionId: 's-1', exchangeId: 'e-1', streamId: 'st-1' });
     await click(container, 'button[aria-label="Stop"]');
     expect(recorded()).toContainEqual({
       type: 'chat-ui.stopRequested',
-      payload: { sessionId: 's-1' },
+      payload: { sessionId: 's-1', exchangeId: 'e-1', streamId: 'st-1' },
     });
   });
 });

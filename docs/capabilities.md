@@ -18,7 +18,7 @@ menu is built from, and `defineView` hands the shell a React component — the a
 is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
 components: first-party views are bundled at build time, external ones render an ErrorState
 until the renderer loader exists. The provider pattern at the foot of this page is the
-recipe for any provider-like extension; no such extension ships today.
+recipe for any provider-like extension; the shipped `provider` stub follows it.
 
 ## The extension
 
@@ -88,14 +88,13 @@ behind a process boundary later is an adapter swap, not a redesign.
 A capability is the single callable unit of the system:
 
 ```ts
-const completions = defineCapability({
-  id: 'provider.completions',
-  description: 'Stream a completion from a model',
-  input: z.object({ plan: ContextPlanDto, modelRef: z.string() }),
-  output: ReplyDto,
-  permissions: ['net.local'],
+const chat = defineCapability({
+  id: 'provider.chat',
+  description: 'Sends the messages to the model and streams the reply.',
+  input: z.object({ model: z.string(), messages: z.array(MessageDto) }),
+  output: z.object({ text: z.string(), streamId: z.string() }),
   async run(input, ctx) {
-    /* blackboard, ctx.emit/ctx.broadcast */
+    /* openStream, push chunks, ctx.emit */
   },
 });
 ```
@@ -117,8 +116,8 @@ Properties that matter:
 ## Two invocation surfaces
 
 1. **Direct** — a view, another extension, or an MCP tool calls one capability through
-   `InvokeCapabilityPort`. No flow involved. Example: a view's model dropdown calls
-   `provider.listModels` and renders the result.
+   `InvokeCapabilityPort`. No flow involved. Example: an MCP client calls `sessions.list`
+   and renders the result.
 2. **Orchestrated** — a flow chains capabilities as nodes (`docs/flows.md`).
 
 Both surfaces go through the same registry, the same validation, the same approval gate.
@@ -171,25 +170,19 @@ with its own schema and fails loudly when the option bag is missing.
 
 ## The provider pattern
 
-The recipe for any provider-like extension: a model is **data**, never a name matched
-somewhere. The stack that proved it was dropped on 2026-12-08; the pattern outlived it.
+The recipe for any provider-like extension: a flow binds a capability id, and any extension
+may answer it. The shipped `provider` is a local stub that streams its reply in words;
+`omlx-provider` replaces this module when its own e2e passes.
 
-- A provider lists its models as **ContextProfiles** (`provider.listModels`) and describes one
-  on demand (`provider.describeModel`). A profile carries `model`, `modelRef` — the capability
-  id that answers — the context window, its capabilities and a preferences slot. The choice is
-  recorded as a `model.selected` fact: one source of truth, replayable on the next start.
-- `context.build` reads the selected profile back from that fact instead of asking the
-  provider again, collects layers in stability order (fixed prefix first, the variable prompt
-  last), trims the variable end first to fit `contextWindow − reservedTokens`, and emits
-  `context.built` with the **ContextPlan** (`{ model, messages }`). Per-model layer toggles
-  (persona, notes, memory) are settings data on the context builder, keyed by exact model
-  id — the switching Monday could only do with string matching, done as configuration.
-- The flow binds the provider at runtime: the provider node is `binding: "$input.modelRef"`,
-  so the next turn's capability follows the selected profile. Switching providers means
-  switching extensions; no flow document changes.
+- The provider ships `provider.chat` and `provider.stop`. `provider.chat` takes
+  `{ model, messages }`, opens a stream, pushes the reply in chunks as it arrives, and
+  returns `{ text, streamId }`. `provider.stop` ends a running stream early and keeps the
+  partial text, so a stopped turn still lands in the log.
+- The chat flow's provider node is the capability id `provider.chat`: switching providers
+  means switching extensions, no flow document changes, and the view sees nothing move.
+- `context.build` supplies the model and the messages and knows no provider. The token
+  estimate is four characters to a token, shared with the meter, so what the panel shows and
+  what the provider receives are the same numbers.
 - Schemas are mirrored structurally between extensions, because a manifest module cannot
-  import another's: provider and context builder each declare the profile and plan shapes.
-- The proof, once: an HTTP provider, the context builder, the `agent.turn` flow document and
-  a chat view shipped together and switched models mid-conversation. The owner dropped the
-  stack because it did not work as wanted; the recipe above is what the next attempt starts
-  from.
+  import another's: the chat port and each extension declare the entry and message shapes,
+  and the flows' edge check fails the install when they drift.

@@ -94,7 +94,14 @@ export function ChatView() {
       }
       recordChatUiFact('chat-ui.promptSubmitted', { sessionId: selectedSessionId, text });
     },
-    onStop: () => recordForSession('chat-ui.stopRequested', (sessionId) => ({ sessionId })),
+    onStop: () => {
+      if (selectedSessionId === undefined || shownReply === undefined) return;
+      recordChatUiFact('chat-ui.stopRequested', {
+        sessionId: selectedSessionId,
+        exchangeId: shownReply.exchangeId,
+        streamId: shownReply.streamId,
+      });
+    },
     onRetry: (exchangeId) =>
       recordForSession('chat-ui.retryRequested', (sessionId) => ({ sessionId, exchangeId })),
     onCompact: () => recordForSession('chat-ui.compactRequested', (sessionId) => ({ sessionId })),

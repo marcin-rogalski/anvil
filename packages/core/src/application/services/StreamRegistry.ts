@@ -39,6 +39,7 @@ interface StreamState {
   evicted: number;
   terminal: StreamTerminal | undefined;
   readonly waiters: Set<StreamWaiter>;
+  resolveTerminated: () => void;
 }
 
 export class StreamRegistry {
@@ -73,7 +74,11 @@ export class StreamRegistry {
       evicted: 0,
       terminal: undefined,
       waiters: new Set(),
+      resolveTerminated: () => {},
     };
+    const terminated = new Promise<void>((resolve) => {
+      state.resolveTerminated = resolve;
+    });
     this.#streams.set(streamId, state);
     const started = await this.#bus.emit({
       type: STREAM_STARTED.type,
@@ -90,6 +95,7 @@ export class StreamRegistry {
       streamId,
       push: (chunk: StreamChunk) => this.#push(state, chunk),
       close: (outcome: StreamTerminal) => this.#emitTerminal(state, outcome),
+      terminated,
     };
   }
 
@@ -228,6 +234,7 @@ export class StreamRegistry {
       return;
     }
     state.terminal = outcome;
+    state.resolveTerminated();
     for (const waiter of state.waiters) {
       waiter.done = true;
       waiter.notify?.();

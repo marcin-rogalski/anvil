@@ -95,7 +95,7 @@ export const CHAT_UI_FEEDS = {
 export interface ChatUiFactPayloads {
   'chat-ui.opened': Record<string, never>;
   'chat-ui.promptSubmitted': { sessionId?: string; text: string };
-  'chat-ui.stopRequested': { sessionId: string };
+  'chat-ui.stopRequested': { sessionId: string; exchangeId: string; streamId: string };
   'chat-ui.sessionSelected': { sessionId: string };
   'chat-ui.pinToggled': { sessionId: string; isPinned: boolean };
   'chat-ui.retryRequested': { sessionId: string; exchangeId: string };

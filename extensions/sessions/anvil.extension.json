@@ -4,11 +4,15 @@
   "api": "^1",
   "contributions": {
     "capabilities": [
+      "sessions.start",
       "sessions.list",
       "sessions.getHistory",
+      "sessions.rename",
+      "sessions.archive",
       "sessions.fork",
       "sessions.pin",
-      "sessions.unpin"
+      "sessions.unpin",
+      "sessions.recordReplyOutcome"
     ],
     "factTypes": [
       { "type": "session.started", "description": "A conversation opens." },

@@ -1,4 +1,4 @@
-import type { CallContext } from '@anvil/sdk';
+import type { CallContext, StreamProducer } from '@anvil/sdk';
 import manifest from '../anvil.extension.json';
 import { describe, expect, it } from 'vitest';
 import extension from '../index.js';
@@ -9,38 +9,120 @@ const capabilityOf = (id: string) => {
   return found;
 };
 
-const contextFor = (): CallContext =>
-  ({
-    openStream: async () => ({
-      streamId: 'test-stream',
-      push: () => {},
-      close: async () => {},
+interface FakeStream {
+  readonly producer: StreamProducer;
+  readonly pushed: string[];
+  readonly closed: { kind: string; text?: string; reason?: string } | undefined;
+  cancel(reason: string): Promise<void>;
+}
+
+function fakeStream(): FakeStream {
+  const pushed: string[] = [];
+  let resolveTerminated: () => void = () => {};
+  let closed: FakeStream['closed'];
+  const producer: StreamProducer = {
+    streamId: 'st-1',
+    push: (chunk) => pushed.push(chunk),
+    close: async (outcome) => {
+      closed = outcome;
+      resolveTerminated();
+    },
+    terminated: new Promise<void>((resolve) => {
+      resolveTerminated = resolve;
     }),
+  };
+  return {
+    producer,
+    pushed,
+    get closed() {
+      return closed;
+    },
+    cancel: async (reason: string) => {
+      closed = { kind: 'aborted', text: pushed.join(''), reason };
+      resolveTerminated();
+    },
+  };
+}
+
+function contextFor(stream: FakeStream, options: { triggerFact?: unknown } = {}): CallContext {
+  return {
+    openStream: async () => stream.producer,
+    attach: async function* () {
+      for (const chunk of stream.pushed) yield chunk;
+    },
+    cancel: async () => {
+      await stream.cancel('the person stopped the reply');
+    },
+    triggerFact: options.triggerFact,
     emit: async () => ({ status: 'recorded' }),
     listFacts: async () => [],
     provide: () => {},
     use: async () => {
-      throw new Error('use is never used');
+      throw new Error('use is never used by these capabilities');
     },
     set: () => {},
     get: () => undefined,
     feedViews: () => {},
     logger: { info: () => {}, warn: () => {}, error: () => {} },
-  }) as unknown as CallContext;
+  } as unknown as CallContext;
+}
+
+const messages = [
+  { role: 'system', content: 'persona' },
+  { role: 'user', content: 'Hello there' },
+];
 
 describe('provider extension', () => {
-  it('declares the capabilities in the manifest', () => {
+  it('declares its capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.provider');
-    expect(manifest.contributions.capabilities).toHaveLength(1);
+    expect(manifest.contributions.capabilities).toEqual(
+      extension.capabilities.map((entry) => entry.descriptor.id),
+    );
   });
 
-  it('provider.chat returns a stub response', async () => {
-    const capability = capabilityOf('provider.chat');
-    const result = await capability.run(
-      { model: 'test-model', messages: [{ role: 'user', content: 'Hello' }] },
-      contextFor(),
+  it('provider.chat streams the reply in chunks and closes it completed', async () => {
+    const stream = fakeStream();
+    const result = await capabilityOf('provider.chat').run(
+      { model: 'anvil-stub', messages },
+      contextFor(stream),
     );
-    expect(result.text).toContain('Stub response');
-    expect(result.streamId).toBe('test-stream');
+    expect(stream.pushed.join('')).toBe(result.text);
+    expect(result.text).toContain('Hello there');
+    expect(stream.closed).toMatchObject({ kind: 'completed' });
+    expect(result.streamId).toBe('st-1');
+  });
+
+  it('provider.chat stops pushing when the stream is cancelled', async () => {
+    const stream = fakeStream();
+    const promise = capabilityOf('provider.chat').run(
+      { model: 'anvil-stub', messages },
+      contextFor(stream),
+    );
+    await stream.cancel('the person stopped the reply');
+    const pushedAtCancel = stream.pushed.length;
+    await promise;
+    expect(stream.pushed).toHaveLength(pushedAtCancel);
+    expect(stream.closed).toMatchObject({ kind: 'aborted' });
+  });
+
+  it('provider.stop cancels the stream and keeps the partial text', async () => {
+    const stream = fakeStream();
+    stream.pushed.push('Echo', ' of');
+    const result = await capabilityOf('provider.stop').run(
+      {},
+      contextFor(stream, {
+        triggerFact: { payload: { streamId: 'st-1' } },
+      }),
+    );
+    expect(result.streamId).toBe('st-1');
+    expect(result.partialText).toBe('Echo of');
+    expect(stream.closed).toMatchObject({ kind: 'aborted' });
+  });
+
+  it('provider.stop names the session-less failure when no stream is known', async () => {
+    const stream = fakeStream();
+    await expect(capabilityOf('provider.stop').run({}, contextFor(stream))).rejects.toThrow(
+      /no stream id/,
+    );
   });
 });

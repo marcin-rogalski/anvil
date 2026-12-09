@@ -9,13 +9,17 @@ const capabilityOf = (id: string) => {
   return found;
 };
 
-const contextFor = (emitted: { type: string; payload: unknown }[]): CallContext =>
+const contextFor = (
+  emitted: { type: string; payload: unknown }[],
+  options: { facts?: FactDto[]; triggerFact?: FactDto } = {},
+): CallContext =>
   ({
     emit: async (fact: { type: string; payload: unknown }) => {
       emitted.push({ type: fact.type, payload: fact.payload });
       return { status: 'recorded' };
     },
-    listFacts: async () => [],
+    listFacts: async () => options.facts ?? [],
+    triggerFact: options.triggerFact,
     provide: () => {},
     use: async () => {
       throw new Error('use is never used by this capability');
@@ -26,86 +30,206 @@ const contextFor = (emitted: { type: string; payload: unknown }[]): CallContext 
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   }) as unknown as CallContext;
 
+const fact = (
+  seq: number,
+  type: string,
+  payload: Record<string, unknown>,
+  time = '2026-12-09T10:00:00.000Z',
+): FactDto => ({
+  id: `f-${seq}`,
+  seq,
+  time,
+  type,
+  source: 'system',
+  traceId: 't-1',
+  payload,
+});
+
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
     expect(manifest.contributions.factTypes).toHaveLength(10);
-    expect(manifest.contributions.capabilities).toHaveLength(5);
+    expect(manifest.contributions.capabilities).toEqual(
+      extension.capabilities.map((entry) => entry.descriptor.id),
+    );
   });
 
-  it('sessions.list returns an empty list for now', async () => {
-    const capability = capabilityOf('sessions.list');
-    const result = await capability.run({}, contextFor([]));
-    expect(result).toEqual({ sessions: [] });
+  it('sessions.start opens a session and records the first prompt', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.promptSubmitted', { text: 'Hello there\nand more' }),
+    });
+    const result = await capabilityOf('sessions.start').run({}, ctx);
+    expect(emitted[0]).toMatchObject({ type: 'session.started' });
+    expect((emitted[0].payload as { title: string }).title).toBe('Hello there');
+    expect(emitted[1]).toMatchObject({ type: 'session.prompt.submitted' });
+    expect(result.sessionId).toMatch(/^s-/);
+    expect(result.exchangeId).toMatch(/^e-/);
   });
 
-  it('sessions.getHistory folds the session facts into entries', async () => {
-    const capability = capabilityOf('sessions.getHistory');
-    const facts: FactDto[] = [
-      {
-        id: 'f-1',
-        seq: 1,
-        time: '2026-12-09T10:00:00.000Z',
-        type: 'session.prompt.submitted',
-        source: 'system',
-        traceId: 't-1',
-        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello' },
-      },
-      {
-        id: 'f-2',
-        seq: 2,
-        time: '2026-12-09T10:00:05.000Z',
-        type: 'session.reply.completed',
-        source: 'system',
-        traceId: 't-1',
-        payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Hi there' },
-      },
+  it('sessions.start reuses the session the trigger names', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.promptSubmitted', {
+        sessionId: 's-known',
+        text: 'Again',
+      }),
+    });
+    const result = await capabilityOf('sessions.start').run({}, ctx);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].type).toBe('session.prompt.submitted');
+    expect(result.sessionId).toBe('s-known');
+  });
+
+  it('sessions.list folds pins first and a working status', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'One' }),
+      fact(2, 'session.started', { sessionId: 's-2', title: 'Two' }),
+      fact(3, 'session.pinned', { sessionId: 's-2' }),
+      fact(4, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'working',
+      }),
     ];
-    const ctx = {
-      ...contextFor([]),
-      listFacts: async () => facts,
-    } as unknown as CallContext;
-    const result = await capability.run({ sessionId: 's-1' }, ctx);
-    expect(result.entries).toHaveLength(1);
+    const result = await capabilityOf('sessions.list').run({}, contextFor([], { facts }));
+    expect(result.sessions.map((session) => session.id)).toEqual(['s-2', 's-1']);
+    expect(result.sessions[1].status).toBe('working');
+  });
+
+  it('sessions.getHistory folds exchanges and compactions', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hello',
+      }),
+      fact(
+        2,
+        'session.reply.completed',
+        {
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+          text: 'Hi there',
+        },
+        '2026-12-09T10:00:05.000Z',
+      ),
+      fact(3, 'context.compacted', { sessionId: 's-1', replaced: 1, summary: 'One turn' }),
+      fact(4, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-2',
+        text: 'Again',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries).toHaveLength(3);
     expect(result.entries[0]).toMatchObject({
       kind: 'exchange',
       id: 'e-1',
       prompt: 'Hello',
       reply: { state: 'done', text: 'Hi there' },
+      workedSeconds: 5,
     });
+    expect(result.entries[1]).toMatchObject({ kind: 'compacted', replaced: 1 });
+    expect(result.entries[2]).toMatchObject({ kind: 'exchange', id: 'e-2' });
+    expect((result.entries[2] as { reply?: unknown }).reply).toBeUndefined();
   });
 
-  it('sessions.fork records the fork fact', async () => {
-    const capability = capabilityOf('sessions.fork');
+  it('sessions.getHistory reads the session from the trigger when the input names none', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-9',
+        exchangeId: 'e-1',
+        text: 'Hello',
+      }),
+    ];
+    const ctx = contextFor([], {
+      facts,
+      triggerFact: fact(2, 'chat-ui.sessionSelected', { sessionId: 's-9' }),
+    });
+    const result = await capabilityOf('sessions.getHistory').run({}, ctx);
+    expect(result.sessionId).toBe('s-9');
+    expect(result.entries).toHaveLength(1);
+  });
+
+  it('sessions.getHistory carries a fork its parent history up to the fork fact', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Parent prompt',
+      }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: 'f-2',
+        newSessionId: 's-2',
+        newTitle: null,
+      }),
+      fact(3, 'session.prompt.submitted', {
+        sessionId: 's-2',
+        exchangeId: 'e-2',
+        text: 'Fork prompt',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries.map((entry) => (entry.kind === 'exchange' ? entry.prompt : 'x'))).toEqual(
+      ['Parent prompt', 'Fork prompt'],
+    );
+  });
+
+  it('sessions.rename and sessions.archive record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    const result = await capability.run(
-      { sessionId: 's-1', forkAtFactId: 'f-1', newTitle: 'Fork' },
+    await capabilityOf('sessions.rename').run(
+      { sessionId: 's-1', title: 'New title' },
       contextFor(emitted),
     );
+    await capabilityOf('sessions.archive').run({ sessionId: 's-1' }, contextFor(emitted));
     expect(emitted).toEqual([
-      {
-        type: 'session.forked',
-        payload: {
-          parentSessionId: 's-1',
-          forkAtFactId: 'f-1',
-          newTitle: 'Fork',
-        },
-      },
+      { type: 'session.renamed', payload: { sessionId: 's-1', title: 'New title' } },
+      { type: 'session.archived', payload: { sessionId: 's-1' } },
     ]);
-    expect(result).toEqual({ newSessionId: 'fork-placeholder' });
   });
 
-  it('sessions.pin records the pin fact', async () => {
-    const capability = capabilityOf('sessions.pin');
+  it('sessions.pin and sessions.unpin record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    await capability.run({ sessionId: 's-1' }, contextFor(emitted));
-    expect(emitted).toEqual([{ type: 'session.pinned', payload: { sessionId: 's-1' } }]);
+    await capabilityOf('sessions.pin').run({ sessionId: 's-1' }, contextFor(emitted));
+    await capabilityOf('sessions.unpin').run({ sessionId: 's-1' }, contextFor(emitted));
+    expect(emitted).toEqual([
+      { type: 'session.pinned', payload: { sessionId: 's-1' } },
+      { type: 'session.unpinned', payload: { sessionId: 's-1' } },
+    ]);
   });
 
-  it('sessions.unpin records the unpin fact', async () => {
-    const capability = capabilityOf('sessions.unpin');
-    const emitted: { type: string; payload: unknown }[] = [];
-    await capability.run({ sessionId: 's-1' }, contextFor(emitted));
-    expect(emitted).toEqual([{ type: 'session.unpinned', payload: { sessionId: 's-1' } }]);
+  it('sessions.recordReplyOutcome records the state the flow names', async () => {
+    const completed: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      { sessionId: 's-1', exchangeId: 'e-1', state: 'completed', text: 'Done' },
+      contextFor(completed),
+    );
+    const stopped: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      { state: 'stopped', text: 'Half' },
+      contextFor(stopped, {
+        triggerFact: fact(1, 'chat-ui.stopRequested', {
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+          streamId: 'st-1',
+        }),
+      }),
+    );
+    expect(completed[0]).toMatchObject({
+      type: 'session.reply.completed',
+      payload: { sessionId: 's-1', exchangeId: 'e-1', text: 'Done' },
+    });
+    expect(stopped[0]).toMatchObject({
+      type: 'session.reply.stopped',
+      payload: { sessionId: 's-1', exchangeId: 'e-1', partialText: 'Half' },
+    });
   });
 });

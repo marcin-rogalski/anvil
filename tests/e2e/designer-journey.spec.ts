@@ -95,6 +95,9 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     // card — so the drops aim at the pane itself, between the flow list and the side panel.
     const pane = window.locator('.react-flow__pane');
     const dropOnCanvas = async (slot: 'left' | 'right'): Promise<void> => {
+      // The palette lists every capability, so the entry can sit below the panel's fold:
+      // its layout box would then point at the footer, and the drag would never start.
+      await paletteEntry.scrollIntoViewIfNeeded();
       const entry = await paletteEntry.boundingBox();
       const frame = await pane.boundingBox();
       if (entry === null || frame === null) {

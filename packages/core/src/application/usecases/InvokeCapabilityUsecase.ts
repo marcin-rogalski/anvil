@@ -119,6 +119,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           openedBy: capabilityId,
         }),
       attach: (streamId, options) => this.#streams.attach(streamId, options),
+      cancel: (streamId, reason) => this.#streams.cancelStream(streamId, reason),
       listFacts: async (query) => {
         const facts = await this.#eventLog.query({
           types: query.types,
