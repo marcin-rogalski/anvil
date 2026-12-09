@@ -1,7 +1,7 @@
 # 0019. MCP client: an extension that hand-writes the protocol subset
 
 - Date: 2026-12-09
-- Status: Proposed
+- Status: Accepted
 
 ## Context
 
@@ -73,9 +73,10 @@ chat turn is agent-originated in every way that matters.
 - **The client in the core behind a driven port** — rejected: driven clients to external
   services live in extensions (the omlx precedent); an always-on client in the core
   contradicts the plugin model.
-- **Record-only gating — every call runs, facts only** — the cheaper alternative, and the
-  owner's call when deciding this record: a prompt-injected model could reach a third party's
-  write tools with no human in the loop, which is the failure the gate exists for.
+- **Record-only gating — every call runs, facts only** — the cheaper alternative; the owner
+  chose pending approval over it on 2026-12-09, because a prompt-injected model could reach a
+  third party's write tools with no human in the loop, which is the failure the gate exists
+  for.
 - **Gate every call uniformly, no trust class** — rejected: a trusted read-only server would
   be as slow as an untrusted one, and the culture already says classes are configuration.
 - **Support the legacy SSE transport** — rejected: deprecated in the MCP spec; streamable
