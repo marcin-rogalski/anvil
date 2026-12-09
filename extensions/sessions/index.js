@@ -44,7 +44,6 @@ function foldSessions(facts) {
         break;
       }
       case 'session.archived': {
-        // Archived sessions leave the list; for now, just remove them.
         sessions.delete(payload.sessionId);
         break;
       }
@@ -195,7 +194,6 @@ const sessionsFork = defineCapability({
   }),
   output: z.object({ newSessionId: z.string() }),
   run: async (input, ctx) => {
-    // Record the fork fact; the projection will handle the new session.
     await ctx.emit({
       type: 'session.forked',
       payload: {
@@ -204,7 +202,6 @@ const sessionsFork = defineCapability({
         newTitle: input.newTitle,
       },
     });
-    // For now, return a placeholder id; the projection will assign the real id.
     return { newSessionId: 'fork-placeholder' };
   },
 });
