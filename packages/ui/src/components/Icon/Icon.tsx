@@ -82,6 +82,13 @@ const SHAPES = {
       <path d="M9.5 4l2.5 2.5" />
     </>
   ),
+  pin: (
+    <>
+      <path d="M5.75 2.25h4.5" />
+      <path d="M6.75 2.25v3.75L4.5 9h7L9.25 6V2.25" />
+      <path d="M8 9v4.75" />
+    </>
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   pulse: <path d="M1.75 8.5h2.5l1.75-4.75 3 8.5 1.75-3.75h3.5" />,
   search: (

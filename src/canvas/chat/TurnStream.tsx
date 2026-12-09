@@ -1,86 +1,147 @@
-import { Button, ExpandableRow, Message, Tag } from '@anvil/ui';
-import type { TurnFixture } from './chatFixtures';
+import { useState } from 'react';
+import { Icon } from '@anvil/ui';
+import type { ActivityStep, ReplyFixture, StreamEntry } from './chatFixtures';
 
-/** One row per turn: prompts and replies as messages, everything else as a folded row. */
+/** The conversation: prompts and replies in full, the work between them folded to one row. */
 export function TurnStream({
-  turns,
+  entries,
   onViewTrace,
+  isActivityOpen = false,
 }: {
-  turns: readonly TurnFixture[];
+  entries: readonly StreamEntry[];
   onViewTrace: () => void;
+  isActivityOpen?: boolean | undefined;
 }) {
   return (
     <ol className="cv-stream-list">
-      {turns.map((turn, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a turn's rows never reorder within a session
-        <li key={index} className="cv-turn" data-kind={turn.kind}>
-          <TurnRow turn={turn} onViewTrace={onViewTrace} />
-        </li>
-      ))}
+      {entries.map((entry) =>
+        entry.kind === 'compacted' ? (
+          <li key={entry.id}>
+            <CompactionDivider replaced={entry.replaced} summary={entry.summary} />
+          </li>
+        ) : (
+          <li key={entry.id} className="cv-exchange">
+            <p className="cv-prompt">{entry.prompt}</p>
+            {entry.activity.length === 0 ? null : (
+              <ActivityRow
+                steps={entry.activity}
+                workedSeconds={entry.workedSeconds}
+                isWorking={entry.reply.state === 'streaming'}
+                isInitiallyOpen={isActivityOpen}
+              />
+            )}
+            <Reply reply={entry.reply} onViewTrace={onViewTrace} />
+          </li>
+        ),
+      )}
     </ol>
   );
 }
 
-function TurnRow({ turn, onViewTrace }: { turn: TurnFixture; onViewTrace: () => void }) {
-  switch (turn.kind) {
-    case 'prompt':
-      return <Message speaker="user" author="You" time={turn.time} text={turn.text} />;
-    case 'reply':
-      return (
-        <div className="cv-turn-reply">
-          <Message
-            speaker="assistant"
-            author="Anvil"
-            time={turn.time}
-            text={turn.text}
-            streaming={turn.isStreaming}
-          />
-          {turn.isStreaming ? null : (
-            <Button variant="ghost" size="sm" onClick={onViewTrace}>
-              View trace
-            </Button>
-          )}
-        </div>
-      );
-    case 'thinking':
-      return (
-        <ExpandableRow
-          title={`Thought for ${turn.seconds}s`}
-          meta={<Tag tone="neutral">thinking</Tag>}
-          description={turn.summary}
-        />
-      );
-    case 'call':
-      return (
-        <ExpandableRow
-          title={<code className="cv-call-id">{turn.capability}</code>}
-          meta={turn.meta}
-          description={turn.detail}
-        />
-      );
-    case 'compacted':
-      return (
-        <ExpandableRow
-          title="Context compacted"
-          meta={<Tag tone="attention">{turn.replaced} turns folded</Tag>}
-          description={turn.summary}
-        />
-      );
-    case 'stopped':
-      return (
-        <div className="cv-turn-partial">
-          <Tag tone="neutral">stopped</Tag>
-          <p>{turn.partial}</p>
-          <p className="cv-turn-note">Stopped mid-reply; the partial text stays in the log.</p>
-        </div>
-      );
-    case 'failed':
-      return (
-        <div className="cv-turn-partial" role="alert">
-          <Tag tone="danger">failed</Tag>
-          <p>{turn.partial}</p>
-          <p className="cv-turn-note">{turn.reason}</p>
-        </div>
-      );
-  }
+function summariseActivity(steps: readonly ActivityStep[]): string {
+  const calls = steps.filter((step) => step.kind === 'call').length;
+  const parts = [
+    ...(steps.some((step) => step.kind === 'thinking') ? ['thought'] : []),
+    ...(calls === 0 ? [] : [`${calls} ${calls === 1 ? 'call' : 'calls'}`]),
+  ];
+  return parts.join(', ');
+}
+
+function ActivityRow({
+  steps,
+  workedSeconds,
+  isWorking,
+  isInitiallyOpen,
+}: {
+  steps: readonly ActivityStep[];
+  workedSeconds: number;
+  isWorking: boolean;
+  isInitiallyOpen: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(isInitiallyOpen);
+  const lastStep = steps.at(-1);
+  const label = isWorking
+    ? `Working · ${lastStep?.kind === 'call' ? lastStep.capability : 'thinking'}`
+    : `Worked ${workedSeconds}s · ${summariseActivity(steps)}`;
+  return (
+    <div className="cv-activity" data-working={isWorking ? 'true' : undefined}>
+      <button
+        type="button"
+        className="cv-activity-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        {isWorking ? <span className="cv-activity-pulse" aria-hidden="true" /> : null}
+        <span>{label}</span>
+        <Icon name="chevron" size={12} />
+      </button>
+      {isOpen ? (
+        <ul className="cv-activity-steps">
+          {steps.map((step, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: steps are a fixed, ordered record
+            <li key={index}>
+              {step.kind === 'thinking' ? (
+                <>
+                  <span className="cv-step-name">Thought {step.seconds}s</span>
+                  <span className="cv-step-meta">{step.summary}</span>
+                </>
+              ) : (
+                <>
+                  <span className="cv-step-name cv-step-call">{step.capability}</span>
+                  <span className="cv-step-meta">{step.meta}</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Reply({ reply, onViewTrace }: { reply: ReplyFixture; onViewTrace: () => void }) {
+  const isStreaming = reply.state === 'streaming';
+  return (
+    <div className="cv-reply" data-state={reply.state} aria-busy={isStreaming ? 'true' : undefined}>
+      <p className="cv-reply-text">
+        {reply.text}
+        {isStreaming ? <span className="anvil-message-cursor" aria-hidden="true" /> : null}
+      </p>
+      {reply.state === 'done' ? (
+        <p className="cv-reply-meta">
+          {reply.time} ·{' '}
+          <button type="button" className="cv-link" onClick={onViewTrace}>
+            View trace
+          </button>
+        </p>
+      ) : null}
+      {reply.state === 'stopped' ? <p className="cv-reply-meta">Stopped by you</p> : null}
+      {reply.state === 'failed' ? (
+        <p className="cv-reply-meta cv-reply-failed">
+          <Icon name="alert" size={12} />
+          <span>{reply.reason}</span>
+          <button type="button" className="cv-link">
+            Retry
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function CompactionDivider({ replaced, summary }: { replaced: number; summary: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div className="cv-compacted">
+      <button
+        type="button"
+        className="cv-compacted-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        Context compacted · {replaced} turns summarised
+      </button>
+      {isOpen ? <p className="cv-compacted-summary">{summary}</p> : null}
+    </div>
+  );
 }

@@ -38,8 +38,8 @@ provider is proven against a local stub before omlx is restored.
   capabilities — history from `sessions`, the plan from `context`, the reply from the provider —
   the way the core feeds every view; direct invocation stays for the model dropdown, as the
   provider pattern sets.
-- **Sessions are facts.** `session.started`, `session.renamed`, `session.archived` and
-  `session.forked` (naming the parent session and the fact it forks at) sit in the log; the list
+- **Sessions are facts.** `session.started`, `session.renamed`, `session.pinned`,
+  `session.unpinned`, `session.archived` and `session.forked` (naming the parent session and the fact it forks at) sit in the log; the list
   and the history are projections. A restart replays them; nothing else stores a conversation.
 - **Context is a capability with a face.** `context.build` plans the prompt to fit the
   selected model's window (the provider pattern). `context.describe` answers the same plan
@@ -75,9 +75,11 @@ provider is proven against a local stub before omlx is restored.
 
 - [x] owner interview: what failed in epic 18's chat — answered 2026-12-08: the UI and the UX,
       and the omlx provider; recorded in Starting point
-- [ ] canvas page (in progress): the chat surface drawn on the design canvas — session list, stream with
+- [x] canvas page: the chat surface drawn on the design canvas — session list, stream with
       folded thinking and calls, composer with model picker, meter and queue, the layers panel,
-      a compaction entry, an error and a stopped turn — accepted before building
+      a compaction entry, an error and a stopped turn — accepted 2026-12-09: the conversation
+      fills the surface under floating panels, the work between turns folds to one row, and
+      sessions list in quiet rows, pinned first, then by day
 - [ ] ADR: views that fill another extension's slots (decision 1)
 - [ ] ADR: a conversation is facts; fork and resume replay them (decision 3)
 - [ ] core: slots — a manifest declares them, another extension's view fills one, the shell
@@ -85,7 +87,7 @@ provider is proven against a local stub before omlx is restored.
 - [ ] provider: the turn proven against a local stub provider first; `omlx-provider` restored
       only when its own e2e passes, since the owner reports it was failing
 - [ ] sessions: the facts and their projections; `sessions.list`, `sessions.getHistory`,
-      `sessions.fork`; the session list in the sidebar slot with status, search, rename,
+      `sessions.fork`; the session list in the sidebar slot with status, search, rename, pin,
       archive, and a title from the first prompt
 - [ ] context: `context.build` and `context.describe`; `@` attachments for a flow, a fact or a
       file; the meter past half the window and the layers panel; `/compact` and compaction when

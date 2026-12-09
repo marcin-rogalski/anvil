@@ -1,77 +1,106 @@
 import { useState } from 'react';
-import { Icon, IconButton, Select, Textarea } from '@anvil/ui';
-import { ATTACHMENTS, MODELS, METER_VISIBLE_PERCENT, QUEUED_PROMPTS } from './chatFixtures';
+import { Icon, IconButton } from '@anvil/ui';
+import type { AttachmentKind } from './chatFixtures';
+import { MODEL_LABEL, METER_VISIBLE_PERCENT, QUEUED_PROMPTS } from './chatFixtures';
 
 const noop = (): void => {};
 
 const CHIP_ICONS = { flow: 'flow', fact: 'log', file: 'blocks' } as const;
 
-/** The prompt box: the model, the meter, the attachments, the queue, and send or stop. */
+const RING_RADIUS = 6;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** The prompt box: one line that grows, with attach, the model, the meter and send in its bar. */
 export function Composer({
   isWorking,
   meterPercent,
+  attachments,
   onOpenContext,
 }: {
   isWorking: boolean;
   meterPercent: number;
+  attachments: readonly { readonly kind: AttachmentKind; readonly label: string }[];
   onOpenContext: () => void;
 }) {
-  const [model, setModel] = useState(MODELS[0]?.id ?? '');
   const [prompt, setPrompt] = useState('');
   return (
     <div className="cv-composer">
-      <div className="cv-composer-row">
-        <Select
-          label="Model"
-          value={model}
-          onChange={setModel}
-          options={MODELS.map((entry) => ({ value: entry.id, label: entry.label }))}
-        />
-        {meterPercent < METER_VISIBLE_PERCENT ? null : (
-          <button
-            type="button"
-            className="cv-meter"
-            aria-label={`Context: ${meterPercent}% of the window used; open the layers`}
-            onClick={onOpenContext}
-          >
-            <span className="cv-meter-bar" style={{ width: `${meterPercent}%` }} />
-            <span className="cv-meter-text">{meterPercent}%</span>
-          </button>
-        )}
-        <span className="cv-composer-actions">
-          {isWorking ? <IconButton icon="stop" label="Stop" onClick={noop} /> : null}
-          <IconButton icon="send" label="Send" onClick={noop} />
-        </span>
-      </div>
-      <div className="cv-chips">
-        {ATTACHMENTS.map((attachment) => (
-          <span className="cv-chip" key={attachment.label}>
-            <Icon name={CHIP_ICONS[attachment.kind]} size={12} />
-            {attachment.label}
-            <IconButton icon="close" label={`Remove ${attachment.label}`} onClick={noop} />
-          </span>
-        ))}
-      </div>
-      <Textarea
-        label="Prompt"
-        value={prompt}
-        onChange={setPrompt}
-        placeholder="Ask, or @ to attach a flow, a fact or a file"
-      />
-      {QUEUED_PROMPTS.length === 0 ? null : (
+      {isWorking && QUEUED_PROMPTS.length > 0 ? (
         <ul className="cv-queue" aria-label="Queued prompts">
           {QUEUED_PROMPTS.map((queued) => (
             <li key={queued.id}>
               <span className="cv-queue-text">{queued.text}</span>
-              <IconButton icon="pencil" label="Edit the queued prompt" onClick={noop} />
               <IconButton icon="close" label="Remove the queued prompt" onClick={noop} />
             </li>
           ))}
         </ul>
-      )}
-      <p className="cv-composer-note">
-        Sending while the turn runs queues the prompt; it stays editable until the turn ends.
-      </p>
+      ) : null}
+      <div className="cv-prompt-box">
+        {attachments.length === 0 ? null : (
+          <div className="cv-chips">
+            {attachments.map((attachment) => (
+              <span className="cv-chip" key={attachment.label}>
+                <Icon name={CHIP_ICONS[attachment.kind]} size={12} />
+                {attachment.label}
+                <button
+                  type="button"
+                  className="cv-chip-remove"
+                  aria-label={`Remove ${attachment.label}`}
+                >
+                  <Icon name="close" size={10} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <textarea
+          className="cv-prompt-input"
+          aria-label="Prompt"
+          rows={1}
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          placeholder={
+            isWorking ? 'Queue a follow-up…' : 'Ask, or @ to attach a flow, a fact or a file'
+          }
+        />
+        <div className="cv-prompt-bar">
+          <IconButton icon="plus" label="Attach" onClick={noop} />
+          <button type="button" className="cv-model">
+            {MODEL_LABEL}
+            <Icon name="chevron" size={10} />
+          </button>
+          <span className="cv-prompt-spacer" />
+          {meterPercent < METER_VISIBLE_PERCENT ? null : (
+            <button
+              type="button"
+              className="cv-meter"
+              aria-label={`Context: ${meterPercent}% of the window used; open the layers`}
+              onClick={onOpenContext}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle className="cv-meter-track" cx="8" cy="8" r={RING_RADIUS} />
+                <circle
+                  className="cv-meter-fill"
+                  cx="8"
+                  cy="8"
+                  r={RING_RADIUS}
+                  strokeDasharray={`${(RING_LENGTH * meterPercent) / 100} ${RING_LENGTH}`}
+                />
+              </svg>
+              <span>{meterPercent}%</span>
+            </button>
+          )}
+          {isWorking ? (
+            <button type="button" className="cv-send" data-action="stop" aria-label="Stop">
+              <Icon name="stop" size={12} />
+            </button>
+          ) : (
+            <button type="button" className="cv-send" aria-label="Send">
+              <Icon name="send" size={14} />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

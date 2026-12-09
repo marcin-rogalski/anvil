@@ -7,6 +7,13 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-09
+
+- The chat canvas page is redrawn in the flow designer's layout: the conversation fills the
+  surface, and sessions and the context plan float over it. The work between a prompt and its
+  reply folds to one row, and the prompt box is one line. Sessions list in quiet rows, pinned
+  first and the rest under their day; `@anvil/ui` gains a pin icon (epic 24, canvas).
+
 ### 2026-12-08
 
 - The design canvas draws the chat surface as a second page: sessions in the sidebar, the

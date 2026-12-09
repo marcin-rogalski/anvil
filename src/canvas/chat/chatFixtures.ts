@@ -1,132 +1,183 @@
 import type { FactDto } from '@anvil/sdk';
 
+type SessionStatus = 'working' | 'needs-input' | 'completed';
+
 export interface SessionFixture {
   readonly id: string;
   readonly title: string;
-  readonly status: 'working' | 'needs-input' | 'completed';
+  readonly status: SessionStatus;
   readonly isUnread: boolean;
-  readonly updated: string;
+  readonly day: 'Today' | 'Yesterday' | 'Earlier';
 }
 
 export const SESSION_FIXTURES: readonly SessionFixture[] = [
-  { id: 's-1', title: 'Digest for Tuesday', status: 'working', isUnread: false, updated: 'now' },
+  {
+    id: 's-1',
+    title: 'Digest for Tuesday',
+    status: 'working',
+    isUnread: false,
+    day: 'Today',
+  },
   {
     id: 's-2',
     title: 'Why did the webhook drop?',
     status: 'needs-input',
     isUnread: false,
-    updated: '9m',
+    day: 'Today',
   },
-  { id: 's-3', title: 'Rename the inbox flow', status: 'completed', isUnread: true, updated: '1h' },
+  {
+    id: 's-3',
+    title: 'Rename the inbox flow',
+    status: 'completed',
+    isUnread: true,
+    day: 'Today',
+  },
   {
     id: 's-4',
     title: 'Summarise yesterday sensors',
     status: 'completed',
     isUnread: false,
-    updated: 'yesterday',
+    day: 'Yesterday',
+  },
+  {
+    id: 's-5',
+    title: 'Draft a cron for the backup',
+    status: 'completed',
+    isUnread: false,
+    day: 'Yesterday',
+  },
+  {
+    id: 's-6',
+    title: 'What does context.build trim first?',
+    status: 'completed',
+    isUnread: false,
+    day: 'Earlier',
   },
 ];
 
-export const MODELS: readonly { readonly id: string; readonly label: string }[] = [
-  { id: 'qwen3-32b', label: 'qwen3-32b (local)' },
-  { id: 'llama-scout', label: 'llama-scout (local)' },
-];
+export const PINNED_SESSION_IDS: readonly string[] = ['s-6'];
 
-export type TurnFixture =
-  | { readonly kind: 'prompt'; readonly text: string; readonly time: string }
+export const MODEL_LABEL = 'qwen3-32b';
+
+export type ActivityStep =
   | { readonly kind: 'thinking'; readonly seconds: number; readonly summary: string }
-  | {
-      readonly kind: 'call';
-      readonly capability: string;
-      readonly meta: string;
-      readonly detail: string;
-    }
-  | {
-      readonly kind: 'reply';
-      readonly text: string;
-      readonly time: string;
-      readonly isStreaming?: boolean | undefined;
-    }
-  | { readonly kind: 'compacted'; readonly replaced: number; readonly summary: string }
-  | { readonly kind: 'stopped'; readonly partial: string }
-  | { readonly kind: 'failed'; readonly partial: string; readonly reason: string };
+  | { readonly kind: 'call'; readonly capability: string; readonly meta: string };
 
-export const TURN_FIXTURES: readonly TurnFixture[] = [
+export interface ReplyFixture {
+  readonly state: 'done' | 'streaming' | 'stopped' | 'failed';
+  readonly text: string;
+  readonly time: string;
+  readonly reason?: string | undefined;
+}
+
+export type StreamEntry =
+  | {
+      readonly kind: 'exchange';
+      readonly id: string;
+      readonly prompt: string;
+      readonly time: string;
+      readonly workedSeconds: number;
+      readonly activity: readonly ActivityStep[];
+      readonly reply: ReplyFixture;
+    }
+  | {
+      readonly kind: 'compacted';
+      readonly id: string;
+      readonly replaced: number;
+      readonly summary: string;
+    };
+
+export const STREAM_FIXTURES: readonly StreamEntry[] = [
   {
-    kind: 'prompt',
-    text: 'Run the digest for Tuesday and tell me what it found.',
+    kind: 'exchange',
+    id: 'e-1',
+    prompt: 'Run the digest for Tuesday and tell me what it found.',
     time: '10:02',
+    workedSeconds: 9,
+    activity: [
+      {
+        kind: 'thinking',
+        seconds: 8,
+        summary: 'Weighed reading the sensor log against running the digest flow first.',
+      },
+      { kind: 'call', capability: 'context.build', meta: '1,220 tokens' },
+      { kind: 'call', capability: 'flows.run daily-digest', meta: '41s' },
+    ],
+    reply: {
+      state: 'done',
+      text: 'The digest found one dropped webhook and three late sensors. The flow finished in 41 seconds, and nothing needs your approval.',
+      time: '10:03',
+    },
   },
-  {
-    kind: 'thinking',
-    seconds: 8,
-    summary: 'Weighed fetching the sensor log against running the digest flow first.',
-  },
-  {
-    kind: 'call',
-    capability: 'context.build',
-    meta: '1,220 tokens',
-    detail:
-      'Layers: persona, session history, attachments, prompt. Fit to qwen3-32b at 60% of its window.',
-  },
-  {
-    kind: 'call',
-    capability: 'demo.echo',
-    meta: '412ms',
-    detail: 'Input { text: "…" } answered with the same text, echoed by the demo capability.',
-  },
-  {
-    kind: 'reply',
-    text: 'The digest found one dropped webhook and three late sensors. The flow finished in 41 seconds.',
-    time: '10:03',
-  },
-  { kind: 'prompt', text: 'Now summarise yesterday in one line.', time: '10:05' },
   {
     kind: 'compacted',
+    id: 'c-1',
     replaced: 6,
-    summary:
-      'Six earlier turns folded: the digest run and its findings kept as a 90-token summary.',
+    summary: 'Six earlier turns folded into a 90-token summary: the digest run and what it found.',
   },
   {
-    kind: 'reply',
-    text: 'Yesterday: one dropped webhook, recovered at 06:12.',
-    time: '10:05',
-    isStreaming: true,
+    kind: 'exchange',
+    id: 'e-2',
+    prompt: 'Stop — I meant the sensors only.',
+    time: '10:06',
+    workedSeconds: 1,
+    activity: [],
+    reply: { state: 'stopped', text: 'Yesterday the sensors were quiet except', time: '10:06' },
   },
-  { kind: 'prompt', text: 'Stop that — I meant the sensors only.', time: '10:06' },
-  { kind: 'stopped', partial: 'Yesterday the sensors were quiet except…' },
-  { kind: 'prompt', text: 'And if the listener was down, say so.', time: '10:08' },
   {
-    kind: 'failed',
-    partial: 'The listener was down since…',
-    reason: 'the turn failed: the provider refused it, the context no longer fit the window',
+    kind: 'exchange',
+    id: 'e-3',
+    prompt: 'And if the listener was down, say so.',
+    time: '10:08',
+    workedSeconds: 2,
+    activity: [{ kind: 'call', capability: 'context.build', meta: '2,310 tokens' }],
+    reply: {
+      state: 'failed',
+      text: 'The listener was down since',
+      time: '10:08',
+      reason: 'The provider refused the turn: the context no longer fit the window.',
+    },
+  },
+  {
+    kind: 'exchange',
+    id: 'e-4',
+    prompt: 'Summarise yesterday in one line.',
+    time: '10:09',
+    workedSeconds: 3,
+    activity: [
+      { kind: 'thinking', seconds: 2, summary: 'One line, so the late sensors stay out.' },
+      { kind: 'call', capability: 'context.build', meta: '1,240 tokens' },
+    ],
+    reply: {
+      state: 'streaming',
+      text: 'Yesterday: one dropped webhook, recovered at 06:12',
+      time: '10:09',
+    },
   },
 ];
 
 export const CONTEXT_LAYERS: readonly { readonly name: string; readonly tokens: number }[] = [
-  { name: 'persona', tokens: 180 },
-  { name: 'session history', tokens: 640 },
-  { name: 'attachments', tokens: 240 },
-  { name: 'prompt', tokens: 160 },
+  { name: 'Persona', tokens: 180 },
+  { name: 'Summary', tokens: 90 },
+  { name: 'History', tokens: 550 },
+  { name: 'Attachments', tokens: 240 },
+  { name: 'Prompt', tokens: 160 },
 ];
 
 export const CONTEXT_WINDOW_TOKENS = 2048;
 
-export const CONTEXT_PERCENT = Math.round(
-  (CONTEXT_LAYERS.reduce((sum, layer) => sum + layer.tokens, 0) / CONTEXT_WINDOW_TOKENS) * 100,
-);
+export const CONTEXT_TOKENS = CONTEXT_LAYERS.reduce((sum, layer) => sum + layer.tokens, 0);
 
-// The meter stays quiet below half the window; a prompt that nearly fills it would
-// otherwise push the composer down on every turn.
+export const CONTEXT_PERCENT = Math.round((CONTEXT_TOKENS / CONTEXT_WINDOW_TOKENS) * 100);
+
+// The meter stays out of the composer below half the window, where it has nothing to warn of.
 export const METER_VISIBLE_PERCENT = 50;
 
-export const ATTACHMENTS: readonly {
-  readonly kind: 'flow' | 'fact' | 'file';
-  readonly label: string;
-}[] = [
-  { kind: 'flow', label: 'flow daily-digest' },
-  { kind: 'fact', label: 'fact sensor.note 06:12' },
-  { kind: 'file', label: 'file notes/tuesday.md' },
+export type AttachmentKind = 'flow' | 'fact' | 'file';
+
+export const ATTACHMENTS: readonly { readonly kind: AttachmentKind; readonly label: string }[] = [
+  { kind: 'flow', label: 'daily-digest' },
+  { kind: 'fact', label: 'sensor.note 06:12' },
 ];
 
 export const QUEUED_PROMPTS: readonly { readonly id: string; readonly text: string }[] = [
