@@ -45,10 +45,12 @@ the routing capability below.
 one result per call. The saved server entry decides the trust class — the routing table is
 flow data, never the decision, so a shaped table cannot unlock a gated server. A `free`
 server's tool runs at once and records `mcp.tool.called`; a `gated` server's becomes a
-pending approval carrying the call frozen as `{ serverId, tool, arguments, callId }`, and
-the result answers `pending` with the approval id. A gate refusal means the gate does not
-hold the operation, and the call runs as a free one. A call with no route, or whose server
-is disabled or gone, fails with a reason and touches nothing.
+pending approval carrying the call frozen as `{ serverId, tool, arguments, callId }` plus
+the session coordinates it belongs to, and the result answers `pending` with the approval
+id. The coordinates ride with the call because the decision resumes through a flow that
+reads nothing but the decision fact. A gate refusal means the gate does not hold the
+operation, and the call runs as a free one. A call with no route, or whose server is
+disabled or gone, fails with a reason and touches nothing.
 
 ## The injection into the chat
 
@@ -61,8 +63,36 @@ cannot answer contributes no tools; the turn runs without them and the connectio
 why. With no servers registered the request carries no `tools` at all, and the chat behaves
 as before.
 
-## What lands next
+## The tool loop
 
-The rest of the tool loop (ADR-0020): a turn re-sends itself once its calls are answered,
-tool exchanges land in the session and render inline in the thread, and an approved call
-resumes through a flow over the decision facts. This doc grows with it.
+ADR-0020: the loop iterates through facts, not inside one flow run — one model call is one
+run, and the turn records the exchange and re-sends itself when its calls are answered.
+
+1. The provider reports the model's tool calls as the reply's terminal outcome:
+   `provider.awaitReply` answers state `toolCalls` with the calls, fragments reassembled.
+2. The turn's recorder (`sessions.recordReplyOutcome`) lands the exchange as
+   `session.toolCalls` — the words spoken, the calls, the routing table — without closing
+   it; the session keeps working and the queue waits.
+3. `chat.toolRound` routes the calls through `mcp.handleToolCalls` and appends the results
+   through `sessions.appendToolResults`. A pending call waits on a human and lands nowhere
+   until the decision resumes it.
+4. When every call of the round has its result, `session.toolRoundComplete` fires and
+   `chat.continueTurn` re-sends the conversation: history, plan, start, await, record —
+   the same tail `chat.prompt` runs. A reply that ends with calls again opens the next
+   round; the model decides when to stop.
+5. A decision resumes the call: three flows over `approval.approved`, `approval.rejected`
+   and `approval.expired`, filtered to `mcp.callTool` operations, run
+   `mcp.resumeToolCall` — an approved call executes through its frozen snapshot, a refusal
+   or an expiry answers a failed result with its reason — and the result appends like any
+   other. The decision facts carry the frozen payload, so the resume reads nothing but the
+   fact and the log audits what was decided.
+
+The session holds the thread: an exchange's hops — the words, the calls, the results under
+them. `context.build` renders a hop as the assistant message with its calls and the tool
+results beneath, a refusal reason reading as the tool message the model reads, and skips a
+hop whose calls are not all answered, because the API refuses a call without its result.
+The view shows the tool path inline in the exchange — waiting, the result text, or the
+refusal reason — while the Approvals section stays the global queue.
+
+One rough edge: a turn interrupted by quitting ends as interrupted, and a decision that
+arrives after the restart lands in the log but its exchange no longer re-sends.

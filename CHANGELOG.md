@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The MCP client doc carries the tool loop — the provider's terminal outcome, the routing
+  and resume flows, the session's hops, the inline path, and the restart rough edge — and
+  the glossary pins the nouns: server entry, trust class, routing table, tool hop, tool
+  loop (ADR-0020, epic 26 — MCP client).
 - The tool loop runs end to end in the live app: the e2e covers discovery against a
   loopback MCP stub, a free call routing inside a turn and feeding its result back, and a
   gated call waiting on the Approvals queue and running on the decision — the model stub

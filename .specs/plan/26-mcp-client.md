@@ -64,7 +64,9 @@ gating question is the one input this epic waits for.
       server — never the network — covering discovery, a free call inside a turn, and a gated
       call waiting on the approval — `tests/e2e/mcp-tool-loop.spec.ts`, against the loopback
       stubs, the gated journey decided through the Approvals view
-- [ ] docs: the MCP client doc, the glossary entries for the new nouns, changelog
+- [x] docs: the MCP client doc, the glossary entries for the new nouns, changelog —
+      `docs/mcp-client.md` carries the loop, the glossary pins server entry, trust class,
+      routing table, tool hop and tool loop
 
 ## Acceptance
 
