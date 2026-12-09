@@ -123,6 +123,71 @@ describe('context extension', () => {
     expect(contents.at(-1)).toBe('And now?');
   });
 
+  it('context.build sends the plan as it stands when it fits the window', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history },
+      contextFor(emitted),
+    );
+    expect(emitted).toHaveLength(0);
+    expect(result.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Hi there' });
+  });
+
+  it('context.build compacts the session when the plan no longer fits the window', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const olderTurns = 20;
+    const currentPrompt = 'Does the plan fit now?';
+    const overflowing = [
+      ...Array.from({ length: olderTurns }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply ${index + 1} ${'y'.repeat(900)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: currentPrompt,
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: overflowing },
+      contextFor(emitted),
+    );
+    // The window the plan is measured against, read from the capability that reports it.
+    const described = await capabilityOf('context.describe').run(
+      { sessionId: 's-1', history: [] },
+      contextFor([]),
+    );
+
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: {
+          sessionId: 's-1',
+          replaced: olderTurns,
+          summary: expect.stringContaining('Turn 1'),
+        },
+      },
+    ]);
+    // The turn in flight is kept, so the model still sees the question it must answer.
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: currentPrompt });
+    // The turns before it are summarised away: the first survives in the summary, the last
+    // does not, and the plan now fits the window.
+    expect(result.messages[1]).toMatchObject({ role: 'system' });
+    expect(result.messages.some((message) => message.content.includes('Turn 20'))).toBe(false);
+    expect(result.tokensUsed).toBeLessThan(described.windowTokens);
+  });
+
   it('context.compact records the summary of the exchanges since the last compaction', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     const result = await capabilityOf('context.compact').run(

@@ -76,12 +76,18 @@ session, and a fork plans the same history it shows.
 
 Capabilities:
 
-- `context.build` — plans the messages the model receives and their token estimate
+- `context.build` — plans the messages the model receives and their token estimate, and
+  compacts the session when the plan no longer fits the window
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
 - `context.compact` — replaces the exchanges since the last compaction with a summary
 
 A compaction replaces every exchange before it: the plan sends its summary and the
 exchanges after it, so the meter drops when a session is compacted.
+
+When the plan `context.build` plans no longer fits the window it compacts first: the turns
+before the one in flight become one summary, and that turn is kept so the model still sees
+the question it must answer. The compaction is recorded as the same `context.compacted`
+fact a manual one is, so it shows as an entry in the stream.
 
 The estimate is four characters to a token, shared by the meter and the plan, so what the
 panel shows and what the provider receives are the same numbers.

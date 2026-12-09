@@ -243,3 +243,44 @@ test('a turn cut off by quitting ends as interrupted after a restart', async () 
     disposeHome(home);
   }
 });
+
+test('the session compacts itself when the plan no longer fits the window', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+    // Spaces would stretch the stub's word-by-word echo into minutes; without them the
+    // reply arrives at once yet still fills the window.
+    const overflowingPrompt = 'x'.repeat(17000);
+    await send(window, overflowingPrompt);
+    await expect
+      .poll(async () => (await listFacts(window, ['session.reply.completed'])).length, {
+        timeout: 60_000,
+      })
+      .toBe(1);
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+
+    // The turn in flight survives the compaction, so the model still answers its question.
+    await send(window, 'Does it fit?');
+    await expect(conversation.getByText(replyTo('Does it fit?'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      window.getByRole('button', { name: 'Context compacted · 1 turn summarised', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    const compacted = await listFacts(window, ['context.compacted']);
+    expect(compacted).toHaveLength(1);
+    expect(compacted[0]?.payload.replaced).toBe(1);
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});

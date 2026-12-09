@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- A turn whose plan would overflow the model window compacts itself: `context.build` sums up
+  the turns before the one in flight, keeps the question being answered, and records the
+  compaction as a stream entry, so the plan sent always fits the window (chat follow-ups).
 - The session list's rows rename and archive: the pencil edits the title in the row, the
   archive box takes the session out of the list, and archiving the open session moves the
   view to a new one. Both run through `chat.rename` and `chat.archive` (chat follow-ups).
