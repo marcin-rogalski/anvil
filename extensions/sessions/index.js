@@ -87,6 +87,82 @@ function replyOf(fact) {
   }
 }
 
+// The model a session runs on: the last selection the log carries, whether it came from a
+// prompt or from the picker.
+function foldModel(facts, sessionId) {
+  let model;
+  let contextTokens;
+  for (const fact of listSourceFacts(facts, sessionId)) {
+    if (fact.type === 'session.modelSelected') {
+      model = fact.payload.model;
+      contextTokens = fact.payload.contextTokens;
+    } else if (fact.type === 'session.prompt.submitted' && typeof fact.payload.model === 'string') {
+      model = fact.payload.model;
+      contextTokens = fact.payload.contextTokens;
+    }
+  }
+  return { model, contextTokens };
+}
+
+// The queue is the session's own live state: a fork starts with an empty one, so the fold
+// reads the session's own facts and not the inherited ones.
+function listQueuedPrompts(facts, sessionId) {
+  const queued = [];
+  for (const fact of facts) {
+    if (sessionIdOf(fact) !== sessionId) continue;
+    if (fact.type === 'session.prompt.queued') {
+      queued.push({
+        id: fact.payload.queuedPromptId,
+        text: fact.payload.text,
+        model: fact.payload.model,
+        contextTokens: fact.payload.contextTokens,
+      });
+    } else if (fact.type === 'session.prompt.unqueued') {
+      const at = queued.findIndex((item) => item.id === fact.payload.queuedPromptId);
+      if (at !== -1) queued.splice(at, 1);
+    }
+  }
+  return queued;
+}
+
+// The exchanges the log recorded a prompt for but no reply yet, per session: a session is
+// working while its set is not empty.
+function openExchangesBySession(facts) {
+  const openBySession = new Map();
+  for (const fact of facts) {
+    const sessionId = sessionIdOf(fact);
+    if (typeof sessionId !== 'string') continue;
+    let openById = openBySession.get(sessionId);
+    if (openById === undefined) {
+      openById = new Map();
+      openBySession.set(sessionId, openById);
+    }
+    if (fact.type === 'session.prompt.submitted') {
+      openById.set(fact.payload.exchangeId, fact);
+    } else if (
+      fact.type === 'session.reply.completed' ||
+      fact.type === 'session.reply.failed' ||
+      fact.type === 'session.reply.stopped'
+    ) {
+      openById.delete(fact.payload.exchangeId);
+    }
+  }
+  return openBySession;
+}
+
+// A trigger payload the log would reject downstream: the run keeps going without it.
+function modelOf(payload) {
+  return typeof payload.model === 'string' && payload.model !== '' ? payload.model : undefined;
+}
+
+function isValidWindow(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function contextTokensOf(payload) {
+  return isValidWindow(payload.contextTokens) ? payload.contextTokens : undefined;
+}
+
 function calculateWorkedSeconds(promptedAt, finishedAt) {
   const worked = (Date.parse(finishedAt) - Date.parse(promptedAt)) / 1000;
   return Math.max(0, Math.round(worked));
@@ -120,12 +196,19 @@ function foldEntries(facts, sessionId) {
   const exchangesById = new Map();
   for (const fact of listSourceFacts(facts, sessionId)) {
     if (fact.type === 'context.compacted') {
-      entries.push({
+      const compacted = {
         kind: 'compacted',
         id: `c-${fact.seq}`,
         replaced: fact.payload.replaced ?? 0,
         summary: fact.payload.summary ?? '',
-      });
+      };
+      // An auto-compaction lands after the exchange it keeps: the summary covers the turns
+      // before it, so the marker goes before the kept exchange, not where the fact landed.
+      const keptAt = entries.findIndex(
+        (entry) => entry.id === fact.payload.keptExchangeId && entry.kind === 'exchange',
+      );
+      if (keptAt === -1) entries.push(compacted);
+      else entries.splice(keptAt, 0, compacted);
       continue;
     }
     if (fact.type === 'session.prompt.submitted') {
@@ -248,9 +331,16 @@ const sessionsStart = defineCapability({
       });
     }
     const exchangeId = `e-${crypto.randomUUID()}`;
+    const model = modelOf(payload);
+    const contextTokens = contextTokensOf(payload);
     await ctx.emit({
       type: 'session.prompt.submitted',
-      payload: { sessionId, exchangeId, text },
+      payload: {
+        sessionId,
+        exchangeId,
+        text,
+        ...(model === undefined ? {} : { model, contextTokens }),
+      },
     });
     return { sessionId, exchangeId };
   },
@@ -275,23 +365,148 @@ const sessionsGetHistory = defineCapability({
     sessionId: z.string().min(1),
     entries: z.array(conversationEntrySchema),
     queuedPrompts: z.array(queuedPromptSchema),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
     const facts = await ctx.listFacts({ types: SESSION_TYPES, order: 'asc' });
-    return { sessionId, entries: foldEntries(facts, sessionId), queuedPrompts: [] };
+    return {
+      sessionId,
+      entries: foldEntries(facts, sessionId),
+      queuedPrompts: listQueuedPrompts(facts, sessionId).map(({ id, text }) => ({ id, text })),
+      ...foldModel(facts, sessionId),
+    };
+  },
+});
+
+const sessionsEnqueue = defineCapability({
+  id: 'sessions.enqueue',
+  description: 'Records a prompt waiting for the session, for the queue the composer shows.',
+  input: z.object({}),
+  output: z.object({ sessionId: z.string().min(1), queuedPromptId: z.string().min(1) }),
+  run: async (_input, ctx) => {
+    const sessionId = resolveSessionId({}, ctx);
+    const payload = ctx.triggerFact?.payload ?? {};
+    const text = payload.text;
+    if (typeof text !== 'string' || text === '') {
+      throw new Error('no prompt: the trigger fact carries none');
+    }
+    const model = modelOf(payload);
+    const contextTokens = contextTokensOf(payload);
+    const queuedPromptId = `q-${crypto.randomUUID()}`;
+    await ctx.emit({
+      type: 'session.prompt.queued',
+      payload: {
+        sessionId,
+        queuedPromptId,
+        text,
+        ...(model === undefined ? {} : { model, contextTokens }),
+      },
+    });
+    return { sessionId, queuedPromptId };
+  },
+});
+
+const sessionsUnqueue = defineCapability({
+  id: 'sessions.unqueue',
+  description: 'Removes a prompt from the session queue.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    queuedPromptId: z.string().min(1).optional(),
+  }),
+  output: z.object({ sessionId: z.string().min(1), queuedPromptId: z.string().min(1) }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const queuedPromptId = input.queuedPromptId ?? ctx.triggerFact?.payload?.queuedPromptId;
+    if (typeof queuedPromptId !== 'string' || queuedPromptId === '') {
+      throw new Error(
+        'no queued prompt id: the input names none and the trigger fact carries none',
+      );
+    }
+    await ctx.emit({
+      type: 'session.prompt.unqueued',
+      payload: { sessionId, queuedPromptId },
+    });
+    return { sessionId, queuedPromptId };
+  },
+});
+
+const sessionsDequeue = defineCapability({
+  id: 'sessions.dequeue',
+  description:
+    'Pops the head of the session queue and records it leaving, answering the prompt it held.',
+  input: z.object({ sessionId: z.string().min(1).optional() }),
+  output: z.object({
+    sessionId: z.string().min(1),
+    queuedPromptId: z.string().min(1).optional(),
+    text: z.string().optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    // A session with an exchange still open is mid-turn: the queue waits for it to end, so
+    // a prompt queued into an idle session runs at once and a queued one never races the turn.
+    if ((openExchangesBySession(facts).get(sessionId)?.size ?? 0) > 0) return { sessionId };
+    const [head] = listQueuedPrompts(facts, sessionId);
+    if (head === undefined) return { sessionId };
+    await ctx.emit({
+      type: 'session.prompt.unqueued',
+      payload: { sessionId, queuedPromptId: head.id },
+    });
+    const { id, text, model, contextTokens } = head;
+    return {
+      sessionId,
+      queuedPromptId: id,
+      text,
+      ...(model === undefined ? {} : { model }),
+      ...(contextTokens === undefined ? {} : { contextTokens }),
+    };
+  },
+});
+
+const sessionsSelectModel = defineCapability({
+  id: 'sessions.selectModel',
+  description: 'Records the model a session runs on, with its context size.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({ sessionId: z.string().min(1) }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const model = input.model ?? ctx.triggerFact?.payload?.model;
+    const contextTokens = input.contextTokens ?? ctx.triggerFact?.payload?.contextTokens;
+    if (typeof model !== 'string' || model === '' || !isValidWindow(contextTokens)) {
+      throw new Error('no model: the input names none and the trigger fact carries none');
+    }
+    await ctx.emit({
+      type: 'session.modelSelected',
+      payload: { sessionId, model, contextTokens },
+    });
+    return { sessionId };
   },
 });
 
 const sessionsRename = defineCapability({
   id: 'sessions.rename',
   description: 'Gives a session a new title.',
-  input: z.object({ sessionId: z.string().min(1), title: z.string().min(1) }),
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    title: z.string().min(1).optional(),
+  }),
   output: z.object({}),
   run: async (input, ctx) => {
+    const title = input.title ?? ctx.triggerFact?.payload?.title;
+    if (typeof title !== 'string' || title === '') {
+      throw new Error('no title: the input names none and the trigger fact carries none');
+    }
     await ctx.emit({
       type: 'session.renamed',
-      payload: { sessionId: input.sessionId, title: input.title },
+      payload: { sessionId: resolveSessionId(input, ctx), title },
     });
     return {};
   },
@@ -300,10 +515,13 @@ const sessionsRename = defineCapability({
 const sessionsArchive = defineCapability({
   id: 'sessions.archive',
   description: 'Takes a session out of the list.',
-  input: z.object({ sessionId: z.string().min(1) }),
+  input: z.object({ sessionId: z.string().min(1).optional() }),
   output: z.object({}),
   run: async (input, ctx) => {
-    await ctx.emit({ type: 'session.archived', payload: { sessionId: input.sessionId } });
+    await ctx.emit({
+      type: 'session.archived',
+      payload: { sessionId: resolveSessionId(input, ctx) },
+    });
     return {};
   },
 });
@@ -360,6 +578,35 @@ const sessionsUnpin = defineCapability({
   },
 });
 
+// A run dies with its process, so an exchange the log left without a reply ended
+// interrupted; the failure fact is what takes the session back out of "working".
+const sessionsRecordInterruptedTurns = defineCapability({
+  id: 'sessions.recordInterruptedTurns',
+  description:
+    'Records a failed reply for every exchange the log left without one, and answers how many.',
+  input: z.object({}),
+  output: z.object({ interrupted: z.number().int().min(0) }),
+  run: async (_input, ctx) => {
+    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const openById = new Map();
+    for (const sessionExchanges of openExchangesBySession(facts).values()) {
+      for (const [exchangeId, prompt] of sessionExchanges) openById.set(exchangeId, prompt);
+    }
+    for (const prompt of openById.values()) {
+      await ctx.emit({
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: prompt.payload.sessionId,
+          exchangeId: prompt.payload.exchangeId,
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      });
+    }
+    return { interrupted: openById.size };
+  },
+});
+
 const sessionsRecordReplyOutcome = defineCapability({
   id: 'sessions.recordReplyOutcome',
   description: 'Records how a reply ended: done, stopped with its partial text, or failed.',
@@ -400,11 +647,16 @@ export default defineExtension({
     sessionsStart,
     sessionsList,
     sessionsGetHistory,
+    sessionsEnqueue,
+    sessionsUnqueue,
+    sessionsDequeue,
+    sessionsSelectModel,
     sessionsRename,
     sessionsArchive,
     sessionsFork,
     sessionsPin,
     sessionsUnpin,
     sessionsRecordReplyOutcome,
+    sessionsRecordInterruptedTurns,
   ],
 });

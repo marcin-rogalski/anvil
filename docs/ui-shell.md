@@ -407,30 +407,38 @@ Revision history is hidden in this layout; it returns in a later epic.
 The design canvas's Chat page and the `chat-ui` view draw the same components (epic 24).
 
 - **The port.** The chat UI owns it. `chat-ui.showSessions`, `chat-ui.showConversation`,
-  `chat-ui.showReply` (a stream id for an exchange) and `chat-ui.showContext` feed the open
-  views (ADR-0017). The view records `chat-ui.opened`, `promptSubmitted`, `stopRequested`,
-  `sessionSelected`, `pinToggled`, `retryRequested`, `compactRequested` and
-  `queuedPromptRemoved`. Flows wire these to whatever extensions hold the data; the UI
-  names none of them.
+  `chat-ui.showReply` (a stream id for an exchange), `chat-ui.showContext` and
+  `chat-ui.showModels` feed the open views (ADR-0017). The view records `chat-ui.opened`,
+  `promptSubmitted`, `promptQueued`, `stopRequested`, `sessionSelected`, `pinToggled`,
+  `renameRequested`, `archiveRequested`, `retryRequested`, `compactRequested`,
+  `queuedPromptRemoved` and `modelSelected`. Flows wire these to whatever extensions hold
+  the data; the UI names none of them.
 - **Opening.** A view holds nothing until fed. It records `chat-ui.opened`, and a flow
   answers with the show capabilities.
 - **Flows.** The shipped `chat.*` flows answer the port: opening lists the sessions; picking
   one feeds the conversation and the context panel; a prompt runs the turn, re-feeds the
   session list and re-feeds the completed exchange; Stop, pin and compaction each re-feed
-  what changed (`docs/chat-extensions.md`).
+  what changed, Retry replays a failed turn as a new exchange, and a prompt sent while the
+  session works queues above the composer and the queue drains in order as turns end
+  (`docs/chat-extensions.md`).
 - **Selection.** The view follows the session the conversation feed names until the person
   picks one. A picked session shows once a feed for it arrives. New session clears the
   stream, and the next prompt carries no session id.
 - **Sessions.** Pinned first, then by local day, newest first, in the shared list rows; the
-  pin shows on hover and focus. Search filters titles in the view.
+  pin, the rename and the archive show on hover and focus, and the rename edits the title
+  in the row. Search filters titles in the view.
 - **Context.** The context panel collapses to its button in the same corner. The stream and
   the composer clear a whole panel on both sides, so collapsing it never moves them. Below
   1064px of surface the end side clears only the button, and the open panel floats over the
   top of the stream, so the composer keeps its width at the smallest window.
 - **Stream.** An exchange with no reply is working. Its live text comes from the stream the
-  reply feed names, until a conversation feed carries the finished reply.
+  reply feed names, until a conversation feed carries the finished reply. Every finished
+  turn links to its waterfall: the trace drawer floats over the conversation and lists the
+  turn's facts, however the reply ended.
 - **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the
-  box is empty, Send becomes Stop. Attach and the model picker draw only when wired.
+  box is empty, Send becomes Stop. Attach and the model picker draw only when wired. Each
+  session keeps its own draft: switching sessions swaps the unsent text, and sending clears
+  the draft of the session it was typed in.
 
 ## Windows and residency
 

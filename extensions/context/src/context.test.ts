@@ -123,6 +123,165 @@ describe('context extension', () => {
     expect(contents.at(-1)).toBe('And now?');
   });
 
+  it('context.build sends the plan as it stands when it fits the window', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history },
+      contextFor(emitted),
+    );
+    expect(emitted).toHaveLength(0);
+    expect(result.model).toBe('anvil-stub');
+    expect(result.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Hi there' });
+  });
+
+  it('context.build plans against the model and window the flow names', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const narrower = [
+      {
+        kind: 'exchange' as const,
+        id: 'e-1',
+        prompt: `Turn one ${'x'.repeat(400)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply one ${'y'.repeat(400)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      },
+      {
+        kind: 'exchange' as const,
+        id: 'e-2',
+        prompt: 'Does it fit?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    // The plan fits the extension's own window but not the one the session runs on.
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: narrower, model: 'named-model', windowTokens: 100 },
+      contextFor(emitted),
+    );
+    expect(result.model).toBe('named-model');
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: {
+          sessionId: 's-1',
+          replaced: 1,
+          summary: expect.stringContaining('Turn one'),
+          keptExchangeId: 'e-2',
+        },
+      },
+    ]);
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: 'Does it fit?' });
+  });
+
+  it('context.build carries the exchange a compaction kept into the later plan', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    // The history the fold answers after an auto-compaction: the marker sits before the
+    // exchange it kept, so the next plan still carries that turn's question and answer.
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          ...history,
+          { kind: 'compacted' as const, id: 'c-2', replaced: 1, summary: 'They said hello' },
+          {
+            ...history[0],
+            id: 'e-2',
+            prompt: 'The kept turn',
+            reply: {
+              state: 'done' as const,
+              text: 'Its answer',
+              finishedAt: '2026-12-09T10:01:05.000Z',
+            },
+          },
+          {
+            kind: 'exchange' as const,
+            id: 'e-3',
+            prompt: 'And now?',
+            promptedAt: '2026-12-09T10:02:00.000Z',
+            activity: [],
+            reply: undefined,
+          },
+        ],
+      },
+      contextFor(emitted),
+    );
+    const contents = result.messages.map((message) => message.content);
+    expect(contents.some((content) => content === 'The kept turn')).toBe(true);
+    expect(contents.some((content) => content === 'Its answer')).toBe(true);
+    expect(contents.at(-1)).toBe('And now?');
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('context.describe reports the model and window the flow names', async () => {
+    const result = await capabilityOf('context.describe').run(
+      { sessionId: 's-1', history, model: 'named-model', windowTokens: 4096 },
+      contextFor([]),
+    );
+    expect(result.model).toBe('named-model');
+    expect(result.windowTokens).toBe(4096);
+  });
+
+  it('context.build compacts the session when the plan no longer fits the window', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const olderTurns = 20;
+    const currentPrompt = 'Does the plan fit now?';
+    const overflowing = [
+      ...Array.from({ length: olderTurns }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply ${index + 1} ${'y'.repeat(900)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: currentPrompt,
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: overflowing },
+      contextFor(emitted),
+    );
+    // The window the plan is measured against, read from the capability that reports it.
+    const described = await capabilityOf('context.describe').run(
+      { sessionId: 's-1', history: [] },
+      contextFor([]),
+    );
+
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: {
+          sessionId: 's-1',
+          replaced: olderTurns,
+          summary: expect.stringContaining('Turn 1'),
+          keptExchangeId: 'e-current',
+        },
+      },
+    ]);
+    // The turn in flight is kept, so the model still sees the question it must answer.
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: currentPrompt });
+    // The turns before it are summarised away: the first survives in the summary, the last
+    // does not, and the plan now fits the window.
+    expect(result.messages[1]).toMatchObject({ role: 'system' });
+    expect(result.messages.some((message) => message.content.includes('Turn 20'))).toBe(false);
+    expect(result.tokensUsed).toBeLessThan(described.windowTokens);
+  });
+
   it('context.compact records the summary of the exchanges since the last compaction', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     const result = await capabilityOf('context.compact').run(

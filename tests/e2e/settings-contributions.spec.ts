@@ -22,6 +22,7 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       'Listener and MCP',
       'Extensions',
       'Approvals',
+      'Model provider',
     ]);
     // One divider separates the app sections from the contributed ones.
     await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
@@ -42,6 +43,11 @@ test('the settings sidebar lists the sections extensions contribute and renders 
     await expect(toggle).toBeChecked();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
+
+    // The provider's setting renders under its contributed section; the form shows saved
+    // values, and none is stored yet, so the field is there but empty.
+    await openSettingsSection(window, 'Model provider');
+    await expect(window.getByRole('textbox', { name: 'Base Url', exact: true })).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

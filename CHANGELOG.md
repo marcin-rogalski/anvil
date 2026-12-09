@@ -9,6 +9,41 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Auto-compaction names the exchange it keeps and the history places the marker before it,
+  so the turn a compaction kept survives into later plans instead of dropping out of them
+  (chat follow-ups).
+- Retry queues while a later turn still works instead of racing it, a prompt queued into an
+  idle session runs at once, the model picker no longer reads another session's context,
+  and the sessions leave off a model window the history could not carry instead of killing
+  the turn (chat follow-ups).
+- A prompt sent while the session works queues: the queue shows above the composer, every
+  row removable before it runs, and `chat.drain` pops the queue as each turn ends, so the
+  queued turns run in order on the model they waited on (chat follow-ups).
+- Retry replays a failed turn: the `chat.retry` flow records the failed exchange's prompt
+  again, so `chat.prompt` runs the turn anew on the session's model, and the failed turn
+  stays in the log (chat follow-ups).
+- Every finished turn links to its waterfall: the stopped and the failed reply carry the
+  link too, and the trace drawer floats over the conversation instead of being pushed into
+  the layout below the surface (chat follow-ups).
+- The composer's model picker chooses the model a session runs on: `omlx.provider` lists the
+  chat models oMLX serves with their context sizes, and the pick rides with the prompt or is
+  recorded for an open session, so plans and compaction are measured against the picked
+  model's window (chat follow-ups).
+- A turn whose plan would overflow the model window compacts itself: `context.build` sums up
+  the turns before the one in flight, keeps the question being answered, and records the
+  compaction as a stream entry (chat follow-ups).
+- The session list's rows rename and archive: the pencil edits the title in the row, the
+  archive box takes the session out of the list, and archiving the open session moves the
+  view to a new one. Both run through `chat.rename` and `chat.archive` (chat follow-ups).
+- The stub provider is gone: `omlx.provider` now answers the `provider.*` capabilities,
+  streaming oMLX's OpenAI-shaped reply live into the chat stream, with the server's base URL
+  read from its setting. The e2e journeys point that URL at a loopback fixture, so no test
+  reaches a model (chat follow-ups).
+- Each session keeps its own composer draft: switching sessions swaps the unsent text, and
+  sending clears the draft it was typed in (chat follow-ups).
+- A turn cut off by quitting now ends as interrupted after a restart: the shell records an
+  `app.started` fact at startup, and `chat.recoverTurns` records failed replies for the
+  exchanges the dead run left open, so no session stays "working" for ever (chat follow-ups).
 - The epic 24 audit's fixes: the reply streams live and Stop ends the running turn, through
   `provider.startReply` and `provider.awaitReply`; each reply folds onto its own exchange; the
   session list re-feeds on every session fact and the meter after every turn; compaction

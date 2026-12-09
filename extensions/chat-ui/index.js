@@ -67,6 +67,12 @@ const showContextInputSchema = z.object({
   ),
 });
 
+const showModelsInputSchema = z.object({
+  models: z.array(
+    z.object({ model: z.string().min(1), contextTokens: z.number().int().positive() }),
+  ),
+});
+
 function defineShowCapability(id, description, key, input) {
   return defineCapability({
     id,
@@ -79,6 +85,78 @@ function defineShowCapability(id, description, key, input) {
     },
   });
 }
+
+const chatUiReplayPrompt = defineCapability({
+  id: 'chat-ui.replayPrompt',
+  description:
+    "Records the failed exchange's prompt again, so the flow replays the turn on the session's model.",
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    exchangeId: z.string().min(1).optional(),
+    entries: z.array(conversationEntrySchema),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({}),
+  run: async (input, ctx) => {
+    const trigger = ctx.triggerFact?.payload ?? {};
+    const sessionId = input.sessionId ?? trigger.sessionId;
+    const exchangeId = input.exchangeId ?? trigger.exchangeId;
+    if (typeof sessionId !== 'string' || sessionId === '') {
+      throw new Error('no session id: the input names none and the trigger fact carries none');
+    }
+    if (typeof exchangeId !== 'string' || exchangeId === '') {
+      throw new Error('no exchange id: the input names none and the trigger fact carries none');
+    }
+    const exchange = input.entries.find(
+      (entry) => entry.kind === 'exchange' && entry.id === exchangeId,
+    );
+    if (exchange === undefined) {
+      throw new Error(`no exchange ${exchangeId} in the history`);
+    }
+    const model = typeof input.model === 'string' ? input.model : undefined;
+    // A replay while a later turn still works would run a second turn beside it: the
+    // replay joins the queue and the drain runs it when the session goes idle.
+    const last = input.entries.at(-1);
+    const isWorking = last !== undefined && last.kind === 'exchange' && last.reply === undefined;
+    await ctx.emit({
+      type: isWorking ? 'chat-ui.promptQueued' : 'chat-ui.promptSubmitted',
+      payload: {
+        sessionId,
+        text: exchange.prompt,
+        ...(model === undefined ? {} : { model, contextTokens: input.contextTokens }),
+      },
+    });
+    return {};
+  },
+});
+
+const chatUiSubmitQueuedPrompt = defineCapability({
+  id: 'chat-ui.submitQueuedPrompt',
+  description: 'Records the queued prompt the drain popped, so the flow runs the turn.',
+  input: z.object({
+    sessionId: z.string().min(1),
+    text: z.string().optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({}),
+  run: async (input, ctx) => {
+    // The drain found no queued prompt: the turn that ended had nothing waiting for it.
+    if (input.text === undefined) return {};
+    await ctx.emit({
+      type: 'chat-ui.promptSubmitted',
+      payload: {
+        sessionId: input.sessionId,
+        text: input.text,
+        ...(input.model === undefined
+          ? {}
+          : { model: input.model, contextTokens: input.contextTokens }),
+      },
+    });
+    return {};
+  },
+});
 
 export default defineExtension({
   id: 'anvil.chat-ui',
@@ -109,5 +187,13 @@ export default defineExtension({
       'context',
       showContextInputSchema,
     ),
+    defineShowCapability(
+      'chat-ui.showModels',
+      'Shows the models the provider serves in the open chat views.',
+      'models',
+      showModelsInputSchema,
+    ),
+    chatUiReplayPrompt,
+    chatUiSubmitQueuedPrompt,
   ],
 });

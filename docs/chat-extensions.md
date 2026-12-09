@@ -7,9 +7,10 @@ knows no other extension.
 
 ### chat-ui
 
-The chat UI owns its port: four `chat-ui.show*` capabilities a flow calls, and eight
-`chat-ui.*` facts for what the person does. The view feeds from the capabilities and records
-the facts. It knows no other extension.
+The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, the
+`chat-ui.replayPrompt` and `chat-ui.submitQueuedPrompt` capabilities the retry and drain
+flows drive, and twelve `chat-ui.*` facts for what the person does. The view feeds from the
+capabilities and records the facts. It knows no other extension.
 
 Capabilities:
 
@@ -17,17 +18,27 @@ Capabilities:
 - `chat-ui.showConversation` — feeds the conversation
 - `chat-ui.showReply` — feeds a reply as it streams
 - `chat-ui.showContext` — feeds the context panel
+- `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
+- `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
+  the turn on the session's model; while a later turn still works the replay joins the
+  queue instead of racing it
+- `chat-ui.submitQueuedPrompt` — records the queued prompt the drain popped, so the flow
+  runs the turn; an empty queue records nothing
 
 Facts:
 
 - `chat-ui.opened` — the view opened and holds nothing yet
 - `chat-ui.promptSubmitted` — the person sent a prompt
+- `chat-ui.promptQueued` — the person sent a prompt while the session works; it waits
 - `chat-ui.stopRequested` — the person asked to stop
 - `chat-ui.sessionSelected` — the person opened a session
 - `chat-ui.pinToggled` — the person pinned or unpinned a session
+- `chat-ui.renameRequested` — the person renamed a session
+- `chat-ui.archiveRequested` — the person archived a session
 - `chat-ui.retryRequested` — the person asked to retry
 - `chat-ui.compactRequested` — the person asked to compact
 - `chat-ui.queuedPromptRemoved` — the person removed a queued prompt
+- `chat-ui.modelSelected` — the person chose the model the session runs on
 
 ### sessions
 
@@ -39,12 +50,20 @@ Capabilities:
 - `sessions.start` — opens a session and records its first prompt, from the trigger fact
 - `sessions.list` — lists the sessions, forks included, pinned first then newest
 - `sessions.getHistory` — returns the history for one session, a fork carrying its parent's
+- `sessions.enqueue` — records a prompt waiting for the session, for the queue the composer
+  shows
+- `sessions.unqueue` — removes a prompt from the session queue
+- `sessions.dequeue` — pops the head of the queue and records it leaving, answering the
+  prompt it held
+- `sessions.selectModel` — records the model a session runs on, with its context size
 - `sessions.rename` — gives a session a new title
 - `sessions.archive` — takes a session out of the list
 - `sessions.fork` — forks a session at a fact, or where the fork is made when it names none
 - `sessions.pin` — pins a session
 - `sessions.unpin` — unpins a session
 - `sessions.recordReplyOutcome` — records how a reply ended: done, stopped, or failed
+- `sessions.recordInterruptedTurns` — records a failed reply for every exchange the log
+  left without one, at start-up: a run dies with its process
 
 The history pairs each reply with its exchange by `exchangeId`, so prompts that overlap
 keep their own replies, and a reply whose exchange the history never saw is left out. A fork
@@ -52,16 +71,27 @@ carries its parent's facts up to the fork point, and the replies of the exchange
 even when they land after the fork. Pinning moves a session to the top without changing
 when it was last updated.
 
+The history also answers the model the session runs on and its context size: the last
+selection the log carries, whether the prompt brought it or the picker recorded it.
+
+And the queue: the prompts recorded while the session works, in the order they arrived,
+minus the ones removed or drained. The queue is the session's own live state, so a fork
+starts with an empty one.
+
 A capability in a flow's first node has no inbound edge, so `sessions.start`,
-`sessions.getHistory`, `sessions.pin` and `sessions.unpin` read the session id from the
-run's trigger fact when the input names none.
+`sessions.getHistory`, `sessions.enqueue`, `sessions.unqueue`, `sessions.dequeue`,
+`sessions.rename`, `sessions.archive`, `sessions.pin`, `sessions.unpin` and
+`sessions.selectModel` read the session id from the run's trigger fact when the input names
+none; `sessions.rename` reads the new title the same way, `sessions.selectModel` the model
+and the context size, `sessions.enqueue` the prompt, and `sessions.unqueue` the queued
+prompt id.
 
 Fact types:
 
 - `session.started`, `session.renamed`, `session.pinned`, `session.unpinned`,
-  `session.archived`, `session.forked`
-- `session.prompt.submitted`, `session.reply.completed`, `session.reply.failed`,
-  `session.reply.stopped`
+  `session.archived`, `session.forked`, `session.modelSelected`
+- `session.prompt.submitted`, `session.prompt.queued`, `session.prompt.unqueued`,
+  `session.reply.completed`, `session.reply.failed`, `session.reply.stopped`
 
 ### context
 
@@ -71,12 +101,23 @@ session, and a fork plans the same history it shows.
 
 Capabilities:
 
-- `context.build` — plans the messages the model receives and their token estimate
+- `context.build` — plans the messages the named model receives and their token estimate,
+  and compacts the session when the plan no longer fits its window
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
 - `context.compact` — replaces the exchanges since the last compaction with a summary
 
 A compaction replaces every exchange before it: the plan sends its summary and the
 exchanges after it, so the meter drops when a session is compacted.
+
+When the plan `context.build` plans no longer fits the window it compacts first: the turns
+before the one in flight become one summary, and that turn is kept so the model still sees
+the question it must answer. The compaction is recorded as the same `context.compacted`
+fact a manual one is, so it shows as an entry in the stream, and an auto-compaction names
+the exchange it keeps: the history places the marker before it, so later plans still carry
+the kept turn.
+
+Build and describe measure against the model the flow names — the session's, from the
+history — and fall back to the extension's own model and window when none is named.
 
 The estimate is four characters to a token, shared by the meter and the plan, so what the
 panel shows and what the provider receives are the same numbers.
@@ -87,11 +128,14 @@ Fact types:
 
 ### provider
 
-The provider extension sends completion requests to the model. It ships as a local stub that
-streams its reply in words; omlx replaces this module when its own e2e passes.
+The provider extension sends completion requests to the model. It ships as `omlx.provider`,
+which speaks oMLX's OpenAI-shaped chat completions API and reads the server's base URL from
+its setting (`baseUrl`, default `http://127.0.0.1:8099`).
 
 Capabilities:
 
+- `provider.listModels` — lists the models oMLX serves that can chat, with their context
+  sizes; embedding and audio models stay out
 - `provider.startReply` — opens the reply stream and answers its id at once; the reply
   keeps streaming after it returns
 - `provider.awaitReply` — waits for the stream to end and answers its text and how it
@@ -117,6 +161,15 @@ Nodes: `sessions.list` → `chat-ui.showSessions`
 Every fact that changes a session re-feeds the list, whichever flow or MCP client recorded
 it, so no other flow re-feeds the list itself.
 
+### chat.recoverTurns
+
+Trigger: `app.started`
+Nodes: `sessions.recordInterruptedTurns`
+
+The shell records `app.started` once per process, after the extension flows are active. The
+turns the dead process left open end as failed with the reason "interrupted by quitting",
+and the list stops showing them as working.
+
 ### chat.open
 
 Trigger: `chat-ui.sessionSelected`
@@ -132,12 +185,60 @@ Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation`
 
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
-turn records completed or stopped itself, and the meter follows every turn.
+turn records completed or stopped itself, and the meter follows every turn. The plan and its
+compaction are measured against the model the history names, so the picked model's window
+governs the turn.
 
 ### chat.stop
 
 Trigger: `chat-ui.stopRequested`
 Nodes: `provider.stop`. The running `chat.prompt` turn records the stopped reply.
+
+### chat.retry
+
+Trigger: `chat-ui.retryRequested`
+Nodes: `sessions.getHistory` → `chat-ui.replayPrompt`
+
+The history carries the failed exchange's prompt and the session's model to the replay, and
+the prompt it records again re-triggers `chat.prompt`: the replayed turn runs as a new
+exchange on the same model, and the failed one stays in the log. A replay while a later
+turn still works joins the queue instead, so the retry never runs a second turn beside the
+one in flight.
+
+### chat.enqueue
+
+Trigger: `chat-ui.promptQueued`
+Nodes: `sessions.enqueue` → `sessions.getHistory` → `chat-ui.showConversation`
+
+A prompt sent while the session works waits in the queue, and the re-feed shows the row
+above the composer. The queued prompt carries the model its turn will run on.
+
+### chat.unqueue
+
+Trigger: `chat-ui.queuedPromptRemoved`
+Nodes: `sessions.unqueue` → `sessions.getHistory` → `chat-ui.showConversation`
+
+The removed prompt leaves the queue before it can run.
+
+### chat.drain
+
+Trigger: any `session.reply.*` fact
+Nodes: `sessions.dequeue` → `chat-ui.submitQueuedPrompt`
+
+Every turn's end drains the queue: the dequeue pops the head and records it leaving, and
+the prompt `chat-ui.submitQueuedPrompt` records again re-triggers `chat.prompt`, so the
+queued turns run in order on the model they waited on. An empty queue answers nothing. A
+stopped reply and the recovery's failure facts end turns too, so stopping a turn hands the
+queue to the next prompt, and the prompts a quit left queued run after the recovery.
+
+### chat.drainQueued
+
+Trigger: `session.prompt.queued`
+Nodes: `sessions.dequeue` → `chat-ui.submitQueuedPrompt`
+
+A prompt queued into an idle session runs at once: the dequeue answers the prompt the moment
+it is recorded. A prompt queued while the session works waits — the dequeue answers the
+session alone while an exchange is open — and `chat.drain` runs it when the turn ends.
 
 ### chat.context
 
@@ -154,6 +255,25 @@ Nodes: `sessions.getHistory` → `context.compact` → `sessions.getHistory` →
 
 Triggers: `chat-ui.pinToggled`, filtered on `isPinned`
 Nodes: `sessions.pin` or `sessions.unpin`; `chat.sessionsChanged` re-feeds the list
+
+### chat.rename and chat.archive
+
+Triggers: `chat-ui.renameRequested`, `chat-ui.archiveRequested`
+Nodes: `sessions.rename` or `sessions.archive`; `chat.sessionsChanged` re-feeds the list
+
+### chat.models
+
+Trigger: `chat-ui.opened`
+Nodes: `provider.listModels` → `chat-ui.showModels`
+
+### chat.modelSelected
+
+Trigger: `chat-ui.modelSelected`
+Nodes: `sessions.selectModel` → `sessions.getHistory` → `context.describe` →
+`chat-ui.showContext`
+
+The pick of a session that does not exist yet travels with its first prompt instead, so
+`sessions.start` folds it into the session the same way.
 
 ## The view feed
 

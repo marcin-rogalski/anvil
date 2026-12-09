@@ -13,6 +13,7 @@ import {
   CONVERSATION_FIXTURES,
   FIXTURE_NOW,
   LIVE_REPLY_FIXTURE,
+  MODEL_FIXTURES,
   QUEUED_PROMPT_FIXTURES,
   SESSION_FIXTURES,
 } from './chatFixtures';
@@ -75,39 +76,55 @@ export function ChatSurfaceSample() {
         session.id === toggled.id ? { ...session, isPinned: !session.isPinned } : session,
       ),
     );
+  const renameSession = (renamed: ChatSession, title: string): void =>
+    setSessions(
+      sessions.map((session) => (session.id === renamed.id ? { ...session, title } : session)),
+    );
+  const archiveSession = (archived: ChatSession): void => {
+    setSessions(sessions.filter((session) => session.id !== archived.id));
+    if (selectedSessionId === archived.id) setSelectedSessionId(undefined);
+  };
   return (
-    <>
-      <ChatSurface
-        sessions={sessions}
-        selectedSessionId={selectedSessionId}
-        conversation={{
-          sessionId: 's-1',
-          entries: CONVERSATION_FIXTURES,
-          queuedPrompts: QUEUED_PROMPT_FIXTURES,
-        }}
-        liveReply={LIVE_REPLY_FIXTURE}
-        context={CONTEXT_FIXTURE}
-        now={FIXTURE_NOW}
-        actions={{
-          onSelectSession: setSelectedSessionId,
-          onTogglePin: togglePin,
-          onNewSession: () => setSelectedSessionId(undefined),
-          onSubmitPrompt: noop,
-          onStop: noop,
-          onRetry: noop,
-          onCompact: noop,
-          onRemoveQueuedPrompt: noop,
-          onViewTrace: () => setIsTraceOpen(true),
-          onAttach: noop,
-          onRemoveAttachment: noop,
-        }}
-      />
+    <ChatSurface
+      sessions={sessions}
+      selectedSessionId={selectedSessionId}
+      draft=""
+      conversation={{
+        sessionId: 's-1',
+        entries: CONVERSATION_FIXTURES,
+        queuedPrompts: QUEUED_PROMPT_FIXTURES,
+      }}
+      liveReply={LIVE_REPLY_FIXTURE}
+      context={CONTEXT_FIXTURE}
+      models={MODEL_FIXTURES}
+      selectedModel={
+        MODEL_FIXTURES.find((entry) => entry.model === CONTEXT_FIXTURE.model) ?? MODEL_FIXTURES[0]
+      }
+      now={FIXTURE_NOW}
+      actions={{
+        onSelectSession: setSelectedSessionId,
+        onTogglePin: togglePin,
+        onRenameSession: renameSession,
+        onArchiveSession: archiveSession,
+        onNewSession: () => setSelectedSessionId(undefined),
+        onSubmitPrompt: noop,
+        onStop: noop,
+        onRetry: noop,
+        onCompact: noop,
+        onRemoveQueuedPrompt: noop,
+        onViewTrace: () => setIsTraceOpen(true),
+        onPromptChange: noop,
+        onSelectModel: noop,
+        onAttach: noop,
+        onRemoveAttachment: noop,
+      }}
+    >
       <TraceDrawer
         facts={CHAT_TRACE_FACTS}
         isOpen={isTraceOpen}
         onClose={() => setIsTraceOpen(false)}
       />
-    </>
+    </ChatSurface>
   );
 }
 
@@ -132,7 +149,8 @@ export function ChatCanvasPage() {
         <p className="design-section-lead">
           Quiet rows: the title only, an accent bar on the open session, a glyph at the far edge for
           one working or one waiting on you, a heavier title for a reply you have not read. Pinned
-          sessions come first, then the rest under their day. The pin shows on hover.
+          sessions come first, then the rest under their day. The pin, the rename and the archive
+          show on hover.
         </p>
         <div className="cv-variants">
           <div className="cv-variant">
@@ -145,6 +163,8 @@ export function ChatCanvasPage() {
                 now={FIXTURE_NOW}
                 onSelectSession={noop}
                 onTogglePin={noop}
+                onRenameSession={noop}
+                onArchiveSession={noop}
                 onNewSession={noop}
               />
             </div>
@@ -159,6 +179,8 @@ export function ChatCanvasPage() {
                 now={FIXTURE_NOW}
                 onSelectSession={noop}
                 onTogglePin={noop}
+                onRenameSession={noop}
+                onArchiveSession={noop}
                 onNewSession={noop}
               />
             </div>
@@ -199,8 +221,12 @@ export function ChatCanvasPage() {
             <h3 className="cv-variant-title">Quiet</h3>
             <p className="cv-state-note">Under half the window, nothing attached.</p>
             <Composer
+              prompt=""
+              onPromptChange={noop}
               isWorking={false}
-              modelLabel={CONTEXT_FIXTURE.model}
+              models={MODEL_FIXTURES}
+              selectedModel={MODEL_FIXTURES[0]}
+              onSelectModel={noop}
               meterPercent={30}
               attachments={[]}
               queuedPrompts={[]}
@@ -215,8 +241,12 @@ export function ChatCanvasPage() {
             <h3 className="cv-variant-title">Working</h3>
             <p className="cv-state-note">Stop in place of Send; the queue sits above the box.</p>
             <Composer
+              prompt=""
+              onPromptChange={noop}
               isWorking
-              modelLabel={CONTEXT_FIXTURE.model}
+              models={MODEL_FIXTURES}
+              selectedModel={MODEL_FIXTURES[0]}
+              onSelectModel={noop}
               meterPercent={60}
               attachments={CONTEXT_FIXTURE.attachments}
               queuedPrompts={QUEUED_PROMPT_FIXTURES}
@@ -259,7 +289,10 @@ export function ChatCanvasPage() {
             (ADR-0017).
           </li>
           <li>A pin is a session fact, so it survives a restart and replays with the session.</li>
-          <li>Attach and the model picker draw only when a flow can answer them.</li>
+          <li>
+            Attach draws only when a flow can answer it; the model picker draws when the provider
+            lists models.
+          </li>
         </ul>
       </section>
     </div>

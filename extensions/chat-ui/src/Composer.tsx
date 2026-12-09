@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Icon, IconButton } from '@anvil/ui';
-import type { ShowContextInput, ShowConversationInput } from './ChatUiPort';
+import type { ChatModel, ShowContextInput, ShowConversationInput } from './ChatUiPort';
 
 type Attachment = ShowContextInput['attachments'][number];
 type QueuedPrompt = ShowConversationInput['queuedPrompts'][number];
@@ -17,8 +17,12 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 /** The prompt box: one line that grows, with the model, the meter and send in its bar.
  * Attach and chip removal draw only when a handler is given. */
 export function Composer({
+  prompt,
+  onPromptChange,
   isWorking,
-  modelLabel,
+  models,
+  selectedModel,
+  onSelectModel,
   meterPercent,
   attachments,
   queuedPrompts,
@@ -29,8 +33,12 @@ export function Composer({
   onAttach,
   onRemoveAttachment,
 }: {
+  prompt: string;
+  onPromptChange: (text: string) => void;
   isWorking: boolean;
-  modelLabel: string | undefined;
+  models: readonly ChatModel[];
+  selectedModel: ChatModel | undefined;
+  onSelectModel: (model: ChatModel) => void;
   meterPercent: number | undefined;
   attachments: readonly Attachment[];
   queuedPrompts: readonly QueuedPrompt[];
@@ -41,12 +49,28 @@ export function Composer({
   onAttach?: (() => void) | undefined;
   onRemoveAttachment?: ((attachment: Attachment) => void) | undefined;
 }) {
-  const [prompt, setPrompt] = useState('');
+  const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isModelMenuOpen) return;
+    const closeOnOutsidePress = (event: MouseEvent): void => {
+      if (pickerRef.current?.contains(event.target as Node) !== true) setIsModelMenuOpen(false);
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === 'Escape') setIsModelMenuOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsidePress);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsidePress);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isModelMenuOpen]);
   const submit = (): void => {
     const text = prompt.trim();
     if (text === '') return;
     onSubmitPrompt(text);
-    setPrompt('');
+    onPromptChange('');
   };
   const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -95,7 +119,7 @@ export function Composer({
           aria-label="Prompt"
           rows={1}
           value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
+          onChange={(event) => onPromptChange(event.target.value)}
           onKeyDown={submitOnEnter}
           placeholder={isWorking ? 'Queue a follow-up…' : 'Ask anything'}
         />
@@ -103,7 +127,49 @@ export function Composer({
           {onAttach === undefined ? null : (
             <IconButton icon="plus" label="Attach" onClick={onAttach} />
           )}
-          {modelLabel === undefined ? null : <span className="cv-model">{modelLabel}</span>}
+          {models.length === 0 && selectedModel === undefined ? null : (
+            <div className="cv-model-picker" ref={pickerRef}>
+              <button
+                type="button"
+                className="cv-model"
+                aria-haspopup="menu"
+                aria-expanded={isModelMenuOpen}
+                aria-label={
+                  selectedModel === undefined
+                    ? 'Select the model'
+                    : `Model: ${selectedModel.model}. Select the model`
+                }
+                onClick={() => setIsModelMenuOpen(!isModelMenuOpen)}
+              >
+                {selectedModel?.model ?? 'Select the model'}
+              </button>
+              {isModelMenuOpen ? (
+                <div className="cv-model-menu" role="menu" aria-label="Models">
+                  {models.map((entry) => (
+                    <button
+                      key={entry.model}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={entry.model === selectedModel?.model}
+                      className="cv-model-option"
+                      onClick={() => {
+                        onSelectModel(entry);
+                        setIsModelMenuOpen(false);
+                      }}
+                    >
+                      <span className="cv-model-option-name">{entry.model}</span>
+                      <span className="cv-model-option-context">
+                        {entry.contextTokens.toLocaleString('en-GB')} ctx
+                      </span>
+                    </button>
+                  ))}
+                  {models.length === 0 ? (
+                    <p className="cv-model-empty">The server lists no models</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          )}
           <span className="cv-prompt-spacer" />
           {meterPercent === undefined || meterPercent < METER_VISIBLE_PERCENT ? null : (
             <button

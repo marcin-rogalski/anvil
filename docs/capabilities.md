@@ -18,7 +18,7 @@ menu is built from, and `defineView` hands the shell a React component — the a
 is `docs/ui-shell.md`. What is still deferred is runtime loading of external view
 components: first-party views are bundled at build time, external ones render an ErrorState
 until the renderer loader exists. The provider pattern at the foot of this page is the
-recipe for any provider-like extension; the shipped `provider` stub follows it.
+recipe for any provider-like extension; the shipped `omlx.provider` follows it.
 
 ## The extension
 
@@ -171,8 +171,9 @@ with its own schema and fails loudly when the option bag is missing.
 ## The provider pattern
 
 The recipe for any provider-like extension: a flow binds a capability id, and any extension
-may answer it. The shipped `provider` is a local stub that streams its reply in words;
-`omlx-provider` replaces this module when its own e2e passes.
+may answer it. The shipped `omlx.provider` speaks oMLX's OpenAI-shaped API: it pushes each
+server-sent delta into the reply stream, and its base URL is the extension's setting. The e2e
+journeys point the setting at a loopback fixture, so no test reaches a model.
 
 - The provider ships `provider.startReply`, `provider.awaitReply` and `provider.stop`.
   `provider.startReply` takes `{ model, messages }`, opens a stream and returns
@@ -180,15 +181,18 @@ may answer it. The shipped `provider` is a local stub that streams its reply in 
   `streamId`, waits for the end and returns `{ state, text, reason? }`: completed, stopped
   with the words spoken before the stop, or failed. `provider.stop` ends a running stream
   early, so a stopped turn lands in the log with its partial text.
+- `provider.listModels` answers the models the server serves that can chat, with their
+  context sizes; the flow feeds the list to the view's picker.
 - A capability returns before the flow's next node runs, so a provider that returned only
   after the stream closed would hand the view its stream id too late to show the reply live
   or to stop it.
 - The chat flow's provider nodes are the capability ids `provider.startReply` and
   `provider.awaitReply`: switching providers
   means switching extensions, no flow document changes, and the view sees nothing move.
-- `context.build` supplies the model and the messages and knows no provider. The token
-  estimate is four characters to a token, shared with the meter, so what the panel shows and
-  what the provider receives are the same numbers.
+- `context.build` supplies the model and the messages — the model one the flow names from
+  the session, so the picked model's window governs the plan — and knows no provider. The
+  token estimate is four characters to a token, shared with the meter, so what the panel
+  shows and what the provider receives are the same numbers.
 - Schemas are mirrored structurally between extensions, because a manifest module cannot
   import another's: the chat port and each extension declare the entry and message shapes,
   and the flows' edge check fails the install when they drift.

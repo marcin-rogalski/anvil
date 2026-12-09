@@ -6,7 +6,12 @@ import type { RawIpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChatView } from './ChatView';
 import { CHAT_UI_EXTENSION_ID } from './ChatUiPort';
-import type { ShowConversationInput, ShowSessionsInput } from './ChatUiPort';
+import type {
+  ShowContextInput,
+  ShowConversationInput,
+  ShowModelsInput,
+  ShowSessionsInput,
+} from './ChatUiPort';
 
 type Listener = (payload: unknown) => void;
 
@@ -75,6 +80,7 @@ const SESSIONS: ShowSessionsInput = {
   ],
 };
 
+// One exchange without its reply: the session works, and the next prompt queues.
 const CONVERSATION: ShowConversationInput = {
   sessionId: 's-1',
   entries: [
@@ -87,6 +93,40 @@ const CONVERSATION: ShowConversationInput = {
     },
   ],
   queuedPrompts: [],
+};
+
+const IDLE_CONVERSATION: ShowConversationInput = {
+  sessionId: 's-1',
+  entries: [
+    {
+      kind: 'exchange',
+      id: 'e-0',
+      prompt: 'Earlier question.',
+      promptedAt: new Date().toISOString(),
+      activity: [],
+      reply: { state: 'done', text: 'Done.', finishedAt: new Date().toISOString() },
+    },
+  ],
+  queuedPrompts: [],
+};
+
+const MODELS: ShowModelsInput = {
+  models: [
+    { model: 'stub-chat', contextTokens: 8192 },
+    { model: 'stub-tiny', contextTokens: 4096 },
+  ],
+};
+
+const CONTEXT: ShowContextInput = {
+  sessionId: 's-1',
+  model: 'stub-tiny',
+  windowTokens: 4096,
+  layers: [
+    { name: 'Persona', tokens: 24 },
+    { name: 'History', tokens: 0 },
+    { name: 'Attachments', tokens: 0 },
+  ],
+  attachments: [],
 };
 
 async function mount(): Promise<HTMLElement> {
@@ -109,6 +149,20 @@ function find(container: HTMLElement, selector: string): HTMLElement {
 
 async function click(container: HTMLElement, selector: string): Promise<void> {
   await act(async () => find(container, selector).click());
+}
+
+async function typeInto(input: HTMLInputElement, text: string): Promise<void> {
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setValue?.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function pressKey(input: HTMLElement, key: string): Promise<void> {
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  });
 }
 
 async function submitPrompt(container: HTMLElement, text: string): Promise<void> {
@@ -155,12 +209,109 @@ describe('ChatView', () => {
 
   it('records a prompt for the open session', async () => {
     const container = await mount();
-    await feed('conversation', CONVERSATION);
+    await feed('conversation', IDLE_CONVERSATION);
     await submitPrompt(container, 'And the sensors?');
     expect(recorded()).toContainEqual({
       type: 'chat-ui.promptSubmitted',
       payload: { sessionId: 's-1', text: 'And the sensors?' },
     });
+  });
+
+  it('queues the prompt while the session works instead of starting a second turn', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await submitPrompt(container, 'And the sensors?');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptQueued',
+      payload: { sessionId: 's-1', text: 'And the sensors?' },
+    });
+    expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.promptSubmitted');
+  });
+
+  it('shows the queue and records the removal of a queued prompt', async () => {
+    const container = await mount();
+    await feed('conversation', {
+      ...CONVERSATION,
+      queuedPrompts: [{ id: 'q-1', text: 'And the sensors?' }],
+    });
+    expect(find(container, '.cv-queue').textContent).toContain('And the sensors?');
+    await click(container, 'button[aria-label="Remove the queued prompt"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.queuedPromptRemoved',
+      payload: { sessionId: 's-1', queuedPromptId: 'q-1' },
+    });
+  });
+
+  it('shows the session model when the server lists it, else the first listed', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('conversation', CONVERSATION);
+    const label = (): string => find(container, 'button[aria-label^="Model:"]').textContent;
+    expect(label()).toBe('stub-chat');
+    await feed('context', CONTEXT);
+    expect(label()).toBe('stub-tiny');
+  });
+
+  it('keeps the model pick inside the session it belongs to', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    await feed('context', CONTEXT);
+    const other = [...container.querySelectorAll<HTMLElement>('.anvil-list-item-main')].find(
+      (row) => row.textContent === 'Rename the inbox flow',
+    );
+    await act(async () => other?.click());
+    // The other session's context has not arrived: the picker falls back to the first
+    // listed model instead of carrying the former session's pick into the new prompt.
+    await submitPrompt(container, 'Over there');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { sessionId: 's-2', text: 'Over there', model: 'stub-chat', contextTokens: 8192 },
+    });
+  });
+
+  it('records the model pick as a fact for the open session', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label^="Model:"]');
+    const options = [...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(options).toHaveLength(2);
+    await act(async () => options[1]?.click());
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.modelSelected',
+      payload: { sessionId: 's-1', model: 'stub-tiny', contextTokens: 4096 },
+    });
+    expect(find(container, 'button[aria-label^="Model:"]').textContent).toBe('stub-tiny');
+  });
+
+  it('sends the first listed model with a prompt when nothing is picked', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await click(container, 'button[aria-label="New session"]');
+    await submitPrompt(container, 'Start over');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { text: 'Start over', model: 'stub-chat', contextTokens: 8192 },
+    });
+  });
+
+  it('sends the picked model for a session that does not exist yet, without a fact', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await click(container, 'button[aria-label="New session"]');
+    await click(container, 'button[aria-label^="Model:"]');
+    const options = [...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    await act(async () => options[1]?.click());
+    await submitPrompt(container, 'Start over');
+    expect(recorded()).toEqual([
+      { type: 'chat-ui.opened', payload: {} },
+      {
+        type: 'chat-ui.promptSubmitted',
+        payload: { text: 'Start over', model: 'stub-tiny', contextTokens: 4096 },
+      },
+    ]);
   });
 
   it('records a prompt with no session after New session', async () => {
@@ -201,6 +352,43 @@ describe('ChatView', () => {
     });
   });
 
+  it('records a rename with the title typed into the row', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await click(container, 'button[aria-label="Rename Digest for Tuesday"]');
+    const title = find(container, 'input[aria-label="New title"]') as HTMLInputElement;
+    await typeInto(title, 'Digest renamed');
+    await pressKey(title, 'Enter');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.renameRequested',
+      payload: { sessionId: 's-1', title: 'Digest renamed' },
+    });
+  });
+
+  it('closes the rename on Escape without recording', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await click(container, 'button[aria-label="Rename Digest for Tuesday"]');
+    const title = find(container, 'input[aria-label="New title"]') as HTMLInputElement;
+    await typeInto(title, 'Not kept');
+    await pressKey(title, 'Escape');
+    expect(container.querySelector('input[aria-label="New title"]')).toBeNull();
+    expect(container.textContent).toContain('Digest for Tuesday');
+    expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.renameRequested');
+  });
+
+  it('records an archive and moves the view when the open session goes', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label="Archive Digest for Tuesday"]');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.archiveRequested',
+      payload: { sessionId: 's-1' },
+    });
+    expect(container.textContent).toContain('Ask anything to start a session');
+  });
+
   it('streams a reply into the exchange it answers', async () => {
     const container = await mount();
     await feed('conversation', CONVERSATION);
@@ -214,6 +402,54 @@ describe('ChatView', () => {
     expect(find(container, '.cv-reply[data-state="streaming"]').textContent).toBe(
       'One dropped webhook',
     );
+  });
+
+  it('links each finished turn to its waterfall, however the reply ended', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-done',
+          prompt: 'One',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-done',
+          reply: { state: 'done', text: 'Done reply', finishedAt: at },
+        },
+        {
+          kind: 'exchange',
+          id: 'e-stopped',
+          prompt: 'Two',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-stopped',
+          reply: { state: 'stopped', text: 'Half a reply', finishedAt: at },
+        },
+        {
+          kind: 'exchange',
+          id: 'e-failed',
+          prompt: 'Three',
+          promptedAt: at,
+          activity: [],
+          traceId: 'trace-failed',
+          reply: { state: 'failed', text: '', finishedAt: at, reason: 'The server refused.' },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    const traceLinks = [...container.querySelectorAll<HTMLElement>('.cv-link')].filter(
+      (button) => button.textContent === 'View trace',
+    );
+    expect(traceLinks).toHaveLength(3);
+    await act(async () => traceLinks[2]?.click());
+    expect(find(container, '.anvil-drawer-title').textContent).toBe('Trace');
+    expect(requests).toContainEqual({
+      channel: 'facts.list',
+      request: { traceId: 'trace-failed' },
+    });
   });
 
   it('records no Stop while the reply feed still names the previous exchange', async () => {
@@ -235,6 +471,50 @@ describe('ChatView', () => {
     await feed('reply', { sessionId: 's-1', exchangeId: 'e-0', streamId: 'st-0' });
     await click(container, 'button[aria-label="Stop"]');
     expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.stopRequested');
+  });
+
+  it('keeps each session draft when the person switches between sessions', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    const promptOf = (): string =>
+      (find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement).value;
+    const typePrompt = async (text: string): Promise<void> => {
+      const prompt = find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement;
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          'value',
+        )?.set;
+        setValue?.call(prompt, text);
+        prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    const clickSession = async (title: string): Promise<void> => {
+      const row = [...container.querySelectorAll<HTMLElement>('.anvil-list-item-main')].find(
+        (candidate) => candidate.textContent === title,
+      );
+      await act(async () => row?.click());
+    };
+    await typePrompt('draft for the digest');
+    await clickSession('Rename the inbox flow');
+    expect(promptOf()).toBe('');
+    await typePrompt('draft for the rename');
+    await clickSession('Digest for Tuesday');
+    expect(promptOf()).toBe('draft for the digest');
+  });
+
+  it('clears the draft when the prompt is sent', async () => {
+    const container = await mount();
+    await feed('conversation', IDLE_CONVERSATION);
+    await submitPrompt(container, 'Send me');
+    expect((find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { sessionId: 's-1', text: 'Send me' },
+    });
   });
 
   it('records Stop for the working session', async () => {

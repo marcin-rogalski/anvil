@@ -7,7 +7,10 @@
       "chat-ui.showSessions",
       "chat-ui.showConversation",
       "chat-ui.showReply",
-      "chat-ui.showContext"
+      "chat-ui.showContext",
+      "chat-ui.showModels",
+      "chat-ui.replayPrompt",
+      "chat-ui.submitQueuedPrompt"
     ],
     "factTypes": [
       {
@@ -17,6 +20,10 @@
       {
         "type": "chat-ui.promptSubmitted",
         "description": "The person sent a prompt; no session id means a new session."
+      },
+      {
+        "type": "chat-ui.promptQueued",
+        "description": "The person sent a prompt while the session works; it waits in the queue."
       },
       {
         "type": "chat-ui.stopRequested",
@@ -31,6 +38,14 @@
         "description": "The person pinned or unpinned a session."
       },
       {
+        "type": "chat-ui.renameRequested",
+        "description": "The person gave a session a new title."
+      },
+      {
+        "type": "chat-ui.archiveRequested",
+        "description": "The person archived a session."
+      },
+      {
         "type": "chat-ui.retryRequested",
         "description": "The person asked to retry a failed exchange."
       },
@@ -41,6 +56,10 @@
       {
         "type": "chat-ui.queuedPromptRemoved",
         "description": "The person removed a prompt waiting in the queue."
+      },
+      {
+        "type": "chat-ui.modelSelected",
+        "description": "The person chose the model the session runs on."
       }
     ],
     "views": [
@@ -112,6 +131,21 @@
             }
           }
         ]
+      },
+      {
+        "id": "chat.recoverTurns",
+        "name": "Close turns the last run left open",
+        "trigger": {
+          "kind": "event",
+          "type": "app.started"
+        },
+        "nodes": [
+          {
+            "id": "recover",
+            "capability": "sessions.recordInterruptedTurns"
+          }
+        ],
+        "edges": []
       },
       {
         "id": "chat.context",
@@ -203,6 +237,26 @@
             "to": {
               "node": "show",
               "input": "attachments"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
             }
           }
         ]
@@ -544,6 +598,46 @@
               "node": "showContext",
               "input": "attachments"
             }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "build",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "build",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
           }
         ]
       },
@@ -594,6 +688,36 @@
           {
             "id": "unpin",
             "capability": "sessions.unpin"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "chat.rename",
+        "name": "Rename the session",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.renameRequested"
+        },
+        "nodes": [
+          {
+            "id": "rename",
+            "capability": "sessions.rename"
+          }
+        ],
+        "edges": []
+      },
+      {
+        "id": "chat.archive",
+        "name": "Archive the session",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.archiveRequested"
+        },
+        "nodes": [
+          {
+            "id": "archive",
+            "capability": "sessions.archive"
           }
         ],
         "edges": []
@@ -761,6 +885,26 @@
               "node": "showContext",
               "input": "attachments"
             }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
           }
         ]
       },
@@ -810,6 +954,462 @@
             "to": {
               "node": "show",
               "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.models",
+        "name": "Model list",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.opened"
+        },
+        "nodes": [
+          {
+            "id": "list",
+            "capability": "provider.listModels"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showModels"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "list",
+              "output": "models"
+            },
+            "to": {
+              "node": "show",
+              "input": "models"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.modelSelected",
+        "name": "Model selection",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.modelSelected"
+        },
+        "nodes": [
+          {
+            "id": "select",
+            "capability": "sessions.selectModel"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "showContext",
+            "capability": "chat-ui.showContext"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "select",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "model"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "windowTokens"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "layers"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "layers"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "attachments"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "attachments"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.retry",
+        "name": "Retry the failed turn",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.retryRequested"
+        },
+        "nodes": [
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "replay",
+            "capability": "chat-ui.replayPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "replay",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "replay",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "replay",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "replay",
+              "input": "contextTokens"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.enqueue",
+        "name": "Queue a prompt",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.promptQueued"
+        },
+        "nodes": [
+          {
+            "id": "enqueue",
+            "capability": "sessions.enqueue"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "enqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "enqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.unqueue",
+        "name": "Remove a queued prompt",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.queuedPromptRemoved"
+        },
+        "nodes": [
+          {
+            "id": "unqueue",
+            "capability": "sessions.unqueue"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "unqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "unqueue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.drain",
+        "name": "Drain the queue",
+        "trigger": {
+          "kind": "event",
+          "type": "session.reply.*"
+        },
+        "nodes": [
+          {
+            "id": "dequeue",
+            "capability": "sessions.dequeue"
+          },
+          {
+            "id": "submit",
+            "capability": "chat-ui.submitQueuedPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "submit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "text"
+            },
+            "to": {
+              "node": "submit",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "model"
+            },
+            "to": {
+              "node": "submit",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "submit",
+              "input": "contextTokens"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.drainQueued",
+        "name": "Drain the queue when a prompt is queued",
+        "trigger": {
+          "kind": "event",
+          "type": "session.prompt.queued"
+        },
+        "nodes": [
+          {
+            "id": "dequeue",
+            "capability": "sessions.dequeue"
+          },
+          {
+            "id": "submit",
+            "capability": "chat-ui.submitQueuedPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "submit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "text"
+            },
+            "to": {
+              "node": "submit",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "model"
+            },
+            "to": {
+              "node": "submit",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "dequeue",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "submit",
+              "input": "contextTokens"
             }
           }
         ]

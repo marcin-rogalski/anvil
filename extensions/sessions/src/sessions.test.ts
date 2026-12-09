@@ -48,7 +48,7 @@ const fact = (
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
-    expect(manifest.contributions.factTypes).toHaveLength(10);
+    expect(manifest.contributions.factTypes).toHaveLength(13);
     expect(manifest.contributions.capabilities).toEqual(
       extension.capabilities.map((entry) => entry.descriptor.id),
     );
@@ -287,6 +287,378 @@ describe('sessions extension', () => {
     expect((emitted[0].payload as { title: string }).title).toBe('Untitled');
   });
 
+  it('sessions.start folds the model the prompt carries and leaves one off when it names none', async () => {
+    const withModel: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(withModel, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', {
+          text: 'Hello',
+          model: 'stub-chat',
+          contextTokens: 8192,
+        }),
+      }),
+    );
+    expect(withModel[1]).toMatchObject({
+      type: 'session.prompt.submitted',
+      payload: { model: 'stub-chat', contextTokens: 8192 },
+    });
+    const withoutModel: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(withoutModel, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', { text: 'Hello' }),
+      }),
+    );
+    expect('model' in (withoutModel[1].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.selectModel records the model the trigger carries', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.modelSelected', {
+        sessionId: 's-1',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+    });
+    const result = await capabilityOf('sessions.selectModel').run({}, ctx);
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([
+      {
+        type: 'session.modelSelected',
+        payload: { sessionId: 's-1', model: 'stub-tiny', contextTokens: 4096 },
+      },
+    ]);
+  });
+
+  it('sessions.selectModel names the failure when no model is known', async () => {
+    await expect(
+      capabilityOf('sessions.selectModel').run({ sessionId: 's-1' }, contextFor([])),
+    ).rejects.toThrow(/no model/);
+  });
+
+  it('sessions.getHistory reports the model the session runs on, the last selection winning', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'One' }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hello',
+        model: 'stub-chat',
+        contextTokens: 8192,
+      }),
+      fact(3, 'session.modelSelected', {
+        sessionId: 's-1',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+      fact(4, 'session.started', { sessionId: 's-2', title: 'Two' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.model).toBe('stub-tiny');
+    expect(result.contextTokens).toBe(4096);
+    const unselected = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(unselected.model).toBeUndefined();
+  });
+
+  it('sessions.enqueue records the waiting prompt the trigger carries', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.promptQueued', {
+        sessionId: 's-1',
+        text: 'While you work',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+    });
+    const result = await capabilityOf('sessions.enqueue').run({}, ctx);
+    expect(result.sessionId).toBe('s-1');
+    expect(result.queuedPromptId).toMatch(/^q-/);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      type: 'session.prompt.queued',
+      payload: {
+        sessionId: 's-1',
+        queuedPromptId: result.queuedPromptId,
+        text: 'While you work',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      },
+    });
+  });
+
+  it('sessions.enqueue leaves the model off when the trigger names none', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.enqueue').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptQueued', { sessionId: 's-1', text: 'Hello' }),
+      }),
+    );
+    expect('model' in (emitted[0].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.enqueue names the failure when the trigger carries no prompt', async () => {
+    await expect(
+      capabilityOf('sessions.enqueue').run(
+        {},
+        contextFor([], {
+          triggerFact: fact(1, 'chat-ui.promptQueued', { sessionId: 's-1' }),
+        }),
+      ),
+    ).rejects.toThrow(/no prompt/);
+  });
+
+  it('sessions.unqueue records the queued prompt leaving, as the removal fact names it', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.queuedPromptRemoved', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+      }),
+    });
+    const result = await capabilityOf('sessions.unqueue').run({}, ctx);
+    expect(result).toEqual({ sessionId: 's-1', queuedPromptId: 'q-1' });
+    expect(emitted).toEqual([
+      { type: 'session.prompt.unqueued', payload: { sessionId: 's-1', queuedPromptId: 'q-1' } },
+    ]);
+  });
+
+  it('sessions.unqueue names the failure when no queued prompt is named', async () => {
+    await expect(
+      capabilityOf('sessions.unqueue').run({ sessionId: 's-1' }, contextFor([])),
+    ).rejects.toThrow(/no queued prompt id/);
+  });
+
+  it('sessions.dequeue pops the head and records it leaving', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'First',
+      }),
+      fact(2, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-2',
+        text: 'Second',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+      fact(3, 'session.prompt.unqueued', { sessionId: 's-1', queuedPromptId: 'q-1' }),
+    ];
+    const ctx = contextFor(emitted, {
+      facts,
+      triggerFact: fact(4, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Done',
+      }),
+    });
+    const result = await capabilityOf('sessions.dequeue').run({}, ctx);
+    expect(result).toEqual({
+      sessionId: 's-1',
+      queuedPromptId: 'q-2',
+      text: 'Second',
+      model: 'stub-tiny',
+      contextTokens: 4096,
+    });
+    expect(emitted).toEqual([
+      { type: 'session.prompt.unqueued', payload: { sessionId: 's-1', queuedPromptId: 'q-2' } },
+    ]);
+  });
+
+  it('sessions.dequeue answers the session alone when the queue is empty', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('sessions.dequeue').run(
+      { sessionId: 's-1' },
+      contextFor(emitted),
+    );
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([]);
+  });
+
+  it('sessions.getHistory folds the queue in the order the prompts arrived', async () => {
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'First',
+      }),
+      fact(2, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-2',
+        text: 'Second',
+      }),
+      fact(3, 'session.prompt.unqueued', { sessionId: 's-1', queuedPromptId: 'q-1' }),
+      fact(4, 'session.prompt.queued', {
+        sessionId: 's-2',
+        queuedPromptId: 'q-3',
+        text: 'Another session',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.queuedPrompts).toEqual([{ id: 'q-2', text: 'Second' }]);
+  });
+
+  it('sessions.getHistory gives a fork an empty queue', async () => {
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'Parent waits',
+      }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-1',
+        forkAtFactId: null,
+        newSessionId: 's-2',
+        newTitle: null,
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(result.queuedPrompts).toEqual([]);
+  });
+
+  it('sessions.getHistory places a compaction before the exchange it kept', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Older',
+      }),
+      fact(
+        2,
+        'session.reply.completed',
+        { sessionId: 's-1', exchangeId: 'e-1', text: 'Older answer' },
+        '2026-12-09T10:00:05.000Z',
+      ),
+      fact(3, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-2',
+        text: 'In flight',
+      }),
+      fact(4, 'context.compacted', {
+        sessionId: 's-1',
+        replaced: 1,
+        summary: 'One turn',
+        keptExchangeId: 'e-2',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(
+      result.entries.map((entry) => (entry.kind === 'compacted' ? 'compacted' : entry.id)),
+    ).toEqual(['e-1', 'compacted', 'e-2']);
+  });
+
+  it('sessions.getHistory places a compaction it names no kept exchange where it landed', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hello',
+      }),
+      fact(2, 'context.compacted', {
+        sessionId: 's-1',
+        replaced: 1,
+        summary: 'One turn',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries.map((entry) => entry.kind)).toEqual(['exchange', 'compacted']);
+  });
+
+  it('sessions.dequeue waits while the session has an exchange still open', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.queued', {
+        sessionId: 's-1',
+        queuedPromptId: 'q-1',
+        text: 'Waiting',
+      }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Working',
+      }),
+    ];
+    const result = await capabilityOf('sessions.dequeue').run(
+      { sessionId: 's-1' },
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([]);
+  });
+
+  it('sessions.start leaves off a model and a window the history could not carry', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', {
+          text: 'Hello',
+          model: '',
+          contextTokens: 1.5,
+        }),
+      }),
+    );
+    expect('model' in (emitted[1].payload as Record<string, unknown>)).toBe(false);
+    expect('contextTokens' in (emitted[1].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.enqueue leaves off a window the history could not carry', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.enqueue').run(
+      {},
+      contextFor(emitted, {
+        triggerFact: fact(1, 'chat-ui.promptQueued', {
+          sessionId: 's-1',
+          text: 'Hello',
+          model: 'stub-chat',
+          contextTokens: 0,
+        }),
+      }),
+    );
+    expect(emitted[0]).toMatchObject({
+      type: 'session.prompt.queued',
+      payload: { model: 'stub-chat' },
+    });
+    expect((emitted[0].payload as Record<string, unknown>).contextTokens).toBeUndefined();
+  });
+
+  it('sessions.selectModel names the failure when the window is not a positive whole number', async () => {
+    await expect(
+      capabilityOf('sessions.selectModel').run(
+        {},
+        contextFor([], {
+          triggerFact: fact(1, 'chat-ui.modelSelected', {
+            sessionId: 's-1',
+            model: 'stub-chat',
+            contextTokens: 1.5,
+          }),
+        }),
+      ),
+    ).rejects.toThrow(/no model/);
+  });
+
   it('sessions.rename and sessions.archive record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.rename').run(
@@ -300,6 +672,28 @@ describe('sessions extension', () => {
     ]);
   });
 
+  it('sessions.rename and sessions.archive read what a flow leaves to the trigger fact', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.renameRequested', {
+        sessionId: 's-1',
+        title: 'From the trigger',
+      }),
+    });
+    await capabilityOf('sessions.rename').run({}, ctx);
+    await capabilityOf('sessions.archive').run({}, ctx);
+    expect(emitted).toEqual([
+      { type: 'session.renamed', payload: { sessionId: 's-1', title: 'From the trigger' } },
+      { type: 'session.archived', payload: { sessionId: 's-1' } },
+    ]);
+  });
+
+  it('sessions.rename names the failure when no title is known', async () => {
+    await expect(capabilityOf('sessions.rename').run({}, contextFor([]))).rejects.toThrow(
+      /no title/,
+    );
+  });
+
   it('sessions.pin and sessions.unpin record their facts', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
     await capabilityOf('sessions.pin').run({ sessionId: 's-1' }, contextFor(emitted));
@@ -308,6 +702,59 @@ describe('sessions extension', () => {
       { type: 'session.pinned', payload: { sessionId: 's-1' } },
       { type: 'session.unpinned', payload: { sessionId: 's-1' } },
     ]);
+  });
+
+  it('sessions.recordInterruptedTurns records a failed reply for each exchange left open', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'First' }),
+      fact(2, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Done' }),
+      fact(3, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'Cut off' }),
+      fact(4, 'session.prompt.submitted', {
+        sessionId: 's-2',
+        exchangeId: 'e-3',
+        text: 'Also cut',
+      }),
+    ];
+    const result = await capabilityOf('sessions.recordInterruptedTurns').run(
+      {},
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ interrupted: 2 });
+    expect(emitted).toEqual([
+      {
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: 's-1',
+          exchangeId: 'e-2',
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      },
+      {
+        type: 'session.reply.failed',
+        payload: {
+          sessionId: 's-2',
+          exchangeId: 'e-3',
+          partialText: '',
+          reason: 'interrupted by quitting',
+        },
+      },
+    ]);
+  });
+
+  it('sessions.recordInterruptedTurns records nothing when every exchange has its reply', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'First' }),
+      fact(2, 'session.reply.stopped', { sessionId: 's-1', exchangeId: 'e-1', partialText: 'Hi' }),
+    ];
+    const result = await capabilityOf('sessions.recordInterruptedTurns').run(
+      {},
+      contextFor(emitted, { facts }),
+    );
+    expect(result).toEqual({ interrupted: 0 });
+    expect(emitted).toHaveLength(0);
   });
 
   it('sessions.recordReplyOutcome records the state the flow names', async () => {

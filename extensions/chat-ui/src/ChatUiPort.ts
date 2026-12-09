@@ -83,21 +83,45 @@ export const showContextInputSchema = z.object({
 
 export type ShowContextInput = z.infer<typeof showContextInputSchema>;
 
+export const showModelsInputSchema = z.object({
+  models: z.array(
+    z.object({ model: z.string().min(1), contextTokens: z.number().int().positive() }),
+  ),
+});
+
+export type ShowModelsInput = z.infer<typeof showModelsInputSchema>;
+export type ChatModel = ShowModelsInput['models'][number];
+
 /** The key each show capability feeds the view under, by capability id. */
 export const CHAT_UI_FEEDS = {
   'chat-ui.showSessions': { key: 'sessions', schema: showSessionsInputSchema },
   'chat-ui.showConversation': { key: 'conversation', schema: showConversationInputSchema },
   'chat-ui.showReply': { key: 'reply', schema: showReplyInputSchema },
   'chat-ui.showContext': { key: 'context', schema: showContextInputSchema },
+  'chat-ui.showModels': { key: 'models', schema: showModelsInputSchema },
 } as const;
 
 /** What the view records for flows to react to, by fact type. */
 export interface ChatUiFactPayloads {
   'chat-ui.opened': Record<string, never>;
-  'chat-ui.promptSubmitted': { sessionId?: string; text: string };
+  'chat-ui.promptSubmitted': {
+    sessionId?: string;
+    text: string;
+    model?: string;
+    contextTokens?: number;
+  };
+  'chat-ui.promptQueued': {
+    sessionId: string;
+    text: string;
+    model?: string;
+    contextTokens?: number;
+  };
+  'chat-ui.modelSelected': { sessionId: string; model: string; contextTokens: number };
   'chat-ui.stopRequested': { sessionId: string; exchangeId: string; streamId: string };
   'chat-ui.sessionSelected': { sessionId: string };
   'chat-ui.pinToggled': { sessionId: string; isPinned: boolean };
+  'chat-ui.renameRequested': { sessionId: string; title: string };
+  'chat-ui.archiveRequested': { sessionId: string };
   'chat-ui.retryRequested': { sessionId: string; exchangeId: string };
   'chat-ui.compactRequested': { sessionId: string };
   'chat-ui.queuedPromptRemoved': { sessionId: string; queuedPromptId: string };

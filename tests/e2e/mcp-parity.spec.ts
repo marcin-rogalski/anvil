@@ -4,6 +4,7 @@ import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { disposeHome, launchAnvil, makeHome } from './appHarness';
+import { startOmlxStub } from './omlxStubServer';
 
 interface PreloadBridge {
   invoke(channel: string, request: unknown): Promise<unknown>;
@@ -35,9 +36,15 @@ const outputOf = (result: Record<string, unknown>): Record<string, unknown> =>
 test('a session lists and a prompt travels over MCP through the same capabilities', async () => {
   test.setTimeout(120_000);
   const home = makeHome();
+  const stub = await startOmlxStub();
   const app = await launchAnvil(home, '0');
   const window = await app.firstWindow();
   try {
+    const saved = (await invoke(window, 'extensions.settings.save', {
+      extensionId: 'omlx.provider',
+      values: { baseUrl: stub.baseUrl },
+    })) as { status: string };
+    expect(saved.status).toBe('saved');
     const status = (await invoke(window, 'system.status', {})) as { mcpAddress: string | null };
     expect(status.mcpAddress).not.toBeNull();
     const client = new Client({ name: 'journey-agent', version: '1.0.0' }, { capabilities: {} });
@@ -97,6 +104,7 @@ test('a session lists and a prompt travels over MCP through the same capabilitie
     }
   } finally {
     await app.close();
+    await stub.close();
     disposeHome(home);
   }
 });

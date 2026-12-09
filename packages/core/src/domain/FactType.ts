@@ -17,6 +17,13 @@ export const APP_CRASHED: FactTypeDescriptor = {
   defaultPriority: 'critical',
 };
 
+export const APP_STARTED: FactTypeDescriptor = {
+  type: 'app.started',
+  description:
+    'The shell finished starting up with its flows active; recorded once per process, and the moment extensions close turns the last run left open.',
+  defaultPriority: 'low',
+};
+
 export const SYSTEM_PING: FactTypeDescriptor = {
   type: 'system.ping',
   description: 'A source reported alive; appended on startup and on schedule ticks.',

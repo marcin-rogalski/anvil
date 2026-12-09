@@ -79,23 +79,56 @@ function calculateMessageTokens(messages) {
   return messages.reduce((total, message) => total + estimateTokens(message.content), 0);
 }
 
+function summariseExchanges(exchanges) {
+  return `Compacted ${exchanges.length} exchange${exchanges.length === 1 ? '' : 's'}: ${exchanges
+    .map((entry) => entry.prompt)
+    .slice(0, 3)
+    .join(' / ')}`;
+}
+
+// The compaction a plan that no longer fits needs: the turns before the one in flight,
+// summarised, with that turn kept so the model still sees the question it must answer.
+async function compactToFit(history, sessionId, ctx) {
+  const exchanges = listPlannedEntries(history).filter((entry) => entry.kind === 'exchange');
+  const current = exchanges.at(-1);
+  const older = exchanges.slice(0, -1);
+  if (current === undefined || older.length === 0) return undefined;
+  const summary = summariseExchanges(older);
+  await ctx.emit({
+    type: 'context.compacted',
+    payload: { sessionId, replaced: older.length, summary, keptExchangeId: current.id },
+  });
+  return listHistoryMessages([{ kind: 'compacted', summary }, current]);
+}
+
 const historyInput = z.array(conversationEntrySchema);
 
 const contextBuild = defineCapability({
   id: 'context.build',
-  description: 'Builds the messages and the token estimate the model receives for one turn.',
+  description:
+    'Builds the messages and the token estimate the named model receives for one turn, compacting the session when the plan no longer fits its window.',
   input: z.object({
     sessionId: z.string().min(1).optional(),
     history: historyInput,
+    model: z.string().min(1).optional(),
+    windowTokens: z.number().int().positive().optional(),
   }),
   output: z.object({
     model: z.string().min(1),
     messages: z.array(z.object({ role: z.string().min(1), content: z.string() })),
     tokensUsed: z.number().int().min(0),
   }),
-  run: async (input) => {
-    const messages = [{ role: 'system', content: PERSONA }, ...listHistoryMessages(input.history)];
-    return { model: MODEL, messages, tokensUsed: calculateMessageTokens(messages) };
+  run: async (input, ctx) => {
+    // The session's model and window when the flow names them, the extension's own when not.
+    const model = input.model ?? MODEL;
+    const windowTokens = input.windowTokens ?? WINDOW_TOKENS;
+    const persona = { role: 'system', content: PERSONA };
+    let messages = [persona, ...listHistoryMessages(input.history)];
+    if (calculateMessageTokens(messages) > windowTokens) {
+      const compacted = await compactToFit(input.history, resolveSessionId(input, ctx), ctx);
+      if (compacted !== undefined) messages = [persona, ...compacted];
+    }
+    return { model, messages, tokensUsed: calculateMessageTokens(messages) };
   },
 });
 
@@ -103,7 +136,12 @@ const contextDescribe = defineCapability({
   id: 'context.describe',
   description:
     'Describes the context plan — the layers, the meter and the model — without sending it.',
-  input: z.object({ sessionId: z.string().min(1).optional(), history: historyInput }),
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    history: historyInput,
+    model: z.string().min(1).optional(),
+    windowTokens: z.number().int().positive().optional(),
+  }),
   output: z.object({
     sessionId: z.string().min(1),
     model: z.string().min(1),
@@ -115,8 +153,8 @@ const contextDescribe = defineCapability({
   }),
   run: async (input, ctx) => ({
     sessionId: resolveSessionId(input, ctx),
-    model: MODEL,
-    windowTokens: WINDOW_TOKENS,
+    model: input.model ?? MODEL,
+    windowTokens: input.windowTokens ?? WINDOW_TOKENS,
     layers: [
       { name: 'Persona', tokens: estimateTokens(PERSONA) },
       { name: 'History', tokens: calculateMessageTokens(listHistoryMessages(input.history)) },
@@ -142,13 +180,7 @@ const contextCompact = defineCapability({
       (entry) => entry.kind === 'exchange',
     );
     const replaced = exchanges.length;
-    const summary =
-      replaced === 0
-        ? 'Nothing to compact yet.'
-        : `Compacted ${replaced} exchange${replaced === 1 ? '' : 's'}: ${exchanges
-            .map((entry) => entry.prompt)
-            .slice(0, 3)
-            .join(' / ')}`;
+    const summary = replaced === 0 ? 'Nothing to compact yet.' : summariseExchanges(exchanges);
     if (replaced > 0) {
       await ctx.emit({
         type: 'context.compacted',

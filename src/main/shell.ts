@@ -5,6 +5,7 @@ import { factSchema } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload, SystemStatusDto } from '@anvil/sdk';
 import {
   APP_CRASHED,
+  APP_STARTED,
   SYSTEM_SOURCE,
   composedDriven,
   composedDriving,
@@ -143,6 +144,17 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     revalidate: usecases.revalidateExtension,
     roots: input.watchRoots ?? roots,
   });
+
+  // Recorded after the flows are active: extensions close turns the dead process left open
+  // at this fact, and no run of this process can exist before it.
+  await usecases.eventBus
+    .emit({
+      type: APP_STARTED.type,
+      source: SYSTEM_SOURCE,
+      traceId: randomUUID(),
+      payload: {},
+    })
+    .catch((error: unknown) => console.error('shell: start fact not recorded:', error));
 
   return {
     handle: (channel, request) => endpoint.handle(channel, request),

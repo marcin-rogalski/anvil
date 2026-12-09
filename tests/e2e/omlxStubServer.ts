@@ -1,0 +1,88 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { Server } from 'node:http';
+
+export interface OmlxStub {
+  readonly baseUrl: string;
+  close(): Promise<void>;
+}
+
+const WORD_PAUSE_MS = 40;
+
+// The picker's list: stub-chat keeps the journeys at the window the context extension
+// assumes by default, stub-tiny gives a journey a window of its own to pick.
+const STUB_MODELS = [
+  {
+    id: 'stub-chat',
+    object: 'model',
+    created: 0,
+    owned_by: 'omlx',
+    model_type: 'llm',
+    max_model_len: 8192,
+  },
+  {
+    id: 'stub-tiny',
+    object: 'model',
+    created: 0,
+    owned_by: 'omlx',
+    model_type: 'llm',
+    max_model_len: 4096,
+  },
+];
+
+// The oMLX shape the provider reads: server-sent events of deltas, [DONE] at the end.
+// The reply echoes the last user message word by word, as the old stub provider did, so
+// the journeys keep their expectations without a model. Tests never reach a third party.
+export async function startOmlxStub(): Promise<OmlxStub> {
+  const server: Server = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: STUB_MODELS }));
+      return;
+    }
+    if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
+      res.writeHead(404).end();
+      return;
+    }
+    let body = '';
+    req.on('data', (chunk: Buffer | string) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      const messages = JSON.parse(body).messages as { role: string; content: string }[];
+      const lastUser = [...messages].reverse().find((message) => message.role === 'user');
+      const words = `Echo of "${lastUser?.content ?? ''}" from the local stub.`.split(' ');
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      let timer: NodeJS.Timeout | undefined;
+      const speak = (index: number): void => {
+        const delta = index === 0 ? words[0] : ` ${words[index]}`;
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: delta } }] })}\n\n`);
+        if (index + 1 >= words.length) {
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
+        timer = setTimeout(() => speak(index + 1), WORD_PAUSE_MS);
+      };
+      speak(0);
+      // The request's own close fires as soon as the body is read, so only the response
+      // knows whether the client went away before the last word.
+      res.on('close', () => {
+        if (!res.writableEnded && timer !== undefined) clearTimeout(timer);
+      });
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('the stub did not bind a port');
+  }
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
+  };
+}

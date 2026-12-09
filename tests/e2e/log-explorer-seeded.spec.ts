@@ -110,8 +110,14 @@ test('the log explorer pages a seeded log', async () => {
     await expect(rows).toHaveCount(101, { timeout: 10000 });
     const loadMore = window.getByRole('button', { name: 'Load more', exact: true });
     await expect(loadMore).toBeVisible();
-    await loadMore.click();
-    await expect(loadMore).toBeHidden({ timeout: 10000 });
+    // Page to the end however many startup facts the shipped flows carry: the log is
+    // exhausted when the button leaves, and every click while it shows adds its page.
+    for (let page = 0; page < 10 && (await loadMore.isVisible()); page++) {
+      const before = await rows.count();
+      await loadMore.click();
+      await expect.poll(async () => (await rows.count()) > before, { timeout: 10_000 }).toBe(true);
+    }
+    await expect(loadMore).toBeHidden({ timeout: 10_000 });
     expect(await rows.count()).toBeGreaterThan(101);
   } finally {
     await closeSeeded(seeded);

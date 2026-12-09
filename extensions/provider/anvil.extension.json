@@ -1,9 +1,0 @@
-{
-  "id": "anvil.provider",
-  "version": "1.0.0",
-  "api": "^1",
-  "contributions": {
-    "capabilities": ["provider.startReply", "provider.awaitReply", "provider.stop"],
-    "factTypes": []
-  }
-}

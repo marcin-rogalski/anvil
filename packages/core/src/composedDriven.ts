@@ -6,6 +6,7 @@ import {
   APPROVAL_PENDING,
   APPROVAL_REJECTED,
   APP_CRASHED,
+  APP_STARTED,
   APP_PREFERENCES_CHANGED,
   BUS_HANDLER_ERROR,
   BUS_SUBSCRIBER_OVERRUN,
@@ -93,6 +94,7 @@ export function composedDriven(
   const typeRegistry = new FactTypeRegistry();
   for (const descriptor of [
     APP_CRASHED,
+    APP_STARTED,
     APP_PREFERENCES_CHANGED,
     SYSTEM_PING,
     LOG_TYPE_REJECTED,
