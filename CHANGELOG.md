@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The chat routes tool calls and re-sends the answered turn: `chat.prompt` carries the
+  calls and the routing table to the recorder, `chat.toolRound` routes the calls a reply
+  ended with and appends their results, `chat.continueTurn` re-sends the conversation once
+  every call has one, and three flows over the decision facts run an approved call or
+  record a refusal (ADR-0020, epic 26 — MCP client).
 - A decided tool call resumes: `mcp.handleToolCalls` reads the calls the trigger names and
   freezes the session coordinates with each gated call, and `mcp.resumeToolCall` answers a
   decision fact — an approved call runs through its frozen snapshot, a rejection or an
