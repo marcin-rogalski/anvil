@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The chat injects the MCP servers' tools: `mcp.toolDefinitions` answers the OpenAI-shaped
+  definitions of the enabled servers with a routing table back to server, tool and trust
+  class, the `chat.prompt` flow carries them to `provider.startReply`, and the completion
+  request takes a `tools` array only when a server is registered (epic 26 — MCP client).
 - The `mcp-client` extension grows its client backend: `mcp.listTools` and `mcp.callTool`
   speak the initialize/tools subset over stdio and streamable HTTP, connections are cached
   per server and rebuilt when the entry changes, every connection state change and every

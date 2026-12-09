@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["mcp.listTools", "mcp.callTool"],
+    "capabilities": ["mcp.listTools", "mcp.toolDefinitions", "mcp.callTool"],
     "factTypes": [
       {
         "type": "mcp.server.connected",

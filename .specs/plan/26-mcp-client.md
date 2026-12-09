@@ -54,7 +54,7 @@ gating question is the one input this epic waits for.
 - [x] client backend: the connection lifecycle for stdio and streamable HTTP, the
       initialize handshake, tool discovery, `callTool` execution, and the facts that record
       connection and call state
-- [ ] injection: the enabled servers' tool definitions ride the conversation, and the
+- [x] injection: the enabled servers' tool definitions ride the conversation, and the
       omlx provider carries them in the completion request
 - [ ] tool loop: the model's tool calls route to `mcp-client` inside the turn; a free call
       runs and feeds its result back, a gated call becomes a pending approval and runs when the

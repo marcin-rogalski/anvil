@@ -286,6 +286,10 @@
             "capability": "context.build"
           },
           {
+            "id": "tools",
+            "capability": "mcp.toolDefinitions"
+          },
+          {
             "id": "start",
             "capability": "provider.startReply"
           },
@@ -397,6 +401,16 @@
             "to": {
               "node": "start",
               "input": "messages"
+            }
+          },
+          {
+            "from": {
+              "node": "tools",
+              "output": "tools"
+            },
+            "to": {
+              "node": "start",
+              "input": "tools"
             }
           },
           {

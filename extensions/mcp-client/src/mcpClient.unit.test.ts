@@ -22,9 +22,14 @@ describe('the mcp client extension', () => {
   it('declares the same capabilities in the manifest and the module', () => {
     expect(extension.capabilities.map((capability) => capability.descriptor.id)).toEqual([
       'mcp.listTools',
+      'mcp.toolDefinitions',
       'mcp.callTool',
     ]);
-    expect(manifest.contributions.capabilities).toEqual(['mcp.listTools', 'mcp.callTool']);
+    expect(manifest.contributions.capabilities).toEqual([
+      'mcp.listTools',
+      'mcp.toolDefinitions',
+      'mcp.callTool',
+    ]);
   });
 
   it('declares the fact types its capabilities emit', () => {

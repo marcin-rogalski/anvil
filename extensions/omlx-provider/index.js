@@ -51,7 +51,12 @@ async function speakReply(baseUrl, stream, input, ctx) {
       fetch(`${baseUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: input.model, messages: input.messages, stream: true }),
+        body: JSON.stringify({
+          model: input.model,
+          messages: input.messages,
+          stream: true,
+          ...(input.tools === undefined || input.tools.length === 0 ? {} : { tools: input.tools }),
+        }),
         signal: ctx.signal,
       }),
       stream.terminated.then(() => null),
@@ -139,6 +144,18 @@ const providerStartReply = defineCapability({
   input: z.object({
     model: z.string().min(1),
     messages: z.array(z.object({ role: z.string().min(1), content: z.string() })),
+    tools: z
+      .array(
+        z.object({
+          type: z.literal('function'),
+          function: z.object({
+            name: z.string().min(1),
+            description: z.string().optional(),
+            parameters: z.record(z.string(), z.unknown()).optional(),
+          }),
+        }),
+      )
+      .optional(),
   }),
   output: z.object({ streamId: z.string().min(1) }),
   run: async (input, ctx) => {

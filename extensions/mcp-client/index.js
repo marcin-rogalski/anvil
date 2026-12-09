@@ -271,6 +271,7 @@ async function listTools(handle) {
       tools.push({
         name: tool.name,
         ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+        ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
       });
     }
     if (typeof result?.nextCursor !== 'string' || result.nextCursor === '') return tools;
@@ -307,7 +308,13 @@ const mcpListTools = defineCapability({
         transport: z.enum(['stdio', 'http']),
         state: z.enum(['connected', 'failed', 'disabled']),
         error: z.string().optional(),
-        tools: z.array(z.object({ name: z.string().min(1), description: z.string().optional() })),
+        tools: z.array(
+          z.object({
+            name: z.string().min(1),
+            description: z.string().optional(),
+            inputSchema: z.record(z.string(), z.unknown()).optional(),
+          }),
+        ),
       }),
     ),
   }),
@@ -364,6 +371,83 @@ const mcpListTools = defineCapability({
       }
     }
     return { servers: answers };
+  },
+});
+
+// The model's API takes one flat tool list, so a definition's name carries its server:
+// the routing table below, not the name, is what maps a call back to a server.
+function sanitiseNamePart(part) {
+  return part.replace(/[^a-zA-Z0-9_-]/g, '-');
+}
+
+function definitionName(serverId, toolName) {
+  return `${sanitiseNamePart(serverId)}--${sanitiseNamePart(toolName)}`.slice(0, 64);
+}
+
+const mcpToolDefinitions = defineCapability({
+  id: 'mcp.toolDefinitions',
+  description:
+    'Answers the OpenAI-shaped tool definitions of the enabled servers, with the routing table that maps every definition back to its server, its tool and its trust class.',
+  input: z.object({}),
+  output: z.object({
+    tools: z.array(
+      z.object({
+        type: z.literal('function'),
+        function: z.object({
+          name: z.string().min(1),
+          description: z.string().optional(),
+          parameters: z.record(z.string(), z.unknown()).optional(),
+        }),
+      }),
+    ),
+    routes: z.array(
+      z.object({
+        name: z.string().min(1),
+        serverId: z.string().min(1),
+        tool: z.string().min(1),
+        class: z.enum(['free', 'gated']),
+      }),
+    ),
+  }),
+  run: async (_input, ctx) => {
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const tools = [];
+    const routes = [];
+    for (const entry of servers) {
+      if (!entry.enabled) continue;
+      try {
+        const handle = await handleFor(entry);
+        const listed = await listTools(handle);
+        await recordConnectionState(ctx, entry, 'connected', listed.length);
+        for (const tool of listed) {
+          const name = definitionName(entry.id, tool.name);
+          tools.push({
+            type: 'function',
+            function: {
+              name,
+              ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+              parameters: tool.inputSchema ?? { type: 'object' },
+            },
+          });
+          routes.push({ name, serverId: entry.id, tool: tool.name, class: entry.class });
+        }
+      } catch (error) {
+        // A server that cannot answer contributes no tools this turn; the connection
+        // fact records how it ended, and the turn runs without its tools.
+        const stale = connections.get(entry.id);
+        if (stale !== undefined) {
+          stale.handle.close();
+          connections.delete(entry.id);
+        }
+        await recordConnectionState(
+          ctx,
+          entry,
+          'failed',
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    return { tools, routes };
   },
 });
 
@@ -428,5 +512,5 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [mcpListTools, mcpCallTool],
+  capabilities: [mcpListTools, mcpToolDefinitions, mcpCallTool],
 });

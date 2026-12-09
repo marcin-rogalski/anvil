@@ -239,6 +239,44 @@ describe('omlx provider extension', () => {
     });
   });
 
+  it('provider.startReply carries the tools of the plan in the completion request', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([deltaFrame('Done'), 'data: [DONE]\n\n']);
+    const { calls } = stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await capabilityOf('provider.startReply').run(
+      {
+        model: 'anvil-stub',
+        messages,
+        tools: [
+          {
+            type: 'function',
+            function: { name: 'srv--add', description: 'Adds', parameters: { type: 'object' } },
+          },
+        ],
+      },
+      ctx,
+    );
+    release();
+    await awaitReply(ctx);
+    expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+      tools: [{ type: 'function', function: { name: 'srv--add' } }],
+    });
+  });
+
+  it('provider.startReply leaves the request without tools when the plan carries none', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([deltaFrame('Done'), 'data: [DONE]\n\n']);
+    const { calls } = stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await start(ctx);
+    release();
+    await awaitReply(ctx);
+    expect(JSON.parse(String(calls[0]?.init.body))).not.toHaveProperty('tools');
+  });
+
   it('reads frames split across reads and pushes each delta as it lands', async () => {
     const stream = fakeStream();
     const { response, release } = sseResponse(

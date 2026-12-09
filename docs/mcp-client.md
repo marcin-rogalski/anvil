@@ -39,8 +39,19 @@ every tool call records `mcp.tool.called`, however it ended. The trust class is 
 enforced here: a call this extension receives runs. Gating a `gated` server's calls behind
 approvals belongs to the chat's tool loop, the epic's next task.
 
+## The injection into the chat
+
+`mcp.toolDefinitions` answers the OpenAI-shaped tool definitions of the enabled servers,
+and the `chat.prompt` flow carries them to `provider.startReply`, which sends them with the
+completion request. A definition's name carries its server (`serverId--tool`), and the
+capability answers a routing table mapping every name back to its server, its tool and its
+trust class — the table, not the name, is what a later tool call routes by. A server that
+cannot answer contributes no tools; the turn runs without them and the connection fact says
+why. With no servers registered the request carries no `tools` at all, and the chat behaves
+as before.
+
 ## What lands next
 
-The chat injection — the enabled servers' tools riding the conversation, the agent's calls
-routing back here, and the `gated` class becoming a pending approval — is the epic's
-remaining task; this doc grows with it.
+The agent's tool loop — the model's calls routing back through `mcp.callTool`, a free call
+running at once, a `gated` call becoming a pending approval — is the epic's remaining
+task; this doc grows with it.

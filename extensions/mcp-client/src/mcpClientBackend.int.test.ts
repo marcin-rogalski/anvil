@@ -71,7 +71,18 @@ function startStub(options: { mode?: StubMode; failStatus?: number }): Promise<S
               ? { tools: [{ name: 'one', description: 'First page' }], nextCursor: 'page-2' }
               : { tools: [{ name: 'two', description: 'Second page' }] };
         } else {
-          result = { tools: [{ name: 'add', description: 'Adds two numbers' }] };
+          result = {
+            tools: [
+              {
+                name: 'add',
+                description: 'Adds two numbers',
+                inputSchema: {
+                  type: 'object',
+                  properties: { a: { type: 'number' }, b: { type: 'number' } },
+                },
+              },
+            ],
+          };
         }
       } else if (message.method === 'tools/call') {
         result =
@@ -194,7 +205,16 @@ describe('the mcp client backend', () => {
 
     const first = await listTools(settings, facts);
     expect(first.servers[0]).toMatchObject({ serverId: 'srv-json', state: 'connected' });
-    expect(first.servers[0]?.tools).toEqual([{ name: 'add', description: 'Adds two numbers' }]);
+    expect(first.servers[0]?.tools).toEqual([
+      {
+        name: 'add',
+        description: 'Adds two numbers',
+        inputSchema: {
+          type: 'object',
+          properties: { a: { type: 'number' }, b: { type: 'number' } },
+        },
+      },
+    ]);
     expect(facts).toEqual([
       {
         type: 'mcp.server.connected',
@@ -249,6 +269,52 @@ describe('the mcp client backend', () => {
     expect(output.servers[0]).toMatchObject({ serverId: 'srv-off', state: 'disabled', tools: [] });
     expect(facts).toEqual([]);
     expect(stub.requests).toEqual([]);
+  });
+
+  it('answers the openai-shaped definitions with a routing table', async () => {
+    const stub = await stubFor({});
+    const settings = {
+      servers: [httpEntry('srv-def', stub.url), httpEntry('srv-def-off', stub.url, false)],
+    };
+    const facts: EmittedFact[] = [];
+
+    const output = (await capability('mcp.toolDefinitions').run(
+      {},
+      makeContext(settings, facts),
+    )) as {
+      tools: {
+        type: string;
+        function: { name: string; description?: string; parameters?: unknown };
+      }[];
+      routes: { name: string; serverId: string; tool: string; class: string }[];
+    };
+    expect(output.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          name: 'srv-def--add',
+          description: 'Adds two numbers',
+          parameters: {
+            type: 'object',
+            properties: { a: { type: 'number' }, b: { type: 'number' } },
+          },
+        },
+      },
+    ]);
+    expect(output.routes).toEqual([
+      { name: 'srv-def--add', serverId: 'srv-def', tool: 'add', class: 'free' },
+    ]);
+    expect(facts.map((one) => one.type)).toEqual(['mcp.server.connected']);
+  });
+
+  it('contributes no tools from a server that cannot answer', async () => {
+    const stub = await stubFor({ failStatus: 500 });
+    const settings = { servers: [httpEntry('srv-def-down', stub.url)] };
+    const facts: EmittedFact[] = [];
+
+    const output = await capability('mcp.toolDefinitions').run({}, makeContext(settings, facts));
+    expect(output).toEqual({ tools: [], routes: [] });
+    expect(facts.map((one) => one.type)).toEqual(['mcp.server.failed']);
   });
 
   it('calls a tool and records the call', async () => {
