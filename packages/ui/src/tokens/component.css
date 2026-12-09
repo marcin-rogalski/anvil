@@ -1018,11 +1018,6 @@ button.anvil-list-item-main:focus-visible {
   cursor: default;
 }
 
-.anvil-icon-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
-  color: var(--anvil-fg);
-}
-
 .anvil-icon-button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--anvil-selected);
   color: var(--anvil-fg);
@@ -1030,6 +1025,11 @@ button.anvil-list-item-main:focus-visible {
 
 [data-theme="high-contrast"] .anvil-icon-button:is([aria-pressed="true"], [aria-expanded="true"]) {
   border-color: var(--anvil-fg);
+}
+
+.anvil-icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--anvil-fg) 8%, transparent);
+  color: var(--anvil-fg);
 }
 
 .anvil-badge {
