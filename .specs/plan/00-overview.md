@@ -34,6 +34,7 @@ dependency; numbers suggest execution order but dependencies rule.
 | 23  | [Flow designer redesign](23-flow-designer-redesign.md)    | F product      | 17, 20, 22                 | Home list with details; editor with pointer links, toolbox drag, resizable columns |
 | 24  | [Chat, context and sessions](24-chat-context-sessions.md) | F product      | 06, 07, 09, 15, 16, 20, 23 | Chat surface, sessions as facts, visible context; three extensions over slots      |
 | 25  | [Flow designer follow-ups](25-flow-designer-followups.md) | F product      | 23                         | The two minor defects the epic-23 merge audit left open                            |
+| 26  | [MCP client](26-mcp-client.md)                            | F product      | 10, 15, 22, 24             | A common place to manage external MCP servers; their tools in the agent's context  |
 
 ## Dependency graph
 
@@ -62,6 +63,7 @@ dependency; numbers suggest execution order but dependencies rule.
               23 ◀── 17,20,22
               24 ◀── 06,07,09,15,16,20,23
               25 ◀── 23
+              26 ◀── 10,15,22,24
 ```
 
 ## Working agreement
