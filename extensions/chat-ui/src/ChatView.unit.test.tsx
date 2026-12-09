@@ -402,6 +402,55 @@ describe('ChatView', () => {
     expect(find(container, '.cv-reply[data-state="streaming"]').textContent).toBe(
       'One dropped webhook',
     );
+    expect(container.querySelector('.cv-thinking')).toBeNull();
+  });
+
+  it('folds the reasoning the reply stream carries, collapsed until opened', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await feed('reply', {
+      sessionId: 's-1',
+      exchangeId: 'e-1',
+      streamId: 'stream-1',
+      thinkingStreamId: 'think-1',
+    });
+    expect(requests).toContainEqual({
+      channel: 'streams.attach',
+      request: { streamId: 'think-1' },
+    });
+    await push('streams.chunk', { streamId: 'think-1', chunks: ['Weighing the ', 'options'] });
+    expect(find(container, '.cv-thinking-toggle').textContent).toContain('Thinking');
+    expect(container.querySelector('.cv-thinking-text')).toBeNull();
+    await click(container, '.cv-thinking-toggle');
+    expect(find(container, '.cv-thinking-text').textContent).toBe('Weighing the options');
+  });
+
+  it('shows the thought a finished reply recorded, folded', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'One',
+          promptedAt: at,
+          activity: [],
+          reply: {
+            state: 'done',
+            text: 'Done',
+            thinking: 'Checked the log first',
+            finishedAt: at,
+          },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    expect(find(container, '.cv-thinking-toggle').textContent).toContain('Thought');
+    expect(container.querySelector('.cv-thinking-text')).toBeNull();
+    await click(container, '.cv-thinking-toggle');
+    expect(find(container, '.cv-thinking-text').textContent).toBe('Checked the log first');
   });
 
   it('links each finished turn to its waterfall, however the reply ended', async () => {

@@ -92,6 +92,7 @@ export const showReplyInputSchema = z.object({
   sessionId: z.string().min(1),
   exchangeId: z.string().min(1),
   streamId: z.string().min(1),
+  thinkingStreamId: z.string().min(1).optional(),
 });
 
 export const showContextInputSchema = z.object({

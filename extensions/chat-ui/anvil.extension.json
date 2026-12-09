@@ -457,6 +457,16 @@
           {
             "from": {
               "node": "start",
+              "output": "thinkingStreamId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "thinkingStreamId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
               "output": "streamId"
             },
             "to": {
@@ -997,6 +1007,16 @@
             "to": {
               "node": "reply",
               "input": "streamId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
+              "output": "thinkingStreamId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "thinkingStreamId"
             }
           },
           {

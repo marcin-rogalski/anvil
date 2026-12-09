@@ -4,10 +4,12 @@ import type { ActivityStep, ConversationEntry, FinishedReply, ToolHop } from './
 
 type Exchange = Extract<ConversationEntry, { kind: 'exchange' }>;
 
-/** A reply still arriving: the text so far, for the exchange it answers. */
+/** A reply still arriving: the text so far and the reasoning thought so far, for the
+ * exchange it answers. */
 export interface LiveReply {
   readonly exchangeId: string;
   readonly text: string;
+  readonly thinking: string | undefined;
 }
 
 const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -38,6 +40,7 @@ export function TurnStream({
             key={entry.id}
             exchange={entry}
             liveText={liveReply?.exchangeId === entry.id ? liveReply.text : undefined}
+            liveThinking={liveReply?.exchangeId === entry.id ? liveReply.thinking : undefined}
             isActivityOpen={isActivityOpen}
             onViewTrace={onViewTrace}
             onRetry={() => onRetry(entry.id)}
@@ -51,18 +54,24 @@ export function TurnStream({
 function ExchangeItem({
   exchange,
   liveText,
+  liveThinking,
   isActivityOpen,
   onViewTrace,
   onRetry,
 }: {
   exchange: Exchange;
   liveText: string | undefined;
+  liveThinking: string | undefined;
   isActivityOpen: boolean;
   onViewTrace: (traceId: string) => void;
   onRetry: () => void;
 }) {
   const isWorking = exchange.reply === undefined;
   const traceId = exchange.traceId;
+  // The live thought wins while the exchange works; the fold then falls back to the one
+  // the finished reply recorded.
+  const thinking =
+    liveThinking === undefined || liveThinking === '' ? exchange.reply?.thinking : liveThinking;
   return (
     <li className="cv-exchange">
       <p className="cv-prompt">{exchange.prompt}</p>
@@ -77,6 +86,9 @@ function ExchangeItem({
       {exchange.hops !== undefined && exchange.hops.length > 0 ? (
         <ToolPath hops={exchange.hops} />
       ) : null}
+      {thinking === undefined || thinking === '' ? null : (
+        <ThinkingFold thinking={thinking} isLive={isWorking} />
+      )}
       {exchange.reply !== undefined ? (
         <Reply
           reply={exchange.reply}
@@ -93,6 +105,27 @@ function ExchangeItem({
         </div>
       ) : null}
     </li>
+  );
+}
+
+// The reasoning folds to one row so a thinking turn reads as its prompt and reply; opening
+// the row shows the thought, live while the exchange works and after it when recorded.
+function ThinkingFold({ thinking, isLive }: { thinking: string; isLive: boolean }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div className="cv-thinking">
+      <button
+        type="button"
+        className="cv-thinking-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        {isLive ? <span className="cv-activity-pulse" aria-hidden="true" /> : null}
+        <span>{isLive ? 'Thinking…' : 'Thought'}</span>
+        <Icon name="chevron" size={12} />
+      </button>
+      {isOpen ? <p className="cv-thinking-text">{thinking}</p> : null}
+    </div>
   );
 }
 

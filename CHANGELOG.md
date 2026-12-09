@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- The chat shows the reasoning: a folded row per exchange — a pulsing "Thinking…" while the
+  turn works, "Thought" once it finished — that opens to the thought, and the thought stays
+  with the reply's history (epic 26 — MCP client).
 - The model's reasoning streams beside the reply: `provider.startReply` opens a
   `provider.thinking` stream and pushes the `reasoning_content` deltas into it, closing it on
   every exit path; `provider.awaitReply` answers the thought, and

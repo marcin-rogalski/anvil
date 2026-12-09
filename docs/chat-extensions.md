@@ -16,7 +16,7 @@ Capabilities:
 
 - `chat-ui.showSessions` — feeds the session list
 - `chat-ui.showConversation` — feeds the conversation
-- `chat-ui.showReply` — feeds a reply as it streams
+- `chat-ui.showReply` — feeds a reply and its reasoning as they stream
 - `chat-ui.showContext` — feeds the context panel
 - `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
 - `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
@@ -203,9 +203,9 @@ Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation`
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
 turn records completed or stopped itself, and the meter follows every turn. The reasoning the
-model thought rides a second stream and lands with the completed reply. The plan and its
-compaction are measured against the model the history names, so the picked model's window
-governs the turn.
+model thought rides a second stream — folded to one row in the view until it is opened — and
+lands with the completed reply. The plan and its compaction are measured against the model
+the history names, so the picked model's window governs the turn.
 
 `context.planCompaction` and `provider.summarise` run ahead of `context.build` on every
 turn: the plan answers an empty prompt while the session fits, and the summarise call asks

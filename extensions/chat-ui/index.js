@@ -76,6 +76,7 @@ const showReplyInputSchema = z.object({
   sessionId: z.string().min(1),
   exchangeId: z.string().min(1),
   streamId: z.string().min(1),
+  thinkingStreamId: z.string().min(1).optional(),
 });
 
 const showContextInputSchema = z.object({
@@ -198,7 +199,7 @@ export default defineExtension({
     ),
     defineShowCapability(
       'chat-ui.showReply',
-      'Streams a reply into its exchange in the open chat views.',
+      'Streams a reply and its reasoning into its exchange in the open chat views.',
       'reply',
       showReplyInputSchema,
     ),

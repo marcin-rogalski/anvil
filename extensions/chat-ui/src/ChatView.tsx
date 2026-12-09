@@ -78,6 +78,7 @@ export function ChatView() {
   const shownReply =
     reply !== undefined && reply.sessionId === selectedSessionId ? reply : undefined;
   const liveText = useStreamText(shownReply?.streamId);
+  const liveThinking = useStreamText(shownReply?.thinkingStreamId);
   const recordForSession = <T extends keyof ChatUiFactPayloads>(
     type: T,
     payloadFor: (sessionId: string) => ChatUiFactPayloads[T],
@@ -192,7 +193,7 @@ export function ChatView() {
       liveReply={
         shownReply === undefined || liveText === undefined
           ? undefined
-          : { exchangeId: shownReply.exchangeId, text: liveText }
+          : { exchangeId: shownReply.exchangeId, text: liveText, thinking: liveThinking }
       }
       context={contextForSession}
       models={listedModels}
