@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Each session keeps its own composer draft: switching sessions swaps the unsent text, and
+  sending clears the draft it was typed in (chat follow-ups).
 - A turn cut off by quitting now ends as interrupted after a restart: the shell records an
   `app.started` fact at startup, and `chat.recoverTurns` records failed replies for the
   exchanges the dead run left open, so no session stays "working" for ever (chat follow-ups).

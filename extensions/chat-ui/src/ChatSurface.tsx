@@ -18,6 +18,7 @@ export interface ChatSurfaceActions {
   readonly onCompact: () => void;
   readonly onRemoveQueuedPrompt: (queuedPromptId: string) => void;
   readonly onViewTrace: (traceId: string) => void;
+  readonly onPromptChange: (text: string) => void;
   readonly onAttach?: (() => void) | undefined;
   readonly onRemoveAttachment?:
     | ((attachment: ShowContextInput['attachments'][number]) => void)
@@ -28,6 +29,7 @@ export interface ChatSurfaceActions {
 export function ChatSurface({
   sessions,
   selectedSessionId,
+  draft,
   conversation,
   liveReply,
   context,
@@ -36,6 +38,7 @@ export function ChatSurface({
 }: {
   sessions: readonly ChatSession[];
   selectedSessionId: string | undefined;
+  draft: string;
   conversation: ShowConversationInput | undefined;
   liveReply: LiveReply | undefined;
   context: ShowContextInput | undefined;
@@ -74,6 +77,8 @@ export function ChatSurface({
       <div className="cv-dock">
         <div className="cv-column">
           <Composer
+            prompt={draft}
+            onPromptChange={actions.onPromptChange}
             isWorking={isWorking}
             modelLabel={context?.model}
             meterPercent={context === undefined ? undefined : calculateContextPercent(context)}

@@ -430,7 +430,9 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **Stream.** An exchange with no reply is working. Its live text comes from the stream the
   reply feed names, until a conversation feed carries the finished reply.
 - **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the
-  box is empty, Send becomes Stop. Attach and the model picker draw only when wired.
+  box is empty, Send becomes Stop. Attach and the model picker draw only when wired. Each
+  session keeps its own draft: switching sessions swaps the unsent text, and sending clears
+  the draft of the session it was typed in.
 
 ## Windows and residency
 

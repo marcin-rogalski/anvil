@@ -237,6 +237,50 @@ describe('ChatView', () => {
     expect(recorded().map((fact) => fact.type)).not.toContain('chat-ui.stopRequested');
   });
 
+  it('keeps each session draft when the person switches between sessions', async () => {
+    const container = await mount();
+    await feed('sessions', SESSIONS);
+    await feed('conversation', CONVERSATION);
+    const promptOf = (): string =>
+      (find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement).value;
+    const typePrompt = async (text: string): Promise<void> => {
+      const prompt = find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement;
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          'value',
+        )?.set;
+        setValue?.call(prompt, text);
+        prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    const clickSession = async (title: string): Promise<void> => {
+      const row = [...container.querySelectorAll<HTMLElement>('.anvil-list-item-main')].find(
+        (candidate) => candidate.textContent === title,
+      );
+      await act(async () => row?.click());
+    };
+    await typePrompt('draft for the digest');
+    await clickSession('Rename the inbox flow');
+    expect(promptOf()).toBe('');
+    await typePrompt('draft for the rename');
+    await clickSession('Digest for Tuesday');
+    expect(promptOf()).toBe('draft for the digest');
+  });
+
+  it('clears the draft when the prompt is sent', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await submitPrompt(container, 'Send me');
+    expect((find(container, 'textarea[aria-label="Prompt"]') as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { sessionId: 's-1', text: 'Send me' },
+    });
+  });
+
   it('records Stop for the working session', async () => {
     const container = await mount();
     await feed('conversation', CONVERSATION);

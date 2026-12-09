@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Icon, IconButton } from '@anvil/ui';
 import type { ShowContextInput, ShowConversationInput } from './ChatUiPort';
@@ -17,6 +16,8 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 /** The prompt box: one line that grows, with the model, the meter and send in its bar.
  * Attach and chip removal draw only when a handler is given. */
 export function Composer({
+  prompt,
+  onPromptChange,
   isWorking,
   modelLabel,
   meterPercent,
@@ -29,6 +30,8 @@ export function Composer({
   onAttach,
   onRemoveAttachment,
 }: {
+  prompt: string;
+  onPromptChange: (text: string) => void;
   isWorking: boolean;
   modelLabel: string | undefined;
   meterPercent: number | undefined;
@@ -41,12 +44,11 @@ export function Composer({
   onAttach?: (() => void) | undefined;
   onRemoveAttachment?: ((attachment: Attachment) => void) | undefined;
 }) {
-  const [prompt, setPrompt] = useState('');
   const submit = (): void => {
     const text = prompt.trim();
     if (text === '') return;
     onSubmitPrompt(text);
-    setPrompt('');
+    onPromptChange('');
   };
   const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -95,7 +97,7 @@ export function Composer({
           aria-label="Prompt"
           rows={1}
           value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
+          onChange={(event) => onPromptChange(event.target.value)}
           onKeyDown={submitOnEnter}
           placeholder={isWorking ? 'Queue a follow-up…' : 'Ask anything'}
         />

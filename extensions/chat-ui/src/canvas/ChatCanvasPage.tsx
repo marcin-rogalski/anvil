@@ -80,6 +80,7 @@ export function ChatSurfaceSample() {
       <ChatSurface
         sessions={sessions}
         selectedSessionId={selectedSessionId}
+        draft=""
         conversation={{
           sessionId: 's-1',
           entries: CONVERSATION_FIXTURES,
@@ -98,6 +99,7 @@ export function ChatSurfaceSample() {
           onCompact: noop,
           onRemoveQueuedPrompt: noop,
           onViewTrace: () => setIsTraceOpen(true),
+          onPromptChange: noop,
           onAttach: noop,
           onRemoveAttachment: noop,
         }}
@@ -199,6 +201,8 @@ export function ChatCanvasPage() {
             <h3 className="cv-variant-title">Quiet</h3>
             <p className="cv-state-note">Under half the window, nothing attached.</p>
             <Composer
+              prompt=""
+              onPromptChange={noop}
               isWorking={false}
               modelLabel={CONTEXT_FIXTURE.model}
               meterPercent={30}
@@ -215,6 +219,8 @@ export function ChatCanvasPage() {
             <h3 className="cv-variant-title">Working</h3>
             <p className="cv-state-note">Stop in place of Send; the queue sits above the box.</p>
             <Composer
+              prompt=""
+              onPromptChange={noop}
               isWorking
               modelLabel={CONTEXT_FIXTURE.model}
               meterPercent={60}

@@ -51,6 +51,8 @@ export function ChatView() {
     showContextInputSchema,
   );
   const [selection, setSelection] = useState<Selection>({ kind: 'followFeed' });
+  // One draft per session, kept while the person switches between them.
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [openTraceId, setOpenTraceId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function ChatView() {
     if (selectedSessionId !== undefined) recordChatUiFact(type, payloadFor(selectedSessionId));
   };
 
+  const draftKey = selectedSessionId ?? 'new';
   const actions: ChatSurfaceActions = {
     onSelectSession: (sessionId) => {
       setSelection({ kind: 'session', sessionId });
@@ -118,6 +121,7 @@ export function ChatView() {
         queuedPromptId,
       })),
     onViewTrace: setOpenTraceId,
+    onPromptChange: (text) => setDrafts((current) => ({ ...current, [draftKey]: text })),
   };
 
   return (
@@ -125,6 +129,7 @@ export function ChatView() {
       <ChatSurface
         sessions={sessions?.sessions ?? []}
         selectedSessionId={selectedSessionId}
+        draft={drafts[draftKey] ?? ''}
         conversation={shownConversation}
         liveReply={
           shownReply === undefined || liveText === undefined
