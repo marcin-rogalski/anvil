@@ -454,10 +454,17 @@ describe('context extension', () => {
       },
     ];
     const result = await capabilityOf('context.planCompaction').run(
-      { sessionId: 's-1', history: overflowing, windowTokens: 100, mode: 'overflow' },
+      {
+        sessionId: 's-1',
+        history: overflowing,
+        model: 'chosen-model',
+        windowTokens: 100,
+        mode: 'overflow',
+      },
       contextFor([]),
     );
     expect(result.needed).toBe(true);
+    expect(result.model).toBe('chosen-model');
     expect(result.replaced).toBe(20);
     expect(result.prompt).toContain('Turn 1');
     // The turn in flight is kept, not folded, so the prompt never carries its question.
@@ -471,6 +478,8 @@ describe('context extension', () => {
       contextFor([]),
     );
     expect(result.needed).toBe(false);
+    // No model named: the plan answers with the extension's own, the same default context.build holds.
+    expect(result.model).toBe('anvil-stub');
     expect(result.replaced).toBe(0);
     expect(result.prompt).toBe('');
   });

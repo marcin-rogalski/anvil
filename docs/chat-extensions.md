@@ -104,8 +104,9 @@ Capabilities:
 - `context.build` — plans the messages the named model receives and their token estimate,
   and compacts the session when the plan no longer fits its window
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
-- `context.planCompaction` — decides which exchanges a compaction folds and writes the
-  prompt that asks the model to summarise them, with the mechanical summary as the floor
+- `context.planCompaction` — decides which exchanges a compaction folds, writes the prompt
+  that asks the model to summarise them, and names the model to ask: the session's when the
+  flow gives one, the extension's own when not — with the mechanical summary as the floor
 - `context.commitCompaction` — records a compaction the model summarised as a
   `context.compacted` fact
 
@@ -205,8 +206,10 @@ governs the turn.
 
 `context.planCompaction` and `provider.summarise` run ahead of `context.build` on every
 turn: the plan answers an empty prompt while the session fits, and the summarise call asks
-the model nothing, so the common turn pays only a cheap plan. When the plan does overflow,
-the summary the model wrote is what `context.build` folds the older turns with.
+the model nothing, so the common turn pays only a cheap plan. The plan also names the model
+that writes the summary — the model the history names, or the extension's own when none is
+— so the summary and the reply come from one model. When the plan does overflow, the summary
+the model wrote is what `context.build` folds the older turns with.
 
 ### chat.stop
 

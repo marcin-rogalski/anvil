@@ -7,6 +7,13 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-10
+
+- A turn on a session with no model picked yet no longer dies at the compaction plan: the
+  plan names the model that writes the summary — the session's when the flow gives one, the
+  extension's own default when not — so `provider.summarise` always receives one, where the
+  history's bare model used to reach it undefined and the gate rejected the whole turn.
+
 ### 2026-12-09
 
 - The thread folds the tool path to one row between the turns — "Working · calc--add" while

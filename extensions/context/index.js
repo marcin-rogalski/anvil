@@ -259,15 +259,17 @@ const contextDescribe = defineCapability({
 const contextPlanCompaction = defineCapability({
   id: 'context.planCompaction',
   description:
-    'Decides which exchanges a compaction folds and writes the prompt that asks the model to summarise them, with the mechanical summary as the floor. An overflow plan folds every turn but the one in flight; a manual plan folds them all.',
+    "Decides which exchanges a compaction folds, writes the prompt that asks the model to summarise them, and names the model to ask — the session's when the flow gives one, the extension's own when not — with the mechanical summary as the floor. An overflow plan folds every turn but the one in flight; a manual plan folds them all.",
   input: z.object({
     sessionId: z.string().min(1).optional(),
     history: historyInput,
+    model: z.string().min(1).optional(),
     windowTokens: z.number().int().positive().optional(),
     mode: z.enum(['overflow', 'manual']).default('overflow'),
   }),
   output: z.object({
     sessionId: z.string().min(1),
+    model: z.string().min(1),
     needed: z.boolean(),
     replaced: z.number().int().min(0),
     prompt: z.string(),
@@ -275,6 +277,8 @@ const contextPlanCompaction = defineCapability({
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
+    // The same fallback context.build holds, so the summary and the reply come from one model.
+    const model = input.model ?? MODEL;
     const mode = input.mode ?? 'overflow';
     const exchanges = listPlannedEntries(input.history).filter(
       (entry) => entry.kind === 'exchange',
@@ -285,6 +289,7 @@ const contextPlanCompaction = defineCapability({
     const needed = folded.length > 0 && (mode === 'manual' || overflows);
     return {
       sessionId,
+      model,
       needed,
       replaced: folded.length,
       prompt: needed ? summarisationPrompt(folded) : '',

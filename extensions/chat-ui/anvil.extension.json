@@ -720,6 +720,16 @@
               "output": "model"
             },
             "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "model"
+            },
+            "to": {
               "node": "summarise",
               "input": "model"
             }
@@ -1225,6 +1235,16 @@
               "output": "model"
             },
             "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "model"
+            },
+            "to": {
               "node": "summarise",
               "input": "model"
             }
@@ -1712,6 +1732,16 @@
           {
             "from": {
               "node": "before",
+              "output": "model"
+            },
+            "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
               "output": "model"
             },
             "to": {
