@@ -100,7 +100,7 @@ The app window frame is fixed by the shell, not by extensions:
   It swipes in from the right edge and out again on close, and stands a little past the
   content on its top, right and bottom, framed on every side on its sheet shadow, with the
   footer still showing below it; a press anywhere outside it folds it, except in the header,
-  where only the Inspector button does; lists the views whose contribution says
+  where only the Inspector button does, and on a dialog or its backdrop; lists the views whose contribution says
   `region: inspector`, each tab drawing the icon the view declares, and ends with the shell's
   read-only extension registry; while it is open the content, the surface tabs, the sidebar
   and the footer blur and dim behind it, while the header stays sharp, the blur easing in and out with the swipe, and reduced
@@ -317,7 +317,8 @@ A surface that is a canvas draws three more. CanvasSurface fills the content edg
 FloatingPanel is the one panel for either edge of it, start or end: a title or tabs, header
 actions, a body that scrolls, an optional inner edge that resizes it, and an optional
 collapse that shrinks it to its icon button in the same corner, folding into that corner
-first unless reduced motion is asked for. ScrollArea is the one scroll
+first unless reduced motion is asked for; focus moves to whichever button replaces the one
+pressed. ScrollArea is the one scroll
 body; the panels, the drawer, the shell's view and sidebar, and the chat's stream draw
 through it. The chat and the flow designer are built from these, the same as a third
 party's extension would be.
@@ -423,7 +424,9 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **Sessions.** Pinned first, then by local day, newest first, in the shared list rows; the
   pin shows on hover and focus. Search filters titles in the view.
 - **Context.** The context panel collapses to its button in the same corner. The stream and
-  the composer clear a whole panel on both sides, so collapsing it never moves them.
+  the composer clear a whole panel on both sides, so collapsing it never moves them. Below
+  1064px of surface the end side clears only the button, and the open panel floats over the
+  top of the stream, so the composer keeps its width at the smallest window.
 - **Stream.** An exchange with no reply is working. Its live text comes from the stream the
   reply feed names, until a conversation feed carries the finished reply.
 - **Composer.** Enter sends and Shift+Enter breaks the line. While a session works and the

@@ -4,6 +4,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import type { IconName } from '../Icon/Icon';
@@ -80,37 +81,58 @@ export function FloatingPanel({
   children: ReactNode;
 }) {
   const [motion, setMotion] = useState<PanelMotion | undefined>(undefined);
+  const isCollapsed = collapse?.isCollapsed === true;
+  const asideRef = useRef<HTMLElement>(null);
+  const collapsedRef = useRef<HTMLDivElement>(null);
+  const isFocusFollowingRef = useRef(false);
+  // A caller's inline collapse changes every render; the fold's net must not restart with it.
+  const reportCollapsedRef = useRef(collapse?.onCollapsedChange);
+  useEffect(() => {
+    reportCollapsedRef.current = collapse?.onCollapsedChange;
+  });
 
   // The panel folds into its button's corner first, and only then reports the collapse.
   const fold = (): void => {
+    isFocusFollowingRef.current = true;
     if (isMotionAllowed()) setMotion('folding');
-    else collapse?.onCollapsedChange(true);
+    else reportCollapsedRef.current?.(true);
   };
   const unfold = (): void => {
-    collapse?.onCollapsedChange(false);
+    isFocusFollowingRef.current = true;
+    reportCollapsedRef.current?.(false);
     if (isMotionAllowed()) setMotion('unfolding');
   };
   const finishMotion = (): void => {
-    if (motion === 'folding') collapse?.onCollapsedChange(true);
+    if (motion === 'folding') reportCollapsedRef.current?.(true);
     setMotion(undefined);
   };
 
   useEffect(() => {
     if (motion !== 'folding') return;
     const timer = setTimeout(() => {
-      collapse?.onCollapsedChange(true);
+      reportCollapsedRef.current?.(true);
       setMotion(undefined);
     }, FOLD_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [motion, collapse]);
+  }, [motion]);
 
-  if (collapse?.isCollapsed === true) {
+  // The button that was pressed unmounts with its side, so focus moves to its counterpart.
+  useEffect(() => {
+    if (!isFocusFollowingRef.current) return;
+    isFocusFollowingRef.current = false;
+    const counterpart = isCollapsed
+      ? collapsedRef.current?.querySelector('button')
+      : asideRef.current?.querySelector('.anvil-floating-panel-actions > button:last-child');
+    if (counterpart instanceof HTMLElement) counterpart.focus();
+  }, [isCollapsed]);
+
+  if (collapse !== undefined && isCollapsed) {
     return (
-      <div className="anvil-floating-panel-collapsed" data-side={side}>
+      <div ref={collapsedRef} className="anvil-floating-panel-collapsed" data-side={side}>
         <IconButton
           icon={collapse.icon}
           label={collapse.expandLabel}
-          pressed={false}
+          expanded={false}
           onClick={unfold}
         />
       </div>
@@ -118,6 +140,7 @@ export function FloatingPanel({
   }
   return (
     <aside
+      ref={asideRef}
       className="anvil-floating-panel"
       data-side={side}
       data-height={height}
@@ -143,7 +166,7 @@ export function FloatingPanel({
             <IconButton
               icon={collapse.icon}
               label={collapse.collapseLabel}
-              pressed
+              expanded
               onClick={fold}
             />
           )}

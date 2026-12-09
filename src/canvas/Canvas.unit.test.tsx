@@ -52,7 +52,8 @@ describe('Canvas', () => {
   it('floats running and saving over the canvas, with no strip above it and no panel switch', () => {
     const toolbar = panel.slice(panel.indexOf('class="dl-canvas-toolbar"'));
     expect(panel).not.toContain('class="dl-editor-header"');
-    expect(panel.indexOf('class="anvil-canvas-surface dl-editor"')).toBeLessThan(
+    expect(panel.indexOf('class="anvil-canvas-surface dl-editor has-toolbar"')).toBeGreaterThan(-1);
+    expect(panel.indexOf('class="anvil-canvas-surface dl-editor has-toolbar"')).toBeLessThan(
       panel.indexOf('class="dl-canvas-toolbar"'),
     );
     expect(toolbar).toContain('>Run now<');

@@ -113,6 +113,7 @@ export function ChatSurfaceSample() {
 
 /** The chat's page on the design canvas: the surface, then each part on its own. */
 export function ChatCanvasPage() {
+  const [isContextCollapsed, setIsContextCollapsed] = useState(false);
   return (
     <div className="design-page">
       <section className="design-section" aria-label="Chat surface">
@@ -239,8 +240,8 @@ export function ChatCanvasPage() {
         <div className="cv-panel-sample">
           <ContextPanel
             context={CONTEXT_FIXTURE}
-            isCollapsed={false}
-            onCollapsedChange={noop}
+            isCollapsed={isContextCollapsed}
+            onCollapsedChange={setIsContextCollapsed}
             onCompact={noop}
           />
         </div>

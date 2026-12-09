@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setIpcClient, type IpcBridge } from '@anvil/sdk';
+import { Dialog } from '@anvil/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAppPreferences } from './appPreferences';
 import { ShellLayout } from './ShellLayout';
@@ -299,7 +300,7 @@ describe('ShellLayout', () => {
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('folds the inspector on a press outside it, but not on one in the title bar or the sheet', async () => {
+  it('folds the inspector on a press outside it, but not in the title bar, the sheet or a dialog', async () => {
     await renderShell();
     const press = (target: Element | null) =>
       act(async () => {
@@ -310,6 +311,16 @@ describe('ShellLayout', () => {
     );
     await press(container.querySelector('.shell-title'));
     await press(container.querySelector('aside[aria-label="Inspector"] [role="tabpanel"]'));
+    const dialogRoot = createRoot(document.createElement('div'));
+    await act(async () =>
+      dialogRoot.render(
+        <Dialog open title="A fact" onClose={() => {}}>
+          <p>details</p>
+        </Dialog>,
+      ),
+    );
+    await press(document.querySelector('[role="dialog"]')?.parentElement ?? null);
+    act(() => dialogRoot.unmount());
     expect(container.querySelector('aside[aria-label="Inspector"]')).not.toBeNull();
     await press(container.querySelector('.shell-view'));
     expect(container.querySelector('aside[aria-label="Inspector"]')).toBeNull();

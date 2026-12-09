@@ -24,7 +24,7 @@ import {
   SETTINGS_SECTIONS,
   type ResolvedSettingsSection,
 } from './settingsSections';
-import { sortSurfacesBySavedOrder } from './surfaceOrder';
+import { mergeSurfaceOrder, sortSurfacesBySavedOrder } from './surfaceOrder';
 import { findSurfaceIdFromShortcut, isInspectorShortcut } from './surfaceShortcut';
 import { useAppPreferences } from './appPreferences';
 import { findLastSurfaceId, saveLastSurfaceId } from './lastSurface';
@@ -165,7 +165,9 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
     if (!isInspectorOpen) return;
     const foldOnOutsidePress = (event: PointerEvent): void => {
       if (!(event.target instanceof Element)) return;
-      if (event.target.closest('.anvil-drawer, .shell-header, [role="dialog"]') !== null) return;
+      // A dialog's backdrop closes the dialog; the sheet under it stays.
+      const kept = '.anvil-drawer, .shell-header, [role="dialog"], .anvil-dialog-backdrop';
+      if (event.target.closest(kept) !== null) return;
       setIsInspectorOpen(false);
     };
     document.addEventListener('pointerdown', foldOnOutsidePress);
@@ -231,7 +233,11 @@ export function ShellLayout({ settingsSectionId, onNavigate }: ShellLayoutProps)
               }))}
               value={activeTabId}
               onChange={selectSurface}
-              onReorder={(ids) => changeShellLayout({ surfaceOrder: ids })}
+              onReorder={(ids) =>
+                changeShellLayout({
+                  surfaceOrder: mergeSurfaceOrder(shellLayout.surfaceOrder, ids),
+                })
+              }
             />
           </div>
           <div

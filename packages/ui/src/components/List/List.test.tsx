@@ -34,6 +34,19 @@ describe('List', () => {
     expect(onSelect).toHaveBeenCalledOnce();
   });
 
+  it('names a row by its title and its trailing mark, so a status reaches the name', () => {
+    render(
+      <List>
+        <ListItem
+          title="Plan the week"
+          trailing={<span role="img" aria-label="Working" />}
+          onSelect={() => undefined}
+        />
+      </List>,
+    );
+    expect(screen.getByRole('button', { name: 'Plan the week Working' })).toBeInTheDocument();
+  });
+
   it('keeps the actions out of the row button, so each is its own control', () => {
     render(
       <List>

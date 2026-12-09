@@ -29,6 +29,13 @@ describe('IconButton', () => {
     );
   });
 
+  it('reports whether the region it opens is expanded, apart from a toggle state', () => {
+    render(<IconButton icon="inspector" label="Open the panel" expanded={false} />);
+    const button = screen.getByRole('button', { name: 'Open the panel' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).not.toHaveAttribute('aria-pressed');
+  });
+
   it('keeps the badge out of the accessible name', () => {
     render(<IconButton icon="shield" label="2 approvals are waiting" badge={2} />);
     const button = screen.getByRole('button', { name: '2 approvals are waiting' });

@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The epic 25 audit's fixes: a dialog's backdrop no longer closes the inspector under it; the
+  chat's composer keeps a usable width at the smallest window; collapsing or opening a panel
+  hands focus to the button that replaces the pressed one, and its toggle reports expanded
+  instead of pressed; a session row's name carries its status; a tab hidden while the strip is
+  reordered keeps its slot (epic 25, audit).
 - An e2e run no longer takes the screen: each window opens off every display without the
   focus, still painting (epic 25, e2e windows).
 - The start card's dot takes no pointer, so a drag from it no longer ends in "not on the

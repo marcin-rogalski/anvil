@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortSurfacesBySavedOrder } from './surfaceOrder';
+import { mergeSurfaceOrder, sortSurfacesBySavedOrder } from './surfaceOrder';
 
 const surfaces = [{ id: 'anvil.chat' }, { id: 'anvil.flows' }, { id: 'anvil.log' }];
 
@@ -31,5 +31,20 @@ describe('sortSurfacesBySavedOrder', () => {
     expect(
       sortSurfacesBySavedOrder(surfaces, [3, 'anvil.log']).map((surface) => surface.id),
     ).toEqual(['anvil.log', 'anvil.chat', 'anvil.flows']);
+  });
+});
+
+describe('mergeSurfaceOrder', () => {
+  it('keeps a hidden surface in its slot when the shown ones are reordered', () => {
+    expect(
+      mergeSurfaceOrder(['anvil.chat', 'anvil.log', 'anvil.flows'], ['anvil.flows', 'anvil.chat']),
+    ).toEqual(['anvil.flows', 'anvil.log', 'anvil.chat']);
+  });
+
+  it('takes a surface the order has never seen where it was dropped', () => {
+    expect(mergeSurfaceOrder(['anvil.chat'], ['anvil.flows', 'anvil.chat'])).toEqual([
+      'anvil.flows',
+      'anvil.chat',
+    ]);
   });
 });

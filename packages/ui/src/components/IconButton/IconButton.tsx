@@ -6,6 +6,7 @@ export function IconButton({
   label,
   shortcut,
   pressed,
+  expanded,
   badge = 0,
   disabled = false,
   onClick,
@@ -14,6 +15,7 @@ export function IconButton({
   label: string;
   shortcut?: string | undefined;
   pressed?: boolean | undefined;
+  expanded?: boolean | undefined;
   badge?: number | undefined;
   disabled?: boolean | undefined;
   onClick?: (() => void) | undefined;
@@ -24,6 +26,7 @@ export function IconButton({
       className="anvil-icon-button"
       aria-label={label}
       aria-pressed={pressed}
+      aria-expanded={expanded}
       title={shortcut === undefined ? label : `${label} (${shortcut})`}
       disabled={disabled}
       onClick={onClick}

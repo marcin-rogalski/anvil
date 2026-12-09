@@ -47,6 +47,7 @@ export function ListItem({
 }) {
   const titleId = useId();
   const metaId = useId();
+  const trailingId = useId();
   const content = (
     <>
       {leading === undefined ? null : <span className="anvil-list-item-leading">{leading}</span>}
@@ -60,7 +61,11 @@ export function ListItem({
           </span>
         )}
       </span>
-      {trailing === undefined ? null : <span className="anvil-list-item-trailing">{trailing}</span>}
+      {trailing === undefined ? null : (
+        <span id={trailingId} className="anvil-list-item-trailing">
+          {trailing}
+        </span>
+      )}
     </>
   );
   return (
@@ -75,7 +80,7 @@ export function ListItem({
         <button
           type="button"
           className="anvil-list-item-main"
-          aria-labelledby={titleId}
+          aria-labelledby={trailing === undefined ? titleId : `${titleId} ${trailingId}`}
           aria-describedby={meta === undefined ? undefined : metaId}
           aria-current={isSelected ? 'true' : undefined}
           onClick={onSelect}

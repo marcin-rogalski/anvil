@@ -49,8 +49,16 @@ describe('FloatingPanel', () => {
 
   it('collapses to its button in the same corner, and opens again from it', async () => {
     render(<CollapsibleHarness />);
+    expect(screen.getByRole('button', { name: 'Collapse the context panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Collapse the context panel' }));
     expect(screen.queryByRole('complementary', { name: 'Context' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open the context panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(screen.queryByText('the plan')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Open the context panel' }));
     expect(screen.getByText('the plan')).toBeInTheDocument();
@@ -72,6 +80,30 @@ describe('FloatingPanel', () => {
         'data-motion',
         'unfolding',
       );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('hands focus to the button that replaces the one pressed, both ways', async () => {
+    render(<CollapsibleHarness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse the context panel' }));
+    expect(screen.getByRole('button', { name: 'Open the context panel' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the context panel' }));
+    expect(screen.getByRole('button', { name: 'Collapse the context panel' })).toHaveFocus();
+  });
+
+  it('finishes a fold on time while the caller keeps re-rendering', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }) as MediaQueryList);
+    try {
+      const { rerender } = render(<CollapsibleHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse the context panel' }));
+      act(() => vi.advanceTimersByTime(300));
+      rerender(<CollapsibleHarness />);
+      act(() => vi.advanceTimersByTime(150));
+      expect(screen.getByRole('button', { name: 'Open the context panel' })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

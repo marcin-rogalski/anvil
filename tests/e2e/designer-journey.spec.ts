@@ -332,11 +332,13 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
     const echoNode = window.locator('.react-flow__node[data-id="echo"]');
     const echoBox = await echoNode.boundingBox();
     if (echoBox === null) throw new Error('the echo node is not on screen');
+    const spotBeforeDrag = await echoNode.evaluate((node) => (node as HTMLElement).style.transform);
     await window.mouse.move(echoBox.x + 40, echoBox.y + 14);
     await window.mouse.down();
     await window.mouse.move(echoBox.x + 40, echoBox.y + 104, { steps: 6 });
     await window.mouse.up();
     const draggedSpot = await echoNode.evaluate((node) => (node as HTMLElement).style.transform);
+    expect(draggedSpot).not.toBe(spotBeforeDrag);
     await canvasSave.click();
     await expect(canvasSave).toBeDisabled({ timeout: 10000 });
     await expect

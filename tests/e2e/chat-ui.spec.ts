@@ -105,3 +105,24 @@ test('the chat draws what its show capabilities feed it and records what the per
     disposeHome(home);
   }
 });
+
+test('at the smallest window the composer keeps a usable width beside the sessions', async () => {
+  const home = makeHome();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await window.setViewportSize({ width: 720, height: 480 });
+    await openSurface(window, 'Chat');
+    const dock = await window.locator('.cv-dock').boundingBox();
+    const sessions = await window
+      .getByRole('complementary', { name: 'Sessions', exact: true })
+      .boundingBox();
+    if (dock === null || sessions === null)
+      throw new Error('the composer or the sessions are hidden');
+    expect(dock.width).toBeGreaterThanOrEqual(320);
+    expect(dock.x).toBeGreaterThanOrEqual(sessions.x + sessions.width);
+  } finally {
+    await app.close();
+    disposeHome(home);
+  }
+});

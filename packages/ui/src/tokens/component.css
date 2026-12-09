@@ -1023,12 +1023,12 @@ button.anvil-list-item-main:focus-visible {
   color: var(--anvil-fg);
 }
 
-.anvil-icon-button[aria-pressed="true"] {
+.anvil-icon-button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--anvil-selected);
   color: var(--anvil-fg);
 }
 
-[data-theme="high-contrast"] .anvil-icon-button[aria-pressed="true"] {
+[data-theme="high-contrast"] .anvil-icon-button:is([aria-pressed="true"], [aria-expanded="true"]) {
   border-color: var(--anvil-fg);
 }
 

@@ -4,7 +4,13 @@
 /* The conversation fills the surface and the panels float over it. Both sides clear a whole
    panel, so collapsing the context never moves the column or resizes the composer. */
 .cv-surface {
-  --cv-clearance: calc(var(--anvil-space-3) + var(--anvil-panel-width) + var(--anvil-space-4));
+  --cv-clearance-start: calc(
+    var(--anvil-space-3) +
+    var(--anvil-panel-width) +
+    var(--anvil-space-4)
+  );
+  --cv-clearance-end: var(--cv-clearance-start);
+  container-type: inline-size;
   background: var(--anvil-bg);
   font-family: var(--anvil-font-ui);
 }
@@ -18,7 +24,25 @@
 .cv-stream {
   position: absolute;
   inset: 0;
-  padding: calc(var(--anvil-floating-top) + var(--anvil-space-6)) var(--cv-clearance) 220px;
+  padding: calc(var(--anvil-floating-top) + var(--anvil-space-6)) var(--cv-clearance-end) 220px
+    var(--cv-clearance-start);
+}
+
+/* Two whole panels and a 480px column need 1064px. Narrower, the end side clears only the
+   collapsed button, and the short context panel floats over the top of the stream. */
+@container (width < 1064px) {
+  .cv-stream,
+  .cv-dock {
+    --cv-clearance-end: calc(
+      var(--anvil-space-3) +
+      var(--anvil-control-height) +
+      var(--anvil-space-1) *
+      2 +
+      var(--anvil-border-width) *
+      2 +
+      var(--anvil-space-4)
+    );
+  }
 }
 
 .cv-column {
@@ -28,8 +52,8 @@
 
 .cv-dock {
   position: absolute;
-  left: var(--cv-clearance);
-  right: var(--cv-clearance);
+  left: var(--cv-clearance-start);
+  right: var(--cv-clearance-end);
   bottom: 0;
   z-index: 1;
   padding: var(--anvil-space-6) 0 var(--anvil-space-3);
