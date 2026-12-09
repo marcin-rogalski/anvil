@@ -1,7 +1,7 @@
 # 0020. The chat tool loop iterates through facts, and capabilities can propose
 
 - Date: 2026-12-09
-- Status: Proposed
+- Status: Accepted
 
 ## Context
 
@@ -49,15 +49,24 @@ And one more fact: the omlx provider reads `delta.content` only. A reply that en
    appended to the session as a tool message and the conversation sent again. The model
    sees why a call did not run.
 
-6. **Tool messages ride the history.** Sessions store the assistant's tool-call exchange
-   and the tool results that follow; `context.build` renders them into the completion
-   request. The loop's state is the log, not a live run.
+6. **The conversation thread is the recursive structure.** Sessions store the assistant's
+   tool-call exchange and the tool results that follow, and `context.build` renders them
+   into the completion request. Every hop deepens the thread: a tool-call message, its
+   result or refusal beneath it, nesting as deep as the model keeps calling. The loop's
+   state is the log, not a live run; the runtime iterates while the conversation recurses.
+
+7. **The view renders the path inline.** The conversation shows the loop where it happens:
+   the tool call, the approval wait and decision, and each result appear in the thread, not
+   only in a final answer. The Approvals section stays the global queue; the thread shows
+   the same events in place.
 
 ## Consequences
 
 - **Positive**: the core gains no suspend mechanism; a gated turn "waits" as a record, and
   the app can close and reopen without losing the loop; the approval culture extends to
-  extensions with one new context surface; every hop and every call is auditable.
+  extensions with one new context surface; every hop and every call is auditable. The shape
+  is not MCP-specific: the routing table maps names to handlers, so any future tool kind
+  rides the same thread and the same gate.
 - **Negative**: a gated call spans several runs, so the turn is not one waterfall branch but
   a chain of them; history grows with tool traffic, which the compaction task already
   measures; `requestApproval` is a new obligation on the SDK that every future capability
