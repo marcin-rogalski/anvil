@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The `mcp-client` extension arrives with its management panel: a "MCP servers" settings
+  section lists, adds, edits, removes and enables external server entries over stdio or
+  streamable HTTP, each with a trust class defaulting to gated (epic 26 — MCP client).
 - ADR-0019, proposed: the MCP client is a `mcp-client` extension that hand-writes the
   initialize and tools subset over stdio and streamable HTTP; each server entry carries a
   trust class, and a gated server's tool calls become pending approvals (epic 26 — MCP
