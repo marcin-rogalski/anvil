@@ -196,6 +196,17 @@ is false; otherwise it stops seeing new facts after the first page. Other
 channels (`flows.list`, `extensions.*`) go through `getIpcClient()` from `@anvil/sdk`, which
 re-validates every response against the channel contract.
 
+A view whose data a flow sends reads its **view feed** (ADR-0017). A capability of the same
+extension calls `ctx.feedViews({ key, data })`; the view reads the latest value for the key,
+parsed with its own schema:
+
+```tsx
+const sessions = useViewFeed('anvil.chat-ui', 'sessions', sessionsSchema);
+```
+
+The value is `undefined` until a feed arrives, and a view sees only feeds sent while it is
+open. A view that needs data on open records a fact of its own, and a flow answers it.
+
 ## Dynamic settings: schema → form
 
 Extensions declare options as a zod schema (see `docs/capabilities.md`); the shell's

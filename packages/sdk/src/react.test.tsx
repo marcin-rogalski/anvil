@@ -1,9 +1,10 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createIpcClient, setIpcClient } from './Ipc';
 import type { FactDto, RawIpcBridge } from './Ipc';
-import { useFacts } from './react';
+import { useFacts, useViewFeed } from './react';
 import type { FactQuery, FactsState } from './react';
 
 type Listener = (payload: unknown) => void;
@@ -188,5 +189,52 @@ describe('useFacts', () => {
     await renderHostAgain({ traceId: 'trace-9' });
     expect(requests).toEqual([{}, { traceId: 'trace-9' }]);
     expect(state().facts).toEqual([drilled]);
+  });
+});
+
+const sessionsSchema = z.array(z.object({ id: z.string() }));
+let fed: unknown;
+
+function FeedHost({ feedKey }: { feedKey: string }): ReactNode {
+  fed = useViewFeed('anvil.chat-ui', feedKey, sessionsSchema);
+  return null;
+}
+
+describe('useViewFeed', () => {
+  const renderFeedHost = async (feedKey: string): Promise<void> => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const nextRoot = createRoot(container);
+    root = nextRoot;
+    await act(async () => {
+      nextRoot.render(<FeedHost feedKey={feedKey} />);
+    });
+  };
+
+  beforeEach(() => {
+    fed = 'unset';
+  });
+
+  it('reads undefined until its extension feeds the key', async () => {
+    await renderFeedHost('sessions');
+    expect(fed).toBeUndefined();
+  });
+
+  it('returns the latest feed for its own extension and key', async () => {
+    await renderFeedHost('sessions');
+    await act(async () => {
+      deliver({ extensionId: 'anvil.chat-ui', key: 'sessions', data: [{ id: 's-1' }] });
+      deliver({ extensionId: 'anvil.chat-ui', key: 'sessions', data: [{ id: 's-2' }] });
+    });
+    expect(fed).toEqual([{ id: 's-2' }]);
+  });
+
+  it('ignores a feed for another extension or another key', async () => {
+    await renderFeedHost('sessions');
+    await act(async () => {
+      deliver({ extensionId: 'acme.other', key: 'sessions', data: [{ id: 'x' }] });
+      deliver({ extensionId: 'anvil.chat-ui', key: 'context', data: [{ id: 'y' }] });
+    });
+    expect(fed).toBeUndefined();
   });
 });

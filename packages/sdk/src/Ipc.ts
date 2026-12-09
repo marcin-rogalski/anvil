@@ -390,6 +390,10 @@ export const ipcEvents = {
   'system.statusChanged': systemStatusSchema,
   // One flush of the coalescing window: a burst of chunks is one event, in order.
   'streams.chunk': z.object({ streamId: z.string().min(1), chunks: z.array(z.string()) }).strict(),
+  // A capability fed its own extension's views; the gate stamped the extension id.
+  'views.fed': z
+    .object({ extensionId: z.string().min(1), key: z.string().min(1), data: z.unknown() })
+    .strict(),
 } as const;
 
 export type IpcChannelName = keyof typeof ipcChannels;

@@ -10,6 +10,7 @@ import type {
 import type { Fact } from '../../domain/Fact';
 import { CAPABILITY_FAILED, CAPABILITY_INVOKED, CAPABILITY_REJECTED } from '../../domain/FactType';
 import { CAPABILITY_SOURCE } from '../../domain/SourceRegistry';
+import { toViewFeedSignal } from '../../domain/ViewFeed';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 import type { EventLogPort } from '../ports/adapters/EventLogPort';
 import type { GetExtensionSettingsPort } from '../ports/usecases/GetExtensionSettingsPort';
@@ -104,6 +105,12 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
       emit: (fact: EmitFactInput) => this.#emitCapabilityFact(fact, input.traceId),
       broadcast: (signal) => {
         this.#bus.broadcast({ topic: signal.topic, payload: signal.payload });
+      },
+      feedViews: (update) => {
+        const extensionId = capability.extensionId;
+        if (extensionId === undefined)
+          throw new Error(`${capabilityId} belongs to no extension, so it has no views to feed`);
+        this.#bus.broadcast(toViewFeedSignal({ extensionId, key: update.key, data: update.data }));
       },
       openStream: (streamInput) =>
         this.#streams.openStream({

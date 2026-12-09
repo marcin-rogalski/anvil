@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ZodType } from 'zod';
 import { getIpcClient } from './Ipc';
-import type { AppPreferencesDto, FactDto, IpcRequest, IpcResponse } from './Ipc';
+import type { AppPreferencesDto, FactDto, IpcEventPayload, IpcRequest, IpcResponse } from './Ipc';
 
 export interface FactQuery {
   types?: readonly string[] | undefined;
@@ -243,4 +244,26 @@ const getCurrentPreferences = (): AppPreferencesDto | undefined => currentPrefer
 
 export function useAppPreferences(): AppPreferencesDto | undefined {
   return useSyncExternalStore(subscribeToPreferences, getCurrentPreferences, getCurrentPreferences);
+}
+
+/**
+ * The latest data a capability of `extensionId` fed its views under `key`, parsed with the
+ * view's own schema; undefined until the first feed arrives. A feed that breaks the schema throws.
+ */
+export function useViewFeed<T>(
+  extensionId: string,
+  key: string,
+  schema: ZodType<T>,
+): T | undefined {
+  const [feed, setFeed] = useState<IpcEventPayload<'views.fed'> | undefined>(undefined);
+  useEffect(
+    () =>
+      getIpcClient().on('views.fed', (pushed) => {
+        if (pushed.extensionId === extensionId && pushed.key === key) setFeed(pushed);
+      }),
+    [extensionId, key],
+  );
+  const isCurrent = feed?.extensionId === extensionId && feed.key === key;
+  const data = isCurrent ? feed.data : undefined;
+  return useMemo(() => (isCurrent ? schema.parse(data) : undefined), [isCurrent, data, schema]);
 }

@@ -575,6 +575,32 @@ describe('the event-log hexagon', () => {
       });
     });
 
+    it('fails a capability outside any extension that tries to feed views', async () => {
+      const feeding = defineCapability({
+        id: 'test.feeding',
+        description: 'Feeds views it does not have.',
+        input: z.object({}),
+        output: z.object({ ok: z.boolean() }),
+        run: (_input, ctx) => {
+          ctx.feedViews({ key: 'any', data: {} });
+          return { ok: true };
+        },
+      });
+      driven.capabilityRegistry.register(feeding);
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.feeding',
+        input: {},
+        traceId: 'trace-feed',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({
+        status: 'failed',
+        error: 'test.feeding belongs to no extension, so it has no views to feed',
+      });
+    });
+
     it('fails a capability whose output breaks its schema', async () => {
       const lying = defineCapability({
         id: 'test.lying',

@@ -140,6 +140,7 @@ ctx.use('memoryHits'); // expensive pulls happen at most once
 ctx.set('draft', partial); // ephemeral state, scoped to the run
 ctx.emit(fact); // durable — logged, trace-linked
 ctx.broadcast(signal); // ephemeral — bus only
+ctx.feedViews({ key, data }); // ephemeral — to the owning extension's open views
 ```
 
 A capability reads the log through `ctx.listFacts` — the same keyset query the surfaces use
@@ -161,6 +162,10 @@ with its own schema and fails loudly when the option bag is missing.
 - Getters cache per run by default and may declare wider scopes (session, TTL). Caching is
   the point: `ctx.use` on a cold key resolves once and is shared by every later consumer —
   no capability re-reads the log or re-searches memory because a sibling stage needed it.
+- `feedViews` pushes data to the open views of the capability's own extension: the gate
+  stamps the extension id, so a capability cannot feed another extension's views, and a
+  capability outside any extension fails when it tries (ADR-0017). It is how a flow drives
+  a UI extension's port.
 - `emit` vs `broadcast` preserves the fact/signal line (`docs/event-log.md`): blackboard
   state is ephemeral run data; anything durable goes through a fact.
 

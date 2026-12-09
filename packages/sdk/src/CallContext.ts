@@ -5,7 +5,7 @@ import type { FactDto } from './Ipc';
 /**
  * The only surface a capability sees inside a run: the trace and trigger fact it acts
  * under, a read-only log query, the run's blackboard, the bus and streams, its
- * extension's settings, a logger.
+ * extension's settings, its views' feed, a logger.
  */
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
@@ -24,7 +24,15 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   use(key: string): Promise<unknown>;
   set(key: string, value: unknown): void;
   get(key: string): unknown;
+  /** Pushes data to the owning extension's open views under a key; nothing is logged. */
+  feedViews(update: ViewFeedUpdate): void;
   readonly logger: CallLogger;
+}
+
+/** One push to an extension's views: the key names what the data is for. */
+export interface ViewFeedUpdate {
+  readonly key: string;
+  readonly data: unknown;
 }
 
 /** A blackboard getter; a promise is allowed — the resolving caller awaits it. */

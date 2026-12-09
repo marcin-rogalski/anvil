@@ -47,6 +47,7 @@ const contextFor = (options: {
     return options.emitResult ?? { status: 'recorded', factId: 'fact-emitted', seq: 2 };
   },
   broadcast: () => {},
+  feedViews: () => {},
   listFacts: async () => [],
   provide: () => {},
   use: async () => {

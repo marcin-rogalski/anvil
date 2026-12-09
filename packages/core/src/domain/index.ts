@@ -12,3 +12,4 @@ export * from './Projection';
 export * from './SourceRegistry';
 export * from './StreamHandle';
 export * from './UnprocessedProjection';
+export * from './ViewFeed';

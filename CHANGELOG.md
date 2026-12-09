@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- A capability can feed its own extension's open views: `ctx.feedViews` broadcasts a signal
+  the gate stamps with the extension id, the shell forwards it as `views.fed`, and a view
+  reads it with `useViewFeed`. Nothing is logged (epic 24, ADR-0017).
 - The chat canvas page is redrawn in the flow designer's layout: the conversation fills the
   surface, and sessions and the context plan float over it. The work between a prompt and its
   reply folds to one row, and the prompt box is one line. Sessions list in quiet rows, pinned

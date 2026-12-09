@@ -47,3 +47,4 @@ new ADR that supersedes the old one and says why.
 | 0014 | App preferences live in core and announce each change as a fact | Accepted |
 | 0015 | A view's layout state lives in the renderer, keyed by the view  | Accepted |
 | 0016 | The flow designer is a workspace surface                        | Accepted |
+| 0017 | A capability feeds its own extension's views                    | Accepted |

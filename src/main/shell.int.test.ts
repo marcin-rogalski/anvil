@@ -30,7 +30,10 @@ const echo = defineCapability({
   description: 'Echoes its input.',
   input: z.object({ text: z.string() }),
   output: z.object({ text: z.string() }),
-  run: (input) => input,
+  run: (input, ctx) => {
+    ctx.feedViews({ key: 'echoed', data: input });
+    return input;
+  },
 });
 
 export default defineExtension({
@@ -51,6 +54,7 @@ describe('startShell', () => {
   let externalRoot: string;
   let dbPath: string;
   let pushedFacts: IpcResponse<'facts.list'>['facts'];
+  let viewFeeds: IpcEventPayload<'views.fed'>[];
   let shell: RunningShell | undefined;
 
   beforeEach(() => {
@@ -59,6 +63,7 @@ describe('startShell', () => {
     externalRoot = join(directory, 'external');
     dbPath = join(directory, 'anvil.db');
     pushedFacts = [];
+    viewFeeds = [];
   });
 
   afterEach(async () => {
@@ -77,6 +82,7 @@ describe('startShell', () => {
         if (event === 'facts.appended' && 'fact' in payload) {
           pushedFacts.push(payload.fact);
         }
+        if (event === 'views.fed' && 'key' in payload) viewFeeds.push(payload);
       },
     });
     return shell;
@@ -107,6 +113,20 @@ describe('startShell', () => {
     const approval = pushedFacts.find((fact) => fact.type === EXTENSION_APPROVED.type);
     expect(approval?.seq).toBeTypeOf('number');
     expect(approval?.payload).toBeDefined();
+  });
+
+  it('pushes a view feed to the renderer stamped with the feeding extension', async () => {
+    writeExtensionFixture(join(firstPartyRoot, 'demo.extension'));
+    const running = await start();
+
+    await running.handle('capabilities.invoke', {
+      capabilityId: 'demo.echo',
+      input: { text: 'hello' },
+    });
+
+    expect(viewFeeds).toEqual([
+      { extensionId: 'demo.extension', key: 'echoed', data: { text: 'hello' } },
+    ]);
   });
 
   it('leaves an external pending extension pending and unloaded', async () => {

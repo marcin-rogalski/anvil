@@ -10,6 +10,7 @@ import {
   composedDriving,
   composedUsecases,
   ExtensionChangeConsumer,
+  findViewFeedInSignal,
   IpcEndpoint,
   McpEndpoint,
 } from '@anvil/core';
@@ -126,8 +127,12 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
   // Subscribed before the startup pass so the facts the pass itself records reach the
   // renderer like any other.
   const unsubscribe = usecases.eventBus.subscribe({}, (message) => {
-    if ('fact' in message)
+    if ('fact' in message) {
       input.onEvent('facts.appended', { fact: factSchema.parse(message.fact) });
+      return;
+    }
+    const feed = findViewFeedInSignal(message);
+    if (feed !== undefined) input.onEvent('views.fed', feed);
   });
 
   await loadInstalledExtensions(driven, usecases, input.firstPartyRoot, roots);
