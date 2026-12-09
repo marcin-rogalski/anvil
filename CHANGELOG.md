@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The omlx provider reads the model's tool calls: a reply that ends with `tool_calls` closes
+  its stream as spoken and answers `provider.awaitReply` with state `toolCalls` and the
+  calls, fragments reassembled and arguments parsed (ADR-0020, epic 26 — MCP client).
 - Capabilities can propose: the capability context carries `requestApproval`, wired to the
   approval gate, so an extension's gated operation becomes a pending request with its payload
   frozen and executes nothing until a human decides (ADR-0020, epic 26 — MCP client).

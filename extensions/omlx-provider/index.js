@@ -10,6 +10,10 @@ const settingsSchema = z.object({
 // A reply keeps streaming after startReply returns; awaitReply collects how it ended.
 const runningReplies = new Map();
 
+// The calls a reply ended with, kept beside the running reply: the stream carries text,
+// and the calls are the model's request, answered through awaitReply's terminal outcome.
+const replyToolCalls = new Map();
+
 // Only the models that can answer a chat belong in the picker; embedding and audio
 // models are listed by the server too.
 const CHAT_MODEL_TYPES = new Set(['llm', 'vlm']);
@@ -26,14 +30,43 @@ function parseSseEvents(buffer) {
   return { events, rest };
 }
 
-function findDelta(event) {
+function findDeltas(event) {
   if (!event.startsWith('data: ')) return undefined;
   const payload = event.slice(6);
   if (payload === '[DONE]') return null;
   try {
-    return JSON.parse(payload).choices?.[0]?.delta?.content;
+    const choice = JSON.parse(payload).choices?.[0];
+    return { content: choice?.delta?.content, toolCalls: choice?.delta?.tool_calls };
   } catch {
     return undefined;
+  }
+}
+
+// One call's fragments arrive split across deltas: the id and name land whole, the
+// arguments string arrives piece by piece and parses only once the call is complete.
+function collectToolCallFragments(collected, fragments) {
+  for (const fragment of fragments ?? []) {
+    const at = typeof fragment.index === 'number' ? fragment.index : 0;
+    const current = collected.get(at) ?? { id: '', name: '', arguments: '' };
+    if (typeof fragment.id === 'string' && fragment.id !== '') current.id = fragment.id;
+    if (typeof fragment.function?.name === 'string' && fragment.function.name !== '') {
+      current.name = fragment.function.name;
+    }
+    if (typeof fragment.function?.arguments === 'string') {
+      current.arguments += fragment.function.arguments;
+    }
+    collected.set(at, current);
+  }
+}
+
+function parseCallArguments(raw, ctx) {
+  if (raw === '') return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+  } catch {
+    ctx.logger.warn('a tool call carried arguments that did not parse', { raw });
+    return {};
   }
 }
 
@@ -67,6 +100,7 @@ async function speakReply(baseUrl, stream, input, ctx) {
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    const collectedCalls = new Map();
     let buffer = '';
     let finished = false;
     while (!wasStopped) {
@@ -78,21 +112,32 @@ async function speakReply(baseUrl, stream, input, ctx) {
       const { events, rest } = parseSseEvents(buffer);
       buffer = rest;
       for (const event of events) {
-        const delta = findDelta(event);
-        if (delta === null) {
+        const deltas = findDeltas(event);
+        if (deltas === null) {
           finished = true;
           break;
         }
-        if (typeof delta === 'string' && delta !== '') {
-          stream.push(delta);
-          spoken += delta;
+        if (typeof deltas?.content === 'string' && deltas.content !== '') {
+          stream.push(deltas.content);
+          spoken += deltas.content;
         }
+        collectToolCallFragments(collectedCalls, deltas?.toolCalls);
       }
       if (finished) break;
     }
     if (wasStopped) {
       await reader.cancel().catch(() => {});
       return { state: 'stopped', text: spoken };
+    }
+    const calls = [...collectedCalls.entries()]
+      .sort((left, right) => left[0] - right[0])
+      .map(([index, call]) => ({
+        id: call.id === '' ? `call-${index}` : call.id,
+        name: call.name,
+        arguments: parseCallArguments(call.arguments, ctx),
+      }));
+    if (calls.length > 0) {
+      replyToolCalls.set(stream.streamId, calls);
     }
     await stream.close({ kind: 'completed', text: spoken });
     return { state: 'completed', text: spoken };
@@ -168,11 +213,21 @@ const providerStartReply = defineCapability({
 
 const providerAwaitReply = defineCapability({
   id: 'provider.awaitReply',
-  description: 'Waits for a reply stream to end, and answers its text and how it ended.',
+  description:
+    'Waits for a reply stream to end, and answers its text, the calls it ended with, and how it ended.',
   input: z.object({ streamId: z.string().min(1) }),
   output: z.object({
-    state: z.enum(['completed', 'stopped', 'failed']),
+    state: z.enum(['completed', 'stopped', 'failed', 'toolCalls']),
     text: z.string(),
+    calls: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          arguments: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .optional(),
     reason: z.string().min(1).optional(),
   }),
   run: async (input) => {
@@ -181,9 +236,15 @@ const providerAwaitReply = defineCapability({
       throw new Error(`no reply is running on stream ${input.streamId}`);
     }
     try {
-      return await outcome;
+      const result = await outcome;
+      const calls = replyToolCalls.get(input.streamId);
+      if (calls !== undefined && result.state === 'completed') {
+        return { state: 'toolCalls', text: result.text, calls };
+      }
+      return result;
     } finally {
       runningReplies.delete(input.streamId);
+      replyToolCalls.delete(input.streamId);
     }
   },
 });

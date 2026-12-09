@@ -81,6 +81,9 @@ function sseResponse(
 const deltaFrame = (content: string): string =>
   `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
 
+const toolCallFrame = (fragment: Record<string, unknown>): string =>
+  `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [fragment] } }] })}\n\n`;
+
 const messages = [
   { role: 'system', content: 'persona' },
   { role: 'user', content: 'Hello there' },
@@ -275,6 +278,86 @@ describe('omlx provider extension', () => {
     release();
     await awaitReply(ctx);
     expect(JSON.parse(String(calls[0]?.init.body))).not.toHaveProperty('tools');
+  });
+
+  it('provider.awaitReply answers the calls when the reply ends with tool calls', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([
+      toolCallFrame({
+        index: 0,
+        id: 'call-1',
+        type: 'function',
+        function: { name: 'srv--add', arguments: '' },
+      }),
+      toolCallFrame({ index: 0, function: { arguments: '{"a":' } }),
+      toolCallFrame({ index: 0, function: { arguments: '1,"b":2}' } }),
+      'data: [DONE]\n\n',
+    ]);
+    stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await start(ctx);
+    release();
+    const outcome = await awaitReply(ctx);
+    expect(outcome).toEqual({
+      state: 'toolCalls',
+      text: '',
+      calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+    });
+  });
+
+  it('provider.awaitReply keeps the spoken text when a reply speaks and then calls', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([
+      deltaFrame('Let me check'),
+      toolCallFrame({
+        index: 0,
+        id: 'call-9',
+        type: 'function',
+        function: { name: 'srv--read', arguments: '{}' },
+      }),
+      'data: [DONE]\n\n',
+    ]);
+    stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await start(ctx);
+    release();
+    const outcome = await awaitReply(ctx);
+    expect(outcome).toMatchObject({ state: 'toolCalls', text: 'Let me check' });
+    expect(stream.pushed).toEqual(['Let me check']);
+  });
+
+  it('provider.awaitReply answers parallel calls in the order the model gave them', async () => {
+    const stream = fakeStream();
+    const { response, release } = sseResponse([
+      toolCallFrame({
+        index: 1,
+        id: 'call-b',
+        type: 'function',
+        function: { name: 'srv--b', arguments: '{}' },
+      }),
+      toolCallFrame({
+        index: 0,
+        id: 'call-a',
+        type: 'function',
+        function: { name: 'srv--a', arguments: '{}' },
+      }),
+      'data: [DONE]\n\n',
+    ]);
+    stubFetch([() => response]);
+    const ctx = contextFor(stream);
+
+    await start(ctx);
+    release();
+    const outcome = await awaitReply(ctx);
+    expect(outcome).toMatchObject({
+      state: 'toolCalls',
+      calls: [
+        { id: 'call-a', name: 'srv--a' },
+        { id: 'call-b', name: 'srv--b' },
+      ],
+    });
   });
 
   it('reads frames split across reads and pushes each delta as it lands', async () => {
