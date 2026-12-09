@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Epic 24 merges to `main` (f5741e7..3d111a4): the chat as four extensions, `chat-ui`,
+  `sessions`, `context` and a stub provider, wired by `chat.*` flows (epic 24).
+- Epic 25's first part merges to `main` (3d111a4..f6b891e): one design system in `@anvil/ui`
+  for the canvas surfaces, floating tabs and a lifted inspector sheet, the sensors extension
+  removed, auto-arrange and reorderable surface tabs (epic 25).
 - The sensors extension is gone. The webhook e2e and the release smoke load a test-only
   intake fixture as first-party, and the architecture's worked example is one chat turn
   (epic 25, sensors).
