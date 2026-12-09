@@ -1,0 +1,22 @@
+{
+  "id": "anvil.sessions",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": [
+      "sessions.list",
+      "sessions.getHistory",
+      "sessions.fork",
+      "sessions.pin",
+      "sessions.unpin"
+    ],
+    "factTypes": [
+      { "type": "session.started", "description": "A conversation opens." },
+      { "type": "session.renamed", "description": "The person changes the title." },
+      { "type": "session.pinned", "description": "The person pins the session." },
+      { "type": "session.unpinned", "description": "The person unpins the session." },
+      { "type": "session.archived", "description": "The person archives the session." },
+      { "type": "session.forked", "description": "The person forks the session at a fact." }
+    ]
+  }
+}
