@@ -19,9 +19,20 @@ describe('the mcp client extension', () => {
     expect(manifest.id).toBe('mcp.client');
   });
 
-  it('registers no capabilities until the client backend lands', () => {
-    expect(extension.capabilities).toEqual([]);
-    expect(manifest.contributions.capabilities).toEqual([]);
+  it('declares the same capabilities in the manifest and the module', () => {
+    expect(extension.capabilities.map((capability) => capability.descriptor.id)).toEqual([
+      'mcp.listTools',
+      'mcp.callTool',
+    ]);
+    expect(manifest.contributions.capabilities).toEqual(['mcp.listTools', 'mcp.callTool']);
+  });
+
+  it('declares the fact types its capabilities emit', () => {
+    expect(manifest.contributions.factTypes.map((entry) => entry.type)).toEqual([
+      'mcp.server.connected',
+      'mcp.server.failed',
+      'mcp.tool.called',
+    ]);
   });
 
   it('pairs the settings contribution with the bundled panel', () => {

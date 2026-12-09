@@ -47,11 +47,11 @@ gating question is the one input this epic waits for.
 
 - [x] ADR: where the client lives, the config, the transports, the gating — ADR-0019,
       shipped in bb3599b, Proposed pending the owner's decision on the gating question
-- [ ] plan file: this file, with the checkboxes as the board
-- [ ] mcp-client extension: the manifest, the settings contributions for server entries,
+- [x] plan file: this file, with the checkboxes as the board, shipped in 8d5ceb4
+- [x] mcp-client extension: the manifest, the settings contributions for server entries,
       and the management view — list, add, edit, remove, enable, connection state, the tools
-      each server offers
-- [ ] client backend: the connection lifecycle for stdio and streamable HTTP, the
+      each server offers, shipped in 796f22a and the backend commit
+- [x] client backend: the connection lifecycle for stdio and streamable HTTP, the
       initialize handshake, tool discovery, `callTool` execution, and the facts that record
       connection and call state
 - [ ] injection: the enabled servers' tool definitions ride the conversation, and the

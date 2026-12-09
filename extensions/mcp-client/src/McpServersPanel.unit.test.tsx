@@ -34,6 +34,7 @@ let requests: { channel: string; request: unknown }[];
 let cleanup: (() => void) | undefined;
 let savedValues: { servers: ServerRow[] } | undefined;
 let rejectSaves: string | undefined;
+let checkResponse: { status: string; output?: unknown; error?: string };
 
 const raw: RawIpcBridge = {
   invoke: async (channel: string, request: unknown) => {
@@ -46,6 +47,9 @@ const raw: RawIpcBridge = {
       const { values } = request as { values: { servers: ServerRow[] } };
       savedValues = values;
       return { status: 'saved' };
+    }
+    if (channel === 'capabilities.invoke') {
+      return checkResponse;
     }
     throw new Error(`unexpected channel ${channel}`);
   },
@@ -115,6 +119,7 @@ beforeEach(() => {
   requests = [];
   savedValues = undefined;
   rejectSaves = undefined;
+  checkResponse = { status: 'invoked', output: { servers: [] } };
   vi.stubGlobal('crypto', { randomUUID: () => 'srv-new' });
   setIpcClient(createIpcClient(raw));
 });
@@ -142,7 +147,7 @@ describe('the MCP servers panel', () => {
 
   it('adds a server through the dialog', async () => {
     const panel = await mount();
-    await click(find(panel, '.mcp-servers-add button'));
+    await clickByText(panel, 'Add server');
     await typeInto(dialogInputs()[0] as HTMLInputElement, 'Weather');
     await typeInto(dialogInputs()[1] as HTMLInputElement, 'npx');
     await clickByText(document.body, 'Save');
@@ -160,7 +165,7 @@ describe('the MCP servers panel', () => {
 
   it('names the failure when the command is missing', async () => {
     await mount();
-    await click(find(document.body, '.mcp-servers-add button'));
+    await clickByText(document.body, 'Add server');
     await typeInto(dialogInputs()[0] as HTMLInputElement, 'Weather');
     await clickByText(document.body, 'Save');
     expect(document.body.textContent).toContain('A stdio server needs a command.');
@@ -169,7 +174,7 @@ describe('the MCP servers panel', () => {
 
   it('refuses an environment line that is not a pair', async () => {
     await mount();
-    await click(find(document.body, '.mcp-servers-add button'));
+    await clickByText(document.body, 'Add server');
     await typeInto(dialogInputs()[0] as HTMLInputElement, 'Weather');
     await typeInto(dialogInputs()[1] as HTMLInputElement, 'npx');
     await typeInto(dialogTextareas()[1] as HTMLTextAreaElement, 'NOPE');
@@ -207,5 +212,46 @@ describe('the MCP servers panel', () => {
     await click(find(panel, 'button[aria-label="Remove Filesystem"]'));
     expect(panel.textContent).toContain('The store is read-only.');
     expect(panel.textContent).toContain('Filesystem');
+  });
+
+  it('shows how each server ended after a connection check', async () => {
+    savedValues = {
+      servers: [
+        SERVER,
+        {
+          id: 'srv-2',
+          name: 'Weather',
+          transport: 'http',
+          url: 'http://127.0.0.1:9/mcp',
+          headers: {},
+          enabled: true,
+          class: 'gated',
+        },
+      ],
+    };
+    checkResponse = {
+      status: 'invoked',
+      output: {
+        servers: [
+          { serverId: 'srv-1', state: 'connected', tools: [{ name: 'add' }, { name: 'echo' }] },
+          { serverId: 'srv-2', state: 'failed', error: 'The server answered 500' },
+        ],
+      },
+    };
+    const panel = await mount();
+    await clickByText(panel, 'Check connections');
+    expect(requests).toContainEqual({
+      channel: 'capabilities.invoke',
+      request: { capabilityId: 'mcp.listTools', input: {} },
+    });
+    expect(panel.textContent).toContain('2 tools');
+    expect(panel.textContent).toContain('failed');
+  });
+
+  it('names the failure when the check cannot run', async () => {
+    checkResponse = { status: 'failed', error: 'The capability threw.' };
+    const panel = await mount();
+    await clickByText(panel, 'Check connections');
+    expect(panel.textContent).toContain('The capability threw.');
   });
 });

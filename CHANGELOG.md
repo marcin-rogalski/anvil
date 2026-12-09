@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The `mcp-client` extension grows its client backend: `mcp.listTools` and `mcp.callTool`
+  speak the initialize/tools subset over stdio and streamable HTTP, connections are cached
+  per server and rebuilt when the entry changes, every connection state change and every
+  tool call records a fact, and the panel's "Check connections" shows how each server
+  ended (epic 26 — MCP client).
 - The `mcp-client` extension arrives with its management panel: a "MCP servers" settings
   section lists, adds, edits, removes and enables external server entries over stdio or
   streamable HTTP, each with a trust class defaulting to gated (epic 26 — MCP client).

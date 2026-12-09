@@ -54,6 +54,9 @@ test('the settings sidebar lists the sections extensions contribute and renders 
     // no server is registered yet, so the panel holds its empty state.
     await openSettingsSection(window, 'MCP servers');
     await expect(window.getByText('No MCP servers', { exact: true })).toBeVisible();
+    await expect(
+      window.getByRole('button', { name: 'Check connections', exact: true }),
+    ).toBeVisible();
     await expect(window.getByRole('button', { name: 'Add server', exact: true })).toBeVisible();
   } finally {
     await app.close();

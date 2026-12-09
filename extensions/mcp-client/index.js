@@ -1,7 +1,14 @@
-import { defineExtension, z } from '@anvil/sdk';
+import { spawn } from 'node:child_process';
+import { defineCapability, defineExtension, z } from '@anvil/sdk';
 
 // External MCP servers, one entry each. Credentials in env and headers are stored like
 // any other setting and never shown in the list; the trust class gates the model's calls.
+//
+// The client hand-writes the MCP subset ADR-0019 names: the initialize handshake,
+// tools/list and tools/call over JSON-RPC 2.0, on stdio and streamable HTTP. The
+// node: builtins below are runtime APIs, not dependencies: the import invariant
+// (ADR-0010) keeps extensions off @anvil/core and each other, and a stdio server
+// is a child process like any other local one.
 
 const serverEntrySchema = z.discriminatedUnion('transport', [
   z.object({
@@ -29,12 +36,397 @@ export const settingsSchema = z.object({
   servers: z.array(serverEntrySchema).default([]),
 });
 
-// No capabilities yet: the extension's first contribution is its settings section, which
-// manages the server entries. The client itself lands with the backend task.
+const PROTOCOL_VERSION = '2025-06-18';
+const HANDSHAKE_TIMEOUT_MS = 15_000;
+const LISTING_TIMEOUT_MS = 30_000;
+const CALLING_TIMEOUT_MS = 120_000;
+
+let nextMessageId = 1;
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function withTimeout(promise, ms, label) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} did not answer in ${ms} ms`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---- stdio: newline-delimited JSON-RPC over the child's pipes
+
+function stdioConnection(entry) {
+  const child = spawn(entry.command, entry.args, {
+    env: { ...process.env, ...entry.env },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const pending = new Map();
+  let buffer = '';
+  let stderrTail = '';
+
+  const settle = (error) => {
+    for (const waiter of pending.values()) waiter.reject(error ?? new Error('The server stopped'));
+    pending.clear();
+  };
+
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    let boundary = buffer.indexOf('\n');
+    while (boundary !== -1) {
+      const line = buffer.slice(0, boundary).trim();
+      buffer = buffer.slice(boundary + 1);
+      boundary = buffer.indexOf('\n');
+      if (line === '') continue;
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue; // A server that logs to stdout must not break the protocol stream.
+      }
+      const waiter = message.id === undefined ? undefined : pending.get(message.id);
+      if (waiter === undefined) continue;
+      pending.delete(message.id);
+      if (message.error === undefined) waiter.resolve(message.result);
+      else waiter.reject(new Error(message.error.message ?? 'The server refused the request'));
+    }
+  });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => {
+    stderrTail = (stderrTail + chunk).slice(-400);
+  });
+  child.on('error', settle);
+  child.on('exit', () => {
+    const tail = stderrTail.trim();
+    settle(tail === '' ? undefined : new Error(tail));
+  });
+
+  const send = (message) => {
+    if (child.stdin.writable === false) {
+      throw new Error('The server is not taking messages');
+    }
+    child.stdin.write(`${JSON.stringify(message)}\n`);
+  };
+
+  const request = (method, params, timeoutMs) =>
+    new Promise((resolve, reject) => {
+      const id = nextMessageId++;
+      pending.set(id, { resolve, reject });
+      try {
+        send({ jsonrpc: '2.0', id, method, params });
+      } catch (error) {
+        pending.delete(id);
+        reject(error);
+        return;
+      }
+      // The timeout also clears the waiter, so a late answer cannot settle a dead call.
+      setTimeout(() => {
+        if (pending.delete(id)) reject(new Error(`${method} did not answer in ${timeoutMs} ms`));
+      }, timeoutMs);
+    });
+
+  return {
+    transport: 'stdio',
+    request,
+    notify: (method, params) => send({ jsonrpc: '2.0', method, params }),
+    close: () => {
+      settle();
+      child.kill();
+    },
+  };
+}
+
+// ---- streamable HTTP: one POST per message, JSON or SSE back
+
+async function readSseResponse(response, id) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) throw new Error('The server ended the stream without answering');
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf('\n\n');
+    while (boundary !== -1) {
+      const event = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf('\n\n');
+      for (const line of event.split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        let message;
+        try {
+          message = JSON.parse(line.slice(6));
+        } catch {
+          continue;
+        }
+        if (message.id !== id) continue;
+        await reader.cancel().catch(() => {});
+        if (message.error === undefined) return message.result;
+        throw new Error(message.error.message ?? 'The server refused the request');
+      }
+    }
+  }
+}
+
+function httpConnection(entry) {
+  let sessionId;
+
+  const post = async (message) => {
+    const headers = {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...entry.headers,
+    };
+    if (sessionId !== undefined) headers['mcp-session-id'] = sessionId;
+    const response = await fetch(entry.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(message),
+    });
+    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    if (response.status === 202) return undefined; // The ack a notification takes.
+    const carried = response.headers.get('mcp-session-id');
+    if (carried !== null && carried !== '') sessionId = carried;
+    const type = response.headers.get('content-type') ?? '';
+    if (type.includes('text/event-stream')) return readSseResponse(response, message.id);
+    const body = await response.json();
+    if (body.error === undefined) return body.result;
+    throw new Error(body.error.message ?? 'The server refused the request');
+  };
+
+  return {
+    transport: 'http',
+    request: (method, params, timeoutMs) => {
+      const message = { jsonrpc: '2.0', id: nextMessageId++, method, params };
+      return withTimeout(post(message), timeoutMs, method);
+    },
+    notify: (method, params) =>
+      withTimeout(post({ jsonrpc: '2.0', method, params }), timeoutMsFor(method), method).catch(
+        () => {},
+      ),
+    close: () => {},
+  };
+}
+
+function timeoutMsFor(method) {
+  return method === 'initialize' ? HANDSHAKE_TIMEOUT_MS : LISTING_TIMEOUT_MS;
+}
+
+// ---- the connections the capabilities share
+
+const connections = new Map();
+const lastConnectionStates = new Map();
+
+async function connect(entry) {
+  const handle = entry.transport === 'stdio' ? stdioConnection(entry) : httpConnection(entry);
+  try {
+    await handle.request(
+      'initialize',
+      {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: 'anvil', version: '1.0.0' },
+      },
+      HANDSHAKE_TIMEOUT_MS,
+    );
+    await handle.notify('notifications/initialized', {});
+    return handle;
+  } catch (error) {
+    handle.close();
+    throw error;
+  }
+}
+
+async function handleFor(entry) {
+  const signature = JSON.stringify(entry);
+  const existing = connections.get(entry.id);
+  if (existing !== undefined) {
+    if (existing.signature === signature) return existing.handle;
+    existing.handle.close();
+    connections.delete(entry.id);
+  }
+  const handle = await connect(entry);
+  connections.set(entry.id, { signature, handle });
+  return handle;
+}
+
+async function listTools(handle) {
+  const tools = [];
+  let cursor;
+  for (;;) {
+    const result = await handle.request(
+      'tools/list',
+      cursor === undefined ? {} : { cursor },
+      LISTING_TIMEOUT_MS,
+    );
+    for (const tool of result?.tools ?? []) {
+      tools.push({
+        name: tool.name,
+        ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+      });
+    }
+    if (typeof result?.nextCursor !== 'string' || result.nextCursor === '') return tools;
+    cursor = result.nextCursor;
+  }
+}
+
+async function recordConnectionState(ctx, entry, state, detail) {
+  if (lastConnectionStates.get(entry.id) === state) return;
+  lastConnectionStates.set(entry.id, state);
+  await ctx.emit(
+    state === 'connected'
+      ? {
+          type: 'mcp.server.connected',
+          payload: { serverId: entry.id, name: entry.name, toolCount: detail },
+        }
+      : {
+          type: 'mcp.server.failed',
+          payload: { serverId: entry.id, name: entry.name, reason: detail },
+        },
+  );
+}
+
+const mcpListTools = defineCapability({
+  id: 'mcp.listTools',
+  description:
+    'Connects to the enabled servers and answers the tools each offers, recording how every connection ended.',
+  input: z.object({ serverId: z.string().min(1).optional() }),
+  output: z.object({
+    servers: z.array(
+      z.object({
+        serverId: z.string().min(1),
+        name: z.string().min(1),
+        transport: z.enum(['stdio', 'http']),
+        state: z.enum(['connected', 'failed', 'disabled']),
+        error: z.string().optional(),
+        tools: z.array(z.object({ name: z.string().min(1), description: z.string().optional() })),
+      }),
+    ),
+  }),
+  run: async (input, ctx) => {
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const chosen =
+      input.serverId === undefined ? servers : servers.filter((one) => one.id === input.serverId);
+    for (const [serverId, record] of connections) {
+      const entry = servers.find((one) => one.id === serverId);
+      if (entry === undefined || !entry.enabled) {
+        record.handle.close();
+        connections.delete(serverId);
+      }
+    }
+    const answers = [];
+    for (const entry of chosen) {
+      if (!entry.enabled) {
+        answers.push({
+          serverId: entry.id,
+          name: entry.name,
+          transport: entry.transport,
+          state: 'disabled',
+          tools: [],
+        });
+        continue;
+      }
+      try {
+        const handle = await handleFor(entry);
+        const tools = await listTools(handle);
+        await recordConnectionState(ctx, entry, 'connected', tools.length);
+        answers.push({
+          serverId: entry.id,
+          name: entry.name,
+          transport: entry.transport,
+          state: 'connected',
+          tools,
+        });
+      } catch (error) {
+        const reason = errorMessage(error);
+        const stale = connections.get(entry.id);
+        if (stale !== undefined) {
+          stale.handle.close();
+          connections.delete(entry.id);
+        }
+        await recordConnectionState(ctx, entry, 'failed', reason);
+        answers.push({
+          serverId: entry.id,
+          name: entry.name,
+          transport: entry.transport,
+          state: 'failed',
+          error: reason,
+          tools: [],
+        });
+      }
+    }
+    return { servers: answers };
+  },
+});
+
+const mcpCallTool = defineCapability({
+  id: 'mcp.callTool',
+  description:
+    'Calls one tool of one server and records the call. The gated class is a decision of the chat loop, never of this call.',
+  input: z.object({
+    serverId: z.string().min(1),
+    tool: z.string().min(1),
+    arguments: z.record(z.string(), z.unknown()).optional(),
+  }),
+  output: z.object({
+    state: z.enum(['completed', 'failed']),
+    text: z.string(),
+    content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+    reason: z.string().optional(),
+  }),
+  run: async (input, ctx) => {
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const entry = servers.find((one) => one.id === input.serverId);
+    if (entry === undefined) throw new Error(`no server ${input.serverId} is registered`);
+    try {
+      const handle = await handleFor(entry);
+      const result = await handle.request(
+        'tools/call',
+        { name: input.tool, arguments: input.arguments ?? {} },
+        CALLING_TIMEOUT_MS,
+      );
+      const content = result?.content ?? [];
+      const failed = result?.isError === true;
+      await ctx.emit({
+        type: 'mcp.tool.called',
+        payload: { serverId: entry.id, tool: input.tool, state: failed ? 'failed' : 'completed' },
+      });
+      return {
+        state: failed ? 'failed' : 'completed',
+        text: content
+          .filter((part) => part?.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+          .join('\n'),
+        content,
+      };
+    } catch (error) {
+      const reason = errorMessage(error);
+      await ctx.emit({
+        type: 'mcp.tool.called',
+        payload: { serverId: entry.id, tool: input.tool, state: 'failed' },
+      });
+      return { state: 'failed', text: '', content: [], reason };
+    }
+  },
+});
+
+// A stdio child would otherwise outlive the app; the process exit takes them down.
+process.once('exit', () => {
+  for (const record of connections.values()) record.handle.close();
+});
+
 export default defineExtension({
   id: 'mcp.client',
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [],
+  capabilities: [mcpListTools, mcpCallTool],
 });

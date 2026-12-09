@@ -12,6 +12,7 @@ import {
   SettingsGroup,
   SettingsRow,
   Spinner,
+  StatusChip,
   Tag,
   Textarea,
   Toggle,
@@ -44,6 +45,36 @@ interface HttpServerEntry {
 }
 
 export type ServerEntry = StdioServerEntry | HttpServerEntry;
+
+type ConnectionState =
+  | { state: 'connected'; toolCount: number }
+  | { state: 'failed'; error: string };
+
+interface ListedServer {
+  readonly serverId?: unknown;
+  readonly state?: unknown;
+  readonly error?: unknown;
+  readonly tools?: unknown;
+}
+
+function connectionStatesFrom(output: unknown): Record<string, ConnectionState> {
+  const servers = (output as { servers?: unknown } | undefined)?.servers;
+  if (!Array.isArray(servers)) return {};
+  const states: Record<string, ConnectionState> = {};
+  for (const entry of servers as ListedServer[]) {
+    if (typeof entry.serverId !== 'string') continue;
+    if (entry.state === 'connected') {
+      const tools = Array.isArray(entry.tools) ? entry.tools.length : 0;
+      states[entry.serverId] = { state: 'connected', toolCount: tools };
+    } else if (entry.state === 'failed') {
+      states[entry.serverId] = {
+        state: 'failed',
+        error: typeof entry.error === 'string' ? entry.error : 'The server did not answer.',
+      };
+    }
+  }
+  return states;
+}
 
 type GetSettingsResponse = IpcResponse<'extensions.settings.get'>;
 
@@ -95,6 +126,9 @@ export function McpServersPanel() {
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
   const [dialog, setDialog] = useState<{ open: boolean; entry?: ServerEntry }>({ open: false });
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | undefined>(undefined);
+  const [connections, setConnections] = useState<Record<string, ConnectionState>>({});
 
   useEffect(() => {
     let live = true;
@@ -120,6 +154,7 @@ export function McpServersPanel() {
 
   const save = (next: ServerEntry[]): void => {
     setSaveError(undefined);
+    setConnections({});
     getIpcClient()
       .invoke('extensions.settings.save', {
         extensionId: EXTENSION_ID,
@@ -154,11 +189,34 @@ export function McpServersPanel() {
     save((servers ?? []).filter((one) => one.id !== entry.id));
   };
 
+  const checkConnections = (): void => {
+    setChecking(true);
+    setCheckError(undefined);
+    getIpcClient()
+      .invoke('capabilities.invoke', { capabilityId: 'mcp.listTools', input: {} })
+      .then((response) => {
+        if (response.status !== 'invoked') {
+          setCheckError(response.error ?? response.reason ?? 'The servers could not be checked.');
+          return;
+        }
+        setConnections(connectionStatesFrom(response.output));
+      })
+      .catch((error: unknown) => {
+        setCheckError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => setChecking(false));
+  };
+
   return (
     <div className="mcp-servers">
       {saveError === undefined ? null : (
         <p className="mcp-servers-error" role="alert">
           {saveError}
+        </p>
+      )}
+      {checkError === undefined ? null : (
+        <p className="mcp-servers-error" role="alert">
+          {checkError}
         </p>
       )}
       <SettingsGroup>
@@ -172,36 +230,53 @@ export function McpServersPanel() {
             hint="Add a server to bring its tools into a conversation."
           />
         ) : (
-          servers.map((entry) => (
-            <SettingsRow
-              key={entry.id}
-              label={entry.name}
-              help={rowHelp(entry)}
-              control={
-                <span className="mcp-servers-row-controls">
-                  <Tag>{entry.transport}</Tag>
-                  <Tag tone={entry.class === 'gated' ? 'attention' : 'neutral'}>{entry.class}</Tag>
-                  <Toggle
-                    ariaLabel={`Enable ${entry.name}`}
-                    checked={entry.enabled}
-                    onChange={(checked) => setEnabled(entry, checked)}
-                  />
-                  <IconButton
-                    icon="pencil"
-                    label={`Edit ${entry.name}`}
-                    onClick={() => setDialog({ open: true, entry })}
-                  />
-                  <IconButton
-                    icon="close"
-                    label={`Remove ${entry.name}`}
-                    onClick={() => remove(entry)}
-                  />
-                </span>
-              }
-            />
-          ))
+          servers.map((entry) => {
+            const connection = connections[entry.id];
+            return (
+              <SettingsRow
+                key={entry.id}
+                label={entry.name}
+                help={rowHelp(entry)}
+                control={
+                  <span className="mcp-servers-row-controls">
+                    {connection === undefined ? null : connection.state === 'connected' ? (
+                      <StatusChip tone="success">
+                        {connection.toolCount === 1 ? '1 tool' : `${connection.toolCount} tools`}
+                      </StatusChip>
+                    ) : (
+                      <span title={connection.error}>
+                        <StatusChip tone="danger">failed</StatusChip>
+                      </span>
+                    )}
+                    <Tag>{entry.transport}</Tag>
+                    <Tag tone={entry.class === 'gated' ? 'attention' : 'neutral'}>
+                      {entry.class}
+                    </Tag>
+                    <Toggle
+                      ariaLabel={`Enable ${entry.name}`}
+                      checked={entry.enabled}
+                      onChange={(checked) => setEnabled(entry, checked)}
+                    />
+                    <IconButton
+                      icon="pencil"
+                      label={`Edit ${entry.name}`}
+                      onClick={() => setDialog({ open: true, entry })}
+                    />
+                    <IconButton
+                      icon="close"
+                      label={`Remove ${entry.name}`}
+                      onClick={() => remove(entry)}
+                    />
+                  </span>
+                }
+              />
+            );
+          })
         )}
         <div className="mcp-servers-add">
+          <Button variant="secondary" loading={checking} onClick={checkConnections}>
+            Check connections
+          </Button>
           <Button variant="secondary" onClick={() => setDialog({ open: true })}>
             Add server
           </Button>
