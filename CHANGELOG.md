@@ -1,3 +1,20 @@
+## 2026-12-09
+
+- ADR-0018: sessions are facts, not a store. The log carries every fact; the list and the
+  history are projections that replay them.
+- The sessions extension with list, history, fork, pin, and unpin capabilities. The
+  capabilities fold the session facts into state directly.
+- The context extension with build and describe stubs. The context extension builds the
+  context plan and describes it without sending it.
+- The provider extension with a chat stub. The provider sends completion requests to the
+  model.
+- The chat-ui extension with its port: four show capabilities a flow calls, and eight facts
+  for what the person does. The view feeds from the capabilities and records the facts.
+- Four flows wiring the extensions together: chat.sessions, chat.prompt, chat.turn, and
+  chat.context.
+- Two chat journey e2e tests: one basic, one more complete.
+- Documentation explaining the extensions and their flows.
+
 # Changelog
 
 What changed and exactly when. Monthly sections, day-dated entries: one to three lines,
