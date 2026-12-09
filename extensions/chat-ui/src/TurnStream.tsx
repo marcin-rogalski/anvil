@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '@anvil/ui';
-import type { ActivityStep, ConversationEntry, FinishedReply } from './ChatUiPort';
+import type { ActivityStep, ConversationEntry, FinishedReply, ToolHop } from './ChatUiPort';
 
 type Exchange = Extract<ConversationEntry, { kind: 'exchange' }>;
 
@@ -74,6 +74,9 @@ function ExchangeItem({
           isInitiallyOpen={isActivityOpen}
         />
       )}
+      {exchange.hops !== undefined && exchange.hops.length > 0 ? (
+        <ToolPath hops={exchange.hops} />
+      ) : null}
       {exchange.reply !== undefined ? (
         <Reply
           reply={exchange.reply}
@@ -90,6 +93,38 @@ function ExchangeItem({
         </div>
       ) : null}
     </li>
+  );
+}
+
+// The tool path: the words the model spoke with each hop, and the calls under them with
+// their landed result — waiting, the result text, or the refusal reason.
+function ToolPath({ hops }: { hops: readonly ToolHop[] }) {
+  return (
+    <ol className="cv-tool-path">
+      {hops.map((hop, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the hop order is a fixed record
+        <li key={index} className="cv-tool-hop">
+          {hop.text === '' ? null : <p className="cv-hop-text">{hop.text}</p>}
+          <ul className="cv-tool-calls">
+            {hop.calls.map((call) => {
+              const result = hop.results.find((one) => one.callId === call.id);
+              return (
+                <li key={call.id} className="cv-tool-call" data-state={result?.state ?? 'waiting'}>
+                  <span className="cv-step-name cv-step-call">{call.name}</span>
+                  <span className="cv-step-meta">
+                    {result === undefined
+                      ? 'waiting'
+                      : result.state === 'completed'
+                        ? (result.text ?? '')
+                        : (result.reason ?? 'The call failed.')}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }
 

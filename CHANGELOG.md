@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The thread shows the tool path: each hop renders the words the model spoke with it and
+  the calls beneath, waiting, the result text, or the refusal reason — the path inline in
+  the exchange while the Approvals section stays the global queue (ADR-0020, epic 26 —
+  MCP client).
 - The chat routes tool calls and re-sends the answered turn: `chat.prompt` carries the
   calls and the routing table to the recorder, `chat.toolRound` routes the calls a reply
   ended with and appends their results, `chat.continueTurn` re-sends the conversation once
