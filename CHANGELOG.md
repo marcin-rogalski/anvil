@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Approval decision facts carry the frozen payload: `approval.approved` and
+  `approval.rejected` record what the proposal froze, so the resume flow over the decision
+  facts (ADR-0020) executes or refuses the call without re-reading the gate, and the log
+  audits what was decided (epic 26 — MCP client).
 - `mcp.handleToolCalls` routes the calls a reply ended with: the saved server decides the
   trust class, a free server's tool runs at once and records the call, a gated server's
   becomes a pending approval with its payload frozen, and a gate refusal runs the call

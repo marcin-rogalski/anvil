@@ -276,13 +276,14 @@ export const APPROVAL_PENDING: FactTypeDescriptor = {
 export const APPROVAL_APPROVED: FactTypeDescriptor = {
   type: 'approval.approved',
   description:
-    'A human approved a pending proposal; the fact names proposer and decider, and the approved action then executes.',
+    'A human approved a pending proposal; the fact names proposer and decider, carries the frozen payload the approved action executes, and the action then runs.',
   defaultPriority: 'normal',
 };
 
 export const APPROVAL_REJECTED: FactTypeDescriptor = {
   type: 'approval.rejected',
-  description: 'A human rejected a pending proposal; nothing executed.',
+  description:
+    'A human rejected a pending proposal; the fact carries the frozen payload, and nothing executed.',
   defaultPriority: 'normal',
 };
 
