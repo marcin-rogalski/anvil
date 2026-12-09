@@ -48,7 +48,7 @@ const fact = (
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
-    expect(manifest.contributions.factTypes).toHaveLength(10);
+    expect(manifest.contributions.factTypes).toHaveLength(11);
     expect(manifest.contributions.capabilities).toEqual(
       extension.capabilities.map((entry) => entry.descriptor.id),
     );
@@ -285,6 +285,87 @@ describe('sessions extension', () => {
       contextFor(emitted, { triggerFact: fact(1, 'chat-ui.promptSubmitted', { text: '' }) }),
     );
     expect((emitted[0].payload as { title: string }).title).toBe('Untitled');
+  });
+
+  it('sessions.start folds the model the prompt carries and leaves one off when it names none', async () => {
+    const withModel: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(withModel, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', {
+          text: 'Hello',
+          model: 'stub-chat',
+          contextTokens: 8192,
+        }),
+      }),
+    );
+    expect(withModel[1]).toMatchObject({
+      type: 'session.prompt.submitted',
+      payload: { model: 'stub-chat', contextTokens: 8192 },
+    });
+    const withoutModel: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.start').run(
+      {},
+      contextFor(withoutModel, {
+        triggerFact: fact(1, 'chat-ui.promptSubmitted', { text: 'Hello' }),
+      }),
+    );
+    expect('model' in (withoutModel[1].payload as Record<string, unknown>)).toBe(false);
+  });
+
+  it('sessions.selectModel records the model the trigger carries', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const ctx = contextFor(emitted, {
+      triggerFact: fact(1, 'chat-ui.modelSelected', {
+        sessionId: 's-1',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+    });
+    const result = await capabilityOf('sessions.selectModel').run({}, ctx);
+    expect(result).toEqual({ sessionId: 's-1' });
+    expect(emitted).toEqual([
+      {
+        type: 'session.modelSelected',
+        payload: { sessionId: 's-1', model: 'stub-tiny', contextTokens: 4096 },
+      },
+    ]);
+  });
+
+  it('sessions.selectModel names the failure when no model is known', async () => {
+    await expect(
+      capabilityOf('sessions.selectModel').run({ sessionId: 's-1' }, contextFor([])),
+    ).rejects.toThrow(/no model/);
+  });
+
+  it('sessions.getHistory reports the model the session runs on, the last selection winning', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'One' }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hello',
+        model: 'stub-chat',
+        contextTokens: 8192,
+      }),
+      fact(3, 'session.modelSelected', {
+        sessionId: 's-1',
+        model: 'stub-tiny',
+        contextTokens: 4096,
+      }),
+      fact(4, 'session.started', { sessionId: 's-2', title: 'Two' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.model).toBe('stub-tiny');
+    expect(result.contextTokens).toBe(4096);
+    const unselected = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-2' },
+      contextFor([], { facts }),
+    );
+    expect(unselected.model).toBeUndefined();
   });
 
   it('sessions.rename and sessions.archive record their facts', async () => {

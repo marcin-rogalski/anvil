@@ -95,13 +95,17 @@ test('the chat draws what its show capabilities feed it and records what the per
       .poll(() => listPayloads(window, 'chat-ui.pinToggled'))
       .toEqual([{ sessionId: 's-1', isPinned: true }]);
 
+    // The picker opens on the first model the server lists, and the prompt carries it.
+    await expect(window.locator('.cv-model')).toHaveText('stub-chat', { timeout: 20_000 });
     const prompt = window.getByRole('textbox', { name: 'Prompt', exact: true });
     await prompt.fill('And the sensors?');
     await prompt.press('Enter');
     await expect(prompt).toHaveValue('');
     await expect
       .poll(() => listPayloads(window, 'chat-ui.promptSubmitted'))
-      .toEqual([{ sessionId: 's-1', text: 'And the sensors?' }]);
+      .toEqual([
+        { sessionId: 's-1', text: 'And the sensors?', model: 'stub-chat', contextTokens: 8192 },
+      ]);
 
     // The flow the view drives from the canvas answers the same fact: the reply is recorded
     // and the conversation re-fed with it, so the completed exchange reaches the view.

@@ -6,7 +6,12 @@ import type { RawIpcBridge } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChatView } from './ChatView';
 import { CHAT_UI_EXTENSION_ID } from './ChatUiPort';
-import type { ShowConversationInput, ShowSessionsInput } from './ChatUiPort';
+import type {
+  ShowContextInput,
+  ShowConversationInput,
+  ShowModelsInput,
+  ShowSessionsInput,
+} from './ChatUiPort';
 
 type Listener = (payload: unknown) => void;
 
@@ -87,6 +92,25 @@ const CONVERSATION: ShowConversationInput = {
     },
   ],
   queuedPrompts: [],
+};
+
+const MODELS: ShowModelsInput = {
+  models: [
+    { model: 'stub-chat', contextTokens: 8192 },
+    { model: 'stub-tiny', contextTokens: 4096 },
+  ],
+};
+
+const CONTEXT: ShowContextInput = {
+  sessionId: 's-1',
+  model: 'stub-tiny',
+  windowTokens: 4096,
+  layers: [
+    { name: 'Persona', tokens: 24 },
+    { name: 'History', tokens: 0 },
+    { name: 'Attachments', tokens: 0 },
+  ],
+  attachments: [],
 };
 
 async function mount(): Promise<HTMLElement> {
@@ -175,6 +199,59 @@ describe('ChatView', () => {
       type: 'chat-ui.promptSubmitted',
       payload: { sessionId: 's-1', text: 'And the sensors?' },
     });
+  });
+
+  it('shows the session model when the server lists it, else the first listed', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('conversation', CONVERSATION);
+    const label = (): string => find(container, 'button[aria-label^="Model:"]').textContent;
+    expect(label()).toBe('stub-chat');
+    await feed('context', CONTEXT);
+    expect(label()).toBe('stub-tiny');
+  });
+
+  it('records the model pick as a fact for the open session', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await feed('conversation', CONVERSATION);
+    await click(container, 'button[aria-label^="Model:"]');
+    const options = [...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(options).toHaveLength(2);
+    await act(async () => options[1]?.click());
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.modelSelected',
+      payload: { sessionId: 's-1', model: 'stub-tiny', contextTokens: 4096 },
+    });
+    expect(find(container, 'button[aria-label^="Model:"]').textContent).toBe('stub-tiny');
+  });
+
+  it('sends the first listed model with a prompt when nothing is picked', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await click(container, 'button[aria-label="New session"]');
+    await submitPrompt(container, 'Start over');
+    expect(recorded()).toContainEqual({
+      type: 'chat-ui.promptSubmitted',
+      payload: { text: 'Start over', model: 'stub-chat', contextTokens: 8192 },
+    });
+  });
+
+  it('sends the picked model for a session that does not exist yet, without a fact', async () => {
+    const container = await mount();
+    await feed('models', MODELS);
+    await click(container, 'button[aria-label="New session"]');
+    await click(container, 'button[aria-label^="Model:"]');
+    const options = [...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    await act(async () => options[1]?.click());
+    await submitPrompt(container, 'Start over');
+    expect(recorded()).toEqual([
+      { type: 'chat-ui.opened', payload: {} },
+      {
+        type: 'chat-ui.promptSubmitted',
+        payload: { text: 'Start over', model: 'stub-tiny', contextTokens: 4096 },
+      },
+    ]);
   });
 
   it('records a prompt with no session after New session', async () => {

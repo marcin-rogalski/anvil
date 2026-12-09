@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CanvasSurface, ScrollArea } from '@anvil/ui';
-import type { ChatSession, ShowContextInput, ShowConversationInput } from './ChatUiPort';
+import type { ChatModel, ChatSession, ShowContextInput, ShowConversationInput } from './ChatUiPort';
 import { Composer } from './Composer';
 import { ContextPanel, calculateContextPercent } from './ContextPanel';
 import { SessionList } from './SessionList';
@@ -21,6 +21,7 @@ export interface ChatSurfaceActions {
   readonly onRemoveQueuedPrompt: (queuedPromptId: string) => void;
   readonly onViewTrace: (traceId: string) => void;
   readonly onPromptChange: (text: string) => void;
+  readonly onSelectModel: (model: ChatModel) => void;
   readonly onAttach?: (() => void) | undefined;
   readonly onRemoveAttachment?:
     | ((attachment: ShowContextInput['attachments'][number]) => void)
@@ -35,6 +36,8 @@ export function ChatSurface({
   conversation,
   liveReply,
   context,
+  models,
+  selectedModel,
   now,
   actions,
 }: {
@@ -44,6 +47,8 @@ export function ChatSurface({
   conversation: ShowConversationInput | undefined;
   liveReply: LiveReply | undefined;
   context: ShowContextInput | undefined;
+  models: readonly ChatModel[];
+  selectedModel: ChatModel | undefined;
   now: Date;
   actions: ChatSurfaceActions;
 }) {
@@ -82,7 +87,9 @@ export function ChatSurface({
             prompt={draft}
             onPromptChange={actions.onPromptChange}
             isWorking={isWorking}
-            modelLabel={context?.model}
+            models={models}
+            selectedModel={selectedModel}
+            onSelectModel={actions.onSelectModel}
             meterPercent={context === undefined ? undefined : calculateContextPercent(context)}
             attachments={context?.attachments ?? []}
             queuedPrompts={conversation?.queuedPrompts ?? []}

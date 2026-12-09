@@ -87,6 +87,23 @@ function replyOf(fact) {
   }
 }
 
+// The model a session runs on: the last selection the log carries, whether it came from a
+// prompt or from the picker.
+function foldModel(facts, sessionId) {
+  let model;
+  let contextTokens;
+  for (const fact of listSourceFacts(facts, sessionId)) {
+    if (fact.type === 'session.modelSelected') {
+      model = fact.payload.model;
+      contextTokens = fact.payload.contextTokens;
+    } else if (fact.type === 'session.prompt.submitted' && typeof fact.payload.model === 'string') {
+      model = fact.payload.model;
+      contextTokens = fact.payload.contextTokens;
+    }
+  }
+  return { model, contextTokens };
+}
+
 function calculateWorkedSeconds(promptedAt, finishedAt) {
   const worked = (Date.parse(finishedAt) - Date.parse(promptedAt)) / 1000;
   return Math.max(0, Math.round(worked));
@@ -248,9 +265,17 @@ const sessionsStart = defineCapability({
       });
     }
     const exchangeId = `e-${crypto.randomUUID()}`;
+    const model = typeof payload.model === 'string' ? payload.model : undefined;
+    const contextTokens =
+      typeof payload.contextTokens === 'number' ? payload.contextTokens : undefined;
     await ctx.emit({
       type: 'session.prompt.submitted',
-      payload: { sessionId, exchangeId, text },
+      payload: {
+        sessionId,
+        exchangeId,
+        text,
+        ...(model === undefined ? {} : { model, contextTokens }),
+      },
     });
     return { sessionId, exchangeId };
   },
@@ -275,11 +300,42 @@ const sessionsGetHistory = defineCapability({
     sessionId: z.string().min(1),
     entries: z.array(conversationEntrySchema),
     queuedPrompts: z.array(queuedPromptSchema),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
     const facts = await ctx.listFacts({ types: SESSION_TYPES, order: 'asc' });
-    return { sessionId, entries: foldEntries(facts, sessionId), queuedPrompts: [] };
+    return {
+      sessionId,
+      entries: foldEntries(facts, sessionId),
+      queuedPrompts: [],
+      ...foldModel(facts, sessionId),
+    };
+  },
+});
+
+const sessionsSelectModel = defineCapability({
+  id: 'sessions.selectModel',
+  description: 'Records the model a session runs on, with its context size.',
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({ sessionId: z.string().min(1) }),
+  run: async (input, ctx) => {
+    const sessionId = resolveSessionId(input, ctx);
+    const model = input.model ?? ctx.triggerFact?.payload?.model;
+    const contextTokens = input.contextTokens ?? ctx.triggerFact?.payload?.contextTokens;
+    if (typeof model !== 'string' || model === '' || typeof contextTokens !== 'number') {
+      throw new Error('no model: the input names none and the trigger fact carries none');
+    }
+    await ctx.emit({
+      type: 'session.modelSelected',
+      payload: { sessionId, model, contextTokens },
+    });
+    return { sessionId };
   },
 });
 
@@ -447,6 +503,7 @@ export default defineExtension({
     sessionsStart,
     sessionsList,
     sessionsGetHistory,
+    sessionsSelectModel,
     sessionsRename,
     sessionsArchive,
     sessionsFork,

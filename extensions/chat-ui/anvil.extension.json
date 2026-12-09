@@ -7,7 +7,8 @@
       "chat-ui.showSessions",
       "chat-ui.showConversation",
       "chat-ui.showReply",
-      "chat-ui.showContext"
+      "chat-ui.showContext",
+      "chat-ui.showModels"
     ],
     "factTypes": [
       {
@@ -49,6 +50,10 @@
       {
         "type": "chat-ui.queuedPromptRemoved",
         "description": "The person removed a prompt waiting in the queue."
+      },
+      {
+        "type": "chat-ui.modelSelected",
+        "description": "The person chose the model the session runs on."
       }
     ],
     "views": [
@@ -226,6 +231,26 @@
             "to": {
               "node": "show",
               "input": "attachments"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
             }
           }
         ]
@@ -567,6 +592,46 @@
               "node": "showContext",
               "input": "attachments"
             }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "build",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "build",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
           }
         ]
       },
@@ -814,6 +879,26 @@
               "node": "showContext",
               "input": "attachments"
             }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
           }
         ]
       },
@@ -863,6 +948,154 @@
             "to": {
               "node": "show",
               "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.models",
+        "name": "Model list",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.opened"
+        },
+        "nodes": [
+          {
+            "id": "list",
+            "capability": "provider.listModels"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showModels"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "list",
+              "output": "models"
+            },
+            "to": {
+              "node": "show",
+              "input": "models"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.modelSelected",
+        "name": "Model selection",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.modelSelected"
+        },
+        "nodes": [
+          {
+            "id": "select",
+            "capability": "sessions.selectModel"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "showContext",
+            "capability": "chat-ui.showContext"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "select",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "model"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "windowTokens"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "layers"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "layers"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "attachments"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "attachments"
             }
           }
         ]

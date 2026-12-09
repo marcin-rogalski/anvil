@@ -106,10 +106,12 @@ const historyInput = z.array(conversationEntrySchema);
 const contextBuild = defineCapability({
   id: 'context.build',
   description:
-    'Builds the messages and the token estimate the model receives for one turn, compacting the session when the plan no longer fits the window.',
+    'Builds the messages and the token estimate the named model receives for one turn, compacting the session when the plan no longer fits its window.',
   input: z.object({
     sessionId: z.string().min(1).optional(),
     history: historyInput,
+    model: z.string().min(1).optional(),
+    windowTokens: z.number().int().positive().optional(),
   }),
   output: z.object({
     model: z.string().min(1),
@@ -117,13 +119,16 @@ const contextBuild = defineCapability({
     tokensUsed: z.number().int().min(0),
   }),
   run: async (input, ctx) => {
+    // The session's model and window when the flow names them, the extension's own when not.
+    const model = input.model ?? MODEL;
+    const windowTokens = input.windowTokens ?? WINDOW_TOKENS;
     const persona = { role: 'system', content: PERSONA };
     let messages = [persona, ...listHistoryMessages(input.history)];
-    if (calculateMessageTokens(messages) > WINDOW_TOKENS) {
+    if (calculateMessageTokens(messages) > windowTokens) {
       const compacted = await compactToFit(input.history, resolveSessionId(input, ctx), ctx);
       if (compacted !== undefined) messages = [persona, ...compacted];
     }
-    return { model: MODEL, messages, tokensUsed: calculateMessageTokens(messages) };
+    return { model, messages, tokensUsed: calculateMessageTokens(messages) };
   },
 });
 
@@ -131,7 +136,12 @@ const contextDescribe = defineCapability({
   id: 'context.describe',
   description:
     'Describes the context plan — the layers, the meter and the model — without sending it.',
-  input: z.object({ sessionId: z.string().min(1).optional(), history: historyInput }),
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    history: historyInput,
+    model: z.string().min(1).optional(),
+    windowTokens: z.number().int().positive().optional(),
+  }),
   output: z.object({
     sessionId: z.string().min(1),
     model: z.string().min(1),
@@ -143,8 +153,8 @@ const contextDescribe = defineCapability({
   }),
   run: async (input, ctx) => ({
     sessionId: resolveSessionId(input, ctx),
-    model: MODEL,
-    windowTokens: WINDOW_TOKENS,
+    model: input.model ?? MODEL,
+    windowTokens: input.windowTokens ?? WINDOW_TOKENS,
     layers: [
       { name: 'Persona', tokens: estimateTokens(PERSONA) },
       { name: 'History', tokens: calculateMessageTokens(listHistoryMessages(input.history)) },

@@ -284,3 +284,52 @@ test('the session compacts itself when the plan no longer fits the window', asyn
     disposeHome(home);
   }
 });
+
+test('the model picker picks a model and the plan compacts to its window', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+    const picker = window.locator('.cv-model');
+    // The picker opens on the first model the server lists.
+    await expect(picker).toHaveText('stub-chat', { timeout: 20_000 });
+    await picker.click();
+    await window.getByRole('menuitemradio', { name: /stub-tiny/ }).click();
+    await expect(picker).toHaveText('stub-tiny');
+
+    // The prompt carries the pick, so the plan is measured against its 4096-token window:
+    // the first turn fits it, the pair no longer does.
+    await send(window, 'x'.repeat(9000));
+    await expect
+      .poll(async () => (await listFacts(window, ['session.reply.completed'])).length, {
+        timeout: 60_000,
+      })
+      .toBe(1);
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await expect(window.getByText('4,096', { exact: false })).toBeVisible({ timeout: 15_000 });
+
+    await send(window, 'Does it fit?');
+    await expect(conversation.getByText(replyTo('Does it fit?'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      window.getByRole('button', { name: 'Context compacted · 1 turn summarised', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+
+    // An open session records the pick as a fact, and the panel follows it.
+    await picker.click();
+    await window.getByRole('menuitemradio', { name: /stub-chat/ }).click();
+    await expect(window.getByText('8,192', { exact: false })).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});

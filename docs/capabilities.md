@@ -181,15 +181,18 @@ journeys point the setting at a loopback fixture, so no test reaches a model.
   `streamId`, waits for the end and returns `{ state, text, reason? }`: completed, stopped
   with the words spoken before the stop, or failed. `provider.stop` ends a running stream
   early, so a stopped turn lands in the log with its partial text.
+- `provider.listModels` answers the models the server serves that can chat, with their
+  context sizes; the flow feeds the list to the view's picker.
 - A capability returns before the flow's next node runs, so a provider that returned only
   after the stream closed would hand the view its stream id too late to show the reply live
   or to stop it.
 - The chat flow's provider nodes are the capability ids `provider.startReply` and
   `provider.awaitReply`: switching providers
   means switching extensions, no flow document changes, and the view sees nothing move.
-- `context.build` supplies the model and the messages and knows no provider. The token
-  estimate is four characters to a token, shared with the meter, so what the panel shows and
-  what the provider receives are the same numbers.
+- `context.build` supplies the model and the messages — the model one the flow names from
+  the session, so the picked model's window governs the plan — and knows no provider. The
+  token estimate is four characters to a token, shared with the meter, so what the panel
+  shows and what the provider receives are the same numbers.
 - Schemas are mirrored structurally between extensions, because a manifest module cannot
   import another's: the chat port and each extension declare the entry and message shapes,
   and the flows' edge check fails the install when they drift.

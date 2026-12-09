@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The composer's model picker chooses the model a session runs on: `omlx.provider` lists the
+  chat models oMLX serves with their context sizes, and the pick rides with the prompt or is
+  recorded for an open session, so plans and compaction are measured against the picked
+  model's window (chat follow-ups).
 - A turn whose plan would overflow the model window compacts itself: `context.build` sums up
   the turns before the one in flight, keeps the question being answered, and records the
   compaction as a stream entry, so the plan sent always fits the window (chat follow-ups).

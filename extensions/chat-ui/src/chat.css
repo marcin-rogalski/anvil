@@ -353,9 +353,75 @@
   cursor: pointer;
 }
 
+.cv-model:hover,
 .cv-meter:hover {
   background: color-mix(in srgb, var(--anvil-fg) 6%, transparent);
   color: var(--anvil-fg);
+}
+
+.cv-model-picker {
+  position: relative;
+}
+
+.cv-model-menu {
+  position: absolute;
+  bottom: calc(100% + var(--anvil-space-1));
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  max-width: 340px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: var(--anvil-space-1);
+  background: var(--anvil-raised);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  box-shadow: var(--anvil-shadow-raised);
+}
+
+.cv-model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anvil-space-2);
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: 0;
+  border-radius: var(--anvil-radius-sm);
+  background: transparent;
+  color: var(--anvil-fg);
+  font: inherit;
+  font-size: var(--anvil-text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cv-model-option:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 6%, transparent);
+}
+
+.cv-model-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-model-option[aria-checked="true"] .cv-model-option-name {
+  color: var(--anvil-accent);
+}
+
+.cv-model-option-context {
+  color: var(--anvil-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-model-empty {
+  margin: 0;
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
 }
 
 .cv-meter-track,

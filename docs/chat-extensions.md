@@ -7,7 +7,7 @@ knows no other extension.
 
 ### chat-ui
 
-The chat UI owns its port: four `chat-ui.show*` capabilities a flow calls, and eight
+The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, and eleven
 `chat-ui.*` facts for what the person does. The view feeds from the capabilities and records
 the facts. It knows no other extension.
 
@@ -17,6 +17,7 @@ Capabilities:
 - `chat-ui.showConversation` — feeds the conversation
 - `chat-ui.showReply` — feeds a reply as it streams
 - `chat-ui.showContext` — feeds the context panel
+- `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
 
 Facts:
 
@@ -30,6 +31,7 @@ Facts:
 - `chat-ui.retryRequested` — the person asked to retry
 - `chat-ui.compactRequested` — the person asked to compact
 - `chat-ui.queuedPromptRemoved` — the person removed a queued prompt
+- `chat-ui.modelSelected` — the person chose the model the session runs on
 
 ### sessions
 
@@ -41,6 +43,7 @@ Capabilities:
 - `sessions.start` — opens a session and records its first prompt, from the trigger fact
 - `sessions.list` — lists the sessions, forks included, pinned first then newest
 - `sessions.getHistory` — returns the history for one session, a fork carrying its parent's
+- `sessions.selectModel` — records the model a session runs on, with its context size
 - `sessions.rename` — gives a session a new title
 - `sessions.archive` — takes a session out of the list
 - `sessions.fork` — forks a session at a fact, or where the fork is made when it names none
@@ -56,15 +59,19 @@ carries its parent's facts up to the fork point, and the replies of the exchange
 even when they land after the fork. Pinning moves a session to the top without changing
 when it was last updated.
 
+The history also answers the model the session runs on and its context size: the last
+selection the log carries, whether the prompt brought it or the picker recorded it.
+
 A capability in a flow's first node has no inbound edge, so `sessions.start`,
-`sessions.getHistory`, `sessions.rename`, `sessions.archive`, `sessions.pin` and
-`sessions.unpin` read the session id from the run's trigger fact when the input names
-none; `sessions.rename` reads the new title the same way.
+`sessions.getHistory`, `sessions.rename`, `sessions.archive`, `sessions.pin`,
+`sessions.unpin` and `sessions.selectModel` read the session id from the run's trigger fact
+when the input names none; `sessions.rename` reads the new title the same way, and
+`sessions.selectModel` the model and the context size.
 
 Fact types:
 
 - `session.started`, `session.renamed`, `session.pinned`, `session.unpinned`,
-  `session.archived`, `session.forked`
+  `session.archived`, `session.forked`, `session.modelSelected`
 - `session.prompt.submitted`, `session.reply.completed`, `session.reply.failed`,
   `session.reply.stopped`
 
@@ -76,8 +83,8 @@ session, and a fork plans the same history it shows.
 
 Capabilities:
 
-- `context.build` — plans the messages the model receives and their token estimate, and
-  compacts the session when the plan no longer fits the window
+- `context.build` — plans the messages the named model receives and their token estimate,
+  and compacts the session when the plan no longer fits its window
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
 - `context.compact` — replaces the exchanges since the last compaction with a summary
 
@@ -88,6 +95,9 @@ When the plan `context.build` plans no longer fits the window it compacts first:
 before the one in flight become one summary, and that turn is kept so the model still sees
 the question it must answer. The compaction is recorded as the same `context.compacted`
 fact a manual one is, so it shows as an entry in the stream.
+
+Build and describe measure against the model the flow names — the session's, from the
+history — and fall back to the extension's own model and window when none is named.
 
 The estimate is four characters to a token, shared by the meter and the plan, so what the
 panel shows and what the provider receives are the same numbers.
@@ -104,6 +114,8 @@ its setting (`baseUrl`, default `http://127.0.0.1:8099`).
 
 Capabilities:
 
+- `provider.listModels` — lists the models oMLX serves that can chat, with their context
+  sizes; embedding and audio models stay out
 - `provider.startReply` — opens the reply stream and answers its id at once; the reply
   keeps streaming after it returns
 - `provider.awaitReply` — waits for the stream to end and answers its text and how it
@@ -153,7 +165,9 @@ Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation`
 
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
-turn records completed or stopped itself, and the meter follows every turn.
+turn records completed or stopped itself, and the meter follows every turn. The plan and its
+compaction are measured against the model the history names, so the picked model's window
+governs the turn.
 
 ### chat.stop
 
@@ -180,6 +194,20 @@ Nodes: `sessions.pin` or `sessions.unpin`; `chat.sessionsChanged` re-feeds the l
 
 Triggers: `chat-ui.renameRequested`, `chat-ui.archiveRequested`
 Nodes: `sessions.rename` or `sessions.archive`; `chat.sessionsChanged` re-feeds the list
+
+### chat.models
+
+Trigger: `chat-ui.opened`
+Nodes: `provider.listModels` → `chat-ui.showModels`
+
+### chat.modelSelected
+
+Trigger: `chat-ui.modelSelected`
+Nodes: `sessions.selectModel` → `sessions.getHistory` → `context.describe` →
+`chat-ui.showContext`
+
+The pick of a session that does not exist yet travels with its first prompt instead, so
+`sessions.start` folds it into the session the same way.
 
 ## The view feed
 

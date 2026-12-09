@@ -9,11 +9,37 @@ export interface OmlxStub {
 
 const WORD_PAUSE_MS = 40;
 
+// The picker's list: stub-chat keeps the journeys at the window the context extension
+// assumes by default, stub-tiny gives a journey a window of its own to pick.
+const STUB_MODELS = [
+  {
+    id: 'stub-chat',
+    object: 'model',
+    created: 0,
+    owned_by: 'omlx',
+    model_type: 'llm',
+    max_model_len: 8192,
+  },
+  {
+    id: 'stub-tiny',
+    object: 'model',
+    created: 0,
+    owned_by: 'omlx',
+    model_type: 'llm',
+    max_model_len: 4096,
+  },
+];
+
 // The oMLX shape the provider reads: server-sent events of deltas, [DONE] at the end.
 // The reply echoes the last user message word by word, as the old stub provider did, so
 // the journeys keep their expectations without a model. Tests never reach a third party.
 export async function startOmlxStub(): Promise<OmlxStub> {
   const server: Server = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: STUB_MODELS }));
+      return;
+    }
     if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
       res.writeHead(404).end();
       return;

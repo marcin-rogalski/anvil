@@ -7,6 +7,7 @@
       "sessions.start",
       "sessions.list",
       "sessions.getHistory",
+      "sessions.selectModel",
       "sessions.rename",
       "sessions.archive",
       "sessions.fork",
@@ -16,19 +17,50 @@
       "sessions.recordInterruptedTurns"
     ],
     "factTypes": [
-      { "type": "session.started", "description": "A conversation opens." },
-      { "type": "session.renamed", "description": "The person changes the title." },
-      { "type": "session.pinned", "description": "The person pins the session." },
-      { "type": "session.unpinned", "description": "The person unpins the session." },
-      { "type": "session.archived", "description": "The person archives the session." },
-      { "type": "session.forked", "description": "The person forks the session at a fact." },
+      {
+        "type": "session.started",
+        "description": "A conversation opens."
+      },
+      {
+        "type": "session.renamed",
+        "description": "The person changes the title."
+      },
+      {
+        "type": "session.pinned",
+        "description": "The person pins the session."
+      },
+      {
+        "type": "session.unpinned",
+        "description": "The person unpins the session."
+      },
+      {
+        "type": "session.archived",
+        "description": "The person archives the session."
+      },
+      {
+        "type": "session.forked",
+        "description": "The person forks the session at a fact."
+      },
+      {
+        "type": "session.modelSelected",
+        "description": "The person chose the model the session runs on."
+      },
       {
         "type": "session.prompt.submitted",
         "description": "The person sent a prompt in a session."
       },
-      { "type": "session.reply.completed", "description": "A reply finished." },
-      { "type": "session.reply.failed", "description": "A reply failed." },
-      { "type": "session.reply.stopped", "description": "The person stopped a reply." }
+      {
+        "type": "session.reply.completed",
+        "description": "A reply finished."
+      },
+      {
+        "type": "session.reply.failed",
+        "description": "A reply failed."
+      },
+      {
+        "type": "session.reply.stopped",
+        "description": "The person stopped a reply."
+      }
     ]
   }
 }

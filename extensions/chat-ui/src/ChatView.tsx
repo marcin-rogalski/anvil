@@ -9,10 +9,11 @@ import {
   CHAT_UI_FEEDS,
   showContextInputSchema,
   showConversationInputSchema,
+  showModelsInputSchema,
   showReplyInputSchema,
   showSessionsInputSchema,
 } from './ChatUiPort';
-import type { ChatUiFactPayloads } from './ChatUiPort';
+import type { ChatModel, ChatUiFactPayloads } from './ChatUiPort';
 import { TraceDrawer } from './TraceDrawer';
 import { useStreamText } from './useStreamText';
 
@@ -50,10 +51,17 @@ export function ChatView() {
     CHAT_UI_FEEDS['chat-ui.showContext'].key,
     showContextInputSchema,
   );
+  const models = useViewFeed(
+    CHAT_UI_EXTENSION_ID,
+    CHAT_UI_FEEDS['chat-ui.showModels'].key,
+    showModelsInputSchema,
+  );
   const [selection, setSelection] = useState<Selection>({ kind: 'followFeed' });
   // One draft per session, kept while the person switches between them.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [openTraceId, setOpenTraceId] = useState<string | undefined>(undefined);
+  // The pick of a session that does not exist yet; an open session's pick travels as a fact.
+  const [pendingModel, setPendingModel] = useState<ChatModel | undefined>(undefined);
 
   useEffect(() => {
     recordChatUiFact('chat-ui.opened', {});
@@ -77,10 +85,21 @@ export function ChatView() {
     if (selectedSessionId !== undefined) recordChatUiFact(type, payloadFor(selectedSessionId));
   };
 
+  const listedModels = models?.models ?? [];
+  // What the next turn runs on: the person's pick, else the session's model when the server
+  // lists it, else the first model the server lists.
+  const selectedModel =
+    pendingModel ??
+    (context === undefined
+      ? undefined
+      : listedModels.find((entry) => entry.model === context.model)) ??
+    listedModels[0];
+
   const draftKey = selectedSessionId ?? 'new';
   const actions: ChatSurfaceActions = {
     onSelectSession: (sessionId) => {
       setSelection({ kind: 'session', sessionId });
+      setPendingModel(undefined);
       recordChatUiFact('chat-ui.sessionSelected', { sessionId });
     },
     onTogglePin: (session) =>
@@ -95,14 +114,35 @@ export function ChatView() {
       // An archived session has no row left to show its conversation under.
       if (selectedSessionId === session.id) setSelection({ kind: 'newSession' });
     },
-    onNewSession: () => setSelection({ kind: 'newSession' }),
+    onNewSession: () => {
+      setSelection({ kind: 'newSession' });
+      setPendingModel(undefined);
+    },
+    onSelectModel: (model) => {
+      setPendingModel(model);
+      if (selectedSessionId !== undefined) {
+        recordChatUiFact('chat-ui.modelSelected', {
+          sessionId: selectedSessionId,
+          model: model.model,
+          contextTokens: model.contextTokens,
+        });
+      }
+    },
     onSubmitPrompt: (text) => {
+      const model =
+        selectedModel === undefined
+          ? {}
+          : { model: selectedModel.model, contextTokens: selectedModel.contextTokens };
       if (selectedSessionId === undefined) {
         setSelection({ kind: 'followFeed' });
-        recordChatUiFact('chat-ui.promptSubmitted', { text });
+        recordChatUiFact('chat-ui.promptSubmitted', { text, ...model });
         return;
       }
-      recordChatUiFact('chat-ui.promptSubmitted', { sessionId: selectedSessionId, text });
+      recordChatUiFact('chat-ui.promptSubmitted', {
+        sessionId: selectedSessionId,
+        text,
+        ...model,
+      });
     },
     onStop: () => {
       const workingEntry = shownConversation?.entries.at(-1);
@@ -144,6 +184,8 @@ export function ChatView() {
             : { exchangeId: shownReply.exchangeId, text: liveText }
         }
         context={context?.sessionId === selectedSessionId ? context : undefined}
+        models={listedModels}
+        selectedModel={selectedModel}
         now={new Date()}
         actions={actions}
       />

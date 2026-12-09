@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": ["provider.startReply", "provider.awaitReply", "provider.stop"],
+    "capabilities": [
+      "provider.listModels",
+      "provider.startReply",
+      "provider.awaitReply",
+      "provider.stop"
+    ],
     "settings": [
       {
         "id": "omlx.provider.settings",

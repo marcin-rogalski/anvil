@@ -154,6 +154,64 @@ describe('omlx provider extension', () => {
     expect(extension.settings).toBeDefined();
   });
 
+  it('provider.listModels lists the chat models with their context sizes', async () => {
+    const { calls } = stubFetch([
+      () =>
+        Response.json({
+          object: 'list',
+          data: [
+            {
+              id: 'chat-one',
+              object: 'model',
+              created: 0,
+              owned_by: 'omlx',
+              model_type: 'llm',
+              max_model_len: 262144,
+            },
+            {
+              id: 'chat-two',
+              object: 'model',
+              created: 0,
+              owned_by: 'omlx',
+              model_type: 'vlm',
+              max_model_len: 1048576,
+            },
+            {
+              id: 'embed-one',
+              object: 'model',
+              created: 0,
+              owned_by: 'omlx',
+              model_type: 'embedding',
+              max_model_len: 8192,
+            },
+            {
+              id: 'whisper-large-v3',
+              object: 'model',
+              created: 0,
+              owned_by: 'omlx',
+              model_type: 'audio_stt',
+              max_model_len: 150000,
+            },
+          ],
+        }),
+    ]);
+    const result = await capabilityOf('provider.listModels').run({}, contextFor(fakeStream()));
+    expect(result).toEqual({
+      models: [
+        { model: 'chat-one', contextTokens: 262144 },
+        { model: 'chat-two', contextTokens: 1048576 },
+      ],
+    });
+    expect(calls[0]?.url).toBe('http://127.0.0.1:8099/v1/models');
+  });
+
+  it('provider.listModels names the failure when oMLX does not answer', async () => {
+    stubFetch([() => new Response(null, { status: 503 })]);
+    await expect(
+      capabilityOf('provider.listModels').run({}, contextFor(fakeStream())),
+    ).rejects.toThrow(/oMLX answered 503/);
+  });
+
   it('provider.startReply answers with the stream before the reply is spoken', async () => {
     const stream = fakeStream();
     const { response, release } = sseResponse([

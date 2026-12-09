@@ -53,6 +53,7 @@ describe('the chat UI port', () => {
       'chat-ui.retryRequested',
       'chat-ui.compactRequested',
       'chat-ui.queuedPromptRemoved',
+      'chat-ui.modelSelected',
     ];
     const declared = manifest.contributions.factTypes.map((factType) => factType.type);
     expect(declared.toSorted()).toEqual(recorded.toSorted());

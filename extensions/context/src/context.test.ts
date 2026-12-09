@@ -130,7 +130,56 @@ describe('context extension', () => {
       contextFor(emitted),
     );
     expect(emitted).toHaveLength(0);
+    expect(result.model).toBe('anvil-stub');
     expect(result.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Hi there' });
+  });
+
+  it('context.build plans against the model and window the flow names', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const narrower = [
+      {
+        kind: 'exchange' as const,
+        id: 'e-1',
+        prompt: `Turn one ${'x'.repeat(400)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply one ${'y'.repeat(400)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      },
+      {
+        kind: 'exchange' as const,
+        id: 'e-2',
+        prompt: 'Does it fit?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    // The plan fits the extension's own window but not the one the session runs on.
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: narrower, model: 'named-model', windowTokens: 100 },
+      contextFor(emitted),
+    );
+    expect(result.model).toBe('named-model');
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: { sessionId: 's-1', replaced: 1, summary: expect.stringContaining('Turn one') },
+      },
+    ]);
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: 'Does it fit?' });
+  });
+
+  it('context.describe reports the model and window the flow names', async () => {
+    const result = await capabilityOf('context.describe').run(
+      { sessionId: 's-1', history, model: 'named-model', windowTokens: 4096 },
+      contextFor([]),
+    );
+    expect(result.model).toBe('named-model');
+    expect(result.windowTokens).toBe(4096);
   });
 
   it('context.build compacts the session when the plan no longer fits the window', async () => {

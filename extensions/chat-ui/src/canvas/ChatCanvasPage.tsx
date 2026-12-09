@@ -13,6 +13,7 @@ import {
   CONVERSATION_FIXTURES,
   FIXTURE_NOW,
   LIVE_REPLY_FIXTURE,
+  MODEL_FIXTURES,
   QUEUED_PROMPT_FIXTURES,
   SESSION_FIXTURES,
 } from './chatFixtures';
@@ -96,6 +97,10 @@ export function ChatSurfaceSample() {
         }}
         liveReply={LIVE_REPLY_FIXTURE}
         context={CONTEXT_FIXTURE}
+        models={MODEL_FIXTURES}
+        selectedModel={
+          MODEL_FIXTURES.find((entry) => entry.model === CONTEXT_FIXTURE.model) ?? MODEL_FIXTURES[0]
+        }
         now={FIXTURE_NOW}
         actions={{
           onSelectSession: setSelectedSessionId,
@@ -110,6 +115,7 @@ export function ChatSurfaceSample() {
           onRemoveQueuedPrompt: noop,
           onViewTrace: () => setIsTraceOpen(true),
           onPromptChange: noop,
+          onSelectModel: noop,
           onAttach: noop,
           onRemoveAttachment: noop,
         }}
@@ -219,7 +225,9 @@ export function ChatCanvasPage() {
               prompt=""
               onPromptChange={noop}
               isWorking={false}
-              modelLabel={CONTEXT_FIXTURE.model}
+              models={MODEL_FIXTURES}
+              selectedModel={MODEL_FIXTURES[0]}
+              onSelectModel={noop}
               meterPercent={30}
               attachments={[]}
               queuedPrompts={[]}
@@ -237,7 +245,9 @@ export function ChatCanvasPage() {
               prompt=""
               onPromptChange={noop}
               isWorking
-              modelLabel={CONTEXT_FIXTURE.model}
+              models={MODEL_FIXTURES}
+              selectedModel={MODEL_FIXTURES[0]}
+              onSelectModel={noop}
               meterPercent={60}
               attachments={CONTEXT_FIXTURE.attachments}
               queuedPrompts={QUEUED_PROMPT_FIXTURES}
@@ -280,7 +290,10 @@ export function ChatCanvasPage() {
             (ADR-0017).
           </li>
           <li>A pin is a session fact, so it survives a restart and replays with the session.</li>
-          <li>Attach and the model picker draw only when a flow can answer them.</li>
+          <li>
+            Attach draws only when a flow can answer it; the model picker draws when the provider
+            lists models.
+          </li>
         </ul>
       </section>
     </div>

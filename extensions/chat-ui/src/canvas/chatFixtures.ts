@@ -4,6 +4,7 @@ import type {
   ConversationEntry,
   ShowContextInput,
   ShowConversationInput,
+  ShowModelsInput,
 } from '../ChatUiPort';
 
 // Local wall-clock times, so the page reads 10:03 in any time zone it is drawn in.
@@ -158,6 +159,11 @@ export const CONTEXT_FIXTURE: ShowContextInput = {
     { kind: 'fact', label: 'sensor.note 06:12' },
   ],
 };
+
+export const MODEL_FIXTURES: ShowModelsInput['models'] = [
+  { model: 'qwen3-32b', contextTokens: 2048 },
+  { model: 'qwen4-35b-a3b', contextTokens: 32768 },
+];
 
 const TRACE_START = Date.parse('2026-12-08T10:02:10.000Z');
 

@@ -67,6 +67,12 @@ const showContextInputSchema = z.object({
   ),
 });
 
+const showModelsInputSchema = z.object({
+  models: z.array(
+    z.object({ model: z.string().min(1), contextTokens: z.number().int().positive() }),
+  ),
+});
+
 function defineShowCapability(id, description, key, input) {
   return defineCapability({
     id,
@@ -108,6 +114,12 @@ export default defineExtension({
       'Shows the context plan, the model and the attachments in the open chat views.',
       'context',
       showContextInputSchema,
+    ),
+    defineShowCapability(
+      'chat-ui.showModels',
+      'Shows the models the provider serves in the open chat views.',
+      'models',
+      showModelsInputSchema,
     ),
   ],
 });

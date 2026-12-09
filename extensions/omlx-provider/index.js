@@ -10,6 +10,10 @@ const settingsSchema = z.object({
 // A reply keeps streaming after startReply returns; awaitReply collects how it ended.
 const runningReplies = new Map();
 
+// Only the models that can answer a chat belong in the picker; embedding and audio
+// models are listed by the server too.
+const CHAT_MODEL_TYPES = new Set(['llm', 'vlm']);
+
 function sseEvents(buffer) {
   const events = [];
   let rest = buffer;
@@ -97,6 +101,38 @@ async function speakReply(baseUrl, stream, input, ctx) {
   }
 }
 
+const providerListModels = defineCapability({
+  id: 'provider.listModels',
+  description: 'Lists the models oMLX serves that can chat, with their context sizes.',
+  input: z.object({}),
+  output: z.object({
+    models: z.array(
+      z.object({ model: z.string().min(1), contextTokens: z.number().int().positive() }),
+    ),
+  }),
+  run: async (_input, ctx) => {
+    const { baseUrl } = settingsSchema.parse(ctx.settings ?? {});
+    const response = await fetch(`${baseUrl}/v1/models`);
+    if (!response.ok) {
+      throw new Error(`oMLX answered ${response.status}`);
+    }
+    const listed = await response.json();
+    const data = Array.isArray(listed.data) ? listed.data : [];
+    const models = [];
+    for (const entry of data) {
+      if (
+        typeof entry?.id !== 'string' ||
+        !CHAT_MODEL_TYPES.has(entry.model_type) ||
+        typeof entry.max_model_len !== 'number'
+      ) {
+        continue;
+      }
+      models.push({ model: entry.id, contextTokens: entry.max_model_len });
+    }
+    return { models };
+  },
+});
+
 const providerStartReply = defineCapability({
   id: 'provider.startReply',
   description: 'Sends the messages to the model and answers at once with the reply stream.',
@@ -159,5 +195,5 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [providerStartReply, providerAwaitReply, providerStop],
+  capabilities: [providerListModels, providerStartReply, providerAwaitReply, providerStop],
 });
