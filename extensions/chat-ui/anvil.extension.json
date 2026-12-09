@@ -10,7 +10,10 @@
       "chat-ui.showContext"
     ],
     "factTypes": [
-      { "type": "chat-ui.opened", "description": "A chat view opened and holds nothing yet." },
+      {
+        "type": "chat-ui.opened",
+        "description": "A chat view opened and holds nothing yet."
+      },
       {
         "type": "chat-ui.promptSubmitted",
         "description": "The person sent a prompt; no session id means a new session."
@@ -19,8 +22,14 @@
         "type": "chat-ui.stopRequested",
         "description": "The person asked to stop the session's work."
       },
-      { "type": "chat-ui.sessionSelected", "description": "The person opened a session." },
-      { "type": "chat-ui.pinToggled", "description": "The person pinned or unpinned a session." },
+      {
+        "type": "chat-ui.sessionSelected",
+        "description": "The person opened a session."
+      },
+      {
+        "type": "chat-ui.pinToggled",
+        "description": "The person pinned or unpinned a session."
+      },
       {
         "type": "chat-ui.retryRequested",
         "description": "The person asked to retry a failed exchange."
@@ -35,31 +44,154 @@
       }
     ],
     "views": [
-      { "id": "chat-ui.chat", "title": "Chat", "order": 4, "icon": "chat", "region": "workspace" }
+      {
+        "id": "chat-ui.chat",
+        "title": "Chat",
+        "order": 4,
+        "icon": "chat",
+        "region": "workspace"
+      }
     ],
     "flows": [
       {
         "id": "chat.sessions",
         "name": "Sessions list",
-        "trigger": { "kind": "event", "type": "chat-ui.opened" },
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.opened"
+        },
         "nodes": [
-          { "id": "list", "capability": "sessions.list" },
-          { "id": "show", "capability": "chat-ui.showSessions" }
+          {
+            "id": "list",
+            "capability": "sessions.list"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showSessions"
+          }
         ],
-        "edges": [{ "from": { "node": "list" }, "to": { "node": "show", "input": "sessions" } }]
+        "edges": [
+          {
+            "from": {
+              "node": "list"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessions"
+            }
+          }
+        ]
       },
       {
         "id": "chat.prompt",
         "name": "Prompt submitted",
-        "trigger": { "kind": "event", "type": "chat-ui.promptSubmitted" },
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.promptSubmitted"
+        },
         "nodes": [
-          { "id": "history", "capability": "sessions.getHistory" },
-          { "id": "show-conversation", "capability": "chat-ui.showConversation" }
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show-conversation",
+            "capability": "chat-ui.showConversation"
+          }
         ],
         "edges": [
           {
-            "from": { "node": "history" },
-            "to": { "node": "show-conversation", "input": "entries" }
+            "from": {
+              "node": "history"
+            },
+            "to": {
+              "node": "show-conversation",
+              "input": "entries"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.turn",
+        "name": "Chat turn",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.promptSubmitted"
+        },
+        "nodes": [
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "build",
+            "capability": "context.build"
+          },
+          {
+            "id": "chat",
+            "capability": "provider.chat"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "history"
+            },
+            "to": {
+              "node": "build",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "build"
+            },
+            "to": {
+              "node": "chat",
+              "input": "messages"
+            }
+          },
+          {
+            "from": {
+              "node": "chat"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.context",
+        "name": "Context describe",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.opened"
+        },
+        "nodes": [
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showContext"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "describe"
+            },
+            "to": {
+              "node": "show",
+              "input": "layers"
+            }
           }
         ]
       }
