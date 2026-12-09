@@ -56,12 +56,14 @@ gating question is the one input this epic waits for.
       connection and call state
 - [x] injection: the enabled servers' tool definitions ride the conversation, and the
       omlx provider carries them in the completion request
-- [ ] tool loop: the model's tool calls route to `mcp-client` inside the turn; a free call
+- [x] tool loop: the model's tool calls route to `mcp-client` inside the turn; a free call
       runs and feeds its result back, a gated call becomes a pending approval and runs when the
-      decision arrives; the view shows the tool activity
-- [ ] tests: unit for every capability and the protocol subset; e2e against a stub MCP
+      decision arrives; the view shows the tool activity — shipped in 3b9e34f, 75ab3c5,
+      311e122, f77ef8e, 80ee08c, f88dc8b, 8f2a35a, e5e12f4 and 1793ad8
+- [x] tests: unit for every capability and the protocol subset; e2e against a stub MCP
       server — never the network — covering discovery, a free call inside a turn, and a gated
-      call waiting on the approval
+      call waiting on the approval — `tests/e2e/mcp-tool-loop.spec.ts`, against the loopback
+      stubs, the gated journey decided through the Approvals view
 - [ ] docs: the MCP client doc, the glossary entries for the new nouns, changelog
 
 ## Acceptance

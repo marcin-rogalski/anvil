@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The tool loop runs end to end in the live app: the e2e covers discovery against a
+  loopback MCP stub, a free call routing inside a turn and feeding its result back, and a
+  gated call waiting on the Approvals queue and running on the decision — the model stub
+  answers the tool round the way the vendor streams it, fragments and all (ADR-0020, epic
+  26 — MCP client).
 - The thread shows the tool path: each hop renders the words the model spoke with it and
   the calls beneath, waiting, the result text, or the refusal reason — the path inline in
   the exchange while the Approvals section stays the global queue (ADR-0020, epic 26 —
