@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- The session fold pages through the log on the seq cursor: the completion check and the
+  history read every fact instead of one capped slice, so a session past 100 facts no
+  longer drops the result it just appended and stalls the turn (ADR-0020, epic 26 — MCP
+  client).
 - The MCP client doc carries the tool loop — the provider's terminal outcome, the routing
   and resume flows, the session's hops, the inline path, and the restart rough edge — and
   the glossary pins the nouns: server entry, trust class, routing table, tool hop, tool

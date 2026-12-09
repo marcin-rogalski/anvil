@@ -55,6 +55,56 @@ const fact = (
   payload,
 });
 
+// A faithful stand-in for the event log: it honours the query the way SqliteEventLog does —
+// type filter, seq cursor, order and the default 100-fact cap — so a test can reproduce the
+// truncation the shared stub, which returns every fact whatever the query, cannot.
+const logContextFor = (
+  emitted: { type: string; payload: unknown }[],
+  baseFacts: FactDto[],
+): CallContext => {
+  const rows = (): FactDto[] => {
+    const maxSeq = baseFacts.reduce((max, one) => Math.max(max, one.seq), 0);
+    const logged = emitted.map((one, index) =>
+      fact(maxSeq + 1 + index, one.type, one.payload as Record<string, unknown>),
+    );
+    return [...baseFacts, ...logged];
+  };
+  return {
+    emit: async (one: { type: string; payload: unknown }) => {
+      emitted.push({ type: one.type, payload: one.payload });
+      return { status: 'recorded' };
+    },
+    listFacts: async (query: {
+      types?: readonly string[];
+      after?: number;
+      limit?: number;
+      order?: 'asc' | 'desc';
+    }) => {
+      const types = query.types;
+      let found = rows();
+      if (types?.length) {
+        found = found.filter((one) =>
+          types.some((type) =>
+            type.endsWith('*') ? one.type.startsWith(type.slice(0, -1)) : one.type === type,
+          ),
+        );
+      }
+      if (query.after !== undefined) found = found.filter((one) => one.seq > query.after);
+      found = [...found].sort((a, b) => (query.order === 'desc' ? b.seq - a.seq : a.seq - b.seq));
+      return found.slice(0, Math.min(query.limit ?? 100, 1000));
+    },
+    triggerFact: undefined,
+    provide: () => {},
+    use: async () => {
+      throw new Error('use is never used by this capability');
+    },
+    set: () => {},
+    get: () => undefined,
+    feedViews: () => {},
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
+  } as unknown as CallContext;
+};
+
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
@@ -950,6 +1000,57 @@ describe('sessions extension', () => {
         payload: { sessionId: 's-1', exchangeId: 'e-1' },
       },
     ]);
+  });
+
+  it('sessions.appendToolResults completes the round when the log read would truncate', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    // Ninety-eight filler facts from earlier sessions fill seqs 1-98; the live exchange's
+    // prompt (99) and tool call (100) sit just under the cap, and the result the capability
+    // appends becomes the 101st fact — the one a single capped read drops.
+    const facts: FactDto[] = [];
+    for (let i = 0; i < 49; i += 1) {
+      facts.push(
+        fact(1 + i * 2, 'session.prompt.submitted', {
+          sessionId: 's-old',
+          exchangeId: `e-old-${i}`,
+          text: 'earlier',
+        }),
+      );
+      facts.push(
+        fact(2 + i * 2, 'session.reply.done', {
+          sessionId: 's-old',
+          exchangeId: `e-old-${i}`,
+          state: 'done',
+          text: 'earlier reply',
+          finishedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      );
+    }
+    facts.push(
+      fact(99, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Add 1 and 2',
+      }),
+    );
+    facts.push(
+      fact(100, 'session.toolCalls', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: '',
+        calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+      }),
+    );
+    const result = await capabilityOf('sessions.appendToolResults').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+      },
+      logContextFor(emitted, facts),
+    );
+    expect(result).toEqual({ sessionId: 's-1', exchangeId: 'e-1', complete: true });
+    expect(emitted.map((one) => one.type)).toContain('session.toolRoundComplete');
   });
 
   it('sessions.appendToolResults leaves a pending call waiting and the round open', async () => {

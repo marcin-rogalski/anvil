@@ -76,6 +76,27 @@ const queuedPromptSchema = z.object({ id: z.string().min(1), text: z.string() })
 
 const SESSION_TYPES = ['session.*', 'context.*'];
 
+// The log caps one read at 100 facts and ascending keeps the oldest, so a fold that needs
+// the newest facts — a result just appended — pages on the seq cursor instead.
+const FACT_PAGE = 500;
+
+async function listAllFacts(ctx, types) {
+  const all = [];
+  let after;
+  for (;;) {
+    const page = await ctx.listFacts(
+      after === undefined
+        ? { types, order: 'asc', limit: FACT_PAGE }
+        : { types, order: 'asc', limit: FACT_PAGE, after },
+    );
+    if (page.length === 0) break;
+    all.push(...page);
+    if (page.length < FACT_PAGE) break;
+    after = page[page.length - 1].seq;
+  }
+  return all;
+}
+
 function titleFromText(text) {
   const firstLine = text.split('\n')[0].trim();
   if (firstLine === '') return 'Untitled';
@@ -404,7 +425,7 @@ const sessionsList = defineCapability({
   input: z.object({}),
   output: z.object({ sessions: z.array(chatSessionSchema) }),
   run: async (_input, ctx) => {
-    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const facts = await listAllFacts(ctx, ['session.*']);
     return { sessions: foldSessions(facts) };
   },
 });
@@ -425,7 +446,7 @@ const sessionsGetHistory = defineCapability({
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
-    const facts = await ctx.listFacts({ types: SESSION_TYPES, order: 'asc' });
+    const facts = await listAllFacts(ctx, SESSION_TYPES);
     const entries = foldEntries(facts, sessionId);
     const open = entries.findLast(
       (entry) => entry.kind === 'exchange' && entry.reply === undefined,
@@ -506,7 +527,7 @@ const sessionsDequeue = defineCapability({
   }),
   run: async (input, ctx) => {
     const sessionId = resolveSessionId(input, ctx);
-    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const facts = await listAllFacts(ctx, ['session.*']);
     // A session with an exchange still open is mid-turn: the queue waits for it to end, so
     // a prompt queued into an idle session runs at once and a queued one never races the turn.
     if ((openExchangesBySession(facts).get(sessionId)?.size ?? 0) > 0) return { sessionId };
@@ -647,7 +668,7 @@ const sessionsRecordInterruptedTurns = defineCapability({
   input: z.object({}),
   output: z.object({ interrupted: z.number().int().min(0) }),
   run: async (_input, ctx) => {
-    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const facts = await listAllFacts(ctx, ['session.*']);
     const openById = new Map();
     for (const sessionExchanges of openExchangesBySession(facts).values()) {
       for (const [exchangeId, prompt] of sessionExchanges) openById.set(exchangeId, prompt);
@@ -762,7 +783,7 @@ const sessionsAppendToolResults = defineCapability({
         },
       });
     }
-    const facts = await ctx.listFacts({ types: ['session.*'], order: 'asc' });
+    const facts = await listAllFacts(ctx, ['session.*']);
     const exchange = foldEntries(facts, sessionId).find(
       (entry) => entry.kind === 'exchange' && entry.id === exchangeId,
     );
