@@ -418,7 +418,8 @@ The design canvas's Chat page and the `chat-ui` view draw the same components (e
 - **Flows.** The shipped `chat.*` flows answer the port: opening lists the sessions; picking
   one feeds the conversation and the context panel; a prompt runs the turn, re-feeds the
   session list and re-feeds the completed exchange; Stop, pin and compaction each re-feed
-  what changed (`docs/chat-extensions.md`).
+  what changed, and Retry replays a failed turn as a new exchange
+  (`docs/chat-extensions.md`).
 - **Selection.** The view follows the session the conversation feed names until the person
   picks one. A picked session shows once a feed for it arrives. New session clears the
   stream, and the next prompt carries no session id.

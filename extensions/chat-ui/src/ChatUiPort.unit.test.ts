@@ -18,16 +18,41 @@ function contextFeeding(fed: ViewFeedUpdate[]): CallContext {
   return { feedViews: (update: ViewFeedUpdate) => fed.push(update) } as unknown as CallContext;
 }
 
+function contextReplaying(
+  triggerPayload: Record<string, unknown>,
+  emitted: { type: string; payload: Record<string, unknown> }[],
+): CallContext {
+  return {
+    triggerFact: { type: 'chat-ui.retryRequested', payload: triggerPayload },
+    emit: async (fact: { type: string; payload: Record<string, unknown> }) => {
+      emitted.push(fact);
+    },
+  } as unknown as CallContext;
+}
+
+const replayOf = () => capabilityOf('chat-ui.replayPrompt');
+
+const ENTRIES = [
+  {
+    kind: 'exchange',
+    id: 'e-1',
+    prompt: 'Summarise yesterday.',
+    promptedAt: new Date().toISOString(),
+    activity: [],
+  },
+];
+
 describe('the chat UI port', () => {
   it('declares one extension id in the manifest, the module and the view', () => {
     expect(manifest.id).toBe(CHAT_UI_EXTENSION_ID);
     expect(extension.id).toBe(CHAT_UI_EXTENSION_ID);
   });
 
-  it('registers exactly the show capabilities the view reads', () => {
+  it('registers the show capabilities the view reads and the replay the flow drives', () => {
     const moduleIds = extension.capabilities.map((capability) => capability.descriptor.id);
-    expect(moduleIds.toSorted()).toEqual(feedIds.toSorted());
-    expect(manifest.contributions.capabilities.toSorted()).toEqual(feedIds.toSorted());
+    const expected = [...feedIds, 'chat-ui.replayPrompt'].toSorted();
+    expect(moduleIds.toSorted()).toEqual(expected);
+    expect(manifest.contributions.capabilities.toSorted()).toEqual(expected);
   });
 
   it.each(feedIds)('gives %s the input shape the view parses', (id) => {
@@ -39,6 +64,54 @@ describe('the chat UI port', () => {
     const fed: ViewFeedUpdate[] = [];
     await capabilityOf(id).run({ marker: id }, contextFeeding(fed));
     expect(fed).toEqual([{ key: CHAT_UI_FEEDS[id].key, data: { marker: id } }]);
+  });
+
+  it("records the failed exchange's prompt again with the session's model", async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await replayOf().run(
+      { entries: ENTRIES, model: 'stub-tiny', contextTokens: 4096 },
+      contextReplaying({ sessionId: 's-1', exchangeId: 'e-1' }, emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'chat-ui.promptSubmitted',
+        payload: {
+          sessionId: 's-1',
+          text: 'Summarise yesterday.',
+          model: 'stub-tiny',
+          contextTokens: 4096,
+        },
+      },
+    ]);
+  });
+
+  it('omits the model when the history names none', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await replayOf().run(
+      { entries: ENTRIES },
+      contextReplaying({ sessionId: 's-1', exchangeId: 'e-1' }, emitted),
+    );
+    expect(emitted[0]?.payload).toEqual({ sessionId: 's-1', text: 'Summarise yesterday.' });
+    expect(emitted[0]?.payload).not.toHaveProperty('model');
+  });
+
+  it('rejects when the history holds no such exchange', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await expect(
+      replayOf().run(
+        { entries: ENTRIES },
+        contextReplaying({ sessionId: 's-1', exchangeId: 'e-9' }, emitted),
+      ),
+    ).rejects.toThrow(/no exchange e-9/);
+    expect(emitted).toEqual([]);
+  });
+
+  it('rejects when neither the input nor the trigger names the exchange', async () => {
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    await expect(
+      replayOf().run({ entries: ENTRIES }, contextReplaying({ sessionId: 's-1' }, emitted)),
+    ).rejects.toThrow(/no exchange id/);
+    expect(emitted).toEqual([]);
   });
 
   it('declares every fact type the view records', () => {

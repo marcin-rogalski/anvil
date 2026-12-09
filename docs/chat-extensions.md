@@ -7,9 +7,10 @@ knows no other extension.
 
 ### chat-ui
 
-The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, and eleven
-`chat-ui.*` facts for what the person does. The view feeds from the capabilities and records
-the facts. It knows no other extension.
+The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, the
+`chat-ui.replayPrompt` capability the retry flow drives, and eleven `chat-ui.*` facts for
+what the person does. The view feeds from the capabilities and records the facts. It knows
+no other extension.
 
 Capabilities:
 
@@ -18,6 +19,8 @@ Capabilities:
 - `chat-ui.showReply` — feeds a reply as it streams
 - `chat-ui.showContext` — feeds the context panel
 - `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
+- `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
+  the turn on the session's model
 
 Facts:
 
@@ -173,6 +176,15 @@ governs the turn.
 
 Trigger: `chat-ui.stopRequested`
 Nodes: `provider.stop`. The running `chat.prompt` turn records the stopped reply.
+
+### chat.retry
+
+Trigger: `chat-ui.retryRequested`
+Nodes: `sessions.getHistory` → `chat-ui.replayPrompt`
+
+The history carries the failed exchange's prompt and the session's model to the replay, and
+the prompt it records again re-triggers `chat.prompt`: the replayed turn runs as a new
+exchange on the same model, and the failed one stays in the log.
 
 ### chat.context
 

@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-09
 
+- Retry replays a failed turn: the `chat.retry` flow records the failed exchange's prompt
+  again, so `chat.prompt` runs the turn anew on the session's model, and the failed turn
+  stays in the log (chat follow-ups).
 - Every finished turn links to its waterfall: the stopped and the failed reply carry the
   link too, and the trace drawer floats over the conversation instead of being pushed into
   the layout below the surface (chat follow-ups).

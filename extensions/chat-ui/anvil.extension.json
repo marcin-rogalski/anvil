@@ -8,7 +8,8 @@
       "chat-ui.showConversation",
       "chat-ui.showReply",
       "chat-ui.showContext",
-      "chat-ui.showModels"
+      "chat-ui.showModels",
+      "chat-ui.replayPrompt"
     ],
     "factTypes": [
       {
@@ -1096,6 +1097,66 @@
             "to": {
               "node": "showContext",
               "input": "attachments"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.retry",
+        "name": "Retry the failed turn",
+        "trigger": {
+          "kind": "event",
+          "type": "chat-ui.retryRequested"
+        },
+        "nodes": [
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "replay",
+            "capability": "chat-ui.replayPrompt"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "replay",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "replay",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "replay",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "replay",
+              "input": "contextTokens"
             }
           }
         ]

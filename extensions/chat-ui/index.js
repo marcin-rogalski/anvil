@@ -86,6 +86,47 @@ function defineShowCapability(id, description, key, input) {
   });
 }
 
+const chatUiReplayPrompt = defineCapability({
+  id: 'chat-ui.replayPrompt',
+  description:
+    "Records the failed exchange's prompt again, so the flow replays the turn on the session's model.",
+  input: z.object({
+    sessionId: z.string().min(1).optional(),
+    exchangeId: z.string().min(1).optional(),
+    entries: z.array(conversationEntrySchema),
+    model: z.string().min(1).optional(),
+    contextTokens: z.number().int().positive().optional(),
+  }),
+  output: z.object({}),
+  run: async (input, ctx) => {
+    const trigger = ctx.triggerFact?.payload ?? {};
+    const sessionId = input.sessionId ?? trigger.sessionId;
+    const exchangeId = input.exchangeId ?? trigger.exchangeId;
+    if (typeof sessionId !== 'string' || sessionId === '') {
+      throw new Error('no session id: the input names none and the trigger fact carries none');
+    }
+    if (typeof exchangeId !== 'string' || exchangeId === '') {
+      throw new Error('no exchange id: the input names none and the trigger fact carries none');
+    }
+    const exchange = input.entries.find(
+      (entry) => entry.kind === 'exchange' && entry.id === exchangeId,
+    );
+    if (exchange === undefined) {
+      throw new Error(`no exchange ${exchangeId} in the history`);
+    }
+    const model = typeof input.model === 'string' ? input.model : undefined;
+    await ctx.emit({
+      type: 'chat-ui.promptSubmitted',
+      payload: {
+        sessionId,
+        text: exchange.prompt,
+        ...(model === undefined ? {} : { model, contextTokens: input.contextTokens }),
+      },
+    });
+    return {};
+  },
+});
+
 export default defineExtension({
   id: 'anvil.chat-ui',
   version: '1.0.0',
@@ -121,5 +162,6 @@ export default defineExtension({
       'models',
       showModelsInputSchema,
     ),
+    chatUiReplayPrompt,
   ],
 });

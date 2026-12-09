@@ -332,6 +332,55 @@ test('each finished turn links to its waterfall', async () => {
   }
 });
 
+test('Retry replays a failed turn as a new one', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const stub = await startOmlxStub();
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+
+    // A dead server fails the turn: the reply ends with the reason and a Retry.
+    await stub.close();
+    await send(window, 'Hello, world');
+    await expect
+      .poll(async () => (await listFacts(window, ['session.reply.failed'])).length, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+    await expect(window.getByRole('img', { name: 'Working', exact: true })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    const retry = conversation.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeVisible();
+
+    // Retry replays the prompt on a living server: a new exchange answers it.
+    const revived = await startOmlxStub();
+    await pointAtOmlxStub(window, revived);
+    await retry.click();
+    await expect(conversation.getByText(replyTo('Hello, world'), { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect
+      .poll(async () => (await listFacts(window, ['session.reply.completed'])).length, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+    // The failed turn stays in the log; the replay is a new exchange below it.
+    const prompts = await listFacts(window, ['session.prompt.submitted']);
+    expect(prompts.map((fact) => fact.payload.text)).toEqual(['Hello, world', 'Hello, world']);
+    expect(prompts[1]?.payload.exchangeId).not.toBe(prompts[0]?.payload.exchangeId);
+    await revived.close();
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
+
 test('the model picker picks a model and the plan compacts to its window', async () => {
   test.setTimeout(120_000);
   const home = makeHome();
