@@ -16,6 +16,10 @@ const chatSessionSchema = z.object({
 
 export type ChatSession = z.infer<typeof chatSessionSchema>;
 
+export const sessionSearchResultSchema = chatSessionSchema.extend({ snippet: z.string() });
+
+export type SessionSearchResult = z.infer<typeof sessionSearchResultSchema>;
+
 export const showSessionsInputSchema = z.object({ sessions: z.array(chatSessionSchema) });
 
 export type ShowSessionsInput = z.infer<typeof showSessionsInputSchema>;

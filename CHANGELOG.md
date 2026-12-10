@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- Session search runs on the log's full-text search: `sessions.search` queries the BM25
+  index over the title and conversation facts in one search, scores a title match above a
+  content match, and never returns an archived session; the chat's search box debounces
+  into it and draws each match with the snippet that earned it (epic — search from the
+  chat).
 - Chat replies render as markdown: `MarkdownText`, a design-system component, draws the
   model's formatting — lists, headings, quotes, fenced code, emphasis and http(s)/mailto
   links — as elements, never raw HTML, tolerating half-streamed markers; its links open in the

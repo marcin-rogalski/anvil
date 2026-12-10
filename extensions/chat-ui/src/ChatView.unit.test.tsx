@@ -207,6 +207,62 @@ describe('ChatView', () => {
     expect(container.textContent).not.toContain('Digest for Tuesday');
   });
 
+  it('searches the log when the session search has a needle', async () => {
+    RESPONSES['capabilities.invoke'] = {
+      status: 'invoked',
+      output: {
+        results: [
+          {
+            id: 's-2',
+            title: 'Rename the inbox flow',
+            status: 'idle',
+            isUnread: false,
+            isPinned: false,
+            updatedAt: new Date().toISOString(),
+            snippet: '…the inbox <mark>flow</mark>…',
+          },
+        ],
+      },
+    };
+    try {
+      const container = await mount();
+      await feed('sessions', SESSIONS);
+      const search = find(container, 'input[aria-label="Search sessions"]') as HTMLInputElement;
+      await typeInto(search, 'flow');
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+
+      const invokes = requests.filter((entry) => entry.channel === 'capabilities.invoke');
+      expect(invokes).toHaveLength(1);
+      expect(invokes[0].request).toEqual({
+        capabilityId: 'sessions.search',
+        input: { query: 'flow' },
+      });
+      expect(container.textContent).toContain('Rename the inbox flow');
+      expect(container.textContent).toContain('the inbox flow');
+      expect(container.textContent).not.toContain('<mark>');
+    } finally {
+      delete RESPONSES['capabilities.invoke'];
+    }
+  });
+
+  it('returns to the day groups when the search is cleared', async () => {
+    RESPONSES['capabilities.invoke'] = { status: 'invoked', output: { results: [] } };
+    try {
+      const container = await mount();
+      await feed('sessions', SESSIONS);
+      const search = find(container, 'input[aria-label="Search sessions"]') as HTMLInputElement;
+      await typeInto(search, 'flow');
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+      expect(container.textContent).toContain('No session matches');
+
+      await typeInto(search, '');
+      expect(container.textContent).toContain('Digest for Tuesday');
+      expect(container.textContent).not.toContain('No session matches');
+    } finally {
+      delete RESPONSES['capabilities.invoke'];
+    }
+  });
+
   it('records a prompt for the open session', async () => {
     const container = await mount();
     await feed('conversation', IDLE_CONVERSATION);

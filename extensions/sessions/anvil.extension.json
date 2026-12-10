@@ -6,6 +6,7 @@
     "capabilities": [
       "sessions.start",
       "sessions.list",
+      "sessions.search",
       "sessions.getHistory",
       "sessions.enqueue",
       "sessions.unqueue",
