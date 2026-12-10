@@ -30,6 +30,10 @@ detail, this file keeps the digest.
   fact's type and payload strings through an FTS5 index that repairs itself from the
   facts table, answers BM25-ranked with snippets, and the `log.search` MCP tool exposes
   it — the conversation lives in `session.prompt.submitted` and `session.reply.completed`.
+- The e2e suite walks the person's journeys as one spec each — a first run to a first
+  reply, design to decision to trace — and measures keyboard walks, focus, ARIA states
+  and reduced motion against the built app; the coverage map and the writing guide live
+  in `docs/e2e-journeys.md` (epic 27 — e2e journeys).
 
 ### 2026-12-09
 
