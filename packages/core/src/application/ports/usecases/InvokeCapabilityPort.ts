@@ -21,6 +21,8 @@ export interface InvokeCapabilityInput {
   readonly signal?: AbortSignal | undefined;
   /** The fact that triggered the run; direct invocations carry none. */
   readonly triggerFact?: Fact | undefined;
+  /** The extension the door invoked this from; the directory stamps it on contributions. */
+  readonly callerExtensionId?: string | undefined;
 }
 
 export type InvokeRejectionReason = 'unknownCapability' | 'invalidInput' | 'missingPermission';

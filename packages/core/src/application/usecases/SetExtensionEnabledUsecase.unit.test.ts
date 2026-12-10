@@ -30,6 +30,7 @@ const loaded: LoadedExtension = {
   } as unknown as LoadedExtension['definition'],
   flows: [],
   factTypes: [],
+  tools: [],
 };
 
 function buildUsecase(overrides: {

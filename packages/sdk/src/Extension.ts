@@ -72,6 +72,22 @@ const factTypeContributionSchema = z.object({
 export type FactTypeContribution = z.infer<typeof factTypeContributionSchema>;
 
 /**
+ * A tool an extension declares in its manifest: the name a call resolves by, the
+ * capability that runs it, and the trust class the directory gates it under.
+ */
+export const toolDeclarationSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  inputSchema: z.record(z.string(), z.unknown()).optional(),
+  capabilityId: z.string().min(1),
+  extras: z.record(z.string(), z.unknown()).optional(),
+  trustClass: z.enum(['free', 'gated']),
+});
+
+/** The manifest's declarative half of a tool; the directory holds it as a contribution. */
+export type ToolDeclaration = z.infer<typeof toolDeclarationSchema>;
+
+/**
  * The manifest JSON a discovery pass parses before any code loads: the declarative half
  * of an extension. The module behind it carries the code (capabilities, settings schema).
  */
@@ -86,6 +102,7 @@ export const extensionManifestSchema = z.object({
     settings: z.array(settingsContributionSchema).optional(),
     flows: z.array(flowSchema).optional(),
     factTypes: z.array(factTypeContributionSchema).optional(),
+    tools: z.array(toolDeclarationSchema).optional(),
   }),
 });
 

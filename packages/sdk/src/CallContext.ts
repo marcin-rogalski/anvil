@@ -11,6 +11,8 @@ import type { ToolContribution } from './Tool';
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
   readonly capabilityId: string;
+  /** The extension that invoked this capability through the door; flow steps and direct invocations carry none. */
+  readonly callerExtensionId: string | undefined;
   /** Proposes a gated operation to the approval gate; nothing executes until a human decides. */
   requestApproval(input: RequestApprovalInput): Promise<RequestApprovalOutcome>;
   /** The fact that triggered the run this invocation belongs to; direct invocations have none. */

@@ -11,7 +11,18 @@ const capabilityOf = (id: string) => {
 
 const contextFor = (
   emitted: { type: string; payload: unknown }[],
-  options: { facts?: FactDto[]; triggerFact?: FactDto } = {},
+  options: {
+    facts?: FactDto[];
+    triggerFact?: FactDto;
+    callerExtensionId?: string;
+    invoke?: (request: { capabilityId: string; input: unknown }) => Promise<{
+      status: string;
+      output?: unknown;
+      reason?: string;
+      error?: string;
+    }>;
+    approve?: (proposal: unknown) => Promise<unknown>;
+  } = {},
 ): CallContext =>
   ({
     emit: async (fact: { type: string; payload: unknown }) => {
@@ -20,6 +31,15 @@ const contextFor = (
     },
     listFacts: async () => options.facts ?? [],
     triggerFact: options.triggerFact,
+    callerExtensionId: options.callerExtensionId,
+    invokeCapability: async (request) =>
+      options.invoke?.(request) ?? { status: 'invoked', output: {} },
+    requestApproval: async (proposal) =>
+      options.approve?.(proposal) ?? {
+        status: 'pending',
+        approvalId: 'ap-0',
+        expiresAt: '2026-12-11T00:00:00.000Z',
+      },
     provide: () => {},
     use: async () => {
       throw new Error('use is never used by this capability');
@@ -535,5 +555,125 @@ describe('context extension', () => {
     );
     expect(result.replaced).toBe(0);
     expect(emitted).toHaveLength(0);
+  });
+});
+
+describe('the tool directory', () => {
+  const freeTool = {
+    name: 'dir.free',
+    action: { capabilityId: 'test.echo', extras: { serverId: 's-1' } },
+    trustClass: 'free' as const,
+  };
+
+  it('registers a tool under the calling extension and lists its definition', async () => {
+    const registered = await capabilityOf('context.registerTool').run(
+      freeTool,
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    expect(registered).toEqual({ registered: 'dir.free', contributor: 'test.ext' });
+    const listed = await capabilityOf('context.listToolDefinitions').run({}, contextFor([]));
+    expect(listed.tools).toEqual([{ type: 'function', function: { name: 'dir.free' } }]);
+  });
+
+  it('executes a free tool through the door, merging the registered extras', async () => {
+    await capabilityOf('context.registerTool').run(
+      { ...freeTool, inputSchema: { type: 'object' } },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const seen: { capabilityId: string; input: unknown }[] = [];
+    const result = await capabilityOf('context.executeTool').run(
+      { name: 'dir.free', arguments: { text: 'hi' } },
+      contextFor([], {
+        invoke: async (request) => {
+          seen.push(request);
+          return { status: 'invoked', output: { state: 'completed', text: 'hi back' } };
+        },
+      }),
+    );
+    expect(seen).toEqual([{ capabilityId: 'test.echo', input: { serverId: 's-1', text: 'hi' } }]);
+    expect(result).toEqual({ state: 'completed', text: 'hi back' });
+  });
+
+  it('proposes an approval for a gated tool and runs the frozen call on resume', async () => {
+    await capabilityOf('context.registerTool').run(
+      { name: 'dir.gated', action: { capabilityId: 'test.echo' }, trustClass: 'gated' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const pending = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated' },
+      contextFor([], {
+        approve: async () => ({
+          status: 'pending',
+          approvalId: 'ap-1',
+          expiresAt: '2026-12-11T00:00:00.000Z',
+        }),
+      }),
+    );
+    expect(pending).toEqual({ state: 'pending', approvalId: 'ap-1' });
+    const ran = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-1' },
+      contextFor([], {
+        invoke: async () => ({ status: 'invoked', output: { text: 'ran' } }),
+      }),
+    );
+    expect(ran).toEqual({ state: 'completed', text: 'ran' });
+    const twice = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-1' },
+      contextFor([]),
+    );
+    expect(twice.state).toBe('failed');
+  });
+
+  it('answers an unknown tool as unknown and withdraws by owner', async () => {
+    const unknown = await capabilityOf('context.executeTool').run(
+      { name: 'dir.nope' },
+      contextFor([]),
+    );
+    expect(unknown.state).toBe('unknown');
+    await capabilityOf('context.registerTool').run(
+      freeTool,
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const withdrawn = await capabilityOf('context.withdrawOwnerTools').run(
+      { extensionId: 'test.ext' },
+      contextFor([]),
+    );
+    expect(withdrawn.withdrawn).toContain('dir.free');
+    expect(withdrawn.withdrawn).toContain('dir.gated');
+  });
+
+  it('registers the tools an extension.loaded fact declares and withdraws when it leaves', async () => {
+    const loaded = {
+      id: 'f-1',
+      seq: 1,
+      time: '2026-12-10T00:00:00.000Z',
+      type: 'extension.loaded',
+      source: 'core',
+      traceId: 't-1',
+      spanId: '',
+      parentSpanId: '',
+      priority: 'normal',
+      payload: {
+        extensionId: 'test.clock',
+        declaredTools: [{ name: 'clock', capabilityId: 'clock.currentTime', trustClass: 'free' }],
+      },
+    } as unknown as FactDto;
+    const registered = await capabilityOf('context.registerDeclaredTools').run(
+      {},
+      contextFor([], { triggerFact: loaded }),
+    );
+    expect(registered).toEqual({ registered: 1 });
+    const listed = await capabilityOf('context.listToolDefinitions').run({}, contextFor([]));
+    expect(listed.tools.map((tool) => tool.function.name)).toContain('clock');
+    const disabled = {
+      ...loaded,
+      type: 'extension.disabled',
+      payload: { extensionId: 'test.clock' },
+    } as unknown as FactDto;
+    const withdrawn = await capabilityOf('context.withdrawOwnerTools').run(
+      {},
+      contextFor([], { triggerFact: disabled }),
+    );
+    expect(withdrawn).toEqual({ withdrawn: ['clock'] });
   });
 });

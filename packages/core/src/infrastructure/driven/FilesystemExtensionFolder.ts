@@ -148,14 +148,16 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
         defaultPriority: contribution.defaultPriority ?? 'normal',
       });
     }
+    const declaredTools = manifest.contributions.tools ?? [];
     this.#loaded.set(input.extensionId, {
       extensionId: input.extensionId,
       directory: input.directory,
       definition,
       flows: manifest.contributions.flows ?? [],
       factTypes: declaredFactTypes,
+      tools: declaredTools,
     });
-    return { status: 'loaded', definition };
+    return { status: 'loaded', definition, tools: declaredTools };
   }
 
   async unload(extensionId: string): Promise<boolean> {

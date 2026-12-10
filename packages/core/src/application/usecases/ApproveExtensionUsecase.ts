@@ -87,6 +87,7 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
         payload: {
           extensionId: input.extensionId,
           capabilities: load.definition.capabilities.map((capability) => capability.descriptor.id),
+          declaredTools: load.tools,
         },
       });
       await this.#installFlows(manifest.contributions.flows ?? [], input);

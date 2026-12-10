@@ -7,7 +7,35 @@
       "context.build",
       "context.describe",
       "context.planCompaction",
-      "context.commitCompaction"
+      "context.commitCompaction",
+      "context.registerTool",
+      "context.registerDeclaredTools",
+      "context.withdrawOwnerTools",
+      "context.listToolDefinitions",
+      "context.executeTool"
+    ],
+    "flows": [
+      {
+        "id": "context.directory.registerDeclaredTools",
+        "name": "Register the declared tools",
+        "trigger": { "kind": "event", "type": "extension.loaded" },
+        "nodes": [{ "id": "register", "capability": "context.registerDeclaredTools" }],
+        "edges": []
+      },
+      {
+        "id": "context.directory.withdrawOnDisable",
+        "name": "Withdraw the tools of a disabled extension",
+        "trigger": { "kind": "event", "type": "extension.disabled" },
+        "nodes": [{ "id": "withdraw", "capability": "context.withdrawOwnerTools" }],
+        "edges": []
+      },
+      {
+        "id": "context.directory.withdrawOnRevoke",
+        "name": "Withdraw the tools of a revoked extension",
+        "trigger": { "kind": "event", "type": "extension.revoked" },
+        "nodes": [{ "id": "withdraw", "capability": "context.withdrawOwnerTools" }],
+        "edges": []
+      }
     ],
     "factTypes": [
       {

@@ -107,6 +107,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     return {
       traceId: input.traceId,
       capabilityId,
+      callerExtensionId: input.callerExtensionId,
       triggerFact: input.triggerFact === undefined ? undefined : this.#toFactDto(input.triggerFact),
       signal: input.signal ?? new AbortController().signal,
       settings,
@@ -150,6 +151,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           grantedPermissions: input.grantedPermissions,
           blackboard,
           signal: input.signal ?? new AbortController().signal,
+          callerExtensionId: capability.extensionId,
         }),
       openStream: (streamInput) =>
         this.#streams.openStream({
