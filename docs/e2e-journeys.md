@@ -37,12 +37,14 @@ Partial — pinning is unproven, and the log search has no spec at all.
 Carried by: `chat-journey` (compaction and restart; the picker compacts to its window).
 Covered.
 
-**5. Build and run a flow.** A flow is designed, saved, run, its proposal decided, and the
-run followed in the trace.
-Carried by: `designer-journey` (builds, saves, runs, inspects), `designer-perf` (the canvas
-at 200 nodes), `approvals` (a proposed activation waits and runs on approve; a rejected
-proposal stays inert; an approval is decided from the prompt).
-Partial — the pieces are proven apart; no spec walks design → decide → trace as one journey.
+**5. Build and run a flow.** A flow is designed, saved, run and its trace followed; an
+agent's proposal is decided in Approvals and its activation followed in the log. A human
+save goes active straight through the gate, so the proposal is always an agent's.
+Carried by: `authoring-journey` (design, run and trace in one walk, then the agent's
+proposal decided and its activation followed), `designer-journey` (the canvas mechanics in
+detail), `approvals` (the decision path in detail), `designer-perf` (the canvas at 200
+nodes).
+Covered — the journey walks design → decide → trace as one spec.
 
 **6. Manage extensions.** Extensions are switched on and off and their settings sections
 render.
