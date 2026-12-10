@@ -11,14 +11,24 @@ const capabilityOf = (id: string) => {
 
 const contextFor = (
   emitted: { type: string; payload: unknown }[],
-  options: { facts?: FactDto[]; triggerFact?: FactDto } = {},
+  options: { facts?: FactDto[]; triggerFact?: FactDto; includeEmitted?: boolean } = {},
 ): CallContext =>
   ({
     emit: async (fact: { type: string; payload: unknown }) => {
       emitted.push({ type: fact.type, payload: fact.payload });
       return { status: 'recorded' };
     },
-    listFacts: async () => options.facts ?? [],
+    // The log stores before it dispatches, so a capability that re-reads after its own
+    // emit sees what it emitted; includeEmitted mirrors that.
+    listFacts: async () =>
+      options.includeEmitted === true
+        ? [
+            ...(options.facts ?? []),
+            ...emitted.map((one, index) =>
+              fact(100 + index, one.type, one.payload as Record<string, unknown>),
+            ),
+          ]
+        : (options.facts ?? []),
     triggerFact: options.triggerFact,
     provide: () => {},
     use: async () => {
@@ -45,10 +55,60 @@ const fact = (
   payload,
 });
 
+// A faithful stand-in for the event log: it honours the query the way SqliteEventLog does —
+// type filter, seq cursor, order and the default 100-fact cap — so a test can reproduce the
+// truncation the shared stub, which returns every fact whatever the query, cannot.
+const logContextFor = (
+  emitted: { type: string; payload: unknown }[],
+  baseFacts: FactDto[],
+): CallContext => {
+  const rows = (): FactDto[] => {
+    const maxSeq = baseFacts.reduce((max, one) => Math.max(max, one.seq), 0);
+    const logged = emitted.map((one, index) =>
+      fact(maxSeq + 1 + index, one.type, one.payload as Record<string, unknown>),
+    );
+    return [...baseFacts, ...logged];
+  };
+  return {
+    emit: async (one: { type: string; payload: unknown }) => {
+      emitted.push({ type: one.type, payload: one.payload });
+      return { status: 'recorded' };
+    },
+    listFacts: async (query: {
+      types?: readonly string[];
+      after?: number;
+      limit?: number;
+      order?: 'asc' | 'desc';
+    }) => {
+      const types = query.types;
+      let found = rows();
+      if (types?.length) {
+        found = found.filter((one) =>
+          types.some((type) =>
+            type.endsWith('*') ? one.type.startsWith(type.slice(0, -1)) : one.type === type,
+          ),
+        );
+      }
+      if (query.after !== undefined) found = found.filter((one) => one.seq > query.after);
+      found = [...found].sort((a, b) => (query.order === 'desc' ? b.seq - a.seq : a.seq - b.seq));
+      return found.slice(0, Math.min(query.limit ?? 100, 1000));
+    },
+    triggerFact: undefined,
+    provide: () => {},
+    use: async () => {
+      throw new Error('use is never used by this capability');
+    },
+    set: () => {},
+    get: () => undefined,
+    feedViews: () => {},
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
+  } as unknown as CallContext;
+};
+
 describe('sessions extension', () => {
   it('declares the fact types and capabilities in the manifest', () => {
     expect(manifest.id).toBe('anvil.sessions');
-    expect(manifest.contributions.factTypes).toHaveLength(13);
+    expect(manifest.contributions.factTypes).toHaveLength(16);
     expect(manifest.contributions.capabilities).toEqual(
       extension.capabilities.map((entry) => entry.descriptor.id),
     );
@@ -136,6 +196,28 @@ describe('sessions extension', () => {
     expect(result.entries[1]).toMatchObject({ kind: 'compacted', replaced: 1 });
     expect(result.entries[2]).toMatchObject({ kind: 'exchange', id: 'e-2' });
     expect((result.entries[2] as { reply?: unknown }).reply).toBeUndefined();
+  });
+
+  it('sessions.getHistory folds the thought into the reply that carried it', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-1', text: 'Hello' }),
+      fact(2, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Hi there',
+        thinking: 'Greeted warmly',
+      }),
+      fact(3, 'session.prompt.submitted', { sessionId: 's-1', exchangeId: 'e-2', text: 'Again' }),
+      fact(4, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-2', text: 'Hi again' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries[0]).toMatchObject({
+      reply: { state: 'done', text: 'Hi there', thinking: 'Greeted warmly' },
+    });
+    expect((result.entries[1] as { reply?: unknown }).reply).not.toHaveProperty('thinking');
   });
 
   it('sessions.getHistory reads the session from the trigger when the input names none', async () => {
@@ -782,5 +864,302 @@ describe('sessions extension', () => {
       type: 'session.reply.stopped',
       payload: { sessionId: 's-1', exchangeId: 'e-1', partialText: 'Half' },
     });
+  });
+
+  it('sessions.recordReplyOutcome records the thought only when the reply thought one', async () => {
+    const withThought: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        state: 'completed',
+        text: 'Done',
+        thinking: 'I weighed the options',
+      },
+      contextFor(withThought),
+    );
+    const without: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      { sessionId: 's-1', exchangeId: 'e-1', state: 'completed', text: 'Done' },
+      contextFor(without),
+    );
+    expect(withThought[0]).toEqual({
+      type: 'session.reply.completed',
+      payload: {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Done',
+        thinking: 'I weighed the options',
+      },
+    });
+    expect(without[0].payload).not.toHaveProperty('thinking');
+  });
+
+  it('sessions.recordReplyOutcome records a reply that ended with tool calls', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await capabilityOf('sessions.recordReplyOutcome').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        state: 'toolCalls',
+        text: 'Let me check',
+        calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+        routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
+      },
+      contextFor(emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'session.toolCalls',
+        payload: {
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+          text: 'Let me check',
+          calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+          routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
+        },
+      },
+    ]);
+  });
+
+  it('sessions.recordReplyOutcome names the failure when a tool-call reply carries no calls', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await expect(
+      capabilityOf('sessions.recordReplyOutcome').run(
+        { sessionId: 's-1', exchangeId: 'e-1', state: 'toolCalls' },
+        contextFor(emitted),
+      ),
+    ).rejects.toThrow(/no calls/);
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('sessions.getHistory folds the tool-call hops with the results under them', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Add 1 and 2',
+      }),
+      fact(2, 'session.toolCalls', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Let me check',
+        calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+        routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
+      }),
+      fact(3, 'session.toolResults', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+      }),
+      fact(
+        4,
+        'session.reply.completed',
+        { sessionId: 's-1', exchangeId: 'e-1', text: 'The sum is 3' },
+        '2026-12-09T10:00:05.000Z',
+      ),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.entries[0]).toMatchObject({
+      kind: 'exchange',
+      hops: [
+        {
+          text: 'Let me check',
+          calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+          results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+        },
+      ],
+      reply: { state: 'done', text: 'The sum is 3' },
+    });
+  });
+
+  it('sessions.getHistory names the exchange a turn is still working on', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'First',
+      }),
+      fact(2, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Done' }),
+      fact(3, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-2',
+        text: 'Second',
+      }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.openExchangeId).toBe('e-2');
+  });
+
+  it('sessions.getHistory names no open exchange once every reply landed', async () => {
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'First',
+      }),
+      fact(2, 'session.reply.completed', { sessionId: 's-1', exchangeId: 'e-1', text: 'Done' }),
+    ];
+    const result = await capabilityOf('sessions.getHistory').run(
+      { sessionId: 's-1' },
+      contextFor([], { facts }),
+    );
+    expect(result.openExchangeId).toBeUndefined();
+  });
+
+  it('sessions.appendToolResults stores the results and records the round complete', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Add 1 and 2',
+      }),
+      fact(2, 'session.toolCalls', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: '',
+        calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+      }),
+    ];
+    const result = await capabilityOf('sessions.appendToolResults').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+      },
+      contextFor(emitted, { facts, includeEmitted: true }),
+    );
+    expect(result).toEqual({ sessionId: 's-1', exchangeId: 'e-1', complete: true });
+    expect(emitted).toEqual([
+      {
+        type: 'session.toolResults',
+        payload: {
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+          results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+        },
+      },
+      {
+        type: 'session.toolRoundComplete',
+        payload: { sessionId: 's-1', exchangeId: 'e-1' },
+      },
+    ]);
+  });
+
+  it('sessions.appendToolResults completes the round when the log read would truncate', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    // Ninety-eight filler facts from earlier sessions fill seqs 1-98; the live exchange's
+    // prompt (99) and tool call (100) sit just under the cap, and the result the capability
+    // appends becomes the 101st fact — the one a single capped read drops.
+    const facts: FactDto[] = [];
+    for (let i = 0; i < 49; i += 1) {
+      facts.push(
+        fact(1 + i * 2, 'session.prompt.submitted', {
+          sessionId: 's-old',
+          exchangeId: `e-old-${i}`,
+          text: 'earlier',
+        }),
+      );
+      facts.push(
+        fact(2 + i * 2, 'session.reply.done', {
+          sessionId: 's-old',
+          exchangeId: `e-old-${i}`,
+          state: 'done',
+          text: 'earlier reply',
+          finishedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      );
+    }
+    facts.push(
+      fact(99, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Add 1 and 2',
+      }),
+    );
+    facts.push(
+      fact(100, 'session.toolCalls', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: '',
+        calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+      }),
+    );
+    const result = await capabilityOf('sessions.appendToolResults').run(
+      {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+      },
+      logContextFor(emitted, facts),
+    );
+    expect(result).toEqual({ sessionId: 's-1', exchangeId: 'e-1', complete: true });
+    expect(emitted.map((one) => one.type)).toContain('session.toolRoundComplete');
+  });
+
+  it('sessions.appendToolResults leaves a pending call waiting and the round open', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const facts = [
+      fact(1, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Add 1 and 2',
+      }),
+      fact(2, 'session.toolCalls', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: '',
+        calls: [
+          { id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } },
+          { id: 'call-2', name: 'srv--add', arguments: { a: 3, b: 4 } },
+        ],
+      }),
+    ];
+    const result = await capabilityOf('sessions.appendToolResults').run(
+      {
+        results: [
+          { callId: 'call-1', state: 'completed', text: '3' },
+          { callId: 'call-2', state: 'pending', approvalId: 'appr-1' },
+        ],
+      },
+      contextFor(emitted, {
+        facts,
+        includeEmitted: true,
+        triggerFact: fact(3, 'session.toolCalls', {
+          sessionId: 's-1',
+          exchangeId: 'e-1',
+          text: '',
+          calls: [],
+        }),
+      }),
+    );
+    expect(result).toEqual({ sessionId: 's-1', exchangeId: 'e-1', complete: false });
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toEqual({
+      type: 'session.toolResults',
+      payload: {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        results: [{ callId: 'call-1', state: 'completed', text: '3' }],
+      },
+    });
+  });
+
+  it('sessions.appendToolResults names the failure when no exchange is known', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    await expect(
+      capabilityOf('sessions.appendToolResults').run(
+        { sessionId: 's-1', results: [{ callId: 'call-1', state: 'completed' }] },
+        contextFor(emitted),
+      ),
+    ).rejects.toThrow(/no exchange id/);
+    expect(emitted).toHaveLength(0);
   });
 });

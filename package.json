@@ -20,6 +20,7 @@
     "@anvil/core": "workspace:*",
     "@anvil/flow-designer": "workspace:*",
     "@anvil/log-explorer": "workspace:*",
+    "@anvil/mcp-client": "workspace:*",
     "@anvil/sdk": "workspace:*",
     "@anvil/ui": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",

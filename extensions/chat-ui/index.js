@@ -22,8 +22,28 @@ const activityStepSchema = z.discriminatedUnion('kind', [
 const finishedReplySchema = z.object({
   state: z.enum(['done', 'stopped', 'failed']),
   text: z.string(),
+  thinking: z.string().optional(),
   finishedAt: z.iso.datetime(),
   reason: z.string().min(1).optional(),
+});
+
+const toolCallSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+const toolResultSchema = z.object({
+  callId: z.string().min(1),
+  state: z.enum(['completed', 'failed']),
+  text: z.string().optional(),
+  reason: z.string().min(1).optional(),
+});
+
+const toolHopSchema = z.object({
+  text: z.string(),
+  calls: z.array(toolCallSchema),
+  results: z.array(toolResultSchema),
 });
 
 const conversationEntrySchema = z.discriminatedUnion('kind', [
@@ -34,6 +54,7 @@ const conversationEntrySchema = z.discriminatedUnion('kind', [
     promptedAt: z.iso.datetime(),
     workedSeconds: z.number().min(0).optional(),
     activity: z.array(activityStepSchema),
+    hops: z.array(toolHopSchema).optional(),
     reply: finishedReplySchema.optional(),
     traceId: z.string().min(1).optional(),
   }),
@@ -55,6 +76,7 @@ const showReplyInputSchema = z.object({
   sessionId: z.string().min(1),
   exchangeId: z.string().min(1),
   streamId: z.string().min(1),
+  thinkingStreamId: z.string().min(1).optional(),
 });
 
 const showContextInputSchema = z.object({
@@ -177,7 +199,7 @@ export default defineExtension({
     ),
     defineShowCapability(
       'chat-ui.showReply',
-      'Streams a reply into its exchange in the open chat views.',
+      'Streams a reply and its reasoning into its exchange in the open chat views.',
       'reply',
       showReplyInputSchema,
     ),

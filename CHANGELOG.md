@@ -7,8 +7,109 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-10
+
+- Chat replies render as markdown: `MarkdownText`, a design-system component, draws the
+  model's formatting — lists, headings, quotes, fenced code, emphasis and http(s)/mailto
+  links — as elements, never raw HTML, tolerating half-streamed markers; its links open in the
+  browser, where a navigation guard keeps the app's own page from ever being replaced
+  (epic 26 — MCP client).
+- The chat shows the reasoning: a folded row per exchange — a pulsing "Thinking…" while the
+  turn works, "Thought" once it finished — that opens to the thought, and the thought stays
+  with the reply's history (epic 26 — MCP client).
+- The model's reasoning streams beside the reply: `provider.startReply` opens a
+  `provider.thinking` stream and pushes the `reasoning_content` deltas into it, closing it on
+  every exit path; `provider.awaitReply` answers the thought, and
+  `sessions.recordReplyOutcome` records it with the completed reply, so a history fold carries
+  the reasoning that led to each answer (epic 26 — MCP client).
+- A turn on a session with no model picked yet no longer dies at the compaction plan: the
+  plan names the model that writes the summary — the session's when the flow gives one, the
+  extension's own default when not — so `provider.summarise` always receives one, where the
+  history's bare model used to reach it undefined and the gate rejected the whole turn.
+- The log gained a full-text search: `EventLogPort.search` matches words against each
+  fact's type and payload strings through an FTS5 index that repairs itself from the
+  facts table, answers BM25-ranked with snippets, and the `log.search` MCP tool exposes
+  it — the conversation lives in `session.prompt.submitted` and `session.reply.completed`.
+
 ### 2026-12-09
 
+- The thread folds the tool path to one row between the turns — "Working · calc--add" while
+  a call waits, "Used N calls · …" once they land — so a tool-heavy exchange reads as its
+  prompts and replies; opening the row shows the original hops, the call states and the
+  result text (epic 26 — MCP client).
+- The compaction summary is the model's: `context.planCompaction` decides the fold and
+  writes the prompt, `provider.summarise` has the model write the summary, and
+  `context.commitCompaction` records it — the one path for the overflow trigger and the
+  on-demand "Compact now". The mechanical summary stays as the floor, so a failed or
+  missing summary never fails the turn.
+- The session fold pages through the log on the seq cursor: the completion check and the
+  history read every fact instead of one capped slice, so a session past 100 facts no
+  longer drops the result it just appended and stalls the turn (ADR-0020, epic 26 — MCP
+  client).
+- The MCP client doc carries the tool loop — the provider's terminal outcome, the routing
+  and resume flows, the session's hops, the inline path, and the restart rough edge — and
+  the glossary pins the nouns: server entry, trust class, routing table, tool hop, tool
+  loop (ADR-0020, epic 26 — MCP client).
+- The tool loop runs end to end in the live app: the e2e covers discovery against a
+  loopback MCP stub, a free call routing inside a turn and feeding its result back, and a
+  gated call waiting on the Approvals queue and running on the decision — the model stub
+  answers the tool round the way the vendor streams it, fragments and all (ADR-0020, epic
+  26 — MCP client).
+- The thread shows the tool path: each hop renders the words the model spoke with it and
+  the calls beneath, waiting, the result text, or the refusal reason — the path inline in
+  the exchange while the Approvals section stays the global queue (ADR-0020, epic 26 —
+  MCP client).
+- The chat routes tool calls and re-sends the answered turn: `chat.prompt` carries the
+  calls and the routing table to the recorder, `chat.toolRound` routes the calls a reply
+  ended with and appends their results, `chat.continueTurn` re-sends the conversation once
+  every call has one, and three flows over the decision facts run an approved call or
+  record a refusal (ADR-0020, epic 26 — MCP client).
+- A decided tool call resumes: `mcp.handleToolCalls` reads the calls the trigger names and
+  freezes the session coordinates with each gated call, and `mcp.resumeToolCall` answers a
+  decision fact — an approved call runs through its frozen snapshot, a rejection or an
+  expiry refuses it — so the loop needs no re-read of the gate (ADR-0020, epic 26 — MCP
+  client).
+- The plan carries the tool-call thread: `context.build` renders hops as the assistant
+  message with its calls and the tool results beneath, a refusal reading as the model
+  reads it, an unanswered hop skipped because the API refuses a call without its result;
+  the omlx provider shapes the hops into the OpenAI wire — `tool_calls` with JSON-string
+  arguments, `tool_call_id` on the result (ADR-0020, epic 26 — MCP client).
+- Sessions keep the tool-call thread: an exchange holds hops — the words spoken, the calls,
+  the results under them — `sessions.recordReplyOutcome` records a reply that ended with
+  tool calls as `session.toolCalls` without closing the exchange, `sessions.appendToolResults`
+  stores results and completes the round only when every call has one, and
+  `sessions.getHistory` names the exchange a turn is still working on (ADR-0020, epic 26 —
+  MCP client).
+- Approval decision facts carry the frozen payload: `approval.approved` and
+  `approval.rejected` record what the proposal froze, so the resume flow over the decision
+  facts (ADR-0020) executes or refuses the call without re-reading the gate, and the log
+  audits what was decided (epic 26 — MCP client).
+- `mcp.handleToolCalls` routes the calls a reply ended with: the saved server decides the
+  trust class, a free server's tool runs at once and records the call, a gated server's
+  becomes a pending approval with its payload frozen, and a gate refusal runs the call
+  (ADR-0020, epic 26 — MCP client).
+- The omlx provider reads the model's tool calls: a reply that ends with `tool_calls` closes
+  its stream as spoken and answers `provider.awaitReply` with state `toolCalls` and the
+  calls, fragments reassembled and arguments parsed (ADR-0020, epic 26 — MCP client).
+- Capabilities can propose: the capability context carries `requestApproval`, wired to the
+  approval gate, so an extension's gated operation becomes a pending request with its payload
+  frozen and executes nothing until a human decides (ADR-0020, epic 26 — MCP client).
+- The chat injects the MCP servers' tools: `mcp.toolDefinitions` answers the OpenAI-shaped
+  definitions of the enabled servers with a routing table back to server, tool and trust
+  class, the `chat.prompt` flow carries them to `provider.startReply`, and the completion
+  request takes a `tools` array only when a server is registered (epic 26 — MCP client).
+- The `mcp-client` extension grows its client backend: `mcp.listTools` and `mcp.callTool`
+  speak the initialize/tools subset over stdio and streamable HTTP, connections are cached
+  per server and rebuilt when the entry changes, every connection state change and every
+  tool call records a fact, and the panel's "Check connections" shows how each server
+  ended (epic 26 — MCP client).
+- The `mcp-client` extension arrives with its management panel: a "MCP servers" settings
+  section lists, adds, edits, removes and enables external server entries over stdio or
+  streamable HTTP, each with a trust class defaulting to gated (epic 26 — MCP client).
+- ADR-0019, proposed: the MCP client is a `mcp-client` extension that hand-writes the
+  initialize and tools subset over stdio and streamable HTTP; each server entry carries a
+  trust class, and a gated server's tool calls become pending approvals (epic 26 — MCP
+  client).
 - Auto-compaction names the exchange it keeps and the history places the marker before it,
   so the turn a compaction kept survives into later plans instead of dropping out of them
   (chat follow-ups).

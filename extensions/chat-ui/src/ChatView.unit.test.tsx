@@ -402,6 +402,81 @@ describe('ChatView', () => {
     expect(find(container, '.cv-reply[data-state="streaming"]').textContent).toBe(
       'One dropped webhook',
     );
+    expect(container.querySelector('.cv-thinking')).toBeNull();
+  });
+
+  it('renders the markdown of a reply as a document, its list and all', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'Plan the digest',
+          promptedAt: at,
+          activity: [],
+          reply: {
+            state: 'done',
+            text: 'Two steps:\n\n1. fetch the log\n2. summarise it',
+            finishedAt: at,
+          },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    const reply = find(container, '.cv-reply-text');
+    expect(reply.querySelectorAll('ol li')).toHaveLength(2);
+    expect(reply.textContent).toContain('fetch the log');
+  });
+
+  it('folds the reasoning the reply stream carries, collapsed until opened', async () => {
+    const container = await mount();
+    await feed('conversation', CONVERSATION);
+    await feed('reply', {
+      sessionId: 's-1',
+      exchangeId: 'e-1',
+      streamId: 'stream-1',
+      thinkingStreamId: 'think-1',
+    });
+    expect(requests).toContainEqual({
+      channel: 'streams.attach',
+      request: { streamId: 'think-1' },
+    });
+    await push('streams.chunk', { streamId: 'think-1', chunks: ['Weighing the ', 'options'] });
+    expect(find(container, '.cv-thinking-toggle').textContent).toContain('Thinking');
+    expect(container.querySelector('.cv-thinking-text')).toBeNull();
+    await click(container, '.cv-thinking-toggle');
+    expect(find(container, '.cv-thinking-text').textContent).toBe('Weighing the options');
+  });
+
+  it('shows the thought a finished reply recorded, folded', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'One',
+          promptedAt: at,
+          activity: [],
+          reply: {
+            state: 'done',
+            text: 'Done',
+            thinking: 'Checked the log first',
+            finishedAt: at,
+          },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    expect(find(container, '.cv-thinking-toggle').textContent).toContain('Thought');
+    expect(container.querySelector('.cv-thinking-text')).toBeNull();
+    await click(container, '.cv-thinking-toggle');
+    expect(find(container, '.cv-thinking-text').textContent).toBe('Checked the log first');
   });
 
   it('links each finished turn to its waterfall, however the reply ended', async () => {
@@ -450,6 +525,81 @@ describe('ChatView', () => {
       channel: 'facts.list',
       request: { traceId: 'trace-failed' },
     });
+  });
+
+  it('folds the tool path to one row while the turn works and opens it to the calls', async () => {
+    const container = await mount();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'Add two and two.',
+          promptedAt: new Date().toISOString(),
+          activity: [],
+          hops: [
+            {
+              text: 'Let me add that.',
+              calls: [{ id: 'call-1', name: 'calc--add', arguments: { a: 2, b: 2 } }],
+              results: [],
+            },
+          ],
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    // Folded: the row names what the model reached for and that it is still waiting.
+    expect(find(container, '.cv-tool-fold-toggle').textContent).toContain('Working · calc--add');
+    expect(container.querySelectorAll('.cv-tool-call')).toHaveLength(0);
+    await click(container, '.cv-tool-fold-toggle');
+    expect(find(container, '.cv-hop-text').textContent).toBe('Let me add that.');
+    expect(find(container, '.cv-tool-call .cv-step-call').textContent).toBe('calc--add');
+    expect(find(container, '.cv-tool-call').getAttribute('data-state')).toBe('waiting');
+    expect(find(container, '.cv-tool-call .cv-step-meta').textContent).toBe('waiting');
+  });
+
+  it('shows the result under each call, a refusal reading as the model read it', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'Add two and two.',
+          promptedAt: at,
+          activity: [],
+          hops: [
+            {
+              text: '',
+              calls: [
+                { id: 'call-1', name: 'calc--add', arguments: { a: 2, b: 2 } },
+                { id: 'call-2', name: 'calc--delete', arguments: {} },
+              ],
+              results: [
+                { callId: 'call-1', state: 'completed', text: '4' },
+                { callId: 'call-2', state: 'failed', reason: 'a human rejected the call' },
+              ],
+            },
+          ],
+          reply: { state: 'done', text: 'Done.', finishedAt: at },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    // Folded once the turn is done: the row counts the calls; opening it shows each result.
+    expect(find(container, '.cv-tool-fold-toggle').textContent).toContain('Used 2 calls');
+    expect(container.querySelectorAll('.cv-tool-call')).toHaveLength(0);
+    await click(container, '.cv-tool-fold-toggle');
+    expect(container.querySelectorAll('.cv-hop-text')).toHaveLength(0);
+    const calls = [...container.querySelectorAll<HTMLElement>('.cv-tool-call')];
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.getAttribute('data-state')).toBe('completed');
+    expect(calls[0]?.querySelector('.cv-step-meta')?.textContent).toBe('4');
+    expect(calls[1]?.getAttribute('data-state')).toBe('failed');
+    expect(calls[1]?.querySelector('.cv-step-meta')?.textContent).toBe('a human rejected the call');
   });
 
   it('records no Stop while the reply feed still names the previous exchange', async () => {

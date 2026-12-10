@@ -23,6 +23,7 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       'Extensions',
       'Approvals',
       'Model provider',
+      'MCP servers',
     ]);
     // One divider separates the app sections from the contributed ones.
     await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
@@ -48,6 +49,15 @@ test('the settings sidebar lists the sections extensions contribute and renders 
     // values, and none is stored yet, so the field is there but empty.
     await openSettingsSection(window, 'Model provider');
     await expect(window.getByRole('textbox', { name: 'Base Url', exact: true })).toBeVisible();
+
+    // The MCP client's own settings component renders under its contributed section, and
+    // no server is registered yet, so the panel holds its empty state.
+    await openSettingsSection(window, 'MCP servers');
+    await expect(window.getByText('No MCP servers', { exact: true })).toBeVisible();
+    await expect(
+      window.getByRole('button', { name: 'Check connections', exact: true }),
+    ).toBeVisible();
+    await expect(window.getByRole('button', { name: 'Add server', exact: true })).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

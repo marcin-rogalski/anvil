@@ -1,6 +1,6 @@
 import type { CapabilityBus } from './CapabilityBus';
 import type { CapabilityStreams } from './CapabilityStreams';
-import type { FactDto } from './Ipc';
+import type { FactDto, RequestApprovalInput, RequestApprovalOutcome } from './Ipc';
 
 /**
  * The only surface a capability sees inside a run: the trace and trigger fact it acts
@@ -10,6 +10,8 @@ import type { FactDto } from './Ipc';
 export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly traceId: string;
   readonly capabilityId: string;
+  /** Proposes a gated operation to the approval gate; nothing executes until a human decides. */
+  requestApproval(input: RequestApprovalInput): Promise<RequestApprovalOutcome>;
   /** The fact that triggered the run this invocation belongs to; direct invocations have none. */
   readonly triggerFact: FactDto | undefined;
   /** Fires when the enclosing run is cancelled; a long invocation observes it. */

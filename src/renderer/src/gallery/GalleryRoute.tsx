@@ -11,6 +11,7 @@ import {
   Input,
   List,
   ListItem,
+  MarkdownText,
   Message,
   MessageEvent,
   Notice,
@@ -50,6 +51,21 @@ const factRows: readonly FactRow[] = [
 ];
 
 const statusTone = { running: 'accent', done: 'success' } as const;
+
+const MARKDOWN_REPLY = `## Overnight digest
+
+**Two deploys** finished; the sensor bridge *restarted* once.
+
+- the price engine
+- \`anvil flows list\`
+
+> Watch the log after 04:00.
+
+\`\`\`sh
+anvil flows list
+\`\`\`
+
+Read the [runbook](https://example.com/runbook) for the steps.`;
 
 const factColumns: readonly TableColumn<FactRow>[] = [
   { header: 'Type', render: (row) => row.type },
@@ -279,6 +295,12 @@ export function GalleryRoute() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="anvil-gallery-section">
+          <h2>Markdown</h2>
+          <MarkdownText text={MARKDOWN_REPLY} />
+          <MarkdownText text={'The digest is **ready'} streaming />
         </section>
 
         <section className="anvil-gallery-section">

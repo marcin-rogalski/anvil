@@ -16,7 +16,7 @@ Capabilities:
 
 - `chat-ui.showSessions` — feeds the session list
 - `chat-ui.showConversation` — feeds the conversation
-- `chat-ui.showReply` — feeds a reply as it streams
+- `chat-ui.showReply` — feeds a reply and its reasoning as they stream
 - `chat-ui.showContext` — feeds the context panel
 - `chat-ui.showModels` — feeds the models the provider serves, with their context sizes
 - `chat-ui.replayPrompt` — records a failed exchange's prompt again, so the flow replays
@@ -61,7 +61,8 @@ Capabilities:
 - `sessions.fork` — forks a session at a fact, or where the fork is made when it names none
 - `sessions.pin` — pins a session
 - `sessions.unpin` — unpins a session
-- `sessions.recordReplyOutcome` — records how a reply ended: done, stopped, or failed
+- `sessions.recordReplyOutcome` — records how a reply ended: done, carrying the reasoning
+  it thought, stopped, or failed
 - `sessions.recordInterruptedTurns` — records a failed reply for every exchange the log
   left without one, at start-up: a run dies with its process
 
@@ -104,10 +105,20 @@ Capabilities:
 - `context.build` — plans the messages the named model receives and their token estimate,
   and compacts the session when the plan no longer fits its window
 - `context.describe` — answers the same plan without sending it: layers, meter, attachments
-- `context.compact` — replaces the exchanges since the last compaction with a summary
+- `context.planCompaction` — decides which exchanges a compaction folds, writes the prompt
+  that asks the model to summarise them, and names the model to ask: the session's when the
+  flow gives one, the extension's own when not — with the mechanical summary as the floor
+- `context.commitCompaction` — records a compaction the model summarised as a
+  `context.compacted` fact
 
 A compaction replaces every exchange before it: the plan sends its summary and the
 exchanges after it, so the meter drops when a session is compacted.
+
+The summary is the model's, not a mechanical join of prompts. The flow plans the fold,
+asks `provider.summarise` to write the summary, and hands it to the compaction; on both
+triggers — overflow and the person asking — the model writes what replaces the turns. The
+mechanical summary is the floor: when the model answers nothing, the compaction still
+lands with it, so a turn is never lost to a failed summary.
 
 When the plan `context.build` plans no longer fits the window it compacts first: the turns
 before the one in flight become one summary, and that turn is kept so the model still sees
@@ -136,10 +147,15 @@ Capabilities:
 
 - `provider.listModels` — lists the models oMLX serves that can chat, with their context
   sizes; embedding and audio models stay out
-- `provider.startReply` — opens the reply stream and answers its id at once; the reply
-  keeps streaming after it returns
-- `provider.awaitReply` — waits for the stream to end and answers its text and how it
-  ended: completed, stopped with the words spoken before the stop, or failed
+- `provider.startReply` — opens the reply stream and the reasoning stream and answers both
+  ids at once; the reply keeps streaming after it returns
+- `provider.awaitReply` — waits for the stream to end and answers its text, the reasoning
+  it thought, and how it ended: completed, stopped with the words spoken before the stop,
+  or failed
+- `provider.summarise` — asks the model for one short piece of text in a single
+  non-streaming call, the compaction summary; an empty prompt asks nothing and answers
+  empty, and a failed call answers empty so the compaction falls back to its mechanical
+  summary rather than failing the turn
 - `provider.stop` — ends a running stream early; the turn's `provider.awaitReply` answers
   the partial text
 
@@ -179,15 +195,26 @@ Nodes: `sessions.getHistory` → `chat-ui.showConversation`
 
 Trigger: `chat-ui.promptSubmitted`
 Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation` →
-`context.build` → `provider.startReply` → `chat-ui.showReply` → `provider.awaitReply` →
-`sessions.recordReplyOutcome` → `sessions.getHistory` → `chat-ui.showConversation` →
-`context.describe` → `chat-ui.showContext`.
+`context.planCompaction` → `provider.summarise` → `context.build` → `provider.startReply` →
+`chat-ui.showReply` → `provider.awaitReply` → `sessions.recordReplyOutcome` →
+`sessions.getHistory` → `chat-ui.showConversation` → `context.describe` →
+`chat-ui.showContext`.
 
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
-turn records completed or stopped itself, and the meter follows every turn. The plan and its
-compaction are measured against the model the history names, so the picked model's window
-governs the turn.
+turn records completed or stopped itself, and the meter follows every turn. The reasoning the
+model thought rides a second stream — folded to one row in the view until it is opened — and
+lands with the completed reply. The reply's markdown renders as it streams: `MarkdownText`
+from `@anvil/ui` draws the model's formatting as a document, and its links open in the
+browser, never the app's own page. The plan and its compaction are measured against the model
+the history names, so the picked model's window governs the turn.
+
+`context.planCompaction` and `provider.summarise` run ahead of `context.build` on every
+turn: the plan answers an empty prompt while the session fits, and the summarise call asks
+the model nothing, so the common turn pays only a cheap plan. The plan also names the model
+that writes the summary — the model the history names, or the extension's own when none is
+— so the summary and the reply come from one model. When the plan does overflow, the summary
+the model wrote is what `context.build` folds the older turns with.
 
 ### chat.stop
 
@@ -248,8 +275,13 @@ Nodes: `sessions.getHistory` → `context.describe` → `chat-ui.showContext`
 ### chat.compact
 
 Trigger: `chat-ui.compactRequested`
-Nodes: `sessions.getHistory` → `context.compact` → `sessions.getHistory` →
-`chat-ui.showConversation` → `context.describe` → `chat-ui.showContext`
+Nodes: `sessions.getHistory` → `context.planCompaction` → `provider.summarise` →
+`context.commitCompaction` → `sessions.getHistory` → `chat-ui.showConversation` →
+`context.describe` → `chat-ui.showContext`
+
+The plan decides the fold and writes the prompt, `provider.summarise` has the model write
+the summary, and `context.commitCompaction` records it. An empty prompt — nothing to
+compact — asks the model nothing and commits nothing.
 
 ### chat.pin and chat.unpin
 

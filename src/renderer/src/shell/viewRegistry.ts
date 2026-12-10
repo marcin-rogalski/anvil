@@ -4,6 +4,7 @@ import { approvalsView } from '@anvil/approvals/view';
 import { chatView } from '@anvil/chat-ui/view';
 import { flowDesignerView } from '@anvil/flow-designer/view';
 import { logExplorerView } from '@anvil/log-explorer/view';
+import { mcpClientView } from '@anvil/mcp-client/view';
 
 // First-party views are bundled at build time. The renderer cannot load an external
 // extension's component until a runtime loader exists, so an id without a definition
@@ -13,6 +14,7 @@ const firstPartyViews: readonly ViewDefinition[] = [
   approvalsView,
   flowDesignerView,
   chatView,
+  mcpClientView,
 ];
 
 export function viewDefinitionFor(id: string): ViewDefinition | undefined {

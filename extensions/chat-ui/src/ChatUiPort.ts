@@ -30,11 +30,33 @@ export type ActivityStep = z.infer<typeof activityStepSchema>;
 const finishedReplySchema = z.object({
   state: z.enum(['done', 'stopped', 'failed']),
   text: z.string(),
+  thinking: z.string().optional(),
   finishedAt: z.iso.datetime(),
   reason: z.string().min(1).optional(),
 });
 
 export type FinishedReply = z.infer<typeof finishedReplySchema>;
+
+const toolCallSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+const toolResultSchema = z.object({
+  callId: z.string().min(1),
+  state: z.enum(['completed', 'failed']),
+  text: z.string().optional(),
+  reason: z.string().min(1).optional(),
+});
+
+const toolHopSchema = z.object({
+  text: z.string(),
+  calls: z.array(toolCallSchema),
+  results: z.array(toolResultSchema),
+});
+
+export type ToolHop = z.infer<typeof toolHopSchema>;
 
 const conversationEntrySchema = z.discriminatedUnion('kind', [
   z.object({
@@ -44,6 +66,7 @@ const conversationEntrySchema = z.discriminatedUnion('kind', [
     promptedAt: z.iso.datetime(),
     workedSeconds: z.number().min(0).optional(),
     activity: z.array(activityStepSchema),
+    hops: z.array(toolHopSchema).optional(),
     reply: finishedReplySchema.optional(),
     traceId: z.string().min(1).optional(),
   }),
@@ -69,6 +92,7 @@ export const showReplyInputSchema = z.object({
   sessionId: z.string().min(1),
   exchangeId: z.string().min(1),
   streamId: z.string().min(1),
+  thinkingStreamId: z.string().min(1).optional(),
 });
 
 export const showContextInputSchema = z.object({

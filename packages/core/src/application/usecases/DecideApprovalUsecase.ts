@@ -81,6 +81,9 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
         subject: request.subject,
         origin: request.origin,
         decidedBy,
+        // The decision resumes through a flow over this fact (ADR-0020): the frozen
+        // payload is what the resuming capability executes, and the audit of the decision.
+        payloadSnapshot: request.payloadSnapshot,
       },
     });
     if (input.decision === 'approve') {

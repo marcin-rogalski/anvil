@@ -282,8 +282,23 @@
             "capability": "chat-ui.showConversation"
           },
           {
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "overflow"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
             "id": "build",
             "capability": "context.build"
+          },
+          {
+            "id": "tools",
+            "capability": "mcp.toolDefinitions"
           },
           {
             "id": "start",
@@ -401,6 +416,16 @@
           },
           {
             "from": {
+              "node": "tools",
+              "output": "tools"
+            },
+            "to": {
+              "node": "start",
+              "input": "tools"
+            }
+          },
+          {
+            "from": {
               "node": "turn",
               "output": "sessionId"
             },
@@ -427,6 +452,16 @@
             "to": {
               "node": "reply",
               "input": "streamId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
+              "output": "thinkingStreamId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "thinkingStreamId"
             }
           },
           {
@@ -487,6 +522,36 @@
             "to": {
               "node": "record",
               "input": "reason"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "calls"
+            },
+            "to": {
+              "node": "record",
+              "input": "calls"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "thinking"
+            },
+            "to": {
+              "node": "record",
+              "input": "thinking"
+            }
+          },
+          {
+            "from": {
+              "node": "tools",
+              "output": "routes"
+            },
+            "to": {
+              "node": "record",
+              "input": "routes"
             }
           },
           {
@@ -638,6 +703,923 @@
               "node": "describe",
               "input": "windowTokens"
             }
+          },
+          {
+            "from": {
+              "node": "turn",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "plan",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "plan",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "plan",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "build",
+              "input": "summary"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.toolRound",
+        "name": "Route the tool calls",
+        "trigger": {
+          "kind": "event",
+          "type": "session.toolCalls"
+        },
+        "nodes": [
+          {
+            "id": "route",
+            "capability": "mcp.handleToolCalls"
+          },
+          {
+            "id": "append",
+            "capability": "sessions.appendToolResults"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "route",
+              "output": "results"
+            },
+            "to": {
+              "node": "append",
+              "input": "results"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.continueTurn",
+        "name": "Continue the turn",
+        "trigger": {
+          "kind": "event",
+          "type": "session.toolRoundComplete"
+        },
+        "nodes": [
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "tools",
+            "capability": "mcp.toolDefinitions"
+          },
+          {
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "overflow"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
+            "id": "build",
+            "capability": "context.build"
+          },
+          {
+            "id": "start",
+            "capability": "provider.startReply"
+          },
+          {
+            "id": "reply",
+            "capability": "chat-ui.showReply"
+          },
+          {
+            "id": "await",
+            "capability": "provider.awaitReply"
+          },
+          {
+            "id": "record",
+            "capability": "sessions.recordReplyOutcome"
+          },
+          {
+            "id": "history2",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show2",
+            "capability": "chat-ui.showConversation"
+          },
+          {
+            "id": "describe",
+            "capability": "context.describe"
+          },
+          {
+            "id": "showContext",
+            "capability": "chat-ui.showContext"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "build",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "build",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "build",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "build",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "build",
+              "output": "model"
+            },
+            "to": {
+              "node": "start",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "build",
+              "output": "messages"
+            },
+            "to": {
+              "node": "start",
+              "input": "messages"
+            }
+          },
+          {
+            "from": {
+              "node": "tools",
+              "output": "tools"
+            },
+            "to": {
+              "node": "start",
+              "input": "tools"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "openExchangeId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
+              "output": "streamId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "streamId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
+              "output": "thinkingStreamId"
+            },
+            "to": {
+              "node": "reply",
+              "input": "thinkingStreamId"
+            }
+          },
+          {
+            "from": {
+              "node": "start",
+              "output": "streamId"
+            },
+            "to": {
+              "node": "await",
+              "input": "streamId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "record",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "openExchangeId"
+            },
+            "to": {
+              "node": "record",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "state"
+            },
+            "to": {
+              "node": "record",
+              "input": "state"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "text"
+            },
+            "to": {
+              "node": "record",
+              "input": "text"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "reason"
+            },
+            "to": {
+              "node": "record",
+              "input": "reason"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "calls"
+            },
+            "to": {
+              "node": "record",
+              "input": "calls"
+            }
+          },
+          {
+            "from": {
+              "node": "await",
+              "output": "thinking"
+            },
+            "to": {
+              "node": "record",
+              "input": "thinking"
+            }
+          },
+          {
+            "from": {
+              "node": "tools",
+              "output": "routes"
+            },
+            "to": {
+              "node": "record",
+              "input": "routes"
+            }
+          },
+          {
+            "from": {
+              "node": "record",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history2",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show2",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show2",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show2",
+              "input": "queuedPrompts"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "describe",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "entries"
+            },
+            "to": {
+              "node": "describe",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "model"
+            },
+            "to": {
+              "node": "describe",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "history2",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "describe",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "model"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "windowTokens"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "layers"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "layers"
+            }
+          },
+          {
+            "from": {
+              "node": "describe",
+              "output": "attachments"
+            },
+            "to": {
+              "node": "showContext",
+              "input": "attachments"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "plan",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "plan",
+              "input": "history"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "contextTokens"
+            },
+            "to": {
+              "node": "plan",
+              "input": "windowTokens"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "model"
+            },
+            "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "build",
+              "input": "summary"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.resumeApprovedCall",
+        "name": "Run the approved call",
+        "trigger": {
+          "kind": "event",
+          "type": "approval.approved",
+          "filter": {
+            "subject": {
+              "kind": "operation",
+              "operationId": "mcp.callTool"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "resume",
+            "capability": "mcp.resumeToolCall"
+          },
+          {
+            "id": "append",
+            "capability": "sessions.appendToolResults"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "resume",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "append",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "exchangeId"
+            },
+            "to": {
+              "node": "append",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "results"
+            },
+            "to": {
+              "node": "append",
+              "input": "results"
+            }
+          },
+          {
+            "from": {
+              "node": "append",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.resumeRejectedCall",
+        "name": "Refuse the rejected call",
+        "trigger": {
+          "kind": "event",
+          "type": "approval.rejected",
+          "filter": {
+            "subject": {
+              "kind": "operation",
+              "operationId": "mcp.callTool"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "resume",
+            "capability": "mcp.resumeToolCall"
+          },
+          {
+            "id": "append",
+            "capability": "sessions.appendToolResults"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "resume",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "append",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "exchangeId"
+            },
+            "to": {
+              "node": "append",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "results"
+            },
+            "to": {
+              "node": "append",
+              "input": "results"
+            }
+          },
+          {
+            "from": {
+              "node": "append",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "chat.resumeExpiredCall",
+        "name": "Refuse the expired call",
+        "trigger": {
+          "kind": "event",
+          "type": "approval.expired",
+          "filter": {
+            "subject": {
+              "kind": "operation",
+              "operationId": "mcp.callTool"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "resume",
+            "capability": "mcp.resumeToolCall"
+          },
+          {
+            "id": "append",
+            "capability": "sessions.appendToolResults"
+          },
+          {
+            "id": "history",
+            "capability": "sessions.getHistory"
+          },
+          {
+            "id": "show",
+            "capability": "chat-ui.showConversation"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "resume",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "append",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "exchangeId"
+            },
+            "to": {
+              "node": "append",
+              "input": "exchangeId"
+            }
+          },
+          {
+            "from": {
+              "node": "resume",
+              "output": "results"
+            },
+            "to": {
+              "node": "append",
+              "input": "results"
+            }
+          },
+          {
+            "from": {
+              "node": "append",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "history",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "show",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "entries"
+            },
+            "to": {
+              "node": "show",
+              "input": "entries"
+            }
+          },
+          {
+            "from": {
+              "node": "history",
+              "output": "queuedPrompts"
+            },
+            "to": {
+              "node": "show",
+              "input": "queuedPrompts"
+            }
           }
         ]
       },
@@ -735,8 +1717,19 @@
             "capability": "sessions.getHistory"
           },
           {
-            "id": "compact",
-            "capability": "context.compact"
+            "id": "plan",
+            "capability": "context.planCompaction",
+            "params": {
+              "mode": "manual"
+            }
+          },
+          {
+            "id": "summarise",
+            "capability": "provider.summarise"
+          },
+          {
+            "id": "commit",
+            "capability": "context.commitCompaction"
           },
           {
             "id": "history",
@@ -762,7 +1755,7 @@
               "output": "sessionId"
             },
             "to": {
-              "node": "compact",
+              "node": "plan",
               "input": "sessionId"
             }
           },
@@ -772,13 +1765,83 @@
               "output": "entries"
             },
             "to": {
-              "node": "compact",
+              "node": "plan",
               "input": "history"
             }
           },
           {
             "from": {
-              "node": "compact",
+              "node": "before",
+              "output": "model"
+            },
+            "to": {
+              "node": "plan",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "model"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "model"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "prompt"
+            },
+            "to": {
+              "node": "summarise",
+              "input": "prompt"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "sessionId"
+            },
+            "to": {
+              "node": "commit",
+              "input": "sessionId"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "replaced"
+            },
+            "to": {
+              "node": "commit",
+              "input": "replaced"
+            }
+          },
+          {
+            "from": {
+              "node": "plan",
+              "output": "fallback"
+            },
+            "to": {
+              "node": "commit",
+              "input": "fallback"
+            }
+          },
+          {
+            "from": {
+              "node": "summarise",
+              "output": "summary"
+            },
+            "to": {
+              "node": "commit",
+              "input": "summary"
+            }
+          },
+          {
+            "from": {
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {
@@ -788,7 +1851,7 @@
           },
           {
             "from": {
-              "node": "compact",
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {
@@ -818,7 +1881,7 @@
           },
           {
             "from": {
-              "node": "compact",
+              "node": "commit",
               "output": "sessionId"
             },
             "to": {

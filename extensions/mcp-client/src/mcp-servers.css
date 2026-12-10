@@ -1,0 +1,24 @@
+.mcp-servers-error {
+  color: var(--anvil-danger);
+  margin: 0 0 8px;
+}
+
+.mcp-servers-row-controls {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.mcp-servers-add {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-start;
+  padding: 8px 0;
+}
+
+.mcp-server-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 360px;
+}

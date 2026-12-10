@@ -7,6 +7,21 @@ export interface OmlxStub {
   close(): Promise<void>;
 }
 
+interface OmlxStubToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly arguments: Record<string, unknown>;
+}
+
+export interface OmlxStubOptions {
+  // The calls the first completion answers with; later completions echo as before, so
+  // the journey reads like a turn whose model stopped calling once the results landed.
+  readonly toolCalls?: readonly OmlxStubToolCall[];
+  // The reasoning streamed as reasoning_content deltas before the reply's words, so a
+  // journey reads a turn whose model thought out loud.
+  readonly thinking?: string;
+}
+
 const WORD_PAUSE_MS = 40;
 
 // The picker's list: stub-chat keeps the journeys at the window the context extension
@@ -33,7 +48,8 @@ const STUB_MODELS = [
 // The oMLX shape the provider reads: server-sent events of deltas, [DONE] at the end.
 // The reply echoes the last user message word by word, as the old stub provider did, so
 // the journeys keep their expectations without a model. Tests never reach a third party.
-export async function startOmlxStub(): Promise<OmlxStub> {
+export async function startOmlxStub(options: OmlxStubOptions = {}): Promise<OmlxStub> {
+  let completions = 0;
   const server: Server = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -49,10 +65,64 @@ export async function startOmlxStub(): Promise<OmlxStub> {
       body += chunk;
     });
     req.on('end', () => {
+      const parsed = JSON.parse(body) as {
+        stream?: boolean;
+        messages?: { role: string; content: string }[];
+      };
+      if (parsed.stream !== true) {
+        // The non-streaming completion the summarisation call reads. The summary stays short
+        // on purpose: compaction only helps the plan when what replaces the turns is smaller.
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            choices: [
+              { message: { role: 'assistant', content: 'The earlier turns are summarised.' } },
+            ],
+          }),
+        );
+        return;
+      }
+      const scripted = completions === 0 ? options.toolCalls : undefined;
+      completions += 1;
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (scripted !== undefined) {
+        // The call arrives the way the vendor sends it: id and name whole, the arguments
+        // split across two deltas, so the provider reassembles fragments in the journey.
+        scripted.forEach((call, index) => {
+          const raw = JSON.stringify(call.arguments);
+          const half = Math.ceil(raw.length / 2);
+          const head = {
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index,
+                      id: call.id,
+                      type: 'function',
+                      function: { name: call.name, arguments: raw.slice(0, half) },
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+          const tail = {
+            choices: [
+              { delta: { tool_calls: [{ index, function: { arguments: raw.slice(half) } }] } },
+            ],
+          };
+          res.write(`data: ${JSON.stringify(head)}\n\n`);
+          res.write(`data: ${JSON.stringify(tail)}\n\n`);
+        });
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
       const messages = JSON.parse(body).messages as { role: string; content: string }[];
       const lastUser = [...messages].reverse().find((message) => message.role === 'user');
       const words = `Echo of "${lastUser?.content ?? ''}" from the local stub.`.split(' ');
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const thoughts = options.thinking === undefined ? [] : options.thinking.split(' ');
       let timer: NodeJS.Timeout | undefined;
       const speak = (index: number): void => {
         const delta = index === 0 ? words[0] : ` ${words[index]}`;
@@ -64,7 +134,19 @@ export async function startOmlxStub(): Promise<OmlxStub> {
         }
         timer = setTimeout(() => speak(index + 1), WORD_PAUSE_MS);
       };
-      speak(0);
+      const think = (index: number): void => {
+        const delta = index === 0 ? thoughts[0] : ` ${thoughts[index]}`;
+        res.write(
+          `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: delta } }] })}\n\n`,
+        );
+        if (index + 1 >= thoughts.length) {
+          speak(0);
+          return;
+        }
+        timer = setTimeout(() => think(index + 1), WORD_PAUSE_MS);
+      };
+      if (thoughts.length === 0) speak(0);
+      else think(0);
       // The request's own close fires as soon as the body is read, so only the response
       // knows whether the client went away before the last word.
       res.on('close', () => {

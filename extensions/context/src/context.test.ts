@@ -64,6 +64,113 @@ describe('context extension', () => {
     expect(result.tokensUsed).toBeGreaterThan(0);
   });
 
+  it('context.build renders the tool-call hops with the results under them', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: 'Let me check',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [{ callId: 'call-1', state: 'completed' as const, text: '3' }],
+              },
+            ],
+            reply: {
+              state: 'done' as const,
+              text: 'The sum is 3',
+              finishedAt: '2026-12-09T10:00:05.000Z',
+            },
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages.slice(1)).toEqual([
+      { role: 'user', content: 'Add 1 and 2' },
+      {
+        role: 'assistant',
+        content: 'Let me check',
+        toolCalls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+      },
+      { role: 'tool', content: '3', toolCallId: 'call-1' },
+      { role: 'assistant', content: 'The sum is 3' },
+    ]);
+  });
+
+  it('context.build sends a refusal reason as the tool message the model reads', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: '',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [
+                  {
+                    callId: 'call-1',
+                    state: 'failed' as const,
+                    reason: 'a human rejected the call',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages[3]).toMatchObject({
+      role: 'tool',
+      content: 'a human rejected the call',
+      toolCallId: 'call-1',
+    });
+  });
+
+  it('context.build skips a hop whose calls the results never answered', async () => {
+    const result = await capabilityOf('context.build').run(
+      {
+        sessionId: 's-1',
+        history: [
+          {
+            kind: 'exchange' as const,
+            id: 'e-1',
+            prompt: 'Add 1 and 2',
+            promptedAt: '2026-12-09T10:00:00.000Z',
+            activity: [],
+            hops: [
+              {
+                text: 'Let me check',
+                calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
+                results: [],
+              },
+            ],
+            reply: {
+              state: 'done' as const,
+              text: 'Done',
+              finishedAt: '2026-12-09T10:00:05.000Z',
+            },
+          },
+        ],
+      },
+      contextFor([]),
+    );
+    expect(result.messages.map((message) => message.role)).toEqual(['system', 'user', 'assistant']);
+  });
+
   it('context.describe answers the same plan with its layers', async () => {
     const ctx = contextFor([], {
       triggerFact: {
@@ -282,35 +389,148 @@ describe('context extension', () => {
     expect(result.tokensUsed).toBeLessThan(described.windowTokens);
   });
 
-  it('context.compact records the summary of the exchanges since the last compaction', async () => {
+  it('context.build folds with the summary the model wrote when one arrives', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    const result = await capabilityOf('context.compact').run(
+    const overflowing = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: {
+          state: 'done' as const,
+          text: `Reply ${index + 1} ${'y'.repeat(900)}`,
+          finishedAt: '2026-12-09T10:00:05.000Z',
+        },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: 'Does it fit now?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history: overflowing, summary: 'The user asked about twenty turns.' },
+      contextFor(emitted),
+    );
+    expect(emitted).toEqual([
+      {
+        type: 'context.compacted',
+        payload: {
+          sessionId: 's-1',
+          replaced: 20,
+          summary: 'The user asked about twenty turns.',
+          keptExchangeId: 'e-current',
+        },
+      },
+    ]);
+    expect(result.messages.some((message) => message.content.includes('The user asked'))).toBe(
+      true,
+    );
+    expect(result.messages.at(-1)).toMatchObject({ role: 'user', content: 'Does it fit now?' });
+  });
+
+  it('context.planCompaction folds every turn but the one in flight when the plan overflows', async () => {
+    const overflowing = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        kind: 'exchange' as const,
+        id: `e-${index + 1}`,
+        prompt: `Turn ${index + 1} ${'x'.repeat(900)}`,
+        promptedAt: '2026-12-09T10:00:00.000Z',
+        activity: [],
+        reply: { state: 'done' as const, text: 'ok', finishedAt: '2026-12-09T10:00:05.000Z' },
+      })),
+      {
+        kind: 'exchange' as const,
+        id: 'e-current',
+        prompt: 'Does it fit?',
+        promptedAt: '2026-12-09T10:01:00.000Z',
+        activity: [],
+        reply: undefined,
+      },
+    ];
+    const result = await capabilityOf('context.planCompaction').run(
+      {
+        sessionId: 's-1',
+        history: overflowing,
+        model: 'chosen-model',
+        windowTokens: 100,
+        mode: 'overflow',
+      },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(true);
+    expect(result.model).toBe('chosen-model');
+    expect(result.replaced).toBe(20);
+    expect(result.prompt).toContain('Turn 1');
+    // The turn in flight is kept, not folded, so the prompt never carries its question.
+    expect(result.prompt).not.toContain('Does it fit?');
+    expect(result.fallback).toContain('Turn 1');
+  });
+
+  it('context.planCompaction asks for nothing while the plan still fits', async () => {
+    const result = await capabilityOf('context.planCompaction').run(
+      { sessionId: 's-1', history, mode: 'overflow' },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(false);
+    // No model named: the plan answers with the extension's own, the same default context.build holds.
+    expect(result.model).toBe('anvil-stub');
+    expect(result.replaced).toBe(0);
+    expect(result.prompt).toBe('');
+  });
+
+  it('context.planCompaction folds every turn since the last compaction on demand', async () => {
+    const result = await capabilityOf('context.planCompaction').run(
       {
         sessionId: 's-1',
         history: [
           ...history,
-          { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'They said hello' },
+          { kind: 'compacted' as const, id: 'c-3', replaced: 1, summary: 'They said hello' },
           { ...history[0], id: 'e-2', prompt: 'And now?' },
         ],
+        mode: 'manual',
       },
+      contextFor([]),
+    );
+    expect(result.needed).toBe(true);
+    expect(result.replaced).toBe(1);
+    expect(result.prompt).toContain('And now?');
+  });
+
+  it('context.commitCompaction records the summary the model wrote', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 2, summary: 'The model summary.', fallback: 'mechanical' },
       contextFor(emitted),
     );
-    expect(result.replaced).toBe(1);
+    expect(result.summary).toBe('The model summary.');
     expect(emitted).toEqual([
       {
         type: 'context.compacted',
-        payload: { sessionId: 's-1', replaced: 1, summary: expect.stringContaining('And now?') },
+        payload: { sessionId: 's-1', replaced: 2, summary: 'The model summary.' },
       },
     ]);
   });
 
-  it('context.compact records nothing when there is nothing to compact', async () => {
+  it('context.commitCompaction falls back to the mechanical summary when the model said nothing', async () => {
     const emitted: { type: string; payload: unknown }[] = [];
-    const result = await capabilityOf('context.compact').run(
-      {
-        sessionId: 's-1',
-        history: [...history, { kind: 'compacted', id: 'c-3', replaced: 1, summary: 'Done' }],
-      },
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 1, summary: '', fallback: 'Compacted 1 exchange' },
+      contextFor(emitted),
+    );
+    expect(result.summary).toBe('Compacted 1 exchange');
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('context.commitCompaction records nothing when there is nothing to compact', async () => {
+    const emitted: { type: string; payload: unknown }[] = [];
+    const result = await capabilityOf('context.commitCompaction').run(
+      { sessionId: 's-1', replaced: 0, summary: '', fallback: '' },
       contextFor(emitted),
     );
     expect(result.replaced).toBe(0);

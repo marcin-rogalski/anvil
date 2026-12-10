@@ -222,6 +222,7 @@ describe('DecideApprovalUsecase', () => {
       subject: flowRevision(),
       origin: agent,
       decidedBy: { kind: 'human' },
+      payloadSnapshot: { revisionId: 'rev-2' },
     });
   });
 
@@ -242,7 +243,11 @@ describe('DecideApprovalUsecase', () => {
       types: ['approval.approved'],
       traceId: 'trace-gate',
     });
-    expect(fact?.payload).toMatchObject({ approvalId: request.id, decidedBy: { kind: 'human' } });
+    expect(fact?.payload).toMatchObject({
+      approvalId: request.id,
+      decidedBy: { kind: 'human' },
+      payloadSnapshot: { revisionId: 'rev-2' },
+    });
   });
 
   it('executes the frozen action under human authority when an agent decided', async () => {

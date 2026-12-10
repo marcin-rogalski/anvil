@@ -22,6 +22,7 @@ import type { RevokeExtensionPort } from './application/ports/usecases/RevokeExt
 import type { SaveAppPreferencesPort } from './application/ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from './application/ports/usecases/SaveExtensionSettingsPort';
 import type { SaveFlowPort } from './application/ports/usecases/SaveFlowPort';
+import type { SearchFactsPort } from './application/ports/usecases/SearchFactsPort';
 import type { StartFlowRunPort } from './application/ports/usecases/StartFlowRunPort';
 import { ApprovalGateService } from './application/services/ApprovalGateService';
 import { EventBus } from './application/services/EventBus';
@@ -54,6 +55,7 @@ import { RevokeExtensionUsecase } from './application/usecases/RevokeExtensionUs
 import { SaveAppPreferencesUsecase } from './application/usecases/SaveAppPreferencesUsecase';
 import { SaveExtensionSettingsUsecase } from './application/usecases/SaveExtensionSettingsUsecase';
 import { SaveFlowUsecase } from './application/usecases/SaveFlowUsecase';
+import { SearchFactsUsecase } from './application/usecases/SearchFactsUsecase';
 import { StartFlowRunUsecase } from './application/usecases/StartFlowRunUsecase';
 import { SYSTEM_PING } from './domain/FactType';
 import { UnprocessedProjection } from './domain/UnprocessedProjection';
@@ -64,6 +66,7 @@ type Driven = ReturnType<typeof composedDriven>;
 export function composedUsecases(driven: Driven): {
   recordEvent: RecordEventPort;
   listFacts: ListFactsPort;
+  searchFacts: SearchFactsPort;
   approvalGate: ApprovalGateService;
   eventBus: EventBus;
   streamRegistry: StreamRegistry;
@@ -124,6 +127,7 @@ export function composedUsecases(driven: Driven): {
     streams: streamRegistry,
     eventLog: driven.eventLog,
     settings: getExtensionSettings,
+    approvals: requestApproval,
   });
   const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
   const runRegistry = new RunRegistry();
@@ -188,6 +192,7 @@ export function composedUsecases(driven: Driven): {
   return {
     recordEvent,
     listFacts: new ListFactsUsecase({ eventLog: driven.eventLog }),
+    searchFacts: new SearchFactsUsecase({ eventLog: driven.eventLog }),
     approvalGate,
     eventBus,
     streamRegistry,

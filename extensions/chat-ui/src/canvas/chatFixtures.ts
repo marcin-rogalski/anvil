@@ -136,6 +136,7 @@ export const CONVERSATION_FIXTURES: ConversationEntry[] = [
 export const LIVE_REPLY_FIXTURE = {
   exchangeId: 'e-4',
   text: 'Yesterday: one dropped webhook, recovered at 06:12',
+  thinking: 'Weighing the dropped webhook against the log before answering.',
 };
 
 export const QUEUED_PROMPT_FIXTURES: ShowConversationInput['queuedPrompts'] = [

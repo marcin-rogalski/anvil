@@ -280,6 +280,9 @@ test('the session compacts itself when the plan no longer fits the window', asyn
     const compacted = await listFacts(window, ['context.compacted']);
     expect(compacted).toHaveLength(1);
     expect(compacted[0]?.payload.replaced).toBe(1);
+    // The summary is the one the model wrote, not the mechanical fold: the stub answers a
+    // fixed line for a non-streaming completion, and that line is what the compaction kept.
+    expect(compacted[0]?.payload.summary).toBe('The earlier turns are summarised.');
 
     // The turn the compaction kept survives into the next plan: the meter grows past the
     // post-compaction reading by the new turn. Without the kept turn in the plan it shrinks.
@@ -504,6 +507,42 @@ test('the model picker picks a model and the plan compacts to its window', async
     await picker.click();
     await window.getByRole('menuitemradio', { name: /stub-chat/ }).click();
     await expect(window.getByText('8,192', { exact: false })).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await app.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});
+
+test('the reasoning streams beside the reply and folds to one row', async () => {
+  test.setTimeout(120_000);
+  const home = makeHome();
+  const thought = 'The model weighs the webhook against the log before answering.';
+  const stub = await startOmlxStub({ thinking: thought });
+  const app = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, stub);
+    await openSurface(window, 'Chat');
+    const conversation = window.getByRole('log', { name: 'Conversation', exact: true });
+
+    await send(window, 'What happened yesterday?');
+    // The fold shows while the turn works, under its live label.
+    await expect(conversation.locator('.cv-thinking-toggle')).toContainText('Thinking…', {
+      timeout: 20_000,
+    });
+    await expect(
+      conversation.getByText(replyTo('What happened yesterday?'), { exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
+
+    // The finished turn keeps the fold: "Thought", opening to what was thought, and the
+    // completed fact carries it, so the fold survives a restart.
+    const fold = conversation.locator('.cv-thinking-toggle');
+    await expect(fold).toContainText('Thought', { timeout: 20_000 });
+    await fold.click();
+    await expect(conversation.locator('.cv-thinking-text')).toHaveText(thought);
+    const completed = await listFacts(window, ['session.reply.completed']);
+    expect(completed[0]?.payload.thinking).toBe(thought);
   } finally {
     await app.close();
     await stub.close();

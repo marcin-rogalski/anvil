@@ -9,7 +9,12 @@ import {
 } from '../../domain/FactType';
 import { FactTypeRegistry } from '../../domain/FactTypeRegistry';
 import { LOG_SOURCE, SourceRegistry } from '../../domain/SourceRegistry';
-import type { EventLogPort, EventQuery, NewFact } from '../ports/adapters/EventLogPort';
+import type {
+  EventLogPort,
+  EventQuery,
+  FactSearchHit,
+  NewFact,
+} from '../ports/adapters/EventLogPort';
 import { RecordEventUsecase } from './RecordEventUsecase';
 
 class FakeEventLog implements EventLogPort {
@@ -30,6 +35,10 @@ class FakeEventLog implements EventLogPort {
     };
     this.appended.push(stored);
     return stored;
+  }
+
+  async search(): Promise<FactSearchHit[]> {
+    return [];
   }
 
   async query(_query: EventQuery): Promise<Fact[]> {

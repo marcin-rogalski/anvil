@@ -45,7 +45,7 @@ const STREAM_STATES: readonly {
   },
   {
     title: 'Streaming',
-    note: 'The row names the step in flight; the cursor marks the live tail.',
+    note: 'The row names the step in flight; the cursor marks the live tail; the reasoning folds to its own row.',
     entries: entriesById('e-4'),
   },
   {

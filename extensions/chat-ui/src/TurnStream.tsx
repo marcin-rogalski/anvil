@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Icon } from '@anvil/ui';
-import type { ActivityStep, ConversationEntry, FinishedReply } from './ChatUiPort';
+import { Icon, MarkdownText } from '@anvil/ui';
+import type { ActivityStep, ConversationEntry, FinishedReply, ToolHop } from './ChatUiPort';
 
 type Exchange = Extract<ConversationEntry, { kind: 'exchange' }>;
 
-/** A reply still arriving: the text so far, for the exchange it answers. */
+/** A reply still arriving: the text so far and the reasoning thought so far, for the
+ * exchange it answers. */
 export interface LiveReply {
   readonly exchangeId: string;
   readonly text: string;
+  readonly thinking: string | undefined;
 }
 
 const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -38,6 +40,7 @@ export function TurnStream({
             key={entry.id}
             exchange={entry}
             liveText={liveReply?.exchangeId === entry.id ? liveReply.text : undefined}
+            liveThinking={liveReply?.exchangeId === entry.id ? liveReply.thinking : undefined}
             isActivityOpen={isActivityOpen}
             onViewTrace={onViewTrace}
             onRetry={() => onRetry(entry.id)}
@@ -51,18 +54,24 @@ export function TurnStream({
 function ExchangeItem({
   exchange,
   liveText,
+  liveThinking,
   isActivityOpen,
   onViewTrace,
   onRetry,
 }: {
   exchange: Exchange;
   liveText: string | undefined;
+  liveThinking: string | undefined;
   isActivityOpen: boolean;
   onViewTrace: (traceId: string) => void;
   onRetry: () => void;
 }) {
   const isWorking = exchange.reply === undefined;
   const traceId = exchange.traceId;
+  // The live thought wins while the exchange works; the fold then falls back to the one
+  // the finished reply recorded.
+  const thinking =
+    liveThinking === undefined || liveThinking === '' ? exchange.reply?.thinking : liveThinking;
   return (
     <li className="cv-exchange">
       <p className="cv-prompt">{exchange.prompt}</p>
@@ -74,6 +83,12 @@ function ExchangeItem({
           isInitiallyOpen={isActivityOpen}
         />
       )}
+      {exchange.hops !== undefined && exchange.hops.length > 0 ? (
+        <ToolPath hops={exchange.hops} />
+      ) : null}
+      {thinking === undefined || thinking === '' ? null : (
+        <ThinkingFold thinking={thinking} isLive={isWorking} />
+      )}
       {exchange.reply !== undefined ? (
         <Reply
           reply={exchange.reply}
@@ -83,13 +98,92 @@ function ExchangeItem({
       ) : null}
       {isWorking && liveText !== undefined ? (
         <div className="cv-reply" data-state="streaming" aria-busy="true">
-          <p className="cv-reply-text">
-            {liveText}
-            <span className="anvil-message-cursor" aria-hidden="true" />
-          </p>
+          <MarkdownText className="cv-reply-text" text={liveText} streaming />
         </div>
       ) : null}
     </li>
+  );
+}
+
+// The reasoning folds to one row so a thinking turn reads as its prompt and reply; opening
+// the row shows the thought, live while the exchange works and after it when recorded.
+function ThinkingFold({ thinking, isLive }: { thinking: string; isLive: boolean }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div className="cv-thinking">
+      <button
+        type="button"
+        className="cv-thinking-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        {isLive ? <span className="cv-activity-pulse" aria-hidden="true" /> : null}
+        <span>{isLive ? 'Thinking…' : 'Thought'}</span>
+        <Icon name="chevron" size={12} />
+      </button>
+      {isOpen ? <p className="cv-thinking-text">{thinking}</p> : null}
+    </div>
+  );
+}
+
+// The tool path folds to one row between the turns so a long exchange reads as its prompts
+// and replies; opening it shows the words the model spoke with each hop and the calls under
+// them — waiting, the result text, or the refusal reason.
+function ToolPath({ hops }: { hops: readonly ToolHop[] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const calls = hops.flatMap((hop) => hop.calls);
+  const names = [...new Set(calls.map((call) => call.name))];
+  const isWorking = hops.some((hop) =>
+    hop.calls.some((call) => !hop.results.some((result) => result.callId === call.id)),
+  );
+  const label = isWorking
+    ? `Working · ${names.join(', ')}`
+    : `Used ${calls.length} ${calls.length === 1 ? 'call' : 'calls'}${
+        names.length === 0 ? '' : ` · ${names.join(', ')}`
+      }`;
+  return (
+    <div className="cv-tool-fold">
+      <button
+        type="button"
+        className="cv-tool-fold-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span>{label}</span>
+        <Icon name="chevron" size={12} />
+      </button>
+      {isOpen ? (
+        <ol className="cv-tool-path">
+          {hops.map((hop, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the hop order is a fixed record
+            <li key={index} className="cv-tool-hop">
+              {hop.text === '' ? null : <p className="cv-hop-text">{hop.text}</p>}
+              <ul className="cv-tool-calls">
+                {hop.calls.map((call) => {
+                  const result = hop.results.find((one) => one.callId === call.id);
+                  return (
+                    <li
+                      key={call.id}
+                      className="cv-tool-call"
+                      data-state={result?.state ?? 'waiting'}
+                    >
+                      <span className="cv-step-name cv-step-call">{call.name}</span>
+                      <span className="cv-step-meta">
+                        {result === undefined
+                          ? 'waiting'
+                          : result.state === 'completed'
+                            ? (result.text ?? '')
+                            : (result.reason ?? 'The call failed.')}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
   );
 }
 
@@ -188,7 +282,7 @@ function Reply({
     );
   return (
     <div className="cv-reply" data-state={reply.state}>
-      <p className="cv-reply-text">{reply.text}</p>
+      <MarkdownText className="cv-reply-text" text={reply.text} />
       {reply.state === 'done' ? (
         <p className="cv-reply-meta">
           {clockFormat.format(Date.parse(reply.finishedAt))}

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BusMessage } from '../../domain/BusMessage';
 import type { Fact } from '../../domain/Fact';
-import type { EventLogPort, EventQuery, NewFact } from '../ports/adapters/EventLogPort';
+import type {
+  EventLogPort,
+  EventQuery,
+  FactSearchHit,
+  NewFact,
+} from '../ports/adapters/EventLogPort';
 import type {
   RecordEventInput,
   RecordEventPort,
@@ -73,6 +78,10 @@ class FakeEventLog implements EventLogPort {
     };
     this.facts.push(stored);
     return stored;
+  }
+
+  async search(): Promise<FactSearchHit[]> {
+    return [];
   }
 
   async query(query: EventQuery): Promise<Fact[]> {

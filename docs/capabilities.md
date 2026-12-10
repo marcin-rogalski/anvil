@@ -140,6 +140,7 @@ ctx.set('draft', partial); // ephemeral state, scoped to the run
 ctx.emit(fact); // durable — logged, trace-linked
 ctx.broadcast(signal); // ephemeral — bus only
 ctx.feedViews({ key, data }); // ephemeral — to the owning extension's open views
+await ctx.requestApproval({ subject, origin, payloadSnapshot }); // the gate's proposal door
 ```
 
 A capability reads the log through `ctx.listFacts` — the same keyset query the surfaces use
@@ -167,6 +168,11 @@ with its own schema and fails loudly when the option bag is missing.
   a UI extension's port.
 - `emit` vs `broadcast` preserves the fact/signal line (`docs/event-log.md`): blackboard
   state is ephemeral run data; anything durable goes through a fact.
+- `requestApproval` is the proposal door of the approval gate (ADR-0020): an agent-originated
+  proposal of an operation the class map gates becomes a pending request carrying the payload
+  frozen at proposal time, and nothing executes until a human decides. The gate fail-closes
+  operation ids it does not know, and a human origin is refused — the door proposes, it never
+  executes.
 
 ## The provider pattern
 

@@ -310,8 +310,10 @@ set: Icon (a fixed set of named system icons), IconButton (named by `aria-label`
 optional shortcut, pressed state and count Badge), SurfaceTabs (the segmented pill with the
 Settings gear as its last segment), SidebarSection/SidebarItem, SurfaceHeader, StatusChip
 (a footer chip: a dot or an icon and words, never a control), Message/MessageEvent,
-Notice (a polite, non-blocking prompt), Drawer (a titled panel that closes on Escape and can
-widen), SettingsPage/SettingsGroup/SettingsRow and ChoiceGroup.
+MarkdownText (a reply's markdown as a document — lists, headings, quotes, fenced code,
+emphasis and http(s)/mailto links, never raw HTML), Notice (a polite, non-blocking prompt),
+Drawer (a titled panel that closes on Escape and can widen), SettingsPage/SettingsGroup/SettingsRow
+and ChoiceGroup.
 
 A surface that is a canvas draws three more. CanvasSurface fills the content edge to edge.
 FloatingPanel is the one panel for either edge of it, start or end: a title or tabs, header
