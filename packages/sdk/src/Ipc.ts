@@ -63,6 +63,7 @@ const appPreferencesSchema = z
     startMinimized: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
+    alwaysApprovedOperationIds: z.array(z.string().min(1)),
     listenerPort: z.number().int().min(1).max(65535),
   })
   .strict();
@@ -82,6 +83,9 @@ const approvalSchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected', 'expired']),
   traceId: z.string(),
   preferenceChanges: appPreferenceChangesSchema.optional(),
+  // The gate's classification of an operation subject: the views offer grants only where
+  // the gate would honour them, so a humanAlways operation carries no grant path.
+  operationClass: z.enum(['free', 'gated', 'humanAlways']).optional(),
 });
 
 export type ApprovalDto = z.infer<typeof approvalSchema>;
@@ -392,6 +396,7 @@ export const ipcChannels = {
       .object({
         approvalId: z.string().min(1),
         decision: z.enum(['approve', 'reject']),
+        grant: z.enum(['session', 'always']).optional(),
       })
       .strict(),
     response: z

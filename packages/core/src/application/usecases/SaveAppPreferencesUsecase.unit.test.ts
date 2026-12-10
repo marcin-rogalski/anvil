@@ -113,6 +113,7 @@ describe('SaveAppPreferencesUsecase', () => {
         startMinimized: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
+        alwaysApprovedOperationIds: [],
         listenerPort: 8080,
       },
     });

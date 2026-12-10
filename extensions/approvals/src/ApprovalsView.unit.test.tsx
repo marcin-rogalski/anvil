@@ -15,6 +15,7 @@ const preferencesApproval: ApprovalDto = {
   expiresNever: false,
   status: 'pending',
   traceId: 'trace-prefs',
+  operationClass: 'gated',
   preferenceChanges: { theme: 'high-contrast', openAtLogin: true, listenerPort: 8080 },
 };
 
@@ -27,6 +28,7 @@ const revokeApproval: ApprovalDto = {
   expiresNever: false,
   status: 'pending',
   traceId: 'trace-revoke',
+  operationClass: 'humanAlways',
 };
 
 let container: HTMLDivElement;
@@ -67,6 +69,43 @@ describe('ApprovalsView', () => {
       'Open at login: On',
       'Port: 8080',
     ]);
+  });
+
+  it('offers the session and always grants beside a gated operation approval', async () => {
+    const calls: Array<{ channel: string; request: unknown }> = [];
+    setIpcClient({
+      invoke: async (channel: string, request: unknown) => {
+        calls.push({ channel, request });
+        return channel === 'approvals.list'
+          ? { approvals: [preferencesApproval] }
+          : { status: 'decided' };
+      },
+      on: () => () => {},
+    } as unknown as IpcBridge);
+    await act(async () => root.render(<ApprovalsView />));
+    const trigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement | null;
+    expect(trigger).not.toBeNull();
+    await act(async () => trigger?.click());
+    const alwaysItem = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Always approve',
+    );
+    expect(alwaysItem).toBeDefined();
+    await act(async () => alwaysItem?.click());
+    expect(calls).toContainEqual({
+      channel: 'approvals.decide',
+      request: { approvalId: 'approval-prefs', decision: 'approve', grant: 'always' },
+    });
+  });
+
+  it('offers no grants beside an operation the gate always decides itself', async () => {
+    setIpcClient({
+      invoke: async () => ({ approvals: [revokeApproval] }),
+      on: () => () => {},
+    } as unknown as IpcBridge);
+    await act(async () => root.render(<ApprovalsView />));
+    expect(container.querySelector('button[aria-haspopup="menu"]')).toBeNull();
   });
 
   it("shows a proposal's changed description in its diff", async () => {

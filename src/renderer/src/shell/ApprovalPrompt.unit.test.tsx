@@ -128,6 +128,33 @@ describe('ApprovalPrompt', () => {
     expect(items).toEqual(['Theme: Light', 'Expire a waiting request after: Never', 'Port: 8080']);
   });
 
+  it('offers the session and always grants for an operation approval', async () => {
+    await renderPrompt([
+      {
+        ...approval('a', 'app.preferences.save'),
+        subject: { kind: 'operation', operationId: 'app.preferences.save' },
+        operationClass: 'gated',
+      },
+    ]);
+    await act(async () => button('Review the request').click());
+    const trigger = dialog()?.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement | null;
+    expect(trigger).not.toBeNull();
+    await act(async () => trigger?.click());
+    const alwaysItem = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Always approve',
+    );
+    expect(alwaysItem).toBeDefined();
+    await act(async () => alwaysItem?.click());
+    expect(invoke).toHaveBeenCalledWith('approvals.decide', {
+      approvalId: 'a',
+      decision: 'approve',
+      grant: 'always',
+    });
+    expect(dialog()).toBeNull();
+  });
+
   it('shows no Changes entry for an approval that carries no preference changes', async () => {
     await renderPrompt([approval('a', 'morning-digest')]);
     await act(async () => button('Review the request').click());

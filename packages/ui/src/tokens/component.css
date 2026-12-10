@@ -1051,6 +1051,50 @@ button.anvil-list-item-main:focus-visible {
   line-height: 1;
 }
 
+/* menu button: the one-off action beside its chevron, and the menu the chevron opens */
+.anvil-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.anvil-menu {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  min-width: 14rem;
+  margin: 0;
+  padding: var(--anvil-space-1);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-lg);
+  background: var(--anvil-raised);
+  box-shadow: var(--anvil-shadow-sheet);
+}
+
+.anvil-menu-item {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 30px;
+  padding: var(--anvil-space-1) var(--anvil-space-2);
+  border: 0;
+  border-radius: var(--anvil-radius-sm);
+  background: transparent;
+  color: var(--anvil-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anvil-menu-item:hover {
+  background: color-mix(in srgb, var(--anvil-fg) 6%, transparent);
+}
+
+.anvil-menu-item:focus-visible {
+  outline: var(--anvil-ring-width) solid var(--anvil-focus);
+  outline-offset: -2px;
+}
+
 /* skeleton */
 .anvil-skeleton {
   display: block;

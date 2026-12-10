@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, EmptyState, ErrorState, Spinner, Table, Tag } from '@anvil/ui';
+import { Button, Dialog, EmptyState, ErrorState, MenuButton, Spinner, Table, Tag } from '@anvil/ui';
 import { describeAppPreferenceChanges, diffFlows, getEdgeKey, getIpcClient } from '@anvil/sdk';
 import type { ApprovalDto, FlowDiff, FlowEdge, FlowNode } from '@anvil/sdk';
 import './approvals.css';
@@ -91,11 +91,15 @@ export function ApprovalsView() {
 
   const refresh = (): void => setRefreshKey((key) => key + 1);
 
-  const decide = (approval: ApprovalDto, decision: 'approve' | 'reject'): void => {
+  const decide = (
+    approval: ApprovalDto,
+    decision: 'approve' | 'reject',
+    grant?: 'session' | 'always',
+  ): void => {
     setBusyId(approval.id);
     setActionError(undefined);
     getIpcClient()
-      .invoke('approvals.decide', { approvalId: approval.id, decision })
+      .invoke('approvals.decide', { approvalId: approval.id, decision, grant })
       .then((response) => {
         if (response.status === 'refused') {
           setActionError(`${subjectIdOf(approval.subject)}: ${response.reason ?? 'refused'}`);
@@ -213,9 +217,28 @@ export function ApprovalsView() {
                 Diff
               </Button>
             ) : null}
-            <Button variant="primary" loading={busy} onClick={() => decide(approval, 'approve')}>
-              Approve
-            </Button>
+            {approval.subject.kind === 'operation' && approval.operationClass === 'gated' ? (
+              <MenuButton
+                label="Approve"
+                loading={busy}
+                onAction={() => decide(approval, 'approve')}
+                menuLabel={`More ways to approve ${subjectIdOf(approval.subject)}`}
+                items={[
+                  {
+                    label: 'Approve in this session',
+                    onSelect: () => decide(approval, 'approve', 'session'),
+                  },
+                  {
+                    label: 'Always approve',
+                    onSelect: () => decide(approval, 'approve', 'always'),
+                  },
+                ]}
+              />
+            ) : (
+              <Button variant="primary" loading={busy} onClick={() => decide(approval, 'approve')}>
+                Approve
+              </Button>
+            )}
             <Button variant="secondary" loading={busy} onClick={() => decide(approval, 'reject')}>
               Reject
             </Button>

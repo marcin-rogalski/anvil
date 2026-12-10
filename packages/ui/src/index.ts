@@ -20,6 +20,7 @@ export { IconButton } from './components/IconButton/IconButton';
 export { Input, type InputType } from './components/Input/Input';
 export { List, ListGroup, ListItem } from './components/List/List';
 export { MarkdownText } from './components/Markdown/MarkdownText';
+export { MenuButton, type MenuButtonItem } from './components/MenuButton/MenuButton';
 export { Message, MessageEvent, type MessageSpeaker } from './components/Message/Message';
 export { Notice } from './components/Notice/Notice';
 export { NumberField } from './components/NumberField/NumberField';

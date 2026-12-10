@@ -184,6 +184,7 @@ export function composedUsecases(driven: Driven): {
     saveAppPreferences,
     revokeExtension,
     config: driven.approvalConfig,
+    getAppPreferences,
   });
   const listApprovals = new ListApprovalsUsecase({
     gate: approvalGate,

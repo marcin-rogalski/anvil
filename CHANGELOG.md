@@ -34,6 +34,12 @@ detail, this file keeps the digest.
   strong border over the selected background in every theme, so selection reads as a raised
   thumb in any list of regular components — the flows list, the session menu, the settings
   nav — instead of a colour wash alone.
+- A gated operation's Approve button is a split control: the button still approves once,
+  and the chevron beside it offers "Approve in this session" and "Always approve". A
+  session grant lives in the gate's memory; an always grant appends the operation to the
+  app preferences, so the gate stops proposing it. A `humanAlways` operation is never
+  granted, and approvals now carry their operation class on the wire, so the views promise
+  grants only where the gate honours them (deferred epic — approval dropdown, ADR-0021).
 
 ### 2026-12-09
 

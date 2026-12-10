@@ -107,6 +107,32 @@ describe('ApprovalGateService', () => {
     expect(await gate.route('extension.revoke', human)).toEqual({ action: 'execute' });
   });
 
+  it('executes a gated operation the human granted for the session', async () => {
+    const { gate } = setup();
+    gate.grantOperationForSession('extension.settings.save');
+    expect(await gate.route('extension.settings.save', agent)).toEqual({ action: 'execute' });
+  });
+
+  it('executes a gated operation the human always approved in the preferences', async () => {
+    const { gate } = setup(DEFAULT_OPERATION_CLASS_MAP, {
+      approvalExpiryMinutes: 60,
+      alwaysApprovedOperationIds: ['extension.settings.save'],
+    });
+    expect(await gate.route('extension.settings.save', agent)).toEqual({ action: 'execute' });
+  });
+
+  it('never grants a humanAlways operation, however it was granted', async () => {
+    const { gate } = setup(DEFAULT_OPERATION_CLASS_MAP, {
+      approvalExpiryMinutes: 60,
+      alwaysApprovedOperationIds: ['extension.revoke'],
+    });
+    gate.grantOperationForSession('extension.revoke');
+    expect(await gate.route('extension.revoke', agent)).toEqual({
+      action: 'propose',
+      operationClass: 'humanAlways',
+    });
+  });
+
   it('classifies an unknown operation as gated', async () => {
     const { gate } = setup();
     expect(await gate.route('mystery.operation', agent)).toEqual({

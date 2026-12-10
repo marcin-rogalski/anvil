@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dialog, Notice } from '@anvil/ui';
+import { Button, Dialog, MenuButton, Notice } from '@anvil/ui';
 import { describeAppPreferenceChanges, getIpcClient } from '@anvil/sdk';
 import type { ApprovalDto } from '@anvil/sdk';
 import { getApprovalWording, getRefusalMessage } from './approvalWording';
@@ -42,12 +42,16 @@ export function ApprovalPrompt({
     onReview(undefined);
   };
 
-  const decide = (approval: ApprovalDto, decision: 'approve' | 'reject'): void => {
+  const decide = (
+    approval: ApprovalDto,
+    decision: 'approve' | 'reject',
+    grant?: 'session' | 'always',
+  ): void => {
     setDecidingApproval(approval);
     setIsDeciding(true);
     setDecideError(undefined);
     getIpcClient()
-      .invoke('approvals.decide', { approvalId: approval.id, decision })
+      .invoke('approvals.decide', { approvalId: approval.id, decision, grant })
       .then((response) => {
         if (response.status === 'refused') {
           setDecideError(getRefusalMessage(response.reason));
@@ -110,13 +114,32 @@ export function ApprovalPrompt({
               <Button variant="ghost" disabled={isDeciding} onClick={closeReview}>
                 Decide later
               </Button>
-              <Button
-                variant="primary"
-                loading={isDeciding}
-                onClick={() => decide(reviewed, 'approve')}
-              >
-                {reviewWording.approveLabel}
-              </Button>
+              {reviewed.subject.kind === 'operation' && reviewed.operationClass === 'gated' ? (
+                <MenuButton
+                  label={reviewWording.approveLabel}
+                  loading={isDeciding}
+                  onAction={() => decide(reviewed, 'approve')}
+                  menuLabel={`More ways to approve ${reviewWording.subjectId}`}
+                  items={[
+                    {
+                      label: 'Approve in this session',
+                      onSelect: () => decide(reviewed, 'approve', 'session'),
+                    },
+                    {
+                      label: 'Always approve',
+                      onSelect: () => decide(reviewed, 'approve', 'always'),
+                    },
+                  ]}
+                />
+              ) : (
+                <Button
+                  variant="primary"
+                  loading={isDeciding}
+                  onClick={() => decide(reviewed, 'approve')}
+                >
+                  {reviewWording.approveLabel}
+                </Button>
+              )}
             </>
           )
         }

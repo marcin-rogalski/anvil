@@ -51,3 +51,4 @@ new ADR that supersedes the old one and says why.
 | 0018 | Sessions are facts; fork and resume replay them                 | Accepted |
 | 0019 | MCP client: an extension that hand-writes the protocol subset   | Accepted |
 | 0020 | The tool loop iterates through facts; proposals gain a surface  | Accepted |
+| 0021 | Grants exempt gated operations from the gate's proposals        | Accepted |

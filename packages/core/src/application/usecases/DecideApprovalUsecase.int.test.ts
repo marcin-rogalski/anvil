@@ -7,7 +7,9 @@ import type {
   ApprovalRequest,
   ApprovalSubject,
 } from '../../domain/ApprovalRequest';
+import { DEFAULT_APP_PREFERENCES } from '../../domain/AppPreferences';
 import { composedDriven } from '../../composedDriven';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { FlowRevision } from '../ports/adapters/FlowStorePort';
 import type {
   ActivateRevisionInput,
@@ -52,11 +54,13 @@ function revisionOf(revisionId: string): FlowRevision {
 describe('DecideApprovalUsecase', () => {
   let directory: string;
   let driven: ReturnType<typeof composedDriven>;
+  let gate: ApprovalGateService;
   let decide: DecideApprovalUsecase;
   let activated: ActivateRevisionInput[];
   let settingsCalls: SaveExtensionSettingsInput[];
   let revoked: RevokeExtensionInput[];
   let preferenceCalls: SaveAppPreferencesInput[];
+  let alwaysApprovedIds: string[];
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'anvil-decide-'));
@@ -67,7 +71,7 @@ describe('DecideApprovalUsecase', () => {
       sourceRegistry: driven.sourceRegistry,
     });
     const bus = new EventBus(recordEvent);
-    const gate = new ApprovalGateService({
+    gate = new ApprovalGateService({
       config: driven.approvalConfig,
       requests: driven.approvalRequests,
       bus,
@@ -77,6 +81,12 @@ describe('DecideApprovalUsecase', () => {
     settingsCalls = [];
     revoked = [];
     preferenceCalls = [];
+    alwaysApprovedIds = [];
+    const getAppPreferences: GetAppPreferencesPort = {
+      async getAppPreferences() {
+        return { ...DEFAULT_APP_PREFERENCES, alwaysApprovedOperationIds: alwaysApprovedIds };
+      },
+    };
     const activateRevision: ActivateRevisionPort = {
       async activateRevision(input) {
         activated.push(input);
@@ -114,6 +124,7 @@ describe('DecideApprovalUsecase', () => {
       saveAppPreferences,
       revokeExtension,
       config: driven.approvalConfig,
+      getAppPreferences,
     });
   });
 
@@ -344,5 +355,62 @@ describe('DecideApprovalUsecase', () => {
     expect(settingsCalls).toHaveLength(0);
     expect(revoked).toHaveLength(0);
     expect(preferenceCalls).toHaveLength(0);
+  });
+
+  it('grants an operation for the session on an approved operation', async () => {
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'extension.settings.save' },
+      origin: agent,
+      payloadSnapshot: {},
+      traceId: 'trace-gate',
+    });
+    await decide.decideApproval({ approvalId: request.id, decision: 'approve', grant: 'session' });
+    expect(await gate.route('extension.settings.save', agent)).toEqual({ action: 'execute' });
+    expect(preferenceCalls).toHaveLength(0);
+  });
+
+  it('saves an always grant as an app preference append under the decision', async () => {
+    alwaysApprovedIds.push('other.operation');
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'extension.settings.save' },
+      origin: agent,
+      payloadSnapshot: {},
+      traceId: 'trace-gate',
+    });
+    await decide.decideApproval({ approvalId: request.id, decision: 'approve', grant: 'always' });
+    expect(preferenceCalls).toEqual([
+      {
+        changes: { alwaysApprovedOperationIds: ['other.operation', 'extension.settings.save'] },
+        origin: { kind: 'human' },
+        traceId: 'trace-gate',
+      },
+    ]);
+  });
+
+  it('skips an always grant the preferences already hold', async () => {
+    alwaysApprovedIds.push('extension.settings.save');
+    const request = await seed({
+      subject: { kind: 'operation', operationId: 'extension.settings.save' },
+      origin: agent,
+      payloadSnapshot: {},
+      traceId: 'trace-gate',
+    });
+    await decide.decideApproval({ approvalId: request.id, decision: 'approve', grant: 'always' });
+    expect(preferenceCalls).toHaveLength(0);
+  });
+
+  it('attaches no grant to a decision whose subject is not an operation', async () => {
+    const request = await seed({
+      subject: flowRevision(),
+      origin: agent,
+      payloadSnapshot: { revisionId: 'rev-2' },
+      traceId: 'trace-gate',
+    });
+    await decide.decideApproval({ approvalId: request.id, decision: 'approve', grant: 'always' });
+    expect(preferenceCalls).toHaveLength(0);
+    expect(await gate.route('flow.activate', agent)).toEqual({
+      action: 'propose',
+      operationClass: 'gated',
+    });
   });
 });
