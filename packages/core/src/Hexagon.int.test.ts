@@ -480,6 +480,79 @@ describe('the event-log hexagon', () => {
       expect(result).toEqual({ status: 'invoked', output: { latest: { note: 'newest' } } });
     });
 
+    it('stamps the contributing extension onto a tool the call context registers', async () => {
+      driven.capabilityRegistry.register({
+        ...defineCapability({
+          id: 'test.tool.contributor',
+          description: 'Contributes a tool through the call context.',
+          input: z.object({}),
+          output: z.object({ contributed: z.string() }),
+          run: (_input, ctx): { contributed: string } => {
+            ctx.registerTool({
+              name: 'srv-1--add',
+              description: 'Adds two numbers.',
+              serverId: 'srv-1',
+              tool: 'add',
+              trustClass: 'free',
+            });
+            return { contributed: 'srv-1--add' };
+          },
+        }),
+        extensionId: 'test.extension',
+      });
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.tool.contributor',
+        input: {},
+        traceId: 'trace-tool',
+        grantedPermissions: [],
+      });
+
+      expect(result.status).toBe('invoked');
+      expect(driven.toolRegistry.get('srv-1--add')).toMatchObject({
+        name: 'srv-1--add',
+        description: 'Adds two numbers.',
+        serverId: 'srv-1',
+        tool: 'add',
+        trustClass: 'free',
+        extensionId: 'test.extension',
+      });
+    });
+
+    it('reads and withdraws contributed tools through the call context', async () => {
+      driven.toolRegistry.register({
+        name: 'srv-2--echo',
+        serverId: 'srv-2',
+        tool: 'echo',
+        trustClass: 'free',
+        extensionId: 'test.extension',
+      });
+      driven.capabilityRegistry.register({
+        ...defineCapability({
+          id: 'test.tool.reader',
+          description: 'Reads a contributed tool, then withdraws it.',
+          input: z.object({}),
+          output: z.object({ seen: z.unknown(), gone: z.unknown() }),
+          run: (_input, ctx): { seen: unknown; gone: unknown } => {
+            const seen = ctx.getTool('srv-2--echo');
+            ctx.unregisterTool('srv-2--echo');
+            return { seen: seen?.tool, gone: ctx.getTool('srv-2--echo') };
+          },
+        }),
+        extensionId: 'test.extension',
+      });
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.tool.reader',
+        input: {},
+        traceId: 'trace-tool-read',
+        grantedPermissions: [],
+      });
+
+      expect(result).toEqual({ status: 'invoked', output: { seen: 'echo', gone: undefined } });
+      expect(driven.toolRegistry.get('srv-2--echo')).toBeUndefined();
+    });
+
     it('rejects invalid input as a fact, not past the gate', async () => {
       const result = await usecases.invokeCapability.invokeCapability({
         capabilityId: 'system.echo',

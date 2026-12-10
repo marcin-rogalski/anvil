@@ -13,6 +13,7 @@ import { CAPABILITY_SOURCE } from '../../domain/SourceRegistry';
 import { toViewFeedSignal } from '../../domain/ViewFeed';
 import type { CapabilityRegistryPort } from '../ports/adapters/CapabilityRegistryPort';
 import type { EventLogPort } from '../ports/adapters/EventLogPort';
+import type { ToolRegistryPort } from '../ports/adapters/ToolRegistryPort';
 import type { GetExtensionSettingsPort } from '../ports/usecases/GetExtensionSettingsPort';
 import type {
   InvokeCapabilityInput,
@@ -32,6 +33,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
   readonly #eventLog: EventLogPort;
   readonly #settings: GetExtensionSettingsPort;
   readonly #approvals: RequestApprovalPort;
+  readonly #tools: ToolRegistryPort;
 
   constructor(deps: {
     registry: CapabilityRegistryPort;
@@ -40,6 +42,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     eventLog: EventLogPort;
     settings: GetExtensionSettingsPort;
     approvals: RequestApprovalPort;
+    tools: ToolRegistryPort;
   }) {
     this.#registry = deps.registry;
     this.#bus = deps.bus;
@@ -47,6 +50,7 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
     this.#eventLog = deps.eventLog;
     this.#settings = deps.settings;
     this.#approvals = deps.approvals;
+    this.#tools = deps.tools;
   }
 
   async invokeCapability(input: InvokeCapabilityInput): Promise<InvokeCapabilityResult> {
@@ -123,6 +127,21 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           throw new Error(`${capabilityId} belongs to no extension, so it has no views to feed`);
         this.#bus.broadcast(toViewFeedSignal({ extensionId, key: update.key, data: update.data }));
       },
+      registerTool: (tool) => {
+        this.#tools.register({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          serverId: tool.serverId,
+          tool: tool.tool,
+          trustClass: tool.trustClass,
+          extensionId: capability.extensionId,
+        });
+      },
+      unregisterTool: (name) => {
+        this.#tools.unregister(name);
+      },
+      getTool: (name) => this.#tools.get(name),
       openStream: (streamInput) =>
         this.#streams.openStream({
           traceId: input.traceId,

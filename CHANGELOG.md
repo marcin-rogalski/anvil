@@ -40,6 +40,12 @@ detail, this file keeps the digest.
   app preferences, so the gate stops proposing it. A `humanAlways` operation is never
   granted, and approvals now carry their operation class on the wire, so the views promise
   grants only where the gate honours them (deferred epic — approval dropdown, ADR-0021).
+- The core gained a tool registry: extensions contribute tools at runtime through the call
+  context — `ctx.registerTool`, `ctx.unregisterTool`, `ctx.getTool` — and a tool call
+  resolves its name there instead of trusting a routing table the caller could shape. The
+  MCP client aggregates every server's listing into the registry and withdraws a server's
+  tools when it is disabled, fails or leaves the settings; unloading an extension withdraws
+  the tools it contributed (deferred epic — tools through the MCP client, ADR-0022).
 
 ### 2026-12-09
 

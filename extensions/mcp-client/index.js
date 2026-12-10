@@ -224,6 +224,34 @@ function timeoutMsFor(method) {
 
 const connections = new Map();
 const lastConnectionStates = new Map();
+// The names each server has contributed to the core registry, so a failed or disabled
+// server withdraws exactly what it added.
+const contributedNames = new Map();
+
+function withdrawServerTools(ctx, serverId) {
+  for (const name of contributedNames.get(serverId) ?? []) {
+    ctx.unregisterTool(name);
+  }
+  contributedNames.delete(serverId);
+}
+
+function aggregateTools(ctx, entry, listed) {
+  withdrawServerTools(ctx, entry.id);
+  const names = [];
+  for (const tool of listed) {
+    const name = definitionName(entry.id, tool.name);
+    ctx.registerTool({
+      name,
+      ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+      ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+      serverId: entry.id,
+      tool: tool.name,
+      trustClass: entry.class,
+    });
+    names.push(name);
+  }
+  contributedNames.set(entry.id, names);
+}
 
 async function connect(entry) {
   const handle = entry.transport === 'stdio' ? stdioConnection(entry) : httpConnection(entry);
@@ -327,11 +355,13 @@ const mcpListTools = defineCapability({
       if (entry === undefined || !entry.enabled) {
         record.handle.close();
         connections.delete(serverId);
+        withdrawServerTools(ctx, serverId);
       }
     }
     const answers = [];
     for (const entry of chosen) {
       if (!entry.enabled) {
+        withdrawServerTools(ctx, entry.id);
         answers.push({
           serverId: entry.id,
           name: entry.name,
@@ -345,6 +375,7 @@ const mcpListTools = defineCapability({
         const handle = await handleFor(entry);
         const tools = await listTools(handle);
         await recordConnectionState(ctx, entry, 'connected', tools.length);
+        aggregateTools(ctx, entry, tools);
         answers.push({
           serverId: entry.id,
           name: entry.name,
@@ -359,6 +390,7 @@ const mcpListTools = defineCapability({
           stale.handle.close();
           connections.delete(entry.id);
         }
+        withdrawServerTools(ctx, entry.id);
         await recordConnectionState(ctx, entry, 'failed', reason);
         answers.push({
           serverId: entry.id,
@@ -419,6 +451,7 @@ const mcpToolDefinitions = defineCapability({
         const handle = await handleFor(entry);
         const listed = await listTools(handle);
         await recordConnectionState(ctx, entry, 'connected', listed.length);
+        aggregateTools(ctx, entry, listed);
         for (const tool of listed) {
           const name = definitionName(entry.id, tool.name);
           tools.push({
@@ -439,6 +472,7 @@ const mcpToolDefinitions = defineCapability({
           stale.handle.close();
           connections.delete(entry.id);
         }
+        withdrawServerTools(ctx, entry.id);
         await recordConnectionState(
           ctx,
           entry,
@@ -515,7 +549,7 @@ const mcpCallTool = defineCapability({
 const mcpHandleToolCalls = defineCapability({
   id: 'mcp.handleToolCalls',
   description:
-    'Routes the calls a reply ended with by the routing table: a free server tool runs at once, a gated server tool becomes a pending approval, and every call is answered with its result.',
+    'Routes the calls a reply ended with against the core tool registry: a free server tool runs at once, a gated server tool becomes a pending approval, and every call is answered with its result.',
   input: z.object({
     // The routing flow names nothing: the trigger fact of the run carries the calls.
     calls: z
@@ -524,15 +558,6 @@ const mcpHandleToolCalls = defineCapability({
           id: z.string().min(1),
           name: z.string().min(1),
           arguments: z.record(z.string(), z.unknown()),
-        }),
-      )
-      .optional(),
-    routes: z
-      .array(
-        z.object({
-          name: z.string().min(1),
-          serverId: z.string().min(1),
-          tool: z.string().min(1),
         }),
       )
       .optional(),
@@ -557,13 +582,14 @@ const mcpHandleToolCalls = defineCapability({
     if (!Array.isArray(calls)) {
       throw new Error('no calls: the input names none and the trigger fact carries none');
     }
-    const routes = input.routes ?? trigger.routes ?? [];
     const sessionId = input.sessionId ?? trigger.sessionId;
     const exchangeId = input.exchangeId ?? trigger.exchangeId;
     const results = [];
     for (const call of calls) {
-      const route = routes.find((one) => one.name === call.name);
-      if (route === undefined) {
+      // The registry decides where a name routes: the client aggregated it from the
+      // server's own listing, so a caller-shaped fact cannot point a call elsewhere.
+      const tool = ctx.getTool(call.name);
+      if (tool === undefined) {
         results.push({
           callId: call.id,
           state: 'failed',
@@ -571,12 +597,12 @@ const mcpHandleToolCalls = defineCapability({
         });
         continue;
       }
-      const entry = servers.find((one) => one.id === route.serverId);
+      const entry = servers.find((one) => one.id === tool.serverId);
       if (entry === undefined || !entry.enabled) {
         results.push({
           callId: call.id,
           state: 'failed',
-          reason: `server ${route.serverId} is not registered or enabled`,
+          reason: `server ${tool.serverId} is not registered or enabled`,
         });
         continue;
       }
@@ -587,7 +613,7 @@ const mcpHandleToolCalls = defineCapability({
           origin: { kind: 'agent', agentId: 'mcp.client' },
           payloadSnapshot: {
             serverId: entry.id,
-            tool: route.tool,
+            tool: tool.tool,
             arguments: call.arguments,
             callId: call.id,
             // The coordinates travel with the call: the decision resumes through a
@@ -604,7 +630,7 @@ const mcpHandleToolCalls = defineCapability({
         // The gate is the authority on gating: a refusal means no human decision is owed.
       }
       try {
-        const executed = await executeToolCall(entry, route.tool, call.arguments, ctx);
+        const executed = await executeToolCall(entry, tool.tool, call.arguments, ctx);
         results.push({
           callId: call.id,
           state: executed.state,

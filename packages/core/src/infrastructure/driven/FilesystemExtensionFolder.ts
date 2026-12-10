@@ -6,6 +6,7 @@ import { defineExtension, extensionManifestSchema, SDK_API_CONTRACT } from '@anv
 import type { ExtensionDefinition, ExtensionDefinitionInput, ExtensionManifest } from '@anvil/sdk';
 import type { ApprovalStorePort } from '../../application/ports/adapters/ApprovalStorePort';
 import type { CapabilityRegistryPort } from '../../application/ports/adapters/CapabilityRegistryPort';
+import type { ToolRegistryPort } from '../../application/ports/adapters/ToolRegistryPort';
 import type { FactTypeRegistry } from '../../domain/FactTypeRegistry';
 import type {
   ExtensionFolderInput,
@@ -24,16 +25,19 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
   readonly #approvals: ApprovalStorePort;
   readonly #capabilityRegistry: CapabilityRegistryPort;
   readonly #factTypeRegistry: FactTypeRegistry;
+  readonly #toolRegistry: ToolRegistryPort;
   readonly #loaded = new Map<string, LoadedExtension>();
 
   constructor(deps: {
     approvals: ApprovalStorePort;
     capabilityRegistry: CapabilityRegistryPort;
     factTypeRegistry: FactTypeRegistry;
+    toolRegistry: ToolRegistryPort;
   }) {
     this.#approvals = deps.approvals;
     this.#capabilityRegistry = deps.capabilityRegistry;
     this.#factTypeRegistry = deps.factTypeRegistry;
+    this.#toolRegistry = deps.toolRegistry;
   }
 
   async read(input: ExtensionFolderInput): Promise<FolderRead | FolderReadRefusal> {
@@ -165,6 +169,8 @@ export class FilesystemExtensionFolder implements ExtensionFolderPort {
     for (const contribution of loaded.factTypes) {
       this.#factTypeRegistry.unregister(contribution.type);
     }
+    // Tools are contributed at runtime, so unload withdraws by owner, not by a declared list.
+    this.#toolRegistry.unregisterForExtension(extensionId);
     this.#loaded.delete(extensionId);
     return true;
   }
