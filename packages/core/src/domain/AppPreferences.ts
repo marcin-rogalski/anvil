@@ -10,6 +10,7 @@ export const appPreferencesSchema = z
     startMinimized: z.boolean(),
     showApprovalPrompt: z.boolean(),
     approvalExpiryMinutes: z.number().int().positive().max(525_600).nullable(),
+    alwaysApprovedOperationIds: z.array(z.string().min(1)),
     listenerPort: z.number().int().min(1).max(65535),
   })
   .strict();
@@ -24,6 +25,7 @@ export type AppPreferenceChanges = z.infer<typeof appPreferenceChangesSchema>;
  * window last showed; `approvalExpiryMinutes` null means a proposal never expires.
  * `openAtLogin` lives with the operating system, never in the store. `startMinimized` makes
  * every start wait in the menu bar like a login launch, until the tray opens a window.
+ * `alwaysApprovedOperationIds` names the gated operations the gate executes without proposing.
  */
 export type AppPreferences = z.infer<typeof appPreferencesSchema>;
 
@@ -35,6 +37,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   startMinimized: false,
   showApprovalPrompt: true,
   approvalExpiryMinutes: 60,
+  alwaysApprovedOperationIds: [],
   listenerPort: 43117,
 };
 

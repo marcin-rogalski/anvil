@@ -128,6 +128,7 @@ export function composedUsecases(driven: Driven): {
     eventLog: driven.eventLog,
     settings: getExtensionSettings,
     approvals: requestApproval,
+    tools: driven.toolRegistry,
   });
   const flowGraph = new FlowGraphService({ registry: driven.capabilityRegistry });
   const runRegistry = new RunRegistry();
@@ -184,6 +185,7 @@ export function composedUsecases(driven: Driven): {
     saveAppPreferences,
     revokeExtension,
     config: driven.approvalConfig,
+    getAppPreferences,
   });
   const listApprovals = new ListApprovalsUsecase({
     gate: approvalGate,

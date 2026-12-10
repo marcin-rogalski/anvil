@@ -46,6 +46,7 @@ import {
 } from '../../domain/AppPreferences';
 import type { Fact } from '../../domain/Fact';
 import { VIEW_SOURCE } from '../../domain/SourceRegistry';
+import type { ApprovalGateService } from '../../application/services/ApprovalGateService';
 import type { EventBus } from '../../application/services/EventBus';
 import type { StreamRegistry } from '../../application/services/StreamRegistry';
 
@@ -86,6 +87,7 @@ export class IpcEndpoint {
   readonly #extensionFolder: ExtensionFolderPort;
   readonly #listApprovals: ListApprovalsPort;
   readonly #decideApproval: DecideApprovalPort;
+  readonly #approvalGate: ApprovalGateService;
   readonly #saveFlow: SaveFlowPort;
   readonly #startFlowRun: StartFlowRunPort;
   readonly #cancelRun: CancelRunPort;
@@ -115,6 +117,7 @@ export class IpcEndpoint {
     extensionFolder: ExtensionFolderPort;
     listApprovals: ListApprovalsPort;
     decideApproval: DecideApprovalPort;
+    approvalGate: ApprovalGateService;
     saveFlow: SaveFlowPort;
     startFlowRun: StartFlowRunPort;
     cancelRun: CancelRunPort;
@@ -142,6 +145,7 @@ export class IpcEndpoint {
     this.#extensionFolder = deps.extensionFolder;
     this.#listApprovals = deps.listApprovals;
     this.#decideApproval = deps.decideApproval;
+    this.#approvalGate = deps.approvalGate;
     this.#saveFlow = deps.saveFlow;
     this.#startFlowRun = deps.startFlowRun;
     this.#cancelRun = deps.cancelRun;
@@ -424,13 +428,22 @@ export class IpcEndpoint {
       }
       case 'approvals.list': {
         const result = await this.#listApprovals.listApprovals();
-        return { approvals: result.approvals.map((approval) => this.#toApprovalDto(approval)) };
+        const approvals: ApprovalDto[] = [];
+        for (const approval of result.approvals) {
+          const operationClass =
+            approval.subject.kind === 'operation'
+              ? await this.#approvalGate.getOperationClass(approval.subject.operationId)
+              : undefined;
+          approvals.push(this.#toApprovalDto(approval, operationClass));
+        }
+        return { approvals };
       }
       case 'approvals.decide': {
         const input = request as IpcRequest<'approvals.decide'>;
         const result = await this.#decideApproval.decideApproval({
           approvalId: input.approvalId,
           decision: input.decision,
+          grant: input.grant,
         });
         return result.status === 'decided'
           ? { status: 'decided' }
@@ -552,7 +565,10 @@ export class IpcEndpoint {
 
   // The same rule as the fact DTO: the fields are chosen here, never carried by a spread —
   // and the payload snapshot stays behind the bridge, but for a preferences proposal's changes.
-  #toApprovalDto(approval: ApprovalRequest): ApprovalDto {
+  #toApprovalDto(
+    approval: ApprovalRequest,
+    operationClass: ApprovalDto['operationClass'],
+  ): ApprovalDto {
     return {
       id: approval.id,
       subject: this.#toSubjectDto(approval.subject),
@@ -562,6 +578,7 @@ export class IpcEndpoint {
       expiresNever: isNeverExpiring(approval.expiresAt),
       status: approval.status,
       traceId: approval.traceId,
+      operationClass,
       ...this.#toPreferenceChangesField(approval),
     };
   }
@@ -579,6 +596,7 @@ export class IpcEndpoint {
         startMinimized: changes.startMinimized,
         showApprovalPrompt: changes.showApprovalPrompt,
         approvalExpiryMinutes: changes.approvalExpiryMinutes,
+        alwaysApprovedOperationIds: changes.alwaysApprovedOperationIds,
         listenerPort: changes.listenerPort,
       },
     };
@@ -608,6 +626,7 @@ export class IpcEndpoint {
       startMinimized: preferences.startMinimized,
       showApprovalPrompt: preferences.showApprovalPrompt,
       approvalExpiryMinutes: preferences.approvalExpiryMinutes,
+      alwaysApprovedOperationIds: preferences.alwaysApprovedOperationIds,
       listenerPort: preferences.listenerPort,
     };
   }

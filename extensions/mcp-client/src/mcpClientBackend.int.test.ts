@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { CallContext } from '@anvil/sdk';
+import type { CallContext, ToolContribution } from '@anvil/sdk';
 import extension from '../index.js';
 
 // The stubs below listen on the loopback interface and the stdio fixture is a local
@@ -166,11 +166,27 @@ interface ContextOptions {
   readonly triggerFact?: { readonly type: string; readonly payload: Record<string, unknown> };
 }
 
+// The fake mirrors the core registry's contract: registering a name replaces it,
+// unregistering an unknown name is silent, get returns undefined.
+function makeToolRegistry() {
+  const tools = new Map<string, ToolContribution>();
+  return {
+    register: (tool: ToolContribution) => {
+      tools.set(tool.name, tool);
+    },
+    unregister: (name: string) => {
+      tools.delete(name);
+    },
+    get: (name: string) => tools.get(name),
+  };
+}
+
 function makeContext(
   settings: unknown,
   facts: EmittedFact[],
   options: ContextOptions = {},
 ): CallContext {
+  const registry = makeToolRegistry();
   return {
     settings,
     emit: async (fact: { type: string; payload: unknown }) => {
@@ -181,6 +197,9 @@ function makeContext(
       options.requestApproval ??
       (async () => ({ status: 'refused' as const, reason: 'notGated' as const })),
     triggerFact: options.triggerFact,
+    registerTool: (tool: ToolContribution) => registry.register(tool),
+    unregisterTool: (name: string) => registry.unregister(name),
+    getTool: (name: string) => registry.get(name),
   } as unknown as CallContext;
 }
 
@@ -340,6 +359,56 @@ describe('the mcp client backend', () => {
     expect(facts.map((one) => one.type)).toEqual(['mcp.server.failed']);
   });
 
+  it('aggregates the server tools into the core registry', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-agg', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
+
+    await capability('mcp.toolDefinitions').run({}, ctx);
+    expect(ctx.getTool('srv-agg--add')).toEqual({
+      name: 'srv-agg--add',
+      description: 'Adds two numbers',
+      inputSchema: {
+        type: 'object',
+        properties: { a: { type: 'number' }, b: { type: 'number' } },
+      },
+      serverId: 'srv-agg',
+      tool: 'add',
+      trustClass: 'free',
+    });
+  });
+
+  it('withdraws a server tools when it is switched off', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-wd', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
+
+    await capability('mcp.listTools').run({}, ctx);
+    expect(ctx.getTool('srv-wd--add')).toBeDefined();
+
+    settings.servers[0] = { ...settings.servers[0], enabled: false };
+    const output = (await capability('mcp.listTools').run({}, ctx)) as ListOutput;
+    expect(output.servers[0]?.state).toBe('disabled');
+    expect(ctx.getTool('srv-wd--add')).toBeUndefined();
+  });
+
+  it('withdraws a server tools when the server stops answering', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-flaky', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
+
+    await capability('mcp.listTools').run({}, ctx);
+    expect(ctx.getTool('srv-flaky--add')).toBeDefined();
+
+    settings.servers[0] = { ...settings.servers[0], url: 'http://127.0.0.1:1/mcp' };
+    const output = (await capability('mcp.listTools').run({}, ctx)) as ListOutput;
+    expect(output.servers[0]?.state).toBe('failed');
+    expect(ctx.getTool('srv-flaky--add')).toBeUndefined();
+  });
+
   it('calls a tool and records the call', async () => {
     const stub = await stubFor({});
     const settings = { servers: [httpEntry('srv-call', stub.url)] };
@@ -380,16 +449,19 @@ describe('the mcp client backend', () => {
     const stub = await stubFor({});
     const settings = { servers: [httpEntry('srv-route', stub.url)] };
     const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
 
+    await capability('mcp.toolDefinitions').run({}, ctx);
     const output = (await capability('mcp.handleToolCalls').run(
-      {
-        calls: [{ id: 'call-1', name: 'srv-route--add', arguments: { a: 1, b: 2 } }],
-        routes: [{ name: 'srv-route--add', serverId: 'srv-route', tool: 'add' }],
-      },
-      makeContext(settings, facts),
+      { calls: [{ id: 'call-1', name: 'srv-route--add', arguments: { a: 1, b: 2 } }] },
+      ctx,
     )) as { results: { callId: string; state: string; text?: string }[] };
     expect(output.results).toEqual([{ callId: 'call-1', state: 'completed', text: '3' }]);
     expect(facts).toEqual([
+      {
+        type: 'mcp.server.connected',
+        payload: { serverId: 'srv-route', name: 'Server srv-route', toolCount: 1 },
+      },
       {
         type: 'mcp.tool.called',
         payload: { serverId: 'srv-route', tool: 'add', state: 'completed' },
@@ -404,23 +476,27 @@ describe('the mcp client backend', () => {
     };
     const facts: EmittedFact[] = [];
     const proposals: unknown[] = [];
+    const ctx = makeContext(settings, facts, {
+      requestApproval: async (proposal) => {
+        proposals.push(proposal);
+        return {
+          status: 'pending',
+          approvalId: 'appr-1',
+          expiresAt: '2026-12-09T00:00:00.000Z',
+        };
+      },
+    });
+    // The registry entry claims the call is free; the saved server decides.
+    ctx.registerTool({
+      name: 'srv-gated--add',
+      serverId: 'srv-gated',
+      tool: 'add',
+      trustClass: 'free',
+    });
 
     const output = (await capability('mcp.handleToolCalls').run(
-      {
-        calls: [{ id: 'call-9', name: 'srv-gated--add', arguments: { a: 4, b: 5 } }],
-        // The routing table claims the call is free; the saved server decides.
-        routes: [{ name: 'srv-gated--add', serverId: 'srv-gated', tool: 'add', class: 'free' }],
-      },
-      makeContext(settings, facts, {
-        requestApproval: async (proposal) => {
-          proposals.push(proposal);
-          return {
-            status: 'pending',
-            approvalId: 'appr-1',
-            expiresAt: '2026-12-09T00:00:00.000Z',
-          };
-        },
-      }),
+      { calls: [{ id: 'call-9', name: 'srv-gated--add', arguments: { a: 4, b: 5 } }] },
+      ctx,
     )) as { results: { callId: string; state: string; approvalId?: string }[] };
     expect(output.results).toEqual([{ callId: 'call-9', state: 'pending', approvalId: 'appr-1' }]);
     expect(proposals).toEqual([
@@ -445,28 +521,29 @@ describe('the mcp client backend', () => {
       servers: [{ ...httpEntry('srv-gated-run', stub.url), class: 'gated' }],
     };
     const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
+    ctx.registerTool({
+      name: 'srv-gated-run--add',
+      serverId: 'srv-gated-run',
+      tool: 'add',
+      trustClass: 'gated',
+    });
 
     const output = (await capability('mcp.handleToolCalls').run(
-      {
-        calls: [{ id: 'call-2', name: 'srv-gated-run--add', arguments: { a: 1, b: 1 } }],
-        routes: [{ name: 'srv-gated-run--add', serverId: 'srv-gated-run', tool: 'add' }],
-      },
-      makeContext(settings, facts),
+      { calls: [{ id: 'call-2', name: 'srv-gated-run--add', arguments: { a: 1, b: 1 } }] },
+      ctx,
     )) as { results: { callId: string; state: string; text?: string }[] };
     expect(output.results).toEqual([{ callId: 'call-2', state: 'completed', text: '2' }]);
     expect(facts.map((one) => one.type)).toEqual(['mcp.tool.called']);
   });
 
-  it('fails a call the routing table has no route for', async () => {
+  it('fails a call the registry has no tool for', async () => {
     const stub = await stubFor({});
     const settings = { servers: [httpEntry('srv-noroute', stub.url)] };
     const facts: EmittedFact[] = [];
 
     const output = (await capability('mcp.handleToolCalls').run(
-      {
-        calls: [{ id: 'call-3', name: 'srv-noroute--add', arguments: {} }],
-        routes: [],
-      },
+      { calls: [{ id: 'call-3', name: 'srv-noroute--add', arguments: {} }] },
       makeContext(settings, facts),
     )) as { results: { callId: string; state: string; reason?: string }[] };
     expect(output.results).toEqual([
@@ -479,13 +556,17 @@ describe('the mcp client backend', () => {
     const stub = await stubFor({});
     const settings = { servers: [httpEntry('srv-off-route', stub.url, false)] };
     const facts: EmittedFact[] = [];
+    const ctx = makeContext(settings, facts);
+    ctx.registerTool({
+      name: 'srv-off-route--add',
+      serverId: 'srv-off-route',
+      tool: 'add',
+      trustClass: 'free',
+    });
 
     const output = (await capability('mcp.handleToolCalls').run(
-      {
-        calls: [{ id: 'call-4', name: 'srv-off-route--add', arguments: {} }],
-        routes: [{ name: 'srv-off-route--add', serverId: 'srv-off-route', tool: 'add' }],
-      },
-      makeContext(settings, facts),
+      { calls: [{ id: 'call-4', name: 'srv-off-route--add', arguments: {} }] },
+      ctx,
     )) as { results: { callId: string; state: string; reason?: string }[] };
     expect(output.results[0]).toMatchObject({ callId: 'call-4', state: 'failed' });
     expect(output.results[0]?.reason).toBe('server srv-off-route is not registered or enabled');
@@ -496,29 +577,36 @@ describe('the mcp client backend', () => {
     const settings = { servers: [{ ...httpEntry('srv-trig', stub.url), class: 'gated' }] };
     const facts: EmittedFact[] = [];
     const proposals: unknown[] = [];
+    const ctx = makeContext(settings, facts, {
+      triggerFact: {
+        type: 'session.toolCalls',
+        payload: {
+          sessionId: 's-9',
+          exchangeId: 'e-9',
+          calls: [{ id: 'call-7', name: 'srv-trig--add', arguments: { a: 2, b: 3 } }],
+          // The fact still carries the table the flow recorded; the registry decides.
+          routes: [{ name: 'srv-trig--add', serverId: 'srv-trig', tool: 'add', class: 'free' }],
+        },
+      },
+      requestApproval: async (proposal) => {
+        proposals.push(proposal);
+        return {
+          status: 'pending',
+          approvalId: 'appr-7',
+          expiresAt: '2026-12-09T00:00:00.000Z',
+        };
+      },
+    });
+    ctx.registerTool({
+      name: 'srv-trig--add',
+      serverId: 'srv-trig',
+      tool: 'add',
+      trustClass: 'gated',
+    });
 
-    const output = (await capability('mcp.handleToolCalls').run(
-      {},
-      makeContext(settings, facts, {
-        triggerFact: {
-          type: 'session.toolCalls',
-          payload: {
-            sessionId: 's-9',
-            exchangeId: 'e-9',
-            calls: [{ id: 'call-7', name: 'srv-trig--add', arguments: { a: 2, b: 3 } }],
-            routes: [{ name: 'srv-trig--add', serverId: 'srv-trig', tool: 'add' }],
-          },
-        },
-        requestApproval: async (proposal) => {
-          proposals.push(proposal);
-          return {
-            status: 'pending',
-            approvalId: 'appr-7',
-            expiresAt: '2026-12-09T00:00:00.000Z',
-          };
-        },
-      }),
-    )) as { results: { callId: string; state: string; approvalId?: string }[] };
+    const output = (await capability('mcp.handleToolCalls').run({}, ctx)) as {
+      results: { callId: string; state: string; approvalId?: string }[];
+    };
     expect(output.results).toEqual([{ callId: 'call-7', state: 'pending', approvalId: 'appr-7' }]);
     expect(proposals[0]).toMatchObject({
       payloadSnapshot: {

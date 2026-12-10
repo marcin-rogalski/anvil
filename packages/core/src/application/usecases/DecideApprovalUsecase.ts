@@ -1,4 +1,5 @@
 import type {
+  ApprovalOrigin,
   ApprovalRequest,
   AppPreferencesSaveSnapshot,
   ExtensionRevokeSnapshot,
@@ -15,6 +16,7 @@ import type {
   DecideApprovalPort,
   DecideApprovalResult,
 } from '../ports/usecases/DecideApprovalPort';
+import type { GetAppPreferencesPort } from '../ports/usecases/GetAppPreferencesPort';
 import type { RevokeExtensionPort } from '../ports/usecases/RevokeExtensionPort';
 import type { SaveAppPreferencesPort } from '../ports/usecases/SaveAppPreferencesPort';
 import type { SaveExtensionSettingsPort } from '../ports/usecases/SaveExtensionSettingsPort';
@@ -31,6 +33,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
   readonly #saveAppPreferences: SaveAppPreferencesPort;
   readonly #revokeExtension: RevokeExtensionPort;
   readonly #config: ApprovalConfigPort;
+  readonly #getAppPreferences: GetAppPreferencesPort;
 
   constructor(deps: {
     gate: ApprovalGateService;
@@ -41,6 +44,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
     saveAppPreferences: SaveAppPreferencesPort;
     revokeExtension: RevokeExtensionPort;
     config: ApprovalConfigPort;
+    getAppPreferences: GetAppPreferencesPort;
   }) {
     this.#gate = deps.gate;
     this.#requests = deps.requests;
@@ -50,6 +54,7 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
     this.#saveAppPreferences = deps.saveAppPreferences;
     this.#revokeExtension = deps.revokeExtension;
     this.#config = deps.config;
+    this.#getAppPreferences = deps.getAppPreferences;
   }
 
   async decideApproval(input: DecideApprovalInput): Promise<DecideApprovalResult> {
@@ -87,9 +92,37 @@ export class DecideApprovalUsecase implements DecideApprovalPort {
       },
     });
     if (input.decision === 'approve') {
+      await this.#applyGrant(request, input.grant, decidedBy);
       await this.#execute(decided);
     }
     return { status: 'decided', approval: decided };
+  }
+
+  // A grant attaches only to an operation approval — the gate asked by operation id —
+  // and lands where its scope lives: the session in the gate, the persistent one in the
+  // preferences, whose own fact the preferences usecase appends.
+  async #applyGrant(
+    request: ApprovalRequest,
+    grant: DecideApprovalInput['grant'],
+    decidedBy: ApprovalOrigin,
+  ): Promise<void> {
+    if (grant === undefined || request.subject.kind !== 'operation') {
+      return;
+    }
+    const operationId = request.subject.operationId;
+    if (grant === 'session') {
+      this.#gate.grantOperationForSession(operationId);
+      return;
+    }
+    const { alwaysApprovedOperationIds } = await this.#getAppPreferences.getAppPreferences();
+    if (alwaysApprovedOperationIds.includes(operationId)) {
+      return;
+    }
+    await this.#saveAppPreferences.saveAppPreferences({
+      changes: { alwaysApprovedOperationIds: [...alwaysApprovedOperationIds, operationId] },
+      origin: decidedBy,
+      traceId: request.traceId,
+    });
   }
 
   // The snapshots were frozen by the gate's own propose callers, so the casts name

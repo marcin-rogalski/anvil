@@ -34,6 +34,22 @@ detail, this file keeps the digest.
   reply, design to decision to trace — and measures keyboard walks, focus, ARIA states
   and reduced motion against the built app; the coverage map and the writing guide live
   in `docs/e2e-journeys.md` (epic 27 — e2e journeys).
+- Selected list items and settings menu items carry the tab bullet's edge and fill: a
+  strong border over the selected background in every theme, so selection reads as a raised
+  thumb in any list of regular components — the flows list, the session menu, the settings
+  nav — instead of a colour wash alone.
+- A gated operation's Approve button is a split control: the button still approves once,
+  and the chevron beside it offers "Approve in this session" and "Always approve". A
+  session grant lives in the gate's memory; an always grant appends the operation to the
+  app preferences, so the gate stops proposing it. A `humanAlways` operation is never
+  granted, and approvals now carry their operation class on the wire, so the views promise
+  grants only where the gate honours them (deferred epic — approval dropdown, ADR-0021).
+- The core gained a tool registry: extensions contribute tools at runtime through the call
+  context — `ctx.registerTool`, `ctx.unregisterTool`, `ctx.getTool` — and a tool call
+  resolves its name there instead of trusting a routing table the caller could shape. The
+  MCP client aggregates every server's listing into the registry and withdraws a server's
+  tools when it is disabled, fails or leaves the settings; unloading an extension withdraws
+  the tools it contributed (deferred epic — tools through the MCP client, ADR-0022).
 
 ### 2026-12-09
 

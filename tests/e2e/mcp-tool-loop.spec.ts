@@ -223,3 +223,49 @@ test("a gated server's call waits on the approval and runs when the person appro
     disposeHome(home);
   }
 });
+
+test("a gated call decided from the queue's dropdown still runs, and the grant persists", async () => {
+  test.setTimeout(180_000);
+  const home = makeHome();
+  const model = await startOmlxStub({
+    toolCalls: [{ id: 'call-9', name: 'srv-gated--add', arguments: { a: 1, b: 6 } }],
+  });
+  const stub = await startMcpStub();
+  const app: ElectronApplication = await launchAnvil(home, '0');
+  try {
+    const window = await app.firstWindow();
+    await pointAtOmlxStub(window, model);
+    await registerServer(window, stub, 'srv-gated', 'gated');
+    await openSurface(window, 'Chat');
+    await send(window, 'Add one and six.');
+    await openInspectorView(window, 'Approvals');
+    const queue = window.getByRole('tabpanel', { name: 'Approvals', exact: true });
+    await expect(queue.getByText('mcp.callTool', { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // The chevron beside Approve carries the two grant scopes; the persistent one lands in
+    // the app preferences, where the gate reads it on every future routing.
+    await queue
+      .getByRole('button', { name: 'More ways to approve mcp.callTool', exact: true })
+      .click();
+    await queue.getByRole('menuitem', { name: 'Always approve', exact: true }).click();
+    await expect(queue.getByText('No pending approvals', { exact: true })).toBeVisible();
+
+    const preferences = (await invoke(window, 'preferences.get', {})) as {
+      preferences: { alwaysApprovedOperationIds: string[] };
+    };
+    expect(preferences.preferences.alwaysApprovedOperationIds).toContain('mcp.callTool');
+
+    // The decision ran the frozen call like any other: the grant changed the gate, not
+    // the decision's own execution.
+    await expect
+      .poll(() => stub.calls, { timeout: 30_000 })
+      .toEqual([{ name: 'add', args: { a: 1, b: 6 } }]);
+  } finally {
+    await app.close();
+    await model.close();
+    await stub.close();
+    disposeHome(home);
+  }
+});

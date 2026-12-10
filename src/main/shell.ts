@@ -95,6 +95,7 @@ export async function startShell(input: StartShellInput): Promise<RunningShell> 
     extensionFolder: driven.extensionFolder,
     listApprovals: usecases.listApprovals,
     decideApproval: usecases.decideApproval,
+    approvalGate: usecases.approvalGate,
     saveFlow: usecases.saveFlow,
     startFlowRun: usecases.startFlowRun,
     cancelRun: usecases.cancelRun,

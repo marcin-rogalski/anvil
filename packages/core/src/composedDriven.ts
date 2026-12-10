@@ -70,6 +70,7 @@ import { FileInterruptPolicy } from './infrastructure/driven/FileInterruptPolicy
 import { FilesystemExtensionDirectory } from './infrastructure/driven/FilesystemExtensionDirectory';
 import { FilesystemExtensionFolder } from './infrastructure/driven/FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './infrastructure/driven/InMemoryCapabilityRegistry';
+import { InMemoryToolRegistry } from './infrastructure/driven/InMemoryToolRegistry';
 import { MemoryLoginItemStore } from './infrastructure/driven/MemoryLoginItemStore';
 import { SqliteAppPreferenceStore } from './infrastructure/driven/SqliteAppPreferenceStore';
 import { SqliteApprovalRequestStore } from './infrastructure/driven/SqliteApprovalRequestStore';
@@ -160,12 +161,14 @@ export function composedDriven(
   capabilityRegistry.register(SYSTEM_NOW);
   const approvals = new SqliteApprovalStore(db);
   const appPreferences = new SqliteAppPreferenceStore(db);
+  const toolRegistry = new InMemoryToolRegistry();
   const resolvedApprovalConfigPath =
     approvalConfigPath ?? join(dirname(dbPath), 'approval-config.json');
   const extensionFolder = new FilesystemExtensionFolder({
     approvals,
     capabilityRegistry,
     factTypeRegistry: typeRegistry,
+    toolRegistry,
   });
   const extensionDirectory = new FilesystemExtensionDirectory({
     folder: extensionFolder,
@@ -195,5 +198,6 @@ export function composedDriven(
     typeRegistry,
     sourceRegistry,
     capabilityRegistry,
+    toolRegistry,
   };
 }

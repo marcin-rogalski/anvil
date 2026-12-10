@@ -30,13 +30,16 @@ export interface ProposeInput {
 
 /**
  * Decides what runs and what waits: a free operation, or any human-originated one,
- * executes; a gated or humanAlways operation from an agent becomes a pending proposal.
+ * executes; so does a gated agent operation the human granted. A `humanAlways` operation
+ * from an agent always becomes a pending proposal — the class map owns what needs a human.
  */
 export class ApprovalGateService {
   readonly #config: ApprovalConfigPort;
   readonly #requests: ApprovalRequestStorePort;
   readonly #bus: EventBus;
   readonly #preferenceStore: AppPreferenceStorePort;
+  // Session grants die with the process; persistent grants live in the app preferences.
+  readonly #sessionGrants = new Set<string>();
 
   constructor(deps: {
     config: ApprovalConfigPort;
@@ -56,7 +59,28 @@ export class ApprovalGateService {
     if (operationClass === 'free' || origin.kind === 'human') {
       return { action: 'execute' };
     }
+    if (operationClass === 'gated' && (await this.#isGranted(operationId))) {
+      return { action: 'execute' };
+    }
     return { action: 'propose', operationClass };
+  }
+
+  grantOperationForSession(operationId: string): void {
+    this.#sessionGrants.add(operationId);
+  }
+
+  async getOperationClass(operationId: string): Promise<OperationClass> {
+    return classifyOperation(await this.#config.getOperationClasses(), operationId);
+  }
+
+  async #isGranted(operationId: string): Promise<boolean> {
+    if (this.#sessionGrants.has(operationId)) {
+      return true;
+    }
+    const { alwaysApprovedOperationIds } = calculateAppPreferencesFromStored(
+      await this.#preferenceStore.get(),
+    );
+    return alwaysApprovedOperationIds.includes(operationId);
   }
 
   async propose(input: ProposeInput): Promise<ApprovalRequest> {

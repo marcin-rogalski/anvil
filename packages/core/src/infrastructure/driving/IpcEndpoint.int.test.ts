@@ -110,6 +110,7 @@ describe('IpcEndpoint', () => {
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
+      approvalGate: usecases.approvalGate,
       saveFlow: usecases.saveFlow,
       startFlowRun: usecases.startFlowRun,
       cancelRun: usecases.cancelRun,
@@ -422,6 +423,7 @@ describe('IpcEndpoint', () => {
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
+      approvalGate: usecases.approvalGate,
       saveFlow: usecases.saveFlow,
       startFlowRun: usecases.startFlowRun,
       cancelRun: usecases.cancelRun,
@@ -460,6 +462,7 @@ describe('IpcEndpoint', () => {
         startMinimized: false,
         showApprovalPrompt: true,
         approvalExpiryMinutes: 60,
+        alwaysApprovedOperationIds: [],
         listenerPort: 43117,
       },
     });
@@ -483,6 +486,18 @@ describe('IpcEndpoint', () => {
     expect(facts.facts[0]?.payload).toEqual({
       changes: { theme: 'high-contrast', approvalExpiryMinutes: null },
     });
+  });
+
+  it('round-trips the always-approved operations as a preference', async () => {
+    const saved = (await endpoint.handle('preferences.save', {
+      changes: { alwaysApprovedOperationIds: ['mcp.callTool'] },
+    })) as IpcResponse<'preferences.save'>;
+    expect(saved.preferences?.alwaysApprovedOperationIds).toEqual(['mcp.callTool']);
+    const refetched = (await endpoint.handle(
+      'preferences.get',
+      {},
+    )) as IpcResponse<'preferences.get'>;
+    expect(refetched.preferences.alwaysApprovedOperationIds).toEqual(['mcp.callTool']);
   });
 
   it('answers the system status from its source, field by field', async () => {
@@ -535,6 +550,7 @@ describe('IpcEndpoint', () => {
       extensionFolder: driven.extensionFolder,
       listApprovals: usecases.listApprovals,
       decideApproval: usecases.decideApproval,
+      approvalGate: usecases.approvalGate,
       saveFlow: usecases.saveFlow,
       startFlowRun: usecases.startFlowRun,
       cancelRun: usecases.cancelRun,
@@ -639,6 +655,8 @@ describe('IpcEndpoint', () => {
       theme: 'light',
       approvalExpiryMinutes: null,
     });
+    expect(byId('approval-prefs')?.operationClass).toBe('gated');
+    expect(byId('approval-revoke')?.operationClass).toBe('humanAlways');
     expect(byId('approval-garbled')).not.toHaveProperty('preferenceChanges');
     expect(byId('approval-revoke')).not.toHaveProperty('preferenceChanges');
   });
@@ -666,6 +684,7 @@ describe('IpcEndpoint', () => {
       expiresNever: false,
       status: 'pending',
       traceId: 'trace-bridge',
+      operationClass: 'humanAlways',
     });
 
     const decided = (await endpoint.handle('approvals.decide', {

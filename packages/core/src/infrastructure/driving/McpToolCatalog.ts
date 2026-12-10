@@ -464,7 +464,15 @@ export function buildMcpTools(): McpToolDefinition[] {
       inputSchema: ipcChannels['approvals.list'].request,
       execute: async (_args, context) => {
         const result = await context.usecases.listApprovals.listApprovals();
-        return { approvals: result.approvals.map(toApprovalDto) };
+        const approvals = [];
+        for (const approval of result.approvals) {
+          const operationClass =
+            approval.subject.kind === 'operation'
+              ? await context.usecases.approvalGate.getOperationClass(approval.subject.operationId)
+              : undefined;
+          approvals.push(toApprovalDto(approval, operationClass));
+        }
+        return { approvals };
       },
     },
     {
@@ -510,7 +518,10 @@ function toFactDto(fact: Fact): FactDto {
   };
 }
 
-function toApprovalDto(approval: ApprovalRequest): ApprovalDto {
+function toApprovalDto(
+  approval: ApprovalRequest,
+  operationClass?: ApprovalDto['operationClass'],
+): ApprovalDto {
   return {
     id: approval.id,
     subject: toSubjectDto(approval.subject),
@@ -520,6 +531,7 @@ function toApprovalDto(approval: ApprovalRequest): ApprovalDto {
     expiresNever: isNeverExpiring(approval.expiresAt),
     status: approval.status,
     traceId: approval.traceId,
+    operationClass,
     ...toPreferenceChangesField(approval),
   };
 }
@@ -539,6 +551,7 @@ function toPreferenceChangesField(
       startMinimized: changes.startMinimized,
       showApprovalPrompt: changes.showApprovalPrompt,
       approvalExpiryMinutes: changes.approvalExpiryMinutes,
+      alwaysApprovedOperationIds: changes.alwaysApprovedOperationIds,
       listenerPort: changes.listenerPort,
     },
   };
@@ -568,6 +581,7 @@ function toAppPreferencesDto(preferences: AppPreferences): AppPreferencesDto {
     startMinimized: preferences.startMinimized,
     showApprovalPrompt: preferences.showApprovalPrompt,
     approvalExpiryMinutes: preferences.approvalExpiryMinutes,
+    alwaysApprovedOperationIds: preferences.alwaysApprovedOperationIds,
     listenerPort: preferences.listenerPort,
   };
 }

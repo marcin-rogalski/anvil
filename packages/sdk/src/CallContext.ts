@@ -1,6 +1,7 @@
 import type { CapabilityBus } from './CapabilityBus';
 import type { CapabilityStreams } from './CapabilityStreams';
 import type { FactDto, RequestApprovalInput, RequestApprovalOutcome } from './Ipc';
+import type { ToolContribution } from './Tool';
 
 /**
  * The only surface a capability sees inside a run: the trace and trigger fact it acts
@@ -28,6 +29,12 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   get(key: string): unknown;
   /** Pushes data to the owning extension's open views under a key; nothing is logged. */
   feedViews(update: ViewFeedUpdate): void;
+  /** Contributes a tool to the core registry under its name; the same name replaces it. */
+  registerTool(tool: ToolContribution): void;
+  /** Withdraws a contributed tool; an unknown name passes silently. */
+  unregisterTool(name: string): void;
+  /** The tool a name resolves to in the registry, or undefined. */
+  getTool(name: string): ToolContribution | undefined;
   readonly logger: CallLogger;
 }
 

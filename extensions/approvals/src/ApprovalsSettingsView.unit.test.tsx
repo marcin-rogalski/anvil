@@ -12,6 +12,7 @@ const DEFAULTS: AppPreferencesDto = {
   startMinimized: false,
   showApprovalPrompt: true,
   approvalExpiryMinutes: 60,
+  alwaysApprovedOperationIds: [],
   listenerPort: 43117,
 };
 
