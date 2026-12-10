@@ -42,26 +42,34 @@ owner, the saved entry deciding the class.
 
 ## Tasks
 
-- [ ] ADR-0024: tools leave the core; context holds the directory; a chat engine runs the
+- [x] ADR-0024: tools leave the core; context holds the directory; a chat engine runs the
       turn — Accepted, supersedes 0022, amends 0020's owner
 - [ ] core: delete `ToolRegistryPort`, `InMemoryToolRegistry`, the three `ctx` tool methods
       and the withdraw-on-unload purge; add `invokeCapability` to the call context and wire
-      it in the composition root
-- [ ] context: the directory — manifest tool contributions, `context.registerTool` for
+      it in the composition root — the door landed; the deletion awaits the mcp dismantle
+- [x] context: the directory — manifest tool contributions, `context.registerTool` for
       runtime sources, `context.listToolDefinitions`, `context.executeTool`; stamp by owner,
-      withdraw by owner; a gated execute proposes an approval and answers pending
-- [ ] context: `context.build` carries the definitions into the ContextPlan
-- [ ] chat engine extension (`chat.engine`): move the turn flows out of chat-ui — prompt,
-      tool loop, resume on decision, stop; it pulls context, sessions and provider
-- [ ] chat-ui: view and facts only
+      withdraw by owner; a gated execute proposes an approval and answers pending — the
+      resume is proven by the decision fact, the frozen arguments run, the action receives
+      its extras fixed and the call's arguments under `arguments`, and declarations enter
+      only from a core-emitted loaded fact
+- [x] context: `context.build` carries the definitions into the ContextPlan
+- [x] chat engine extension (`chat.engine`): move the turn flows out of chat-ui — prompt,
+      tool loop, resume on decision, stop; it pulls context, sessions and provider; the
+      journey specs pass through the new owners
+- [x] chat-ui: view and facts only
 - [ ] mcp-client: dismantle `mcp.toolDefinitions`, `mcp.handleToolCalls`,
       `mcp.resumeToolCall` and the routing table; register discovered tools into the
       directory; expose the call action; the saved server entry still decides the class
+- [x] mcp-client: sync the directory when the shell warms the extension back up and when
+      its settings save — the server entries decide what the directory carries
+- [ ] core: the revalidate-unload path must tell the directory (a lifecycle fact), or the
+      directory keeps serving a tool whose extension was unloaded under it
 - [ ] tests: unit for the directory — register, list, execute, gated pending, withdraw by
       owner; the e2e MCP and approval journeys stay green through the new owners
 - [ ] docs: the glossary rewrite (the tool registry becomes the context's directory, the
       routing table retires, the loop's owner moves), the mcp-client doc, the chat doc;
-      changelog
+      ADR-0024 gains the fact-driven resume and the one subject; changelog
 
 ## Acceptance
 
@@ -80,3 +88,6 @@ owner, the saved entry deciding the class.
   epic 29.
 - Tools as flows; per-source health, retries and policies; OAuth.
 - The MCP server side (epic 16), untouched.
+- A depth bound on the invoke door (a cycle between two capabilities recurses without
+  limit); the extension packages carry no tsconfig, so their tests are never typechecked.
+  Both predate this epic; neither blocks it.

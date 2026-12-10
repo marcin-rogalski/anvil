@@ -76,7 +76,7 @@ test('the approval-turn journey decides a gated call from the Approvals dropdown
     // server has heard nothing.
     await openInspectorView(window, 'Approvals');
     const queue = window.getByRole('tabpanel', { name: 'Approvals', exact: true });
-    await expect(queue.getByText('mcp.callTool', { exact: true })).toBeVisible({
+    await expect(queue.getByText('context.executeTool', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     expect(stub.calls).toEqual([]);
@@ -87,7 +87,7 @@ test('the approval-turn journey decides a gated call from the Approvals dropdown
     // The decision comes from the dropdown beside Approve: the session scope decides this
     // call and exempts the operation for the rest of the session.
     await queue
-      .getByRole('button', { name: 'More ways to approve mcp.callTool', exact: true })
+      .getByRole('button', { name: 'More ways to approve context.executeTool', exact: true })
       .click();
     await queue.getByRole('menuitem', { name: 'Approve in this session', exact: true }).click();
     await expect(queue.getByText('No pending approvals', { exact: true })).toBeVisible({

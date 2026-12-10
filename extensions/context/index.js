@@ -373,6 +373,8 @@ const frozenDecision = (ctx, name, approvalId) => {
   return snapshot;
 };
 
+// The action capability receives the extras at the top of its input and the call's own
+// arguments under `arguments`.
 const toolActionSchema = z.object({
   capabilityId: z.string().min(1),
   extras: z.record(z.string(), z.unknown()).optional(),
@@ -544,12 +546,11 @@ const contextExecuteTool = defineCapability({
         return { state: 'pending', approvalId: outcome.approvalId };
       }
     }
-    // Registered extras are the action's fixed coordinates: they outrank the call, so a
-    // caller-shaped argument cannot point the call somewhere else.
-    const args = { ...callArguments, ...(entry.action.extras ?? {}) };
+    // Extras are the action's fixed coordinates at the top of the input; the call's own
+    // arguments travel under `arguments`, so they cannot point the call elsewhere.
     const result = await ctx.invokeCapability({
       capabilityId: entry.action.capabilityId,
-      input: args,
+      input: { ...(entry.action.extras ?? {}), arguments: callArguments },
     });
     if (result.status !== 'invoked') {
       return {

@@ -578,7 +578,7 @@ describe('the tool directory', () => {
     });
   });
 
-  it('executes a free tool through the door, with the registered extras outranking the call', async () => {
+  it('executes a free tool through the door, the extras fixed and the call nested under arguments', async () => {
     await capabilityOf('context.registerTool').run(
       { ...freeTool, inputSchema: { type: 'object' } },
       contextFor([], { callerExtensionId: 'test.ext' }),
@@ -593,7 +593,12 @@ describe('the tool directory', () => {
         },
       }),
     );
-    expect(seen).toEqual([{ capabilityId: 'test.echo', input: { serverId: 's-1', text: 'hi' } }]);
+    expect(seen).toEqual([
+      {
+        capabilityId: 'test.echo',
+        input: { serverId: 's-1', arguments: { text: 'hi', serverId: 'somewhere-else' } },
+      },
+    ]);
     expect(result).toEqual({ state: 'completed', text: 'hi back' });
   });
 
@@ -656,7 +661,7 @@ describe('the tool directory', () => {
       }),
     );
     expect(ran).toEqual({ state: 'completed', text: 'ran' });
-    expect(seen).toEqual([{ capabilityId: 'test.echo', input: { a: 1 } }]);
+    expect(seen).toEqual([{ capabilityId: 'test.echo', input: { arguments: { a: 1 } } }]);
     const unproven = await capabilityOf('context.executeTool').run(
       { name: 'dir.gated', approvalId: 'ap-1' },
       contextFor([]),
