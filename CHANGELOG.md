@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- The e2e focus walk raced the models feed: the walk counts the composer's model picker
+  among its six stops, but under parallel load the picker could render after the first Tab,
+  the walk wrapped early, and the gate failed on ordering rather than focus — three flakes
+  in five full-suite runs blocked the release checklist. The walk now waits for the picker.
 - The release smoke gate could no longer see the app: epic 25 turned the surface strip into
   a tab list and the engine views moved into the inspector, so it waited on buttons that no
   longer existed and blocked the v0.2.0 release. It now waits for the Chat tab and reads the

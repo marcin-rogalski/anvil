@@ -76,6 +76,11 @@ test('focus stays visible and walks in document order', async () => {
   try {
     const window = await app.firstWindow();
     await openSurface(window, 'Chat');
+    // The model picker is the one stop the composer draws from the models feed, and the
+    // walk counts it; under parallel load the feed can arrive after the first Tab.
+    await expect(window.getByRole('button', { name: /Select the model/ })).toBeVisible({
+      timeout: 15_000,
+    });
     // The prompt textarea shows focus through its box's border, not its own ring;
     // the box's colour before the walk is what the stop is measured against.
     const borderBaseline = await window.evaluate(() => {
