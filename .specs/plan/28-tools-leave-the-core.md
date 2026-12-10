@@ -44,9 +44,10 @@ owner, the saved entry deciding the class.
 
 - [x] ADR-0024: tools leave the core; context holds the directory; a chat engine runs the
       turn — Accepted, supersedes 0022, amends 0020's owner
-- [ ] core: delete `ToolRegistryPort`, `InMemoryToolRegistry`, the three `ctx` tool methods
+- [x] core: delete `ToolRegistryPort`, `InMemoryToolRegistry`, the three `ctx` tool methods
       and the withdraw-on-unload purge; add `invokeCapability` to the call context and wire
-      it in the composition root — the door landed; the deletion awaits the mcp dismantle
+      it in the composition root — the core names no tool; the only `registerTool` left is
+      the MCP SDK server's own method in `McpEndpoint`, not the registry
 - [x] context: the directory — manifest tool contributions, `context.registerTool` for
       runtime sources, `context.listToolDefinitions`, `context.executeTool`; stamp by owner,
       withdraw by owner; a gated execute proposes an approval and answers pending — the
