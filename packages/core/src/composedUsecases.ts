@@ -168,6 +168,7 @@ export function composedUsecases(driven: Driven): {
     folder: driven.extensionFolder,
     settings: driven.settings,
     gate: approvalGate,
+    bus: eventBus,
   });
   const saveAppPreferences = new SaveAppPreferencesUsecase({
     store: driven.appPreferences,

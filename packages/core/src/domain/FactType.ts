@@ -212,6 +212,13 @@ export const EXTENSION_LOADED: FactTypeDescriptor = {
   defaultPriority: 'normal',
 };
 
+export const EXTENSION_SETTINGS_SAVED: FactTypeDescriptor = {
+  type: 'extension.settings.saved',
+  description:
+    'An approved extension saved its settings; the fact names the extension only, because settings may carry credentials and the log keeps whatever it is told.',
+  defaultPriority: 'normal',
+};
+
 export const EXTENSION_LOAD_REJECTED: FactTypeDescriptor = {
   type: 'extension.loadRejected',
   description: 'An extension load was refused; the fact names the reason.',
