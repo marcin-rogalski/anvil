@@ -224,37 +224,9 @@ function timeoutMsFor(method) {
 
 const connections = new Map();
 const lastConnectionStates = new Map();
-// The names each server has contributed to the core registry, so a failed or disabled
-// server withdraws exactly what it added.
-const contributedNames = new Map();
 // The names this extension put into the context directory, so a sync withdraws exactly
 // what no enabled server lists any more.
 const directoryNames = new Set();
-
-function withdrawServerTools(ctx, serverId) {
-  for (const name of contributedNames.get(serverId) ?? []) {
-    ctx.unregisterTool(name);
-  }
-  contributedNames.delete(serverId);
-}
-
-function aggregateTools(ctx, entry, listed) {
-  withdrawServerTools(ctx, entry.id);
-  const names = [];
-  for (const tool of listed) {
-    const name = definitionName(entry.id, tool.name);
-    ctx.registerTool({
-      name,
-      ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
-      ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
-      serverId: entry.id,
-      tool: tool.name,
-      trustClass: entry.class,
-    });
-    names.push(name);
-  }
-  contributedNames.set(entry.id, names);
-}
 
 async function connect(entry) {
   const handle = entry.transport === 'stdio' ? stdioConnection(entry) : httpConnection(entry);
@@ -358,13 +330,11 @@ const mcpListTools = defineCapability({
       if (entry === undefined || !entry.enabled) {
         record.handle.close();
         connections.delete(serverId);
-        withdrawServerTools(ctx, serverId);
       }
     }
     const answers = [];
     for (const entry of chosen) {
       if (!entry.enabled) {
-        withdrawServerTools(ctx, entry.id);
         answers.push({
           serverId: entry.id,
           name: entry.name,
@@ -378,7 +348,6 @@ const mcpListTools = defineCapability({
         const handle = await handleFor(entry);
         const tools = await listTools(handle);
         await recordConnectionState(ctx, entry, 'connected', tools.length);
-        aggregateTools(ctx, entry, tools);
         answers.push({
           serverId: entry.id,
           name: entry.name,
@@ -393,7 +362,6 @@ const mcpListTools = defineCapability({
           stale.handle.close();
           connections.delete(entry.id);
         }
-        withdrawServerTools(ctx, entry.id);
         await recordConnectionState(ctx, entry, 'failed', reason);
         answers.push({
           serverId: entry.id,
@@ -410,7 +378,7 @@ const mcpListTools = defineCapability({
 });
 
 // The model's API takes one flat tool list, so a definition's name carries its server:
-// the routing table below, not the name, is what maps a call back to a server.
+// the directory entry under that name maps the call back to its action.
 function sanitiseNamePart(part) {
   return part.replace(/[^a-zA-Z0-9_-]/g, '-');
 }
@@ -418,75 +386,6 @@ function sanitiseNamePart(part) {
 function definitionName(serverId, toolName) {
   return `${sanitiseNamePart(serverId)}--${sanitiseNamePart(toolName)}`.slice(0, 64);
 }
-
-const mcpToolDefinitions = defineCapability({
-  id: 'mcp.toolDefinitions',
-  description:
-    'Answers the OpenAI-shaped tool definitions of the enabled servers, with the routing table that maps every definition back to its server, its tool and its trust class.',
-  input: z.object({}),
-  output: z.object({
-    tools: z.array(
-      z.object({
-        type: z.literal('function'),
-        function: z.object({
-          name: z.string().min(1),
-          description: z.string().optional(),
-          parameters: z.record(z.string(), z.unknown()).optional(),
-        }),
-      }),
-    ),
-    routes: z.array(
-      z.object({
-        name: z.string().min(1),
-        serverId: z.string().min(1),
-        tool: z.string().min(1),
-        class: z.enum(['free', 'gated']),
-      }),
-    ),
-  }),
-  run: async (_input, ctx) => {
-    const { servers } = settingsSchema.parse(ctx.settings ?? {});
-    const tools = [];
-    const routes = [];
-    for (const entry of servers) {
-      if (!entry.enabled) continue;
-      try {
-        const handle = await handleFor(entry);
-        const listed = await listTools(handle);
-        await recordConnectionState(ctx, entry, 'connected', listed.length);
-        aggregateTools(ctx, entry, listed);
-        for (const tool of listed) {
-          const name = definitionName(entry.id, tool.name);
-          tools.push({
-            type: 'function',
-            function: {
-              name,
-              ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
-              parameters: tool.inputSchema ?? { type: 'object' },
-            },
-          });
-          routes.push({ name, serverId: entry.id, tool: tool.name, class: entry.class });
-        }
-      } catch (error) {
-        // A server that cannot answer contributes no tools this turn; the connection
-        // fact records how it ended, and the turn runs without its tools.
-        const stale = connections.get(entry.id);
-        if (stale !== undefined) {
-          stale.handle.close();
-          connections.delete(entry.id);
-        }
-        withdrawServerTools(ctx, entry.id);
-        await recordConnectionState(
-          ctx,
-          entry,
-          'failed',
-          error instanceof Error ? error.message : String(error),
-        );
-      }
-    }
-    return { tools, routes };
-  },
-});
 
 // Syncs run one at a time: two interleaving syncs can withdraw names one just
 // registered, and nothing re-triggers a sync afterwards.
@@ -655,173 +554,6 @@ const mcpCallTool = defineCapability({
   },
 });
 
-const mcpHandleToolCalls = defineCapability({
-  id: 'mcp.handleToolCalls',
-  description:
-    'Routes the calls a reply ended with against the core tool registry: a free server tool runs at once, a gated server tool becomes a pending approval, and every call is answered with its result.',
-  input: z.object({
-    // The routing flow names nothing: the trigger fact of the run carries the calls.
-    calls: z
-      .array(
-        z.object({
-          id: z.string().min(1),
-          name: z.string().min(1),
-          arguments: z.record(z.string(), z.unknown()),
-        }),
-      )
-      .optional(),
-    sessionId: z.string().min(1).optional(),
-    exchangeId: z.string().min(1).optional(),
-  }),
-  output: z.object({
-    results: z.array(
-      z.object({
-        callId: z.string().min(1),
-        state: z.enum(['completed', 'pending', 'failed']),
-        text: z.string().optional(),
-        reason: z.string().optional(),
-        approvalId: z.string().optional(),
-      }),
-    ),
-  }),
-  run: async (input, ctx) => {
-    const { servers } = settingsSchema.parse(ctx.settings ?? {});
-    const trigger = ctx.triggerFact?.payload ?? {};
-    const calls = input.calls ?? trigger.calls;
-    if (!Array.isArray(calls)) {
-      throw new Error('no calls: the input names none and the trigger fact carries none');
-    }
-    const sessionId = input.sessionId ?? trigger.sessionId;
-    const exchangeId = input.exchangeId ?? trigger.exchangeId;
-    const results = [];
-    for (const call of calls) {
-      // The registry decides where a name routes: the client aggregated it from the
-      // server's own listing, so a caller-shaped fact cannot point a call elsewhere.
-      const tool = ctx.getTool(call.name);
-      if (tool === undefined) {
-        results.push({
-          callId: call.id,
-          state: 'failed',
-          reason: `no route for tool ${call.name}`,
-        });
-        continue;
-      }
-      const entry = servers.find((one) => one.id === tool.serverId);
-      if (entry === undefined || !entry.enabled) {
-        results.push({
-          callId: call.id,
-          state: 'failed',
-          reason: `server ${tool.serverId} is not registered or enabled`,
-        });
-        continue;
-      }
-      // The saved server decides the class, never the routing table a caller could shape.
-      if (entry.class === 'gated') {
-        const outcome = await ctx.requestApproval({
-          subject: { kind: 'operation', operationId: 'mcp.callTool' },
-          origin: { kind: 'agent', agentId: 'mcp.client' },
-          payloadSnapshot: {
-            serverId: entry.id,
-            tool: tool.tool,
-            arguments: call.arguments,
-            callId: call.id,
-            // The coordinates travel with the call: the decision resumes through a
-            // flow that reads nothing but this fact.
-            ...(typeof sessionId === 'string' && typeof exchangeId === 'string'
-              ? { sessionId, exchangeId }
-              : {}),
-          },
-        });
-        if (outcome.status === 'pending') {
-          results.push({ callId: call.id, state: 'pending', approvalId: outcome.approvalId });
-          continue;
-        }
-        // The gate is the authority on gating: a refusal means no human decision is owed.
-      }
-      try {
-        const executed = await executeToolCall(entry, tool.tool, call.arguments, ctx);
-        results.push({
-          callId: call.id,
-          state: executed.state,
-          ...(executed.text === '' ? {} : { text: executed.text }),
-        });
-      } catch (error) {
-        results.push({ callId: call.id, state: 'failed', reason: errorMessage(error) });
-      }
-    }
-    return { results };
-  },
-});
-
-const mcpResumeToolCall = defineCapability({
-  id: 'mcp.resumeToolCall',
-  description:
-    'Answers a decided tool call: an approved call runs through its frozen snapshot, a rejection or an expiry refuses it, and the result waits to be appended.',
-  input: z.object({}),
-  output: z.object({
-    sessionId: z.string().min(1),
-    exchangeId: z.string().min(1),
-    results: z.array(
-      z.object({
-        callId: z.string().min(1),
-        state: z.enum(['completed', 'failed']),
-        text: z.string().optional(),
-        reason: z.string().optional(),
-      }),
-    ),
-  }),
-  run: async (_input, ctx) => {
-    const fact = ctx.triggerFact;
-    const snapshot = fact?.payload?.payloadSnapshot;
-    if (typeof snapshot !== 'object' || snapshot === null) {
-      throw new Error('the decision fact carries no frozen call');
-    }
-    const { serverId, tool, callId, sessionId, exchangeId } = snapshot;
-    const frozen = [serverId, tool, callId, sessionId, exchangeId].every(
-      (one) => typeof one === 'string',
-    );
-    if (!frozen) {
-      throw new Error('the frozen call is malformed: a field is missing or not a string');
-    }
-    if (fact.type !== 'approval.approved') {
-      const reason =
-        fact.type === 'approval.rejected' ? 'a human rejected the call' : 'the approval expired';
-      return { sessionId, exchangeId, results: [{ callId, state: 'failed', reason }] };
-    }
-    const { servers } = settingsSchema.parse(ctx.settings ?? {});
-    const entry = servers.find((one) => one.id === serverId);
-    if (entry === undefined || !entry.enabled) {
-      return {
-        sessionId,
-        exchangeId,
-        results: [
-          { callId, state: 'failed', reason: `server ${serverId} is not registered or enabled` },
-        ],
-      };
-    }
-    try {
-      const executed = await executeToolCall(entry, tool, snapshot.arguments, ctx);
-      return {
-        sessionId,
-        exchangeId,
-        results: [
-          {
-            callId,
-            state: executed.state,
-            ...(executed.text === '' ? {} : { text: executed.text }),
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        sessionId,
-        exchangeId,
-        results: [{ callId, state: 'failed', reason: errorMessage(error) }],
-      };
-    }
-  },
-});
-
 // A stdio child would otherwise outlive the app; the process exit takes them down.
 process.once('exit', () => {
   for (const record of connections.values()) record.handle.close();
@@ -832,12 +564,5 @@ export default defineExtension({
   version: '1.0.0',
   api: '^1',
   settings: settingsSchema,
-  capabilities: [
-    mcpListTools,
-    mcpToolDefinitions,
-    mcpSyncTools,
-    mcpCallTool,
-    mcpHandleToolCalls,
-    mcpResumeToolCall,
-  ],
+  capabilities: [mcpListTools, mcpSyncTools, mcpCallTool],
 });

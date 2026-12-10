@@ -3,14 +3,7 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": [
-      "mcp.listTools",
-      "mcp.toolDefinitions",
-      "mcp.syncTools",
-      "mcp.callTool",
-      "mcp.handleToolCalls",
-      "mcp.resumeToolCall"
-    ],
+    "capabilities": ["mcp.listTools", "mcp.syncTools", "mcp.callTool"],
     "flows": [
       {
         "id": "mcp.directory.syncOnLoad",

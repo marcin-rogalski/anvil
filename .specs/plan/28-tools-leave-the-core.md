@@ -58,7 +58,7 @@ owner, the saved entry deciding the class.
       tool loop, resume on decision, stop; it pulls context, sessions and provider; the
       journey specs pass through the new owners
 - [x] chat-ui: view and facts only
-- [ ] mcp-client: dismantle `mcp.toolDefinitions`, `mcp.handleToolCalls`,
+- [x] mcp-client: dismantle `mcp.toolDefinitions`, `mcp.handleToolCalls`,
       `mcp.resumeToolCall` and the routing table; register discovered tools into the
       directory; expose the call action; the saved server entry still decides the class.
       `mcp.listTools` keeps connecting and reporting but loses its registry aggregation —
