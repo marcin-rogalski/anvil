@@ -187,6 +187,26 @@ async function compactToFit(history, sessionId, summary, ctx) {
 
 const historyInput = z.array(conversationEntrySchema);
 
+const toolDefinitionSchema = z.object({
+  type: z.literal('function'),
+  function: z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+function listToolDefinitions() {
+  return [...directory.values()].map((entry) => ({
+    type: 'function',
+    function: {
+      name: entry.name,
+      ...(entry.description === undefined ? {} : { description: entry.description }),
+      ...(entry.inputSchema === undefined ? {} : { parameters: entry.inputSchema }),
+    },
+  }));
+}
+
 const contextBuild = defineCapability({
   id: 'context.build',
   description:
@@ -204,6 +224,7 @@ const contextBuild = defineCapability({
     model: z.string().min(1),
     messages: z.array(conversationMessageSchema),
     tokensUsed: z.number().int().min(0),
+    tools: z.array(toolDefinitionSchema),
   }),
   run: async (input, ctx) => {
     // The session's model and window when the flow names them, the extension's own when not.
@@ -220,7 +241,13 @@ const contextBuild = defineCapability({
       );
       if (compacted !== undefined) messages = [persona, ...compacted];
     }
-    return { model, messages, tokensUsed: calculateMessageTokens(messages) };
+    // The definitions ride the plan, so the model sees one object and the two cannot drift.
+    return {
+      model,
+      messages,
+      tokensUsed: calculateMessageTokens(messages),
+      tools: listToolDefinitions(),
+    };
   },
 });
 
@@ -366,7 +393,7 @@ const contextRegisterDeclaredTools = defineCapability({
     'Puts the tools an extension.loaded fact declares into the directory under that extension.',
   input: z.object({}),
   output: z.object({ registered: z.number().int().min(0) }),
-  run: (input, ctx) => {
+  run: (_input, ctx) => {
     const fact = ctx.triggerFact?.payload ?? {};
     const extensionId = fact.extensionId;
     if (typeof extensionId !== 'string') return { registered: 0 };
@@ -411,28 +438,8 @@ const contextListToolDefinitions = defineCapability({
   id: 'context.listToolDefinitions',
   description: 'Answers the tool definitions the model sees, in the shape the provider carries.',
   input: z.object({}),
-  output: z.object({
-    tools: z.array(
-      z.object({
-        type: z.literal('function'),
-        function: z.object({
-          name: z.string().min(1),
-          description: z.string().optional(),
-          parameters: z.record(z.string(), z.unknown()).optional(),
-        }),
-      }),
-    ),
-  }),
-  run: () => ({
-    tools: [...directory.values()].map((entry) => ({
-      type: 'function',
-      function: {
-        name: entry.name,
-        ...(entry.description === undefined ? {} : { description: entry.description }),
-        ...(entry.inputSchema === undefined ? {} : { parameters: entry.inputSchema }),
-      },
-    })),
-  }),
+  output: z.object({ tools: z.array(toolDefinitionSchema) }),
+  run: () => ({ tools: listToolDefinitions() }),
 });
 
 const contextExecuteTool = defineCapability({

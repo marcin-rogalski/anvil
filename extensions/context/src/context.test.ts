@@ -642,6 +642,18 @@ describe('the tool directory', () => {
     expect(withdrawn.withdrawn).toContain('dir.gated');
   });
 
+  it('context.build carries the directory definitions in the plan', async () => {
+    await capabilityOf('context.registerTool').run(
+      { name: 'dir.planned', action: { capabilityId: 'test.echo' }, trustClass: 'free' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history },
+      contextFor([]),
+    );
+    expect(result.tools.map((tool) => tool.function.name)).toContain('dir.planned');
+  });
+
   it('registers the tools an extension.loaded fact declares and withdraws when it leaves', async () => {
     const loaded = {
       id: 'f-1',
