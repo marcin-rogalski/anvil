@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- The release smoke gate could no longer see the app: epic 25 turned the surface strip into
+  a tab list and the engine views moved into the inspector, so it waited on buttons that no
+  longer existed and blocked the v0.2.0 release. It now waits for the Chat tab and reads the
+  Log explorer through the inspector, the way the e2e harness does.
 - v0.2.0 released: session search on the log's BM25 index, the core tool registry, standing
   approval grants, the selection edge and fill, the journey suite and the AI-team bootstrap,
   packaged as `release/Anvil-0.2.0-arm64.dmg`, smoke-gated and tagged (release checklist).

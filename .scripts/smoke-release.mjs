@@ -110,7 +110,7 @@ const second = await electron.launch({
   env: launchEnv(secondPort),
 });
 const window = await second.firstWindow({ timeout: 30000 });
-await window.getByRole('button', { name: 'Chat', exact: true }).waitFor({ timeout: 15000 });
+await window.getByRole('tab', { name: 'Chat', exact: true }).waitFor({ timeout: 15000 });
 check('shell renders', true);
 
 const initialised = await mcpCall(secondPort, 'initialize', {
@@ -140,7 +140,11 @@ const capabilities = await mcpCall(
 const capabilityText = JSON.stringify(capabilities.message?.result ?? {});
 check('approved extension loaded', capabilityText.includes('sessions.start'));
 
-await window.getByRole('button', { name: 'Log explorer', exact: true }).click();
+const inspector = window.getByRole('complementary', { name: 'Inspector', exact: true });
+if (!(await inspector.isVisible())) {
+  await window.getByRole('button', { name: 'Inspector', exact: true }).click();
+}
+await inspector.getByRole('tab', { name: 'Log explorer', exact: true }).click();
 await window.getByRole('row').first().waitFor({ timeout: 10000 });
 check('log query renders rows', (await window.getByRole('row').count()) > 1);
 
