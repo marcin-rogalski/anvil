@@ -85,8 +85,10 @@ Covered.
 
 Cross-cutting, not one journey: keyboard-only paths over the main surfaces, visible focus
 and focus order, ARIA states, and reduced motion.
-Carried by: `inspector-sheet` (reduced motion skips the slide). The rest is unmeasured.
-A gap with its own task.
+Carried by: `interaction-quality` (the surfaces walk by keyboard and ⌘ shortcuts, focus
+stays visible and ordered, the ARIA states say what the pointer sees, reduced motion drops
+the transitions), `inspector-sheet` (reduced motion skips the drawer's slide).
+Covered.
 
 ## The gaps this epic fills
 
