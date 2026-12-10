@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- ADR-0024 and the epic 28/29 plans: tools leave the core. The context extension holds the
+  tool directory (register, list, execute), a chat engine runs the turn, MCP becomes a plain
+  source, and the core loses the registry and gains one generic invoke door; epic 29 carries
+  the clock, terminal and web-search sources and the time injection (epic 28/29 plans).
 - The e2e focus walk raced the models feed: the walk counts the composer's model picker
   among its six stops, but under parallel load the picker could render after the first Tab,
   the walk wrapped early, and the gate failed on ordering rather than focus — three flakes

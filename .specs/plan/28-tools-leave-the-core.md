@@ -1,0 +1,82 @@
+# Epic 28 — Tools leave the core
+
+**Phase**: F product
+**Depends on**: 07, 16, 24, 26
+**Delivers**: the tool directory in the context extension, a chat engine that runs the
+turn, MCP as a plain source, and a core stripped of the registry and given one generic
+invoke door. ADR-0024 records the decision and supersedes ADR-0022.
+
+## Starting point
+
+The owner's words: "Why would a core have it? Id remove it. Tools should be registered in
+context … and the chat response loop", and later: "we could build a chat extension — a
+rightfull backend for the chat that gets context, session or whatever and the provider and
+does the call, the loop, the response". Epic 26 shipped the MCP half: servers, discovery,
+injection, the loop, the gating. This epic moves the loop out of mcp-client and out of the
+core, and keeps every guarantee ADR-0022 made: one authority for routing, withdrawal by
+owner, the saved entry deciding the class.
+
+## The shape
+
+```
+ sources — clock, terminal, web search, mcp-client
+   register name + schema + action + class, at load or at discovery
+        |
+        v
+ context — the tool directory: register / list / execute
+   context.build carries the definitions into the ContextPlan
+   executeTool: free runs the action; gated proposes, answers pending
+        |
+        v
+ chat engine (chat.engine) — the turn: send, loop, respond
+   pulls context, sessions, provider; consumes approval.decided to resume
+        |
+        v
+ chat-ui — view and facts only
+```
+
+- The core loses the registry and gains `ctx.invokeCapability`, because a capability must
+  reach another capability and flows cannot branch on a runtime name.
+- One owner for definitions and execution, so the two cannot drift.
+- MCP keeps the protocol and the server entries; it loses the loop and the routing table.
+
+## Tasks
+
+- [ ] ADR-0024: tools leave the core; context holds the directory; a chat engine runs the
+      turn — Accepted, supersedes 0022, amends 0020's owner
+- [ ] core: delete `ToolRegistryPort`, `InMemoryToolRegistry`, the three `ctx` tool methods
+      and the withdraw-on-unload purge; add `invokeCapability` to the call context and wire
+      it in the composition root
+- [ ] context: the directory — manifest tool contributions, `context.registerTool` for
+      runtime sources, `context.listToolDefinitions`, `context.executeTool`; stamp by owner,
+      withdraw by owner; a gated execute proposes an approval and answers pending
+- [ ] context: `context.build` carries the definitions into the ContextPlan
+- [ ] chat engine extension (`chat.engine`): move the turn flows out of chat-ui — prompt,
+      tool loop, resume on decision, stop; it pulls context, sessions and provider
+- [ ] chat-ui: view and facts only
+- [ ] mcp-client: dismantle `mcp.toolDefinitions`, `mcp.handleToolCalls`,
+      `mcp.resumeToolCall` and the routing table; register discovered tools into the
+      directory; expose the call action; the saved server entry still decides the class
+- [ ] tests: unit for the directory — register, list, execute, gated pending, withdraw by
+      owner; the e2e MCP and approval journeys stay green through the new owners
+- [ ] docs: the glossary rewrite (the tool registry becomes the context's directory, the
+      routing table retires, the loop's owner moves), the mcp-client doc, the chat doc;
+      changelog
+
+## Acceptance
+
+- The core names no tool: no `registerTool` / `getTool` remains in `packages/core`; the
+  invoke door exists and is wired.
+- A free server tool runs inside the turn and a gated one waits on Approvals and resumes,
+  unchanged from today's behaviour.
+- A manifest-declared tool of a built-in extension lists and executes; the definitions ride
+  in the ContextPlan.
+- chat-ui renders; it runs nothing.
+- `make verify` green; no test reaches the network.
+
+## Out of scope
+
+- Concrete tool sources — the clock, the terminal, the web search and the time injection:
+  epic 29.
+- Tools as flows; per-source health, retries and policies; OAuth.
+- The MCP server side (epic 16), untouched.
