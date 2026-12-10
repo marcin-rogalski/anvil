@@ -1,0 +1,96 @@
+# E2E journeys
+
+The e2e suite proves features: each spec shows one gate works. The journeys of epic 27 are
+task-shaped — one spec drives the live app through what a person does, end to end, and
+asserts what the person sees. This file is the coverage map: the main journeys, what the
+existing specs already carry, and the gaps the epic fills. The guide — how to write a journey
+spec against the harness — lands here with the docs task.
+
+The journeys run against the built app through the existing harness. The model is the local
+stub, `omlxStubServer`: a test never reaches the network. Playwright locators carry
+`exact: true`.
+
+## The journeys
+
+**1. First run.** A fresh profile comes up: the shipped extension is approved, the provider
+is configured, and the first chat message answers.
+Carried by: `approve-extension` (a dropped-in extension is approved through the UI and
+becomes active), `chat-ui` (the chat draws what its show capabilities feed it),
+`preferences` (start minimized, theme).
+Partial — no single spec walks these to a first reply.
+
+**2. A chat turn.** A prompt goes in, the reply streams, tool calls run and are decided, the
+answer lands, and the turn links to its waterfall.
+Carried by: `chat-journey` (streams, stops, retries, queues, forks, compacts, restarts; the
+picker; the reasoning fold; the waterfall link) and `mcp-tool-loop` (a free call runs inside
+the turn and feeds its result back; a gated call waits on the approval).
+Mostly covered — the tool loop is proven over an MCP-routed session; a turn driven from the
+chat UI itself, deciding a tool approval on the Approvals surface, is not walked in one spec.
+
+**3. Manage sessions.** Sessions are created, switched, renamed, pinned, archived, and an
+old conversation is found by search.
+Carried by: `chat-journey` (a session is renamed and archived from its row).
+Partial — pinning is unproven, and the log search has no spec at all.
+
+**4. Compaction.** A long session compacts itself when the plan no longer fits the window.
+Carried by: `chat-journey` (compaction and restart; the picker compacts to its window).
+Covered.
+
+**5. Build and run a flow.** A flow is designed, saved, run, its proposal decided, and the
+run followed in the trace.
+Carried by: `designer-journey` (builds, saves, runs, inspects), `designer-perf` (the canvas
+at 200 nodes), `approvals` (a proposed activation waits and runs on approve; a rejected
+proposal stays inert; an approval is decided from the prompt).
+Partial — the pieces are proven apart; no spec walks design → decide → trace as one journey.
+
+**6. Manage extensions.** Extensions are switched on and off and their settings sections
+render.
+Carried by: `extensions-toggle`, `settings-contributions`.
+Covered.
+
+**7. Configure the app.** The theme is chosen and survives a restart; the listener port
+moves and holds; start-minimized and quit behaviour hold.
+Carried by: `preferences` (four tests), `listener`.
+Covered.
+
+**8. Follow the work.** The log explorer pages a live log, and a run's waterfall renders.
+Carried by: `log-explorer`, `log-explorer-seeded`, `inspector-sheet` (seven tests on the
+sheet's states).
+Covered — search belongs to journey 3 and is missing.
+
+**9. A webhook lands.** A POST posts a note into the thread and the log shows the fact.
+Carried by: `webhook-journey`.
+Covered.
+
+**10. An MCP client drives Anvil.** A registered server is discovered, and sessions and
+prompts travel over MCP through the same capabilities.
+Carried by: `mcp-parity`, `mcp-tool-loop`.
+Covered.
+
+**11. Recovery.** The crashed route shows its error state, and a turn cut off by quitting
+ends as interrupted after a restart.
+Carried by: `crash-route`, `chat-journey`.
+Covered — and resilience stays out of this epic's scope, per the person who scoped it; these
+specs keep passing and no new ones join.
+
+**12. The shell around all of it.** Surfaces order and persist, the strip survives overflow,
+the frame walks, and windows open where they should.
+Carried by: `frame-walk`, `strip-overflow`, `surface-order`, `window-opens`.
+Covered.
+
+## Interaction quality
+
+Cross-cutting, not one journey: keyboard-only paths over the main surfaces, visible focus
+and focus order, ARIA states, and reduced motion.
+Carried by: `inspector-sheet` (reduced motion skips the slide). The rest is unmeasured.
+A gap with its own task.
+
+## The gaps this epic fills
+
+- Journey 1, first run — the task "Journey specs, first run".
+- Journey 5, design → decide → trace — the task "Journey specs, authoring".
+- Interaction quality — its own task.
+- The guide, glossary and changelog — the task "Docs and glossary".
+
+Two further gaps are named but carry no task yet, for the person to place: the search
+journey (3), and the chat-UI-driven tool approval turn (2).
