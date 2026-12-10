@@ -37,8 +37,22 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   unregisterTool(name: string): void;
   /** The tool a name resolves to in the registry, or undefined. */
   getTool(name: string): ToolContribution | undefined;
+  /** Runs another capability inside this run; the caller's grants carry over, never widen. */
+  invokeCapability(input: CapabilityInvokeInput): Promise<CapabilityInvokeResult>;
   readonly logger: CallLogger;
 }
+
+/** A nested capability invocation: the id names the target, the input is its argument bag. */
+export interface CapabilityInvokeInput {
+  readonly capabilityId: string;
+  readonly input: unknown;
+}
+
+/** The gate's answer to a nested invocation: invoked, rejected, or failed. */
+export type CapabilityInvokeResult =
+  | { readonly status: 'invoked'; readonly output: unknown }
+  | { readonly status: 'rejected'; readonly reason: string }
+  | { readonly status: 'failed'; readonly error: string };
 
 /** One push to an extension's views: the key names what the data is for. */
 export interface ViewFeedUpdate {

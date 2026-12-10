@@ -142,6 +142,15 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
         this.#tools.unregister(name);
       },
       getTool: (name) => this.#tools.get(name),
+      invokeCapability: (request) =>
+        this.invokeCapability({
+          capabilityId: request.capabilityId,
+          input: request.input,
+          traceId: input.traceId,
+          grantedPermissions: input.grantedPermissions,
+          blackboard,
+          signal: input.signal ?? new AbortController().signal,
+        }),
       openStream: (streamInput) =>
         this.#streams.openStream({
           traceId: input.traceId,
