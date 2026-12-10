@@ -312,6 +312,7 @@
 
 .anvil-list-item[data-selected] {
   background: var(--anvil-selected);
+  border-color: var(--anvil-border-strong);
 }
 
 [data-theme="high-contrast"] .anvil-list-item[data-selected] {
@@ -1291,6 +1292,7 @@ button.anvil-list-item-main:focus-visible {
 
 .anvil-sidebar-item[aria-current="true"] {
   background: var(--anvil-selected);
+  border-color: var(--anvil-border-strong);
   font-weight: 600;
 }
 

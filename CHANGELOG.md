@@ -30,6 +30,10 @@ detail, this file keeps the digest.
   fact's type and payload strings through an FTS5 index that repairs itself from the
   facts table, answers BM25-ranked with snippets, and the `log.search` MCP tool exposes
   it — the conversation lives in `session.prompt.submitted` and `session.reply.completed`.
+- Selected list items and settings menu items carry the tab bullet's edge and fill: a
+  strong border over the selected background in every theme, so selection reads as a raised
+  thumb in any list of regular components — the flows list, the session menu, the settings
+  nav — instead of a colour wash alone.
 
 ### 2026-12-09
 

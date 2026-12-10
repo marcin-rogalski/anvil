@@ -280,6 +280,18 @@ test('the canvas journey builds, saves, runs and inspects a flow', async () => {
       .click();
     await expect(window.getByRole('button', { name: 'Run now', exact: true })).toBeVisible();
 
+    // The selected row reads as selected: an edge and a fill, like the tab bullet.
+    // The row's <li> carries both; the aria-current button inside it stays transparent.
+    const selectedRow = window
+      .getByRole('list', { name: 'Flows', exact: true })
+      .locator('.anvil-list-item[data-selected]');
+    const treatment = await selectedRow.evaluate((row) => {
+      const style = getComputedStyle(row);
+      return { border: style.borderTopColor, background: style.backgroundColor };
+    });
+    expect(treatment.border).toMatch(/^rgb\(/);
+    expect(treatment.background).toMatch(/^rgb\(/);
+
     // The start card is the canvas' only route to the trigger. The panel collapsed for the
     // wire, so it opens again from its button before the inspector tab is read.
     await window.getByRole('button', { name: 'Open the designer panel', exact: true }).click();
