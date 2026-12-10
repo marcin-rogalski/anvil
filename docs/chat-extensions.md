@@ -204,7 +204,9 @@ The view gets the stream id while the reply is still speaking, so it shows the r
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
 turn records completed or stopped itself, and the meter follows every turn. The reasoning the
 model thought rides a second stream — folded to one row in the view until it is opened — and
-lands with the completed reply. The plan and its compaction are measured against the model
+lands with the completed reply. The reply's markdown renders as it streams: `MarkdownText`
+from `@anvil/ui` draws the model's formatting as a document, and its links open in the
+browser, never the app's own page. The plan and its compaction are measured against the model
 the history names, so the picked model's window governs the turn.
 
 `context.planCompaction` and `provider.summarise` run ahead of `context.build` on every

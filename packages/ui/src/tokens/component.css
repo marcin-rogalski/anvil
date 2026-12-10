@@ -1344,6 +1344,112 @@ button.anvil-list-item-main:focus-visible {
   margin-left: auto;
 }
 
+/* markdown: a reply's text as a document — blocks keep their rhythm inside one message */
+.anvil-md {
+  color: var(--anvil-fg);
+  font-size: var(--anvil-text-prose);
+  line-height: 1.6;
+}
+
+.anvil-md > :first-child {
+  margin-top: 0;
+}
+
+.anvil-md > :last-child {
+  margin-bottom: 0;
+}
+
+.anvil-md p {
+  margin: 0 0 var(--anvil-space-2);
+}
+
+.anvil-md h1,
+.anvil-md h2,
+.anvil-md h3,
+.anvil-md h4,
+.anvil-md h5,
+.anvil-md h6 {
+  margin: var(--anvil-space-3) 0 var(--anvil-space-1);
+  color: var(--anvil-fg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.anvil-md h1 {
+  font-size: var(--anvil-text-xl);
+}
+
+.anvil-md h2 {
+  font-size: var(--anvil-text-lg);
+}
+
+.anvil-md h3 {
+  font-size: var(--anvil-text-md);
+}
+
+.anvil-md h4,
+.anvil-md h5,
+.anvil-md h6 {
+  font-size: var(--anvil-text-prose);
+}
+
+.anvil-md ul,
+.anvil-md ol {
+  margin: 0 0 var(--anvil-space-2);
+  padding-left: var(--anvil-space-5);
+}
+
+.anvil-md li {
+  margin: 0;
+}
+
+.anvil-md li + li {
+  margin-top: 2px;
+}
+
+.anvil-md code {
+  padding: 1px var(--anvil-space-1);
+  border-radius: var(--anvil-radius-sm);
+  background: var(--anvil-raised);
+  font-family: var(--anvil-font-mono);
+  font-size: var(--anvil-text-sm);
+}
+
+.anvil-md pre {
+  margin: 0 0 var(--anvil-space-2);
+  padding: var(--anvil-space-2) var(--anvil-space-3);
+  border: var(--anvil-border-width) solid var(--anvil-border);
+  border-radius: var(--anvil-radius-md);
+  background: var(--anvil-field);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.anvil-md pre code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.anvil-md blockquote {
+  margin: 0 0 var(--anvil-space-2);
+  padding-left: var(--anvil-space-3);
+  border-left: 2px solid var(--anvil-border-strong);
+  color: var(--anvil-fg-muted);
+}
+
+.anvil-md hr {
+  margin: var(--anvil-space-3) 0;
+  border: 0;
+  border-top: var(--anvil-border-width) solid var(--anvil-border);
+}
+
+.anvil-md a {
+  color: var(--anvil-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* messages */
 .anvil-message {
   color: var(--anvil-fg);

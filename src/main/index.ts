@@ -1,5 +1,13 @@
 import { dirname, join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  Notification,
+  shell as electronShell,
+} from 'electron';
 import { ipcChannels } from '@anvil/sdk';
 import type { IpcEventName, IpcEventPayload } from '@anvil/sdk';
 import { notificationFrom } from './approvalNotification';
@@ -108,6 +116,15 @@ const createWindow = (settings: boolean): void => {
   window.webContents.once('did-fail-load', () => revealWindow(window));
   window.on('closed', () => windows.delete(window));
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
+  // The app is one page: a link in any view leaves to the browser, never replaces the app.
+  const ownOrigin = devServerUrl === undefined ? 'file://' : new URL(devServerUrl).origin;
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(ownOrigin)) event.preventDefault();
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^(?:https?:\/\/|mailto:)/i.test(url)) void electronShell.openExternal(url);
+    return { action: 'deny' };
+  });
   // The renderer restarts into an error state of its own making; the core never stopped.
   window.webContents.on('render-process-gone', (_event, details) => {
     if (window.isDestroyed()) return;

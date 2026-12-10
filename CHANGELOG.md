@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- Chat replies render as markdown: `MarkdownText`, a design-system component, draws the
+  model's formatting — lists, headings, quotes, fenced code, emphasis and http(s)/mailto
+  links — as elements, never raw HTML, tolerating half-streamed markers; its links open in the
+  browser, where a navigation guard keeps the app's own page from ever being replaced
+  (epic 26 — MCP client).
 - The chat shows the reasoning: a folded row per exchange — a pulsing "Thinking…" while the
   turn works, "Thought" once it finished — that opens to the thought, and the thought stays
   with the reply's history (epic 26 — MCP client).

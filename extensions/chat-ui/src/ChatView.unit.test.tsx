@@ -405,6 +405,32 @@ describe('ChatView', () => {
     expect(container.querySelector('.cv-thinking')).toBeNull();
   });
 
+  it('renders the markdown of a reply as a document, its list and all', async () => {
+    const container = await mount();
+    const at = new Date().toISOString();
+    await feed('conversation', {
+      sessionId: 's-1',
+      entries: [
+        {
+          kind: 'exchange',
+          id: 'e-1',
+          prompt: 'Plan the digest',
+          promptedAt: at,
+          activity: [],
+          reply: {
+            state: 'done',
+            text: 'Two steps:\n\n1. fetch the log\n2. summarise it',
+            finishedAt: at,
+          },
+        },
+      ],
+      queuedPrompts: [],
+    } satisfies ShowConversationInput);
+    const reply = find(container, '.cv-reply-text');
+    expect(reply.querySelectorAll('ol li')).toHaveLength(2);
+    expect(reply.textContent).toContain('fetch the log');
+  });
+
   it('folds the reasoning the reply stream carries, collapsed until opened', async () => {
     const container = await mount();
     await feed('conversation', CONVERSATION);

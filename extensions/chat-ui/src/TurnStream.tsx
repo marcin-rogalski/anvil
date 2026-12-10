@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from '@anvil/ui';
+import { Icon, MarkdownText } from '@anvil/ui';
 import type { ActivityStep, ConversationEntry, FinishedReply, ToolHop } from './ChatUiPort';
 
 type Exchange = Extract<ConversationEntry, { kind: 'exchange' }>;
@@ -98,10 +98,7 @@ function ExchangeItem({
       ) : null}
       {isWorking && liveText !== undefined ? (
         <div className="cv-reply" data-state="streaming" aria-busy="true">
-          <p className="cv-reply-text">
-            {liveText}
-            <span className="anvil-message-cursor" aria-hidden="true" />
-          </p>
+          <MarkdownText className="cv-reply-text" text={liveText} streaming />
         </div>
       ) : null}
     </li>
@@ -285,7 +282,7 @@ function Reply({
     );
   return (
     <div className="cv-reply" data-state={reply.state}>
-      <p className="cv-reply-text">{reply.text}</p>
+      <MarkdownText className="cv-reply-text" text={reply.text} />
       {reply.state === 'done' ? (
         <p className="cv-reply-meta">
           {clockFormat.format(Date.parse(reply.finishedAt))}
