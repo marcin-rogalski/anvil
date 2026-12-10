@@ -361,6 +361,9 @@ const directory = new Map();
 const frozenDecision = (ctx, name, approvalId) => {
   const fact = ctx.triggerFact;
   if (fact === undefined || fact.type !== 'approval.approved') return undefined;
+  // Only the gate emits under its own source; a capability emits under 'capability', so
+  // the source is what tells a decision from a forgery.
+  if (fact.source !== 'approval') return undefined;
   const payload = fact.payload;
   if (typeof payload !== 'object' || payload === null || payload.approvalId !== approvalId) {
     return undefined;
@@ -397,6 +400,12 @@ const contextRegisterTool = defineCapability({
     if (contributor === undefined) {
       throw new Error('no contributor: the door stamped none');
     }
+    const existing = directory.get(input.name);
+    // One owner per name: a replace would hand another extension's tool to this caller,
+    // and with it the class the caller picked.
+    if (existing !== undefined && existing.extensionId !== contributor) {
+      throw new Error(`tool ${input.name} belongs to ${existing.extensionId}, not ${contributor}`);
+    }
     directory.set(input.name, { ...input, extensionId: contributor });
     return { registered: input.name, contributor };
   },
@@ -423,6 +432,10 @@ const contextRegisterDeclaredTools = defineCapability({
       const declaration = toolDeclarationSchema.safeParse(candidate);
       if (!declaration.success) continue;
       const tool = declaration.data;
+      const existing = directory.get(tool.name);
+      // One owner per name, as in registration: a declaration cannot take over a tool
+      // another extension contributed.
+      if (existing !== undefined && existing.extensionId !== extensionId) continue;
       directory.set(tool.name, {
         name: tool.name,
         ...(tool.description === undefined ? {} : { description: tool.description }),

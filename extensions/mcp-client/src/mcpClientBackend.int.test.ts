@@ -165,6 +165,7 @@ interface ContextOptions {
   readonly requestApproval?: CallContext['requestApproval'];
   readonly triggerFact?: { readonly type: string; readonly payload: Record<string, unknown> };
   readonly invoke?: CallContext['invokeCapability'];
+  readonly callerExtensionId?: string;
 }
 
 // The fake mirrors the core registry's contract: registering a name replaces it,
@@ -190,6 +191,7 @@ function makeContext(
   const registry = makeToolRegistry();
   return {
     settings,
+    callerExtensionId: options.callerExtensionId ?? 'anvil.context',
     emit: async (fact: { type: string; payload: unknown }) => {
       facts.push({ type: fact.type, payload: fact.payload as Record<string, unknown> });
       return { status: 'recorded', factId: `fact-${facts.length}`, seq: facts.length };
@@ -487,7 +489,34 @@ describe('the mcp client backend', () => {
         { serverId: 'ghost', tool: 'add' },
         makeContext({ servers: [] }, facts),
       ),
-    ).rejects.toThrow('no server ghost is registered');
+    ).rejects.toThrow('server ghost is not registered or enabled');
+  });
+
+  it('refuses a server the settings switched off', async () => {
+    const stub = await stubFor({});
+    const entry = httpEntry('srv-off', stub.url);
+    const facts: EmittedFact[] = [];
+    await expect(
+      capability('mcp.callTool').run(
+        { serverId: 'srv-off', tool: 'add' },
+        makeContext({ servers: [{ ...entry, enabled: false }] }, facts),
+      ),
+    ).rejects.toThrow('not registered or enabled');
+    expect(stub.requests.some((one) => one.method === 'tools/call')).toBe(false);
+  });
+
+  it('refuses a caller that did not come through the directory', async () => {
+    const stub = await stubFor({});
+    const facts: EmittedFact[] = [];
+    await expect(
+      capability('mcp.callTool').run(
+        { serverId: 'srv-call', tool: 'add' },
+        makeContext({ servers: [httpEntry('srv-call', stub.url)] }, facts, {
+          callerExtensionId: 'someone.else',
+        }),
+      ),
+    ).rejects.toThrow('only the context directory may call a server tool');
+    expect(stub.requests.some((one) => one.method === 'tools/call')).toBe(false);
   });
 
   it('routes a free call to its server and records the call', async () => {

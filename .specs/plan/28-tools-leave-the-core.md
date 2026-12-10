@@ -60,7 +60,11 @@ owner, the saved entry deciding the class.
 - [x] chat-ui: view and facts only
 - [ ] mcp-client: dismantle `mcp.toolDefinitions`, `mcp.handleToolCalls`,
       `mcp.resumeToolCall` and the routing table; register discovered tools into the
-      directory; expose the call action; the saved server entry still decides the class
+      directory; expose the call action; the saved server entry still decides the class.
+      `mcp.listTools` keeps connecting and reporting but loses its registry aggregation —
+      `aggregateTools`/`withdrawServerTools`/`contributedNames` go with the three ctx tool
+      methods, or the list throws at runtime (the extensions are JS; typecheck will not
+      catch it)
 - [x] mcp-client: sync the directory when the shell warms the extension back up and when
       its settings save — the server entries decide what the directory carries
 - [ ] core: the revalidate-unload path must tell the directory (a lifecycle fact), or the
@@ -91,3 +95,17 @@ owner, the saved entry deciding the class.
 - A depth bound on the invoke door (a cycle between two capabilities recurses without
   limit); the extension packages carry no tsconfig, so their tests are never typechecked.
   Both predate this epic; neither blocks it.
+- The Approvals view's opacity: with the one subject, every gated tool row reads the same,
+  and a human cannot see the tool or its arguments before deciding. The fix carries a safe
+  summary into the approval DTO the way `preferenceChanges` does — a cross-cutting shape
+  change the single-subject design made necessary, but not one this epic introduced alone
+  (the old rows were opaque too). Tracked for the approvals surface, not here.
+- The turn can start before a settings-save sync finishes: the first turn after a save may
+  see the pre-save directory. No corruption, the next turn recovers; the docs must say so
+  rather than promise the directory is always current.
+- An extension approved before `anvil.context` still misses its declared-tool registration
+  on a first boot (the context flow does not exist yet); the approval reorder fixed the
+  extension's own flows. Latent until an extension declares tools — epic 29 must compensate
+  (re-emit loaded once the context is up) or the directory must read declarations at load.
+- A declared tool whose extras carry an `arguments` key loses it to the call's arguments
+  bag; no target today. Rename or reserve the key if one appears.
