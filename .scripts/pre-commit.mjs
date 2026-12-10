@@ -28,6 +28,7 @@ for (const file of staged) {
   else if (file.startsWith('packages/ui/')) projects.add('ui');
   else if (file.startsWith('extensions/')) projects.add('extensions');
   else if (file.startsWith('src/')) projects.add('app');
+  else if (file.startsWith('.scripts/')) projects.add('scripts');
 }
 if (projects.size === 0) {
   console.log('pre-commit test: skip (no staged files under a test project)');

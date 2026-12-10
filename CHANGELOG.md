@@ -250,6 +250,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-08
 
+- The AI-team bootstrap installs (ai-team): four role files under `.specs/team/roles/`, the
+  `ai-team` world skill, the seam-doc convention at `.specs/seams/`, and the
+  `check-ai-team` validator that fails while any of them is missing.
 - The design canvas draws the chat surface as a second page: sessions in the sidebar, the
   stream with folded thinking, calls and compaction, the composer with the model, the meter
   and the queue, and the context panel with its layers (epic 24, canvas).

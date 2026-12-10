@@ -57,6 +57,14 @@ export default defineConfig({
           include: ['extensions/*/src/**/*.test.ts', 'extensions/*/src/**/*.test.tsx'],
         },
       },
+      {
+        test: {
+          name: 'scripts',
+          root: '.',
+          environment: 'node',
+          include: ['.scripts/**/*.test.mjs'],
+        },
+      },
     ],
   },
 });
