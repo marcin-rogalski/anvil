@@ -72,6 +72,13 @@ mold pins _identifiers_ — the full mold and its review checklist: `docs/naming
 | **Operation class**    | The gate's verdict on one operation: `free` executes, `gated` an agent may propose, `humanAlways` is destructive — the config map is the single source for what needs a human                             | mcp          |
 | **Critical interrupt** | A `critical` fact the interrupt policy names cancels the live runs the policy admits; the interrupt is free but always logged as `flow.run.cancelled`                                                     | flows        |
 
+## Testing nouns
+
+| Term             | Definition                                                                                                                                                                     | Doc          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| **Journey**      | A task-shaped e2e spec: one spec drives the built app through what a person does, end to end, and asserts what the person sees — the handoffs between feature gates, not gates | e2e-journeys |
+| **Coverage map** | `docs/e2e-journeys.md`: the main journeys, what carries each, and the gaps — the board for e2e work                                                                            | e2e-journeys |
+
 ## Usage notes
 
 - Say **fact** for anything durable, **signal** for anything ephemeral. If you're unsure

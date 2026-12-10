@@ -4,7 +4,7 @@ The e2e suite proves features: each spec shows one gate works. The journeys of e
 task-shaped — one spec drives the live app through what a person does, end to end, and
 asserts what the person sees. This file is the coverage map: the main journeys, what the
 existing specs already carry, and the gaps the epic fills. The guide — how to write a journey
-spec against the harness — lands here with the docs task.
+spec against the harness — is at the end of this file.
 
 The journeys run against the built app through the existing harness. The model is the local
 stub, `omlxStubServer`: a test never reaches the network. Playwright locators carry
@@ -99,3 +99,37 @@ Covered.
 
 Two further gaps are named but carry no task yet, for the person to place: the search
 journey (3), and the chat-UI-driven tool approval turn (2).
+
+## Writing a journey spec
+
+One spec walks one journey through the built app the way a person does, and asserts what
+the person sees — never the internals the walk passed through. A feature spec proves one
+gate; a journey proves the handoffs between gates. The tier rules live in
+`.specs/workflow.md`; a journey is user-visible by definition.
+
+The harness, in `tests/e2e/`:
+
+- `appHarness` — `makeHome()` makes a fresh profile directory, `launchAnvil(home, port)`
+  starts the built app against it (the database inside the home, the repo's `extensions/`
+  as first-party, `home/extensions-external` for dropped-in ones), `disposeHome(home)`
+  removes it. An extension the journey installs goes into `extensions-external` before the
+  launch, manifest and module included.
+- `omlxStubServer` — `startOmlxStub()` stands up a local model that answers word by word;
+  point the provider's settings at its `baseUrl` through the real settings form. A test
+  never reaches the network or a third party.
+- `surface`, `settings`, `inspector` — `openSurface`, `openSettingsSection` and
+  `openInspectorView` drive the frame the way a person does.
+- `seedProposedFlow` — writes a proposed flow revision behind the app's back with
+  `node:sqlite`, for the agent half of a journey the UI cannot play.
+
+Rules the suite holds:
+
+- Playwright locators carry `exact: true`: a short name that is a substring of another
+  selects the wrong element and hangs the walk.
+- The e2e gate builds the app fresh before running. Running `pnpm exec playwright test
+  <spec>` directly uses the existing build: rebuild with `pnpm exec electron-vite build`
+  after any change to the app's source; a spec runs fresh from its own file.
+- A journey sets its own `test.setTimeout`: startup, an approval and a walk do not fit the
+  30-second default.
+- Prove the test catches its bug: mutate the product the walk depends on, watch the spec
+  fail at the intended line and nowhere else, restore byte-identical, rebuild.
