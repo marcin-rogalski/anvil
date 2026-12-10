@@ -23,6 +23,7 @@ describe('the mcp client extension', () => {
     expect(extension.capabilities.map((capability) => capability.descriptor.id)).toEqual([
       'mcp.listTools',
       'mcp.toolDefinitions',
+      'mcp.syncTools',
       'mcp.callTool',
       'mcp.handleToolCalls',
       'mcp.resumeToolCall',
@@ -30,6 +31,7 @@ describe('the mcp client extension', () => {
     expect(manifest.contributions.capabilities).toEqual([
       'mcp.listTools',
       'mcp.toolDefinitions',
+      'mcp.syncTools',
       'mcp.callTool',
       'mcp.handleToolCalls',
       'mcp.resumeToolCall',

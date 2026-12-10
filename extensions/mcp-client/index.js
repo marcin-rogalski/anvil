@@ -227,6 +227,9 @@ const lastConnectionStates = new Map();
 // The names each server has contributed to the core registry, so a failed or disabled
 // server withdraws exactly what it added.
 const contributedNames = new Map();
+// The names this extension put into the context directory, so a sync withdraws exactly
+// what no enabled server lists any more.
+const directoryNames = new Set();
 
 function withdrawServerTools(ctx, serverId) {
   for (const name of contributedNames.get(serverId) ?? []) {
@@ -485,6 +488,85 @@ const mcpToolDefinitions = defineCapability({
   },
 });
 
+const mcpSyncTools = defineCapability({
+  id: 'mcp.syncTools',
+  description:
+    'Connects to every enabled server and puts the tools it lists into the context directory under this extension; a server that cannot answer contributes nothing, and the directory keeps no entry a server does not list.',
+  input: z.object({}),
+  output: z.object({
+    registered: z.array(z.string().min(1)),
+    withdrawn: z.array(z.string().min(1)),
+  }),
+  run: async (_input, ctx) => {
+    const { servers } = settingsSchema.parse(ctx.settings ?? {});
+    const current = new Set();
+    const registered = [];
+    for (const entry of servers) {
+      if (!entry.enabled) continue;
+      let listed;
+      try {
+        const handle = await handleFor(entry);
+        listed = await listTools(handle);
+        await recordConnectionState(ctx, entry, 'connected', listed.length);
+      } catch (error) {
+        // A server that cannot answer contributes nothing this sync; its stale connection
+        // closes and the directory drops whatever it last listed.
+        const stale = connections.get(entry.id);
+        if (stale !== undefined) {
+          stale.handle.close();
+          connections.delete(entry.id);
+        }
+        await recordConnectionState(
+          ctx,
+          entry,
+          'failed',
+          error instanceof Error ? error.message : String(error),
+        );
+        continue;
+      }
+      for (const tool of listed) {
+        const name = definitionName(entry.id, tool.name);
+        current.add(name);
+        const outcome = await ctx.invokeCapability({
+          capabilityId: 'context.registerTool',
+          input: {
+            name,
+            ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+            ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+            action: {
+              capabilityId: 'mcp.callTool',
+              extras: { serverId: entry.id, tool: tool.name },
+            },
+            trustClass: entry.class,
+          },
+        });
+        // A refusal from the directory is not a server failure: it fails the sync loudly.
+        if (outcome.status !== 'invoked') {
+          throw new Error(`the directory refused ${name}: ${outcome.reason ?? outcome.error}`);
+        }
+        registered.push(name);
+      }
+    }
+    const withdrawn = [];
+    for (const name of directoryNames) {
+      if (current.has(name)) continue;
+      directoryNames.delete(name);
+      const outcome = await ctx.invokeCapability({
+        capabilityId: 'context.withdrawTool',
+        input: { name },
+      });
+      if (outcome.status !== 'invoked') {
+        throw new Error(
+          `the directory refused to withdraw ${name}: ${outcome.reason ?? outcome.error}`,
+        );
+      }
+      withdrawn.push(name);
+    }
+    for (const name of current) directoryNames.add(name);
+    return { registered, withdrawn };
+  },
+});
+
 // Runs one call and records it as a fact, whether the server answered or the transport
 // failed: the fact is the receipt of the attempt, so both ends leave a trace.
 async function executeToolCall(entry, toolName, args, ctx) {
@@ -726,6 +808,7 @@ export default defineExtension({
   capabilities: [
     mcpListTools,
     mcpToolDefinitions,
+    mcpSyncTools,
     mcpCallTool,
     mcpHandleToolCalls,
     mcpResumeToolCall,

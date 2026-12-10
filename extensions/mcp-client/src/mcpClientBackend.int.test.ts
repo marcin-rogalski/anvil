@@ -164,6 +164,7 @@ function capability(id: string): { run(input: unknown, ctx: CallContext): unknow
 interface ContextOptions {
   readonly requestApproval?: CallContext['requestApproval'];
   readonly triggerFact?: { readonly type: string; readonly payload: Record<string, unknown> };
+  readonly invoke?: CallContext['invokeCapability'];
 }
 
 // The fake mirrors the core registry's contract: registering a name replaces it,
@@ -200,6 +201,7 @@ function makeContext(
     registerTool: (tool: ToolContribution) => registry.register(tool),
     unregisterTool: (name: string) => registry.unregister(name),
     getTool: (name: string) => registry.get(name),
+    invokeCapability: options.invoke ?? (async () => ({ status: 'invoked' as const, output: {} })),
   } as unknown as CallContext;
 }
 
@@ -407,6 +409,49 @@ describe('the mcp client backend', () => {
     const output = (await capability('mcp.listTools').run({}, ctx)) as ListOutput;
     expect(output.servers[0]?.state).toBe('failed');
     expect(ctx.getTool('srv-flaky--add')).toBeUndefined();
+  });
+
+  it('syncs the directory with what the enabled servers list', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-sync', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const registrations: unknown[] = [];
+    const withdrawals: string[] = [];
+    const ctx = makeContext(settings, facts, {
+      invoke: async (request) => {
+        if (request.capabilityId === 'context.registerTool') {
+          registrations.push(request.input);
+          return {
+            status: 'invoked',
+            output: { registered: 'srv-sync--add', contributor: 'mcp.client' },
+          };
+        }
+        withdrawals.push((request.input as { name: string }).name);
+        return { status: 'invoked', output: { withdrawn: 'srv-sync--add' } };
+      },
+    });
+
+    const synced = (await capability('mcp.syncTools').run({}, ctx)) as {
+      registered: string[];
+      withdrawn: string[];
+    };
+    expect(synced.registered).toEqual(['srv-sync--add']);
+    expect(synced.withdrawn).toEqual([]);
+    expect(registrations).toEqual([
+      expect.objectContaining({
+        name: 'srv-sync--add',
+        action: { capabilityId: 'mcp.callTool', extras: { serverId: 'srv-sync', tool: 'add' } },
+        trustClass: 'free',
+      }),
+    ]);
+
+    settings.servers[0] = { ...settings.servers[0], enabled: false };
+    const resynced = (await capability('mcp.syncTools').run({}, ctx)) as {
+      registered: string[];
+      withdrawn: string[];
+    };
+    expect(resynced.registered).toEqual([]);
+    expect(resynced.withdrawn).toEqual(['srv-sync--add']);
   });
 
   it('calls a tool and records the call', async () => {
