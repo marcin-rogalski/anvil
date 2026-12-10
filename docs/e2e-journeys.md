@@ -23,15 +23,19 @@ Covered — the journey spec walks them to a first reply.
 **2. A chat turn.** A prompt goes in, the reply streams, tool calls run and are decided, the
 answer lands, and the turn links to its waterfall.
 Carried by: `chat-journey` (streams, stops, retries, queues, forks, compacts, restarts; the
-picker; the reasoning fold; the waterfall link) and `mcp-tool-loop` (a free call runs inside
-the turn and feeds its result back; a gated call waits on the approval).
-Mostly covered — the tool loop is proven over an MCP-routed session; a turn driven from the
-chat UI itself, deciding a tool approval on the Approvals surface, is not walked in one spec.
+picker; the reasoning fold; the waterfall link), `mcp-tool-loop` (a free call runs inside
+the turn and feeds its result back; a gated call waits on the approval) and
+`approval-turn-journey` (a chat-UI turn whose gated call is decided from the Approvals
+dropdown, and answered).
+Covered — the approval turn walks the built chat, the Approvals surface and the dropdown in
+one spec.
 
 **3. Manage sessions.** Sessions are created, switched, renamed, pinned, archived, and an
 old conversation is found by search.
-Carried by: `chat-journey` (a session is renamed and archived from its row).
-Partial — pinning is unproven, and the log search has no spec at all.
+Carried by: `chat-journey` (a session is renamed and archived from its row) and
+`search-journey` (an old conversation is found by search in the chat, and `log.search`
+finds the same words through MCP).
+Partial — pinning is unproven; the search walks end to end.
 
 **4. Compaction.** A long session compacts itself when the plan no longer fits the window.
 Carried by: `chat-journey` (compaction and restart; the picker compacts to its window).
@@ -59,7 +63,7 @@ Covered.
 **8. Follow the work.** The log explorer pages a live log, and a run's waterfall renders.
 Carried by: `log-explorer`, `log-explorer-seeded`, `inspector-sheet` (seven tests on the
 sheet's states).
-Covered — search belongs to journey 3 and is missing.
+Covered — the search that belongs to journey 3 walks in `search-journey`.
 
 **9. A webhook lands.** A POST posts a note into the thread and the log shows the fact.
 Carried by: `webhook-journey`.
@@ -97,8 +101,8 @@ Covered.
 - Interaction quality — its own task.
 - The guide, glossary and changelog — the task "Docs and glossary".
 
-Two further gaps are named but carry no task yet, for the person to place: the search
-journey (3), and the chat-UI-driven tool approval turn (2).
+The two further gaps have been filled: the search journey (3) walks in `search-journey`,
+and the chat-UI-driven tool approval turn (2) walks in `approval-turn-journey`.
 
 ## Writing a journey spec
 
