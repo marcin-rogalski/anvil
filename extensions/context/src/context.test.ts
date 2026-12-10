@@ -599,17 +599,28 @@ describe('the tool directory', () => {
       { name: 'dir.gated', action: { capabilityId: 'test.echo' }, trustClass: 'gated' },
       contextFor([], { callerExtensionId: 'test.ext' }),
     );
+    const proposals: unknown[] = [];
     const pending = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated' },
+      { name: 'dir.gated', correlation: { callId: 'c-1' } },
       contextFor([], {
-        approve: async () => ({
-          status: 'pending',
-          approvalId: 'ap-1',
-          expiresAt: '2026-12-11T00:00:00.000Z',
-        }),
+        approve: async (proposal) => {
+          proposals.push(proposal);
+          return {
+            status: 'pending',
+            approvalId: 'ap-1',
+            expiresAt: '2026-12-11T00:00:00.000Z',
+          };
+        },
       }),
     );
     expect(pending).toEqual({ state: 'pending', approvalId: 'ap-1' });
+    expect(proposals).toEqual([
+      {
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
+        origin: { kind: 'agent', agentId: 'anvil.context' },
+        payloadSnapshot: { name: 'dir.gated', arguments: {}, correlation: { callId: 'c-1' } },
+      },
+    ]);
     const ran = await capabilityOf('context.executeTool').run(
       { name: 'dir.gated', approvalId: 'ap-1' },
       contextFor([], {
@@ -622,6 +633,47 @@ describe('the tool directory', () => {
       contextFor([]),
     );
     expect(twice.state).toBe('failed');
+  });
+
+  it('resumes a gated call the decision fact proves, after the proposal memory is gone', async () => {
+    await capabilityOf('context.registerTool').run(
+      { name: 'dir.gated', action: { capabilityId: 'test.echo' }, trustClass: 'gated' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const decision = {
+      id: 'f-9',
+      seq: 9,
+      time: '2026-12-10T00:00:00.000Z',
+      type: 'approval.approved',
+      source: 'approval',
+      traceId: 't-9',
+      spanId: '',
+      parentSpanId: '',
+      priority: 'normal',
+      payload: {
+        approvalId: 'ap-9',
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
+        payloadSnapshot: { name: 'dir.gated', arguments: { a: 1 } },
+      },
+    } as unknown as FactDto;
+    const ran = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-9' },
+      contextFor([], {
+        triggerFact: decision,
+        invoke: async () => ({ status: 'invoked', output: { text: 'ran from the fact' } }),
+      }),
+    );
+    expect(ran).toEqual({ state: 'completed', text: 'ran from the fact' });
+    const otherTool = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-9' },
+      contextFor([], {
+        triggerFact: {
+          ...decision,
+          payload: { ...decision.payload, payloadSnapshot: { name: 'dir.other' } },
+        } as unknown as FactDto,
+      }),
+    );
+    expect(otherTool.state).toBe('failed');
   });
 
   it('answers an unknown tool as unknown and withdraws by owner', async () => {

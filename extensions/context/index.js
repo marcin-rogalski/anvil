@@ -359,6 +359,20 @@ const directory = new Map();
 // The proposals the directory made, keyed by approval id; a resume consumes one once.
 const pendingProposals = new Map();
 
+// The proposal map is memory and dies with the process; the decision fact is the log. A
+// resume after a restart is proven by the fact the gate emitted for this exact tool.
+const provesApprovedDecision = (ctx, name) => {
+  const fact = ctx.triggerFact;
+  if (fact === undefined || fact.type !== 'approval.approved') return false;
+  const payload = fact.payload;
+  if (typeof payload !== 'object' || payload === null) return false;
+  const subject = payload.subject;
+  if (typeof subject !== 'object' || subject === null) return false;
+  if (subject.operationId !== 'context.executeTool') return false;
+  const snapshot = payload.payloadSnapshot;
+  return typeof snapshot === 'object' && snapshot !== null && snapshot.name === name;
+};
+
 const toolActionSchema = z.object({
   capabilityId: z.string().min(1),
   extras: z.record(z.string(), z.unknown()).optional(),
@@ -450,6 +464,9 @@ const contextExecuteTool = defineCapability({
     name: z.string().min(1),
     arguments: z.record(z.string(), z.unknown()).optional(),
     approvalId: z.string().min(1).optional(),
+    // Coordinates the caller wants frozen with the proposal, so a later resume routes the
+    // result back; the directory stores them without reading them.
+    correlation: z.record(z.string(), z.unknown()).optional(),
   }),
   output: z.object({
     state: z.enum(['completed', 'failed', 'pending', 'unknown']),
@@ -464,8 +481,15 @@ const contextExecuteTool = defineCapability({
     }
     if (input.approvalId !== undefined) {
       const frozen = pendingProposals.get(input.approvalId);
-      pendingProposals.delete(input.approvalId);
-      if (frozen === undefined || frozen.name !== input.name) {
+      if (frozen !== undefined) {
+        pendingProposals.delete(input.approvalId);
+        if (frozen.name !== input.name) {
+          return {
+            state: 'failed',
+            reason: `no pending proposal ${input.approvalId} for ${input.name}`,
+          };
+        }
+      } else if (!provesApprovedDecision(ctx, input.name)) {
         return {
           state: 'failed',
           reason: `no pending proposal ${input.approvalId} for ${input.name}`,
@@ -473,9 +497,13 @@ const contextExecuteTool = defineCapability({
       }
     } else if (entry.trustClass === 'gated') {
       const outcome = await ctx.requestApproval({
-        subject: { kind: 'operation', operationId: `context.executeTool:${entry.name}` },
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
         origin: { kind: 'agent', agentId: 'anvil.context' },
-        payloadSnapshot: { name: entry.name, arguments: input.arguments ?? {} },
+        payloadSnapshot: {
+          name: entry.name,
+          arguments: input.arguments ?? {},
+          ...(input.correlation === undefined ? {} : { correlation: input.correlation }),
+        },
       });
       if (outcome.status === 'pending') {
         pendingProposals.set(outcome.approvalId, { name: entry.name });

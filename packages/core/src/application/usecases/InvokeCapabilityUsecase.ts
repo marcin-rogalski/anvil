@@ -148,6 +148,8 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
           capabilityId: request.capabilityId,
           input: request.input,
           traceId: input.traceId,
+          // The nested call belongs to the same run, so it sees the same trigger.
+          triggerFact: input.triggerFact,
           grantedPermissions: input.grantedPermissions,
           blackboard,
           signal: input.signal ?? new AbortController().signal,
