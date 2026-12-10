@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-10
 
+- v0.2.0 released: session search on the log's BM25 index, the core tool registry, standing
+  approval grants, the selection edge and fill, the journey suite and the AI-team bootstrap,
+  packaged as `release/Anvil-0.2.0-arm64.dmg`, smoke-gated and tagged (release checklist).
 - Session search runs on the log's full-text search: `sessions.search` queries the BM25
   index over the title and conversation facts in one search, scores a title match above a
   content match, and never returns an archived session; the chat's search box debounces
