@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_CRASHED, APP_STARTED, EXTENSION_APPROVED } from '@anvil/core';
+import { APP_CRASHED, APP_STARTED, EXTENSION_APPROVED, EXTENSION_LOADED } from '@anvil/core';
 import type { IpcEventPayload, IpcResponse } from '@anvil/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startShell } from './shell';
@@ -148,6 +148,14 @@ describe('startShell', () => {
     const extensions = await listExtensions(second);
     expect(extensions[0]?.status).toBe('approved');
     expect(extensions[0]?.loaded).toBe(true);
+    // The approval pass loaded it once and the warm start reloads it; the directory
+    // hears the declared tools from the second fact like the first.
+    const loaded = pushedFacts.filter(
+      (fact) =>
+        fact.type === EXTENSION_LOADED.type &&
+        (fact.payload as { extensionId?: string }).extensionId === 'demo.extension',
+    );
+    expect(loaded).toHaveLength(2);
   });
 
   it('leaves a switched-off extension unloaded across a restart', async () => {

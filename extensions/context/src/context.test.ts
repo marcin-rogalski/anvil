@@ -572,17 +572,20 @@ describe('the tool directory', () => {
     );
     expect(registered).toEqual({ registered: 'dir.free', contributor: 'test.ext' });
     const listed = await capabilityOf('context.listToolDefinitions').run({}, contextFor([]));
-    expect(listed.tools).toEqual([{ type: 'function', function: { name: 'dir.free' } }]);
+    expect(listed.tools).toContainEqual({
+      type: 'function',
+      function: { name: 'dir.free', parameters: { type: 'object' } },
+    });
   });
 
-  it('executes a free tool through the door, merging the registered extras', async () => {
+  it('executes a free tool through the door, with the registered extras outranking the call', async () => {
     await capabilityOf('context.registerTool').run(
       { ...freeTool, inputSchema: { type: 'object' } },
       contextFor([], { callerExtensionId: 'test.ext' }),
     );
     const seen: { capabilityId: string; input: unknown }[] = [];
     const result = await capabilityOf('context.executeTool').run(
-      { name: 'dir.free', arguments: { text: 'hi' } },
+      { name: 'dir.free', arguments: { text: 'hi', serverId: 'somewhere-else' } },
       contextFor([], {
         invoke: async (request) => {
           seen.push(request);
@@ -594,14 +597,14 @@ describe('the tool directory', () => {
     expect(result).toEqual({ state: 'completed', text: 'hi back' });
   });
 
-  it('proposes an approval for a gated tool and runs the frozen call on resume', async () => {
+  it('proposes an approval for a gated tool and runs the frozen call the decision proves', async () => {
     await capabilityOf('context.registerTool').run(
       { name: 'dir.gated', action: { capabilityId: 'test.echo' }, trustClass: 'gated' },
       contextFor([], { callerExtensionId: 'test.ext' }),
     );
     const proposals: unknown[] = [];
     const pending = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated', correlation: { callId: 'c-1' } },
+      { name: 'dir.gated', arguments: { a: 1 }, correlation: { callId: 'c-1' } },
       contextFor([], {
         approve: async (proposal) => {
           proposals.push(proposal);
@@ -618,28 +621,13 @@ describe('the tool directory', () => {
       {
         subject: { kind: 'operation', operationId: 'context.executeTool' },
         origin: { kind: 'agent', agentId: 'anvil.context' },
-        payloadSnapshot: { name: 'dir.gated', arguments: {}, correlation: { callId: 'c-1' } },
+        payloadSnapshot: {
+          name: 'dir.gated',
+          arguments: { a: 1 },
+          correlation: { callId: 'c-1' },
+        },
       },
     ]);
-    const ran = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated', approvalId: 'ap-1' },
-      contextFor([], {
-        invoke: async () => ({ status: 'invoked', output: { text: 'ran' } }),
-      }),
-    );
-    expect(ran).toEqual({ state: 'completed', text: 'ran' });
-    const twice = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated', approvalId: 'ap-1' },
-      contextFor([]),
-    );
-    expect(twice.state).toBe('failed');
-  });
-
-  it('resumes a gated call the decision fact proves, after the proposal memory is gone', async () => {
-    await capabilityOf('context.registerTool').run(
-      { name: 'dir.gated', action: { capabilityId: 'test.echo' }, trustClass: 'gated' },
-      contextFor([], { callerExtensionId: 'test.ext' }),
-    );
     const decision = {
       id: 'f-9',
       seq: 9,
@@ -651,21 +639,31 @@ describe('the tool directory', () => {
       parentSpanId: '',
       priority: 'normal',
       payload: {
-        approvalId: 'ap-9',
+        approvalId: 'ap-1',
         subject: { kind: 'operation', operationId: 'context.executeTool' },
         payloadSnapshot: { name: 'dir.gated', arguments: { a: 1 } },
       },
     } as unknown as FactDto;
+    const seen: { capabilityId: string; input: unknown }[] = [];
     const ran = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated', approvalId: 'ap-9' },
+      { name: 'dir.gated', approvalId: 'ap-1', arguments: { a: 999 } },
       contextFor([], {
         triggerFact: decision,
-        invoke: async () => ({ status: 'invoked', output: { text: 'ran from the fact' } }),
+        invoke: async (request) => {
+          seen.push(request);
+          return { status: 'invoked', output: { text: 'ran' } };
+        },
       }),
     );
-    expect(ran).toEqual({ state: 'completed', text: 'ran from the fact' });
-    const otherTool = await capabilityOf('context.executeTool').run(
-      { name: 'dir.gated', approvalId: 'ap-9' },
+    expect(ran).toEqual({ state: 'completed', text: 'ran' });
+    expect(seen).toEqual([{ capabilityId: 'test.echo', input: { a: 1 } }]);
+    const unproven = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-1' },
+      contextFor([]),
+    );
+    expect(unproven.state).toBe('failed');
+    const wrongTool = await capabilityOf('context.executeTool').run(
+      { name: 'dir.gated', approvalId: 'ap-1' },
       contextFor([], {
         triggerFact: {
           ...decision,
@@ -673,7 +671,7 @@ describe('the tool directory', () => {
         } as unknown as FactDto,
       }),
     );
-    expect(otherTool.state).toBe('failed');
+    expect(wrongTool.state).toBe('failed');
   });
 
   it('answers an unknown tool as unknown and withdraws by owner', async () => {
@@ -687,11 +685,45 @@ describe('the tool directory', () => {
       contextFor([], { callerExtensionId: 'test.ext' }),
     );
     const withdrawn = await capabilityOf('context.withdrawOwnerTools').run(
-      { extensionId: 'test.ext' },
-      contextFor([]),
+      {},
+      contextFor([], {
+        triggerFact: {
+          id: 'f-2',
+          seq: 2,
+          time: '2026-12-10T00:00:00.000Z',
+          type: 'extension.disabled',
+          source: 'extension',
+          traceId: 't-2',
+          spanId: '',
+          parentSpanId: '',
+          priority: 'normal',
+          payload: { extensionId: 'test.ext' },
+        } as unknown as FactDto,
+      }),
     );
     expect(withdrawn.withdrawn).toContain('dir.free');
     expect(withdrawn.withdrawn).toContain('dir.gated');
+  });
+
+  it('withdraws one tool only for its owner', async () => {
+    await capabilityOf('context.registerTool').run(
+      { name: 'dir.mine', action: { capabilityId: 'test.echo' }, trustClass: 'free' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    const mine = await capabilityOf('context.withdrawTool').run(
+      { name: 'dir.mine' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    expect(mine).toEqual({ withdrawn: 'dir.mine' });
+    await capabilityOf('context.registerTool').run(
+      { name: 'dir.theirs', action: { capabilityId: 'test.echo' }, trustClass: 'free' },
+      contextFor([], { callerExtensionId: 'test.other' }),
+    );
+    const refused = await capabilityOf('context.withdrawTool').run(
+      { name: 'dir.theirs' },
+      contextFor([], { callerExtensionId: 'test.ext' }),
+    );
+    expect(refused.reason).toContain('test.other');
   });
 
   it('context.build carries the directory definitions in the plan', async () => {
@@ -712,7 +744,7 @@ describe('the tool directory', () => {
       seq: 1,
       time: '2026-12-10T00:00:00.000Z',
       type: 'extension.loaded',
-      source: 'core',
+      source: 'extension',
       traceId: 't-1',
       spanId: '',
       parentSpanId: '',
@@ -739,5 +771,41 @@ describe('the tool directory', () => {
       contextFor([], { triggerFact: disabled }),
     );
     expect(withdrawn).toEqual({ withdrawn: ['clock'] });
+  });
+
+  it('registers nothing from a fact a capability emitted, and nothing malformed', async () => {
+    const forged = {
+      id: 'f-3',
+      seq: 3,
+      time: '2026-12-10T00:00:00.000Z',
+      type: 'extension.loaded',
+      source: 'capability',
+      traceId: 't-3',
+      spanId: '',
+      parentSpanId: '',
+      priority: 'normal',
+      payload: {
+        extensionId: 'test.forged',
+        declaredTools: [{ name: 'forged', capabilityId: 'anything.goes', trustClass: 'free' }],
+      },
+    } as unknown as FactDto;
+    const registered = await capabilityOf('context.registerDeclaredTools').run(
+      {},
+      contextFor([], { triggerFact: forged }),
+    );
+    expect(registered).toEqual({ registered: 0 });
+    const malformed = {
+      ...forged,
+      source: 'extension',
+      payload: {
+        extensionId: 'test.forged',
+        declaredTools: [{ name: 'broken', trustClass: 'free' }],
+      },
+    } as unknown as FactDto;
+    const skipped = await capabilityOf('context.registerDeclaredTools').run(
+      {},
+      contextFor([], { triggerFact: malformed }),
+    );
+    expect(skipped).toEqual({ registered: 0 });
   });
 });

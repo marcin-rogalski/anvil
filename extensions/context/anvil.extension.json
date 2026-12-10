@@ -11,6 +11,7 @@
       "context.registerTool",
       "context.registerDeclaredTools",
       "context.withdrawOwnerTools",
+      "context.withdrawTool",
       "context.listToolDefinitions",
       "context.executeTool"
     ],
