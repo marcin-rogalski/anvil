@@ -14,10 +14,11 @@ stub, `omlxStubServer`: a test never reaches the network. Playwright locators ca
 
 **1. First run.** A fresh profile comes up: the shipped extension is approved, the provider
 is configured, and the first chat message answers.
-Carried by: `approve-extension` (a dropped-in extension is approved through the UI and
-becomes active), `chat-ui` (the chat draws what its show capabilities feed it),
-`preferences` (start minimized, theme).
-Partial — no single spec walks these to a first reply.
+Carried by: `first-run-journey` (a fresh profile approves a dropped extension, configures
+the provider through its settings form, and the first message answers), `approve-extension`
+(a dropped-in extension is approved through the UI and becomes active), `chat-ui` (the chat
+draws what its show capabilities feed it), `preferences` (start minimized, theme).
+Covered — the journey spec walks them to a first reply.
 
 **2. A chat turn.** A prompt goes in, the reply streams, tool calls run and are decided, the
 answer lands, and the turn links to its waterfall.
