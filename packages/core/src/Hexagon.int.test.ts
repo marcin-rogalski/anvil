@@ -2153,6 +2153,51 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       expect(invoked).toEqual({ status: 'invoked', output: { text: 'demo: hello' } });
     });
 
+    it('installs the flows before the loaded fact, so they hear their own load', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(
+        root,
+        'demo.loadedlistener',
+        'demo.loadedlistener.echo',
+        undefined,
+        [
+          {
+            id: 'ext.loadedlistener.flow',
+            name: 'Hears its own load',
+            trigger: {
+              kind: 'event',
+              type: 'extension.loaded',
+              filter: { extensionId: 'demo.loadedlistener' },
+            },
+            nodes: [
+              { id: 'echo', capability: 'demo.loadedlistener.echo', params: { text: 'hello' } },
+            ],
+            edges: [],
+          },
+        ],
+      );
+      composedDriving(usecases, driven);
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.loadedlistener',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'first-party',
+      });
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      // Runs start after the fact dispatches, so their start is polled for.
+      let started: Fact[] = [];
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        started = await driven.eventLog.query({ types: ['flow.run.started'] });
+        if (started.length > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(started.map((fact) => fact.payload)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ flowId: 'ext.loadedlistener.flow' })]),
+      );
+    });
+
     it('rejects an invocation whose permission the caller did not grant', async () => {
       const root = join(directory, 'user-extensions');
       const userDirectory = dropExtension(root, 'demo.guarded', 'demo.guarded.write', ['log.emit']);
