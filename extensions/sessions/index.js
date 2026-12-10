@@ -77,6 +77,12 @@ const queuedPromptSchema = z.object({ id: z.string().min(1), text: z.string() })
 
 const SESSION_TYPES = ['session.*', 'context.*'];
 
+// sessions.search reads both sets in one search, so the BM25 ranks stay comparable;
+// a title match's rank is halved, scoring it above a content match of the same rank.
+const TITLE_FACT_TYPES = ['session.started', 'session.renamed', 'session.forked'];
+const CONTENT_FACT_TYPES = ['session.prompt.submitted', 'session.reply.completed'];
+const TITLE_RANK_WEIGHT = 0.5;
+
 // The log caps one read at 100 facts and ascending keeps the oldest, so a fold that needs
 // the newest facts — a result just appended — pages on the seq cursor instead.
 const FACT_PAGE = 500;
@@ -433,6 +439,51 @@ const sessionsList = defineCapability({
   run: async (_input, ctx) => {
     const facts = await listAllFacts(ctx, ['session.*']);
     return { sessions: foldSessions(facts) };
+  },
+});
+
+const sessionsSearch = defineCapability({
+  id: 'sessions.search',
+  description:
+    'Finds sessions by the log full-text search: a title match scores above a content match.',
+  input: z.object({
+    query: z.string().min(1),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  output: z.object({ results: z.array(chatSessionSchema.extend({ snippet: z.string() })) }),
+  run: async (input, ctx) => {
+    const hits = await ctx.searchFacts({
+      query: input.query,
+      types: [...TITLE_FACT_TYPES, ...CONTENT_FACT_TYPES],
+      limit: 100,
+    });
+    const bestBySession = new Map();
+    for (const hit of hits) {
+      const payload = hit.fact.payload ?? {};
+      const sessionId = payload.sessionId ?? payload.newSessionId;
+      if (typeof sessionId !== 'string') continue;
+      const weight = TITLE_FACT_TYPES.includes(hit.fact.type) ? TITLE_RANK_WEIGHT : 1;
+      const score = hit.rank * weight;
+      const best = bestBySession.get(sessionId);
+      if (best === undefined || score < best.score) {
+        bestBySession.set(sessionId, { score, snippet: hit.snippet });
+      }
+    }
+    // The fold decides what a session is now: an archived one drops out and a renamed one
+    // answers under its new title, whatever fact the hit landed on.
+    const sessions = new Map(
+      foldSessions(await listAllFacts(ctx, ['session.*'])).map((one) => [one.id, one]),
+    );
+    const results = [];
+    for (const [sessionId, best] of bestBySession) {
+      const session = sessions.get(sessionId);
+      if (session === undefined) continue;
+      results.push({ ...session, snippet: best.snippet, score: best.score });
+    }
+    results.sort((a, b) => a.score - b.score);
+    return {
+      results: results.slice(0, input.limit ?? 20).map(({ score, ...session }) => session),
+    };
   },
 });
 
@@ -824,6 +875,7 @@ export default defineExtension({
   capabilities: [
     sessionsStart,
     sessionsList,
+    sessionsSearch,
     sessionsGetHistory,
     sessionsEnqueue,
     sessionsUnqueue,

@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FloatingPanel, Icon, IconButton, Input, ListGroup, ListItem } from '@anvil/ui';
-import type { ChatSession } from './ChatUiPort';
+import { getIpcClient } from '@anvil/sdk';
+import type { ChatSession, SessionSearchResult } from './ChatUiPort';
+import { sessionSearchResultSchema } from './ChatUiPort';
 import { calculateSessionGroups } from './sessionGroups';
 
-/** The floating session list: pinned first, then every other session under its day. */
+const SEARCH_DEBOUNCE_MS = 200;
+
+/** The floating session list: pinned first, then every other session under its day.
+ * A non-empty search replaces the groups with the log's ranked search results. */
 export function SessionList({
   sessions,
   selectedSessionId,
@@ -25,12 +30,91 @@ export function SessionList({
 }) {
   const [search, setSearch] = useState('');
   const [renamingId, setRenamingId] = useState<string | undefined>(undefined);
-  const needle = search.trim().toLowerCase();
-  const matching =
-    needle === ''
-      ? sessions
-      : sessions.filter((session) => session.title.toLowerCase().includes(needle));
-  const groups = calculateSessionGroups(matching, now);
+  const [results, setResults] = useState<readonly SessionSearchResult[]>([]);
+  const needle = search.trim();
+
+  useEffect(() => {
+    if (needle === '') {
+      setResults([]);
+      return;
+    }
+    // A slow answer to an old query must not overwrite a newer one.
+    let stale = false;
+    const timer = setTimeout(() => {
+      void getIpcClient()
+        .invoke('capabilities.invoke', {
+          capabilityId: 'sessions.search',
+          input: { query: needle },
+        })
+        .then((response) => {
+          if (stale) return;
+          const output = response.status === 'invoked' ? response.output : undefined;
+          const parsed = sessionSearchResultSchema
+            .array()
+            .safeParse((output as { results?: unknown } | undefined)?.results);
+          setResults(parsed.success ? parsed.data : []);
+        })
+        .catch(() => {
+          if (!stale) setResults([]);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [needle]);
+
+  const groups = calculateSessionGroups(sessions, now);
+  const row = (session: ChatSession, snippet?: string) => (
+    <ListItem
+      key={session.id}
+      title={
+        renamingId === session.id ? (
+          <RenameTitle
+            initialTitle={session.title}
+            onCommit={(title) => {
+              setRenamingId(undefined);
+              onRenameSession(session, title);
+            }}
+            onCancel={() => setRenamingId(undefined)}
+          />
+        ) : (
+          <>
+            {session.title}
+            {snippet === undefined ? null : (
+              // The log's snippet marks the matched words; the row shows them as text.
+              <span className="cv-session-snippet">{snippet.replace(/<\/?mark>/g, '')}</span>
+            )}
+          </>
+        )
+      }
+      trailing={session.status === 'idle' ? undefined : <SessionGlyph status={session.status} />}
+      isSelected={session.id === selectedSessionId}
+      isEmphasised={session.isUnread}
+      // A row under edit is a div, not a button: the rename input lives inside it.
+      onSelect={renamingId === session.id ? undefined : () => onSelectSession(session.id)}
+      actions={
+        <>
+          <IconButton
+            icon="pin"
+            label={session.isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
+            pressed={session.isPinned}
+            onClick={() => onTogglePin(session)}
+          />
+          <IconButton
+            icon="pencil"
+            label={`Rename ${session.title}`}
+            onClick={() => setRenamingId(session.id)}
+          />
+          <IconButton
+            icon="archive"
+            label={`Archive ${session.title}`}
+            onClick={() => onArchiveSession(session)}
+          />
+        </>
+      }
+    />
+  );
   return (
     <FloatingPanel
       side="start"
@@ -46,61 +130,23 @@ export function SessionList({
           onChange={setSearch}
         />
       </div>
-      {groups.length === 0 ? (
-        <p className="cv-session-empty">
-          {sessions.length === 0 ? 'No sessions yet' : 'No session matches'}
-        </p>
-      ) : null}
-      {groups.map((group) => (
-        <ListGroup key={group.label} label={group.label}>
-          {group.sessions.map((session) => (
-            <ListItem
-              key={session.id}
-              title={
-                renamingId === session.id ? (
-                  <RenameTitle
-                    initialTitle={session.title}
-                    onCommit={(title) => {
-                      setRenamingId(undefined);
-                      onRenameSession(session, title);
-                    }}
-                    onCancel={() => setRenamingId(undefined)}
-                  />
-                ) : (
-                  session.title
-                )
-              }
-              trailing={
-                session.status === 'idle' ? undefined : <SessionGlyph status={session.status} />
-              }
-              isSelected={session.id === selectedSessionId}
-              isEmphasised={session.isUnread}
-              // A row under edit is a div, not a button: the rename input lives inside it.
-              onSelect={renamingId === session.id ? undefined : () => onSelectSession(session.id)}
-              actions={
-                <>
-                  <IconButton
-                    icon="pin"
-                    label={session.isPinned ? `Unpin ${session.title}` : `Pin ${session.title}`}
-                    pressed={session.isPinned}
-                    onClick={() => onTogglePin(session)}
-                  />
-                  <IconButton
-                    icon="pencil"
-                    label={`Rename ${session.title}`}
-                    onClick={() => setRenamingId(session.id)}
-                  />
-                  <IconButton
-                    icon="archive"
-                    label={`Archive ${session.title}`}
-                    onClick={() => onArchiveSession(session)}
-                  />
-                </>
-              }
-            />
+      {needle === '' ? (
+        <>
+          {groups.length === 0 ? <p className="cv-session-empty">No sessions yet</p> : null}
+          {groups.map((group) => (
+            <ListGroup key={group.label} label={group.label}>
+              {group.sessions.map((session) => row(session))}
+            </ListGroup>
           ))}
-        </ListGroup>
-      ))}
+        </>
+      ) : (
+        <>
+          {results.length === 0 ? <p className="cv-session-empty">No session matches</p> : null}
+          <ListGroup label="Matches">
+            {results.map((result) => row(result, result.snippet))}
+          </ListGroup>
+        </>
+      )}
     </FloatingPanel>
   );
 }

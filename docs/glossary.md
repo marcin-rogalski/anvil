@@ -49,13 +49,14 @@ mold pins _identifiers_ — the full mold and its review checklist: `docs/naming
 
 ## Product nouns
 
-| Term            | Definition                                                                                                                                                                                                                                    | Doc             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| **Session**     | A conversation between a person and the assistant, kept as a sequence of `session.*` facts in the log; the list and the history fold from the log, and no store stands beside it (ADR-0018)                                                   | chat-extensions |
-| **Turn**        | One prompt and the reply it drew, recorded as `session.prompt.submitted` plus one terminal `session.reply.*` fact; the folded unit the history shows is an _exchange_ (`e-…`)                                                                 | chat-extensions |
-| **ContextPlan** | The messages a turn sends to the model, with their token estimate: `context.build` returns it to the provider, `context.describe` answers the same plan as layers, meter and attachments. The estimate is four characters to a token, shared. | chat-extensions |
-| **Tool hop**    | The words a model spoke mid-turn with the calls it ended with, and the results under them — the recursive unit an exchange holds until the turn ends                                                                                          | mcp-client      |
-| **Tool loop**   | The mechanism by which a turn re-sends itself: the reply ends with calls, facts record them, the router runs or proposes them, the results append, and the conversation goes back to the model until it stops calling (ADR-0020)              | mcp-client      |
+| Term               | Definition                                                                                                                                                                                                                                    | Doc             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Session**        | A conversation between a person and the assistant, kept as a sequence of `session.*` facts in the log; the list and the history fold from the log, and no store stands beside it (ADR-0018)                                                   | chat-extensions |
+| **Session search** | Finding sessions by the log's full-text search, not by filtering loaded titles: `sessions.search` scores a title match above a content match, and an archived session is never a result                                                       | chat-extensions |
+| **Turn**           | One prompt and the reply it drew, recorded as `session.prompt.submitted` plus one terminal `session.reply.*` fact; the folded unit the history shows is an _exchange_ (`e-…`)                                                                 | chat-extensions |
+| **ContextPlan**    | The messages a turn sends to the model, with their token estimate: `context.build` returns it to the provider, `context.describe` answers the same plan as layers, meter and attachments. The estimate is four characters to a token, shared. | chat-extensions |
+| **Tool hop**       | The words a model spoke mid-turn with the calls it ended with, and the results under them — the recursive unit an exchange holds until the turn ends                                                                                          | mcp-client      |
+| **Tool loop**      | The mechanism by which a turn re-sends itself: the reply ends with calls, facts record them, the router runs or proposes them, the results append, and the conversation goes back to the model until it stops calling (ADR-0020)              | mcp-client      |
 
 ## Boundary nouns
 

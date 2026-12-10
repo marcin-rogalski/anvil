@@ -55,6 +55,15 @@ const fact = (
   payload,
 });
 
+// The stand-in's snippet: the first payload string carrying a matched word.
+function snippetOf(row: FactDto, words: readonly string[]): string {
+  for (const value of Object.values(row.payload ?? {})) {
+    if (typeof value !== 'string') continue;
+    if (words.some((word) => value.toLowerCase().includes(word))) return value;
+  }
+  return row.type;
+}
+
 // A faithful stand-in for the event log: it honours the query the way SqliteEventLog does —
 // type filter, seq cursor, order and the default 100-fact cap — so a test can reproduce the
 // truncation the shared stub, which returns every fact whatever the query, cannot.
@@ -92,6 +101,25 @@ const logContextFor = (
       if (query.after !== undefined) found = found.filter((one) => one.seq > query.after);
       found = [...found].sort((a, b) => (query.order === 'desc' ? b.seq - a.seq : a.seq - b.seq));
       return found.slice(0, Math.min(query.limit ?? 100, 1000));
+    },
+    // A stand-in for the log's search: every word must appear in the fact's type or
+    // payload strings, and the rank approximates BM25's term frequency — more occurrences
+    // of the first word, lower rank. The ranking itself is the log layer's to test.
+    searchFacts: async (query: { query: string; types?: readonly string[]; limit?: number }) => {
+      const words = query.query
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((one) => one !== '');
+      const hits = [];
+      for (const row of rows()) {
+        if (query.types?.length && !query.types.includes(row.type)) continue;
+        const text = `${row.type} ${JSON.stringify(row.payload ?? {})}`.toLowerCase();
+        if (!words.every((word) => text.includes(word))) continue;
+        const occurrences = words[0] === undefined ? 0 : text.split(words[0]).length - 1;
+        if (occurrences === 0) continue;
+        hits.push({ fact: row, snippet: snippetOf(row, words), rank: 1 / occurrences });
+      }
+      return hits.slice(0, query.limit ?? 20);
     },
     triggerFact: undefined,
     provide: () => {},
@@ -155,6 +183,110 @@ describe('sessions extension', () => {
     const result = await capabilityOf('sessions.list').run({}, contextFor([], { facts }));
     expect(result.sessions.map((session) => session.id)).toEqual(['s-2', 's-1']);
     expect(result.sessions[1].status).toBe('working');
+  });
+
+  it('sessions.search finds a session by a word in its title', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'Digest for Tuesday' }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'meeting notes',
+      }),
+      fact(3, 'session.reply.completed', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'Here is the digest',
+      }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'digest' },
+      logContextFor([], facts),
+    );
+    expect(result.results.map((one) => one.id)).toEqual(['s-1']);
+    expect(result.results[0].title).toBe('Digest for Tuesday');
+    expect(result.results[0].snippet).toContain('Digest for Tuesday');
+  });
+
+  it('sessions.search finds a session by a word in its conversation', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'Digest for Tuesday' }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-1',
+        exchangeId: 'e-1',
+        text: 'meeting notes',
+      }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'meeting' },
+      logContextFor([], facts),
+    );
+    expect(result.results.map((one) => one.id)).toEqual(['s-1']);
+    expect(result.results[0].snippet).toContain('meeting');
+  });
+
+  it('sessions.search scores a title match above a content match', async () => {
+    // The content fact is discovered first; only the title's halved rank lifts s-title
+    // above it, so removing the boost fails this test.
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-content', title: 'Groceries' }),
+      fact(2, 'session.prompt.submitted', {
+        sessionId: 's-content',
+        exchangeId: 'e-1',
+        text: 'the digest plan',
+      }),
+      fact(3, 'session.started', { sessionId: 's-title', title: 'Digest plans' }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'digest' },
+      logContextFor([], facts),
+    );
+    expect(result.results.map((one) => one.id)).toEqual(['s-title', 's-content']);
+  });
+
+  it('sessions.search drops an archived session and answers a renamed one by its new title', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-old', title: 'Old digest' }),
+      fact(2, 'session.archived', { sessionId: 's-old' }),
+      fact(3, 'session.started', { sessionId: 's-new', title: 'Notes' }),
+      fact(4, 'session.renamed', { sessionId: 's-new', title: 'Digest renamed' }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'digest' },
+      logContextFor([], facts),
+    );
+    expect(result.results.map((one) => one.id)).toEqual(['s-new']);
+    expect(result.results[0].title).toBe('Digest renamed');
+  });
+
+  it('sessions.search finds a forked session by its new title', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-parent', title: 'Original digest' }),
+      fact(2, 'session.forked', {
+        parentSessionId: 's-parent',
+        newSessionId: 's-fork',
+        newTitle: 'Digest fork',
+      }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'fork' },
+      logContextFor([], facts),
+    );
+    expect(result.results.map((one) => one.id)).toEqual(['s-fork']);
+    expect(result.results[0].title).toBe('Digest fork');
+  });
+
+  it('sessions.search caps the results at the limit', async () => {
+    const facts = [
+      fact(1, 'session.started', { sessionId: 's-1', title: 'Digest one' }),
+      fact(2, 'session.started', { sessionId: 's-2', title: 'Digest two' }),
+      fact(3, 'session.started', { sessionId: 's-3', title: 'Digest three' }),
+    ];
+    const result = await capabilityOf('sessions.search').run(
+      { query: 'digest', limit: 2 },
+      logContextFor([], facts),
+    );
+    expect(result.results).toHaveLength(2);
   });
 
   it('sessions.getHistory folds exchanges and compactions', async () => {

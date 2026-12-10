@@ -480,6 +480,58 @@ describe('the event-log hexagon', () => {
       expect(result).toEqual({ status: 'invoked', output: { latest: { note: 'newest' } } });
     });
 
+    it('finds logged facts through the search door on the call context', async () => {
+      driven.capabilityRegistry.register(
+        defineCapability({
+          id: 'test.search.probe',
+          description: 'Searches the log through the call context.',
+          input: z.object({ query: z.string() }),
+          output: z.object({
+            hits: z.array(z.object({ type: z.string(), snippet: z.string(), rank: z.number() })),
+          }),
+          run: async (
+            input,
+            ctx,
+          ): Promise<{ hits: { type: string; snippet: string; rank: number }[] }> => {
+            const hits = await ctx.searchFacts({
+              query: input.query,
+              types: [SYSTEM_PING.type],
+              limit: 5,
+            });
+            return {
+              hits: hits.map((hit) => ({
+                type: hit.fact.type,
+                snippet: hit.snippet,
+                rank: hit.rank,
+              })),
+            };
+          },
+        }),
+      );
+      await record({
+        type: SYSTEM_PING.type,
+        source: SYSTEM_SOURCE,
+        traceId: 'trace-search',
+        payload: { note: 'findable needle' },
+      });
+
+      const result = await usecases.invokeCapability.invokeCapability({
+        capabilityId: 'test.search.probe',
+        input: { query: 'needle' },
+        traceId: 'trace-search-call',
+        grantedPermissions: [],
+      });
+
+      expect(result.status).toBe('invoked');
+      const output = result.status === 'invoked' ? result.output : undefined;
+      const hits =
+        (output as { hits?: { type: string; snippet: string; rank: number }[] } | undefined)
+          ?.hits ?? [];
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.type).toBe(SYSTEM_PING.type);
+      expect(hits[0]?.snippet).toContain('needle');
+    });
+
     it('rejects invalid input as a fact, not past the gate', async () => {
       const result = await usecases.invokeCapability.invokeCapability({
         capabilityId: 'system.echo',

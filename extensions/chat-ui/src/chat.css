@@ -747,6 +747,17 @@
   font-size: var(--anvil-text-md);
 }
 
+/* A search row shows why it matched: the log's snippet under the title, one line. */
+.cv-session-snippet {
+  display: block;
+  margin-top: var(--anvil-space-1);
+  overflow: hidden;
+  color: var(--anvil-fg-muted);
+  font-size: var(--anvil-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* An empty stream says so in the middle of the surface, not at the top of the column. */
 .cv-stream-empty {
   position: absolute;

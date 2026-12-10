@@ -20,6 +20,8 @@ export interface CallContext extends CapabilityBus, CapabilityStreams {
   readonly settings: unknown;
   /** Queries the event log, bounded by the query; `order: 'desc'` answers for the latest. */
   listFacts(query: FactQuery): Promise<FactDto[]>;
+  /** Searches the log's full-text index; hits arrive BM25-ranked, lower rank is better. */
+  searchFacts(query: FactSearchQuery): Promise<FactSearchHit[]>;
   /** Registers a lazy value resolved at most once per run. */
   provide(key: string, factory: BlackboardFactory): void;
   /** Resolves the key once per run; every later caller shares the one value. */
@@ -48,6 +50,21 @@ export interface FactQuery {
   readonly limit?: number | undefined;
   /** Read direction: `desc` answers for the latest rows, `asc` (the default) for the oldest. */
   readonly order?: 'asc' | 'desc' | undefined;
+}
+
+/** A full-text question against the event log: words matched against every fact's own text. */
+export interface FactSearchQuery {
+  readonly query: string;
+  readonly types?: readonly string[] | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface FactSearchHit {
+  readonly fact: FactDto;
+  /** The matching text with the matched words marked, for showing the hit to a person. */
+  readonly snippet: string;
+  /** The BM25 score: lower is the better match. */
+  readonly rank: number;
 }
 
 export interface CallLogger {

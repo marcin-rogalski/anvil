@@ -141,6 +141,18 @@ export class InvokeCapabilityUsecase implements InvokeCapabilityPort {
         });
         return facts.map((fact) => this.#toFactDto(fact));
       },
+      searchFacts: async (query) => {
+        const hits = await this.#eventLog.search({
+          query: query.query,
+          types: query.types,
+          limit: query.limit,
+        });
+        return hits.map((hit) => ({
+          fact: this.#toFactDto(hit.fact),
+          snippet: hit.snippet,
+          rank: hit.rank,
+        }));
+      },
       provide: (key, factory) => blackboard.provide(key, factory),
       use: (key) => blackboard.use(key),
       set: (key, value) => blackboard.set(key, value),
