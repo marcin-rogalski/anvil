@@ -2528,6 +2528,7 @@ export default defineExtension({
       });
       expect(unchanged).toEqual({ status: 'revalidated', unloaded: false });
       expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeDefined();
+      expect(await driven.eventLog.query({ types: ['extension.disabled'] })).toHaveLength(0);
 
       writeFileSync(
         join(userDirectory, 'index.js'),
@@ -2539,6 +2540,13 @@ export default defineExtension({
       });
       expect(diverged).toEqual({ status: 'revalidated', unloaded: true });
       expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeUndefined();
+      // The directory withdraws the extension's tools from this fact.
+      const disabled = await driven.eventLog.query({ types: ['extension.disabled'] });
+      expect(disabled[0]?.source).toBe('extension');
+      expect(disabled[0]?.payload).toMatchObject({
+        extensionId: 'demo.recheck',
+        wasLoaded: true,
+      });
 
       const unknown = await usecases.revalidateExtension.revalidateExtension({
         directory: join(root, 'nowhere'),

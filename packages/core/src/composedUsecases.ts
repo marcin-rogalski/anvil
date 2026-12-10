@@ -236,6 +236,7 @@ export function composedUsecases(driven: Driven): {
       folder: driven.extensionFolder,
       approvals: driven.approvals,
       deactivate: deactivateExtension,
+      bus: eventBus,
     }),
     revokeExtension,
     setExtensionEnabled,

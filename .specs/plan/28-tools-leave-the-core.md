@@ -68,8 +68,10 @@ owner, the saved entry deciding the class.
       catch it)
 - [x] mcp-client: sync the directory when the shell warms the extension back up and when
       its settings save — the server entries decide what the directory carries
-- [ ] core: the revalidate-unload path must tell the directory (a lifecycle fact), or the
-      directory keeps serving a tool whose extension was unloaded under it
+- [x] core: the revalidate-unload path must tell the directory (a lifecycle fact), or the
+      directory keeps serving a tool whose extension was unloaded under it — revalidate now
+      emits `extension.disabled` after it unloads, the same fact the disable path emits, so
+      the context's withdraw flows hear it
 - [ ] tests: unit for the directory — register, list, execute, gated pending, withdraw by
       owner; the e2e MCP and approval journeys stay green through the new owners
 - [ ] docs: the glossary rewrite (the tool registry becomes the context's directory, the
