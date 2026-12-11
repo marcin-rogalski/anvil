@@ -115,3 +115,19 @@ owner, the saved entry deciding the class.
   (re-emit loaded once the context is up) or the directory must read declarations at load.
 - A declared tool whose extras carry an `arguments` key loses it to the call's arguments
   bag; no target today. Rename or reserve the key if one appears.
+- Disabling an extension deactivates its flows and re-enabling does not reactivate them:
+  flow status is persisted and re-saving identical content is a noop, revisions being
+  content-addressed. Pre-existing, but the directory's withdraw flows and the mcp sync flows
+  lean on it silently — after an `anvil.context` disable→enable, an `extension.disabled` fact
+  is emitted and nothing withdraws. A real fix must restore each flow's pre-disable status
+  without reviving a flow a person deactivated on purpose, and the store does not record which
+  flows a disable took down, so it wants a decision of its own (an ADR), not a patch here.
+- A resume proves the decision by tool name and arguments, not by the action behind the name.
+  The owner may re-register its own name with a different action between proposal and resume,
+  and the resume then runs the new action under the frozen arguments. The owner is trusted with
+  its own tool and the window is narrow, so this is a consistency gap, not an escalation; if it
+  ever matters, freeze the action's capability id into the snapshot and compare on resume.
+- Two concurrent `handleFor` calls on one uncached server can both connect, and the second
+  `connections.set` overwrites the first record, orphaning that stdio child. Pre-existing and
+  `handleFor` is untouched by this epic; syncs serialize but `mcp.listTools`/`mcp.callTool` do
+  not. A per-server connection promise would close it.
