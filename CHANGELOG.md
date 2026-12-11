@@ -9,6 +9,14 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The directory's catch-up reads the log through the last `app.started`, the shell's
+  per-process marker: a loaded fact from a dead process no longer puts an extension this
+  process never loaded back into the tools, and a withdrawal made at runtime survives the
+  next loaded fact. Its test now answers through the store's query contract, so dropping
+  the newest-first read fails it (epic 29 — audit).
+- The persona falls back to UTC when a host resolves no zone, the clock manifest's zone
+  must name at least one character, and a non-zero offset is pinned in the persona and
+  clock tests (epic 29 — audit).
 - Two journeys walk the directory end to end, against loopback stubs and never the network:
   the clock lists in the plan and executes inside the turn free of approvals, and the gated
   web search waits on Approvals, runs its frozen query against the stub stack once decided.

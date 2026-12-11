@@ -44,6 +44,18 @@ describe('clock extension', () => {
     expect(result.text).toMatch(/\d{4}-\d{2}-\d{2}, \d{2}:\d{2}:\d{2} UTC \(GMT\+00:00\)\.$/);
   });
 
+  it('answers a zone with an offset that is not zero', async () => {
+    // Tokyo keeps one offset all year, so the pin holds at any hour the suite runs.
+    const result = await capabilityOf('clock.currentTime').run(
+      { arguments: { zone: 'Asia/Tokyo' } },
+      context,
+    );
+    expect(result.offset).toBe('GMT+09:00');
+    expect(result.text).toMatch(
+      /\d{4}-\d{2}-\d{2}, \d{2}:\d{2}:\d{2} Asia\/Tokyo \(GMT\+09:00\)\.$/,
+    );
+  });
+
   it('refuses a zone it cannot read', () => {
     expect(() =>
       capabilityOf('clock.currentTime').run({ arguments: { zone: 'Not/AZone' } }, context),

@@ -13,6 +13,7 @@
           "properties": {
             "zone": {
               "type": "string",
+              "minLength": 1,
               "description": "An IANA zone name such as Europe/Warsaw; omit for the machine's own."
             }
           },

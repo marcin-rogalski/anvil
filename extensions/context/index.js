@@ -12,7 +12,8 @@ const PERSONA =
 // The persona carries the current time so the model answers "now" without a tool round trip.
 export function buildPersonaMessage(
   now = new Date(),
-  zone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  // A host without tz data resolves an empty zone; the formatter would throw on it.
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
 ) {
   const local = new Intl.DateTimeFormat('en-CA', {
     timeZone: zone,
@@ -378,6 +379,9 @@ const contextCommitCompaction = defineCapability({
 // The directory: the one map from tool name to contribution. Definitions and execution sit
 // together, so what the model sees and what runs cannot drift apart (ADR-0024).
 const directory = new Map();
+// A runtime withdrawal has no fact of its own, so the directory remembers the names it
+// dropped; the backfill reads the log, and this is what stops it undoing a withdrawal.
+const withdrawnNames = new Set();
 // The decision fact is the only proof a resume has: the gate froze the call under this
 // exact tool and id, a human approved it, and the log outlives every process.
 const frozenDecision = (ctx, name, approvalId) => {
@@ -481,19 +485,24 @@ const contextRegisterDeclaredTools = defineCapability({
 const contextBackfillDeclaredTools = defineCapability({
   id: 'context.backfillDeclaredTools',
   description:
-    'Holds the tools the log shows as loaded: an extension approved before this one existed emitted its loaded fact to no flow, and the directory catches up from the log.',
+    'Holds the tools this process loaded: an extension approved before this one existed emitted its loaded fact to no flow, and the directory catches up from the log. Facts older than the last app.started belong to a dead process and never enter.',
   input: z.object({}),
   output: z.object({ registered: z.number().int().min(0) }),
   run: async (_input, ctx) => {
     // The newest rows first: the first sighting of an extension is its latest state, so a
     // disable or revoke after a load withdraws the load instead of racing it.
     const facts = await ctx.listFacts({
-      types: ['extension.loaded', 'extension.disabled', 'extension.revoked'],
+      types: ['extension.loaded', 'extension.disabled', 'extension.revoked', 'app.started'],
       order: 'desc',
       limit: 500,
     });
+    // The log outlives the process: a loaded fact older than the last app.started is a dead
+    // process's, and it may not even load that extension now. No marker in the window means
+    // every row is newer than the real last marker, so the whole window is this process.
+    const marker = facts.find((fact) => fact.type === 'app.started');
+    const current = marker === undefined ? facts : facts.filter((fact) => fact.seq > marker.seq);
     const latest = new Map();
-    for (const fact of facts) {
+    for (const fact of current) {
       // Only the core emits under 'extension'; a capability emits under its own source.
       if (fact.source !== 'extension') continue;
       const extensionId = fact.payload?.extensionId;
@@ -506,6 +515,7 @@ const contextBackfillDeclaredTools = defineCapability({
       for (const candidate of fact.payload?.declaredTools ?? []) {
         const declaration = toolDeclarationSchema.safeParse(candidate);
         if (!declaration.success) continue;
+        if (withdrawnNames.has(declaration.data.name)) continue;
         if (registerDeclaration(declaration.data, extensionId)) registered += 1;
       }
     }
@@ -557,6 +567,7 @@ const contextWithdrawTool = defineCapability({
       return { reason: `${input.name} belongs to ${entry.extensionId}` };
     }
     directory.delete(input.name);
+    withdrawnNames.add(input.name);
     return { withdrawn: input.name };
   },
 });

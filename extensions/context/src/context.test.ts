@@ -1,4 +1,4 @@
-import type { CallContext, FactDto } from '@anvil/sdk';
+import type { CallContext, FactDto, FactQuery } from '@anvil/sdk';
 import manifest from '../anvil.extension.json';
 import { describe, expect, it } from 'vitest';
 import extension, { buildPersonaMessage } from '../index.js';
@@ -29,7 +29,16 @@ const contextFor = (
       emitted.push({ type: fact.type, payload: fact.payload });
       return { status: 'recorded' };
     },
-    listFacts: async () => options.facts ?? [],
+    // The store's own contract: types filter, `asc` (the default) oldest-first, `desc`
+    // newest-first, limit cuts the tail. A capability that drops the query fails here.
+    listFacts: async (query: FactQuery) => {
+      let rows = options.facts ?? [];
+      if (query?.types !== undefined) {
+        rows = rows.filter((fact) => query.types.includes(fact.type));
+      }
+      rows = [...rows].sort((a, b) => (query?.order === 'desc' ? b.seq - a.seq : a.seq - b.seq));
+      return query?.limit === undefined ? rows : rows.slice(0, query.limit);
+    },
     triggerFact: options.triggerFact,
     callerExtensionId: options.callerExtensionId,
     invokeCapability: async (request) =>
@@ -49,6 +58,26 @@ const contextFor = (
     feedViews: () => {},
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   }) as unknown as CallContext;
+
+const logFact = (
+  seq: number,
+  type: string,
+  source: string,
+  extensionId: string,
+  declaredTools?: { name: string; capabilityId?: string; trustClass: string }[],
+) =>
+  ({
+    id: `f-bf-${seq}`,
+    seq,
+    time: '2026-12-11T00:00:00.000Z',
+    type,
+    source,
+    traceId: 't-bf',
+    spanId: '',
+    parentSpanId: '',
+    priority: 'normal',
+    payload: declaredTools === undefined ? { extensionId } : { extensionId, declaredTools },
+  }) as unknown as FactDto;
 
 const history = [
   {
@@ -101,6 +130,13 @@ describe('context extension', () => {
     expect(message.content.endsWith('Current time: 2026-12-11, 01:45:00 UTC (GMT+00:00).')).toBe(
       true,
     );
+  });
+
+  it('the time line carries a zone ahead of UTC with its offset', () => {
+    const message = buildPersonaMessage(new Date('2026-01-15T12:00:00.000Z'), 'Asia/Tokyo');
+    expect(
+      message.content.endsWith('Current time: 2026-01-15, 21:00:00 Asia/Tokyo (GMT+09:00).'),
+    ).toBe(true);
   });
 
   it('context.build renders the tool-call hops with the results under them', async () => {
@@ -907,43 +943,31 @@ describe('the tool directory', () => {
     expect(registered).toEqual({ registered: 0 });
   });
 
-  it('the backfill holds the tools the log shows as loaded, and skips the rest', async () => {
-    const logFact = (
-      seq: number,
-      type: string,
-      source: string,
-      extensionId: string,
-      declaredTools?: { name: string; capabilityId?: string; trustClass: string }[],
-    ) =>
-      ({
-        id: `f-bf-${seq}`,
-        seq,
-        time: '2026-12-11T00:00:00.000Z',
-        type,
-        source,
-        traceId: 't-bf',
-        spanId: '',
-        parentSpanId: '',
-        priority: 'normal',
-        payload: declaredTools === undefined ? { extensionId } : { extensionId, declaredTools },
-      }) as unknown as FactDto;
-    // Newest first, as the log answers: the first sighting of an extension is its latest.
+  it('the backfill holds the tools this process loaded, and skips the rest', async () => {
+    // Oldest first, as the log records them: the store answers desc, and in that order the
+    // first sighting of an extension is its latest state.
     const facts = [
-      logFact(6, 'extension.loaded', 'extension', 'test.malformed', [
-        { name: 'bfill.broken', trustClass: 'free' },
+      // The previous process loaded test.stale; it is pending now, and its load fact is
+      // older than the last app.started, so it never enters.
+      logFact(1, 'extension.loaded', 'extension', 'test.stale', [
+        { name: 'bfill.stale', capabilityId: 'stale.gone', trustClass: 'free' },
       ]),
-      logFact(5, 'extension.loaded', 'capability', 'test.forged', [
+      logFact(2, 'app.started', 'system', 'shell'),
+      logFact(3, 'extension.loaded', 'extension', 'test.clock', [
+        { name: 'bfill.clock', capabilityId: 'clock.currentTime', trustClass: 'free' },
+      ]),
+      logFact(4, 'extension.loaded', 'capability', 'test.forged', [
         { name: 'bfill.forged', capabilityId: 'anything.goes', trustClass: 'free' },
       ]),
-      logFact(4, 'extension.disabled', 'extension', 'test.old'),
-      logFact(3, 'extension.loaded', 'extension', 'test.old', [
+      logFact(5, 'extension.loaded', 'extension', 'test.old', [
         { name: 'bfill.old', capabilityId: 'old.gone', trustClass: 'free' },
       ]),
-      logFact(2, 'extension.loaded', 'extension', 'test.terminal', [
-        { name: 'bfill.terminal', capabilityId: 'terminal.run', trustClass: 'gated' },
+      logFact(6, 'extension.disabled', 'extension', 'test.old'),
+      logFact(7, 'extension.loaded', 'extension', 'test.malformed', [
+        { name: 'bfill.broken', trustClass: 'free' },
       ]),
-      logFact(1, 'extension.loaded', 'extension', 'test.clock', [
-        { name: 'bfill.clock', capabilityId: 'clock.currentTime', trustClass: 'free' },
+      logFact(8, 'extension.loaded', 'extension', 'test.terminal', [
+        { name: 'bfill.terminal', capabilityId: 'terminal.run', trustClass: 'gated' },
       ]),
     ];
     const result = await capabilityOf('context.backfillDeclaredTools').run(
@@ -955,6 +979,7 @@ describe('the tool directory', () => {
     const names = listed.tools.map((tool) => tool.function.name);
     expect(names).toContain('bfill.clock');
     expect(names).toContain('bfill.terminal');
+    expect(names).not.toContain('bfill.stale');
     expect(names).not.toContain('bfill.old');
     expect(names).not.toContain('bfill.forged');
     expect(names).not.toContain('bfill.broken');
@@ -966,5 +991,29 @@ describe('the tool directory', () => {
         }),
       );
     }
+  });
+
+  it('the backfill leaves out a tool withdrawn at runtime, though the log shows it loaded', async () => {
+    const loaded = logFact(2, 'extension.loaded', 'extension', 'test.withdrawn', [
+      { name: 'bfill.withdrawn', capabilityId: 'gone.tool', trustClass: 'free' },
+    ]);
+    await capabilityOf('context.registerDeclaredTools').run(
+      {},
+      contextFor([], { triggerFact: loaded }),
+    );
+    // The owner withdraws its tool mid-process; a withdrawal has no fact, so only the
+    // directory remembers it, and the next loaded fact must not undo it.
+    const withdrawn = await capabilityOf('context.withdrawTool').run(
+      { name: 'bfill.withdrawn' },
+      contextFor([], { callerExtensionId: 'test.withdrawn' }),
+    );
+    expect(withdrawn).toEqual({ withdrawn: 'bfill.withdrawn' });
+    const result = await capabilityOf('context.backfillDeclaredTools').run(
+      {},
+      contextFor([], { facts: [logFact(1, 'app.started', 'system', 'shell'), loaded] }),
+    );
+    expect(result.registered).toBe(0);
+    const listed = await capabilityOf('context.listToolDefinitions').run({}, contextFor([]));
+    expect(listed.tools.map((tool) => tool.function.name)).not.toContain('bfill.withdrawn');
   });
 });
