@@ -1036,7 +1036,6 @@ describe('sessions extension', () => {
         state: 'toolCalls',
         text: 'Let me check',
         calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
-        routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
       },
       contextFor(emitted),
     );
@@ -1048,7 +1047,6 @@ describe('sessions extension', () => {
           exchangeId: 'e-1',
           text: 'Let me check',
           calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
-          routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
         },
       },
     ]);
@@ -1077,7 +1075,6 @@ describe('sessions extension', () => {
         exchangeId: 'e-1',
         text: 'Let me check',
         calls: [{ id: 'call-1', name: 'srv--add', arguments: { a: 1, b: 2 } }],
-        routes: [{ name: 'srv--add', serverId: 'srv', tool: 'add' }],
       }),
       fact(3, 'session.toolResults', {
         sessionId: 's-1',
