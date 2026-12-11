@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The terminal extension joins the directory, gated by its approved manifest: every
+  `terminal.runCommand` call waits for the owner's approval — which carries the command —
+  and the capability itself refuses any call the log holds no decision for, the way
+  mcp.callTool refuses a gated server, because the directory is not the only door in
+  (epic 29).
 - The clock extension joins the directory as the first manifest tool: `clock.currentTime`
   answers on demand, in the machine's zone or one the caller names, free by class. The
   directory also catches up from the log on every loaded fact, so an extension approved
