@@ -329,6 +329,84 @@ describe('the mcp client backend', () => {
     expect(resynced.withdrawn).toEqual(['srv-sync--add']);
   });
 
+  it('withdraws the names a mid-sync refusal would leave untracked', async () => {
+    const stub = await stubFor({ mode: 'paged' });
+    const settings = { servers: [httpEntry('srv-collide', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const withdrawn: string[] = [];
+    const ctx = makeContext(settings, facts, {
+      invoke: async (request) => {
+        const name = (request.input as { name: string }).name;
+        if (request.capabilityId === 'context.registerTool') {
+          if (name === 'srv-collide--two') {
+            return { status: 'rejected' as const, reason: `tool ${name} belongs to other.ext` };
+          }
+          return {
+            status: 'invoked' as const,
+            output: { registered: name, contributor: 'mcp.client' },
+          };
+        }
+        withdrawn.push(name);
+        return { status: 'invoked' as const, output: { withdrawn: name } };
+      },
+    });
+
+    await expect(capability('mcp.syncTools').run({}, ctx)).rejects.toThrow(
+      'the directory refused srv-collide--two',
+    );
+    // The name registered before the refusal is withdrawn again, so the directory and
+    // directoryNames agree and a later sync cannot leave it standing untracked.
+    expect(withdrawn).toEqual(['srv-collide--one']);
+  });
+
+  it('keeps a name tracked when the withdraw of it is refused', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [httpEntry('srv-w', stub.url)] };
+    const facts: EmittedFact[] = [];
+    const withdrawn: string[] = [];
+    const registerCtx = makeContext(settings, facts, {
+      invoke: async (request) => {
+        if (request.capabilityId === 'context.registerTool') {
+          return {
+            status: 'invoked' as const,
+            output: { registered: 'srv-w--add', contributor: 'mcp.client' },
+          };
+        }
+        return { status: 'invoked' as const, output: {} };
+      },
+    });
+    await capability('mcp.syncTools').run({}, registerCtx);
+
+    // The server is switched off, so the sync withdraws 'srv-w--add'; the directory
+    // refuses, and the name must stay tracked for the next sync to try again.
+    settings.servers[0] = { ...settings.servers[0], enabled: false };
+    const refuseCtx = makeContext(settings, facts, {
+      invoke: async () => ({
+        status: 'invoked' as const,
+        output: { reason: 'srv-w--add belongs to other.ext' },
+      }),
+    });
+    await expect(capability('mcp.syncTools').run({}, refuseCtx)).rejects.toThrow(
+      'the directory refused to withdraw srv-w--add',
+    );
+    // Still tracked: the next sync attempts the withdraw again instead of forgetting it.
+    await expect(capability('mcp.syncTools').run({}, refuseCtx)).rejects.toThrow(
+      'the directory refused to withdraw srv-w--add',
+    );
+
+    // Let the withdraw take, so the name leaves directoryNames and the suite stays clean.
+    const cleanCtx = makeContext(settings, facts, {
+      invoke: async (request) => {
+        if (request.capabilityId === 'context.withdrawTool') {
+          withdrawn.push((request.input as { name: string }).name);
+        }
+        return { status: 'invoked' as const, output: {} };
+      },
+    });
+    await capability('mcp.syncTools').run({}, cleanCtx);
+    expect(withdrawn).toContain('srv-w--add');
+  });
+
   it('calls a tool and records the call', async () => {
     const stub = await stubFor({});
     const settings = { servers: [httpEntry('srv-call', stub.url)] };

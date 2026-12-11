@@ -428,65 +428,82 @@ async function syncToolsOnce(_input, ctx) {
   }
   const current = new Set();
   const registered = [];
-  for (const entry of servers) {
-    if (!entry.enabled) continue;
-    let listed;
-    try {
-      const handle = await handleFor(entry);
-      listed = await listTools(handle);
-      await recordConnectionState(ctx, entry, 'connected', listed.length);
-    } catch (error) {
-      // A server that cannot answer contributes nothing this sync; its stale connection
-      // closes and the directory drops whatever it last listed.
-      const stale = connections.get(entry.id);
-      if (stale !== undefined) {
-        stale.handle.close();
-        connections.delete(entry.id);
+  try {
+    for (const entry of servers) {
+      if (!entry.enabled) continue;
+      let listed;
+      try {
+        const handle = await handleFor(entry);
+        listed = await listTools(handle);
+        await recordConnectionState(ctx, entry, 'connected', listed.length);
+      } catch (error) {
+        // A server that cannot answer contributes nothing this sync; its stale connection
+        // closes and the directory drops whatever it last listed.
+        const stale = connections.get(entry.id);
+        if (stale !== undefined) {
+          stale.handle.close();
+          connections.delete(entry.id);
+        }
+        await recordConnectionState(
+          ctx,
+          entry,
+          'failed',
+          error instanceof Error ? error.message : String(error),
+        );
+        continue;
       }
-      await recordConnectionState(
-        ctx,
-        entry,
-        'failed',
-        error instanceof Error ? error.message : String(error),
-      );
-      continue;
-    }
-    for (const tool of listed) {
-      const name = definitionName(entry.id, tool.name);
-      current.add(name);
-      const outcome = await ctx.invokeCapability({
-        capabilityId: 'context.registerTool',
-        input: {
-          name,
-          ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
-          ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
-          action: {
-            capabilityId: 'mcp.callTool',
-            extras: { serverId: entry.id, tool: tool.name },
+      for (const tool of listed) {
+        const name = definitionName(entry.id, tool.name);
+        current.add(name);
+        const outcome = await ctx.invokeCapability({
+          capabilityId: 'context.registerTool',
+          input: {
+            name,
+            ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+            ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+            action: {
+              capabilityId: 'mcp.callTool',
+              extras: { serverId: entry.id, tool: tool.name },
+            },
+            trustClass: entry.class,
           },
-          trustClass: entry.class,
-        },
-      });
-      // A refusal from the directory is not a server failure: it fails the sync loudly.
-      if (outcome.status !== 'invoked') {
-        throw new Error(`the directory refused ${name}: ${outcome.reason ?? outcome.error}`);
+        });
+        // A refusal from the directory is not a server failure: it fails the sync loudly.
+        if (outcome.status !== 'invoked') {
+          throw new Error(`the directory refused ${name}: ${outcome.reason ?? outcome.error}`);
+        }
+        registered.push(name);
       }
-      registered.push(name);
     }
+  } catch (error) {
+    // A refusal mid-sync would leave the names registered before it in the directory but
+    // out of directoryNames, frozen at their old class and never withdrawn: drop this
+    // attempt's new names so the directory and directoryNames agree, then let it fail.
+    for (const name of registered) {
+      if (directoryNames.has(name)) continue;
+      try {
+        await ctx.invokeCapability({ capabilityId: 'context.withdrawTool', input: { name } });
+      } catch {
+        // The rollback is best-effort; the refusal that failed the sync is the real error.
+      }
+    }
+    throw error;
   }
   const withdrawn = [];
   for (const name of directoryNames) {
     if (current.has(name)) continue;
-    directoryNames.delete(name);
     const outcome = await ctx.invokeCapability({
       capabilityId: 'context.withdrawTool',
       input: { name },
     });
-    if (outcome.status !== 'invoked') {
-      throw new Error(
-        `the directory refused to withdraw ${name}: ${outcome.reason ?? outcome.error}`,
-      );
+    // The name leaves directoryNames only once the withdraw took: a refusal keeps it
+    // tracked, so the next sync tries again rather than forgetting an entry that stands.
+    const refusal =
+      outcome.status === 'invoked' ? outcome.output?.reason : (outcome.reason ?? outcome.error);
+    if (refusal !== undefined) {
+      throw new Error(`the directory refused to withdraw ${name}: ${refusal}`);
     }
+    directoryNames.delete(name);
     withdrawn.push(name);
   }
   for (const name of current) directoryNames.add(name);
