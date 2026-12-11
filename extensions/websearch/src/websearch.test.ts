@@ -11,11 +11,12 @@ const capabilityOf = (id: string) => {
   return found;
 };
 
-// The loopback stack answers like oMLX: HTTP 200 with the outcome in the payload.
+// The loopback stack answers like oMLX: HTTP 200 with the outcome in the payload. The
+// payload is a record so a test can answer with any shape oMLX might, a failure, or none.
 const stack = {
   requests: [] as { path: string; body: unknown }[],
-  searchPayload: { ok: true, provider: 'ddgs', results: [] as unknown[] },
-  fetchPayload: { ok: true, url: 'https://example.test/', content: 'page text', truncated: false },
+  searchPayload: null as null | Record<string, unknown>,
+  fetchPayload: null as null | Record<string, unknown>,
 };
 let server: Server;
 let baseUrl: string;
@@ -59,14 +60,20 @@ const contextFor = (facts: FactDto[], settings: { baseUrl: string } = { baseUrl 
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   }) as unknown as CallContext;
 
-// The shape the gate freezes: one subject, the tool name and the arguments the call carried.
-const decision = (seq: number, name: string, callArguments: Record<string, unknown>): FactDto =>
+// The shape the gate freezes. The source is a parameter so a test can forge one: it is the
+// only thing telling a decision from a capability's imitation, the type carrying no schema.
+const decision = (
+  seq: number,
+  name: string,
+  callArguments: Record<string, unknown>,
+  source = 'approval',
+): FactDto =>
   ({
     id: `f-ap-${seq}`,
     seq,
     time: '2026-12-11T00:00:00.000Z',
     type: 'approval.approved',
-    source: 'approval',
+    source,
     traceId: 't-ap',
     spanId: '',
     parentSpanId: '',
@@ -96,6 +103,26 @@ describe('websearch extension', () => {
     expect(result.state).toBe('failed');
     expect(result.reason).toMatch(/no approved decision/);
     expect(stack.requests).toHaveLength(0);
+  });
+
+  it('search refuses a decision no gate emitted, though its shape is right', async () => {
+    const result = await capabilityOf('websearch.search').run(
+      { arguments: { query: 'anvil' } },
+      contextFor([decision(1, 'websearch.search', { query: 'anvil' }, 'capability')]),
+    );
+    expect(result.state).toBe('failed');
+    expect(result.reason).toMatch(/no approved decision/);
+    expect(stack.requests).toHaveLength(0);
+  });
+
+  it('search answers a 200 with no readable body as a failure it can name', async () => {
+    stack.searchPayload = null;
+    const result = await capabilityOf('websearch.search').run(
+      { arguments: { query: 'anvil' } },
+      contextFor([decision(1, 'websearch.search', { query: 'anvil' })]),
+    );
+    expect(result.state).toBe('failed');
+    expect(result.reason).toBe('the stack answered with no readable payload');
   });
 
   it('search answers the results a decision covers', async () => {
@@ -196,6 +223,16 @@ describe('websearch extension', () => {
     );
     expect(result.state).toBe('failed');
     expect(result.reason).toBe('the url is not public');
+  });
+
+  it('fetch answers a 200 with no readable body as a failure it can name', async () => {
+    stack.fetchPayload = null;
+    const result = await capabilityOf('websearch.fetchPage').run(
+      { arguments: { url: 'https://example.test/' } },
+      contextFor([decision(1, 'websearch.fetchPage', { url: 'https://example.test/' })]),
+    );
+    expect(result.state).toBe('failed');
+    expect(result.reason).toBe('the stack answered with no readable payload');
   });
 
   it('a stack that cannot answer reads as a failure', async () => {

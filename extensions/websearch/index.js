@@ -64,8 +64,9 @@ const websearchSearch = defineCapability({
   id: 'websearch.search',
   description: 'Searches the web and answers the top results as titles, links and snippets.',
   // The directory's action convention: extras at the top, the call's arguments under `arguments`.
+  // The manifest's input schema requires a query; the capability schema says the same.
   input: z.object({
-    arguments: z.object({ query: z.string().min(1) }).optional(),
+    arguments: z.object({ query: z.string().min(1) }),
   }),
   output: z.object({
     state: z.enum(['completed', 'failed']),
@@ -87,10 +88,15 @@ const websearchSearch = defineCapability({
     } catch (error) {
       return { state: 'failed', reason: `the search stack could not answer: ${error.message}` };
     }
+    // A 200 is not a promise of a readable body; the guard keeps a malformed one a reason
+    // the model reads, not a runner failure it cannot.
+    if (typeof payload !== 'object' || payload === null) {
+      return { state: 'failed', reason: 'the stack answered with no readable payload' };
+    }
     if (!payload.ok) {
       return { state: 'failed', reason: payload.error?.message ?? 'the search failed' };
     }
-    const results = payload.results ?? [];
+    const results = Array.isArray(payload.results) ? payload.results : [];
     if (results.length === 0) {
       return { state: 'completed', text: 'No results.' };
     }
@@ -105,7 +111,7 @@ const websearchFetchPage = defineCapability({
   id: 'websearch.fetchPage',
   description: 'Fetches a public web page and answers its content as markdown.',
   input: z.object({
-    arguments: z.object({ url: z.string().min(1) }).optional(),
+    arguments: z.object({ url: z.string().min(1) }),
   }),
   output: z.object({
     state: z.enum(['completed', 'failed']),
@@ -126,6 +132,9 @@ const websearchFetchPage = defineCapability({
       payload = await postToStack(baseUrl, '/v1/web/fetch', { url: callArguments.url });
     } catch (error) {
       return { state: 'failed', reason: `the page could not be fetched: ${error.message}` };
+    }
+    if (typeof payload !== 'object' || payload === null) {
+      return { state: 'failed', reason: 'the stack answered with no readable payload' };
     }
     if (!payload.ok) {
       return { state: 'failed', reason: payload.error?.message ?? 'the page could not be fetched' };

@@ -55,3 +55,20 @@ the directory.
 
 - Per-source health, retries and policies; tool marketplaces; OAuth.
 - The directory and the engine: epic 28.
+
+## Follow-ups (from the 2026-12-11 audit)
+
+- Grants contradict the capability self-defence (pre-existing, inherited): a session or
+  always grant exempts the operation at the gate, but the gated capability still requires
+  its own decision proof for the call — so a second call with different arguments after
+  "Approve in this session" fails without a re-prompt, and only exact replays of approved
+  arguments run. Fail-closed, not a safety hole; mcp.callTool carries the same
+  contradiction. The root sits in the approval/gate layer and wants its own epic.
+- `runInShell` kills the shell, not the process tree: children a command backgrounded
+  outlive the timeout or flood kill. A process-group kill (`detached: true` plus
+  `kill(-pid)`) would be tighter.
+- The terminal and websearch test mocks answer `listFacts` without honouring the query's
+  types, order and limit; every wrong-query failure mode is fail-closed, but the context
+  mock already mirrors the real store and these should for symmetry.
+- `mcp.callTool`'s source check lacks the forged-source test the terminal and websearch
+  now carry — the same gap, one extension over.

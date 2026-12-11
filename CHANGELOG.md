@@ -9,6 +9,12 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The second audit found the source check in the two self-defences untested: removing it
+  kept every test green. Forged-source fixtures now carry it — a decision-shaped fact a
+  capability emitted proves nothing, and deleting the check fails exactly the new tests.
+  Also: the capability schemas mirror the manifests, a 200 with no readable body reads as
+  a named failure, and the audit's follow-ups live in the plan with their shape
+  (epic 29 — audit).
 - The settings spec carries the web search section: its exact list gains the contributed
   section, and the walk renders the stack setting the generic form draws (epic 29).
 - The docs name the new nouns: a tools doc covers the sources, the classes, the

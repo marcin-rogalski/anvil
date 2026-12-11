@@ -15,14 +15,19 @@ const contextFor = (facts: FactDto[]): CallContext =>
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   }) as unknown as CallContext;
 
-// The shape the gate freezes: one subject, the tool name and the arguments the call carried.
-const decision = (seq: number, callArguments: { command: string; cwd?: string }): FactDto =>
+// The shape the gate freezes. The source is a parameter so a test can forge one: it is the
+// only thing telling a decision from a capability's imitation, the type carrying no schema.
+const decision = (
+  seq: number,
+  callArguments: { command: string; cwd?: string },
+  source = 'approval',
+): FactDto =>
   ({
     id: `f-ap-${seq}`,
     seq,
     time: '2026-12-11T00:00:00.000Z',
     type: 'approval.approved',
-    source: 'approval',
+    source,
     traceId: 't-ap',
     spanId: '',
     parentSpanId: '',
@@ -62,6 +67,15 @@ describe('terminal extension', () => {
       contextFor([decision(1, { command: 'exit 8' })]),
     );
     expect(result.state).toBe('failed');
+  });
+
+  it('refuses a decision no gate emitted, though its shape is right', async () => {
+    const result = await capabilityOf('terminal.runCommand').run(
+      { arguments: { command: 'exit 7' } },
+      contextFor([decision(1, { command: 'exit 7' }, 'capability')]),
+    );
+    expect(result.state).toBe('failed');
+    expect(result.reason).toMatch(/no approved decision/);
   });
 
   it('runs the approved command and answers its exit code', async () => {

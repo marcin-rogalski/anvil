@@ -69,7 +69,7 @@ test('the web-search journey decides a gated search from Approvals, and the turn
     expect(model.webSearches).toEqual([]);
 
     // The decision comes from the dropdown beside Approve: the session scope decides this
-    // call and exempts the operation for the rest of the session.
+    // call, and the decision fact freezes its arguments.
     await queue
       .getByRole('button', { name: 'More ways to approve context.executeTool', exact: true })
       .click();

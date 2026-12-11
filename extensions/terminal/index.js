@@ -99,10 +99,9 @@ const terminalRunCommand = defineCapability({
   id: 'terminal.runCommand',
   description: 'Runs a shell command on this machine and answers its output and exit code.',
   // The directory's action convention: extras at the top, the call's arguments under `arguments`.
+  // The manifest's input schema requires a command; the capability schema says the same.
   input: z.object({
-    arguments: z
-      .object({ command: z.string().min(1), cwd: z.string().min(1).optional() })
-      .optional(),
+    arguments: z.object({ command: z.string().min(1), cwd: z.string().min(1).optional() }),
   }),
   output: z.object({
     state: z.enum(['completed', 'failed']),
