@@ -52,7 +52,10 @@ export default defineExtension({
 
 The manifest's capability ids must match the module's registered ones exactly — a
 mismatch refuses the load. Shipped flows ride under `contributions.flows` as flow
-documents (data), and a folder contributing nothing at all is refused (`noContributions`).
+documents (data), tool declarations under `contributions.tools` — each a name, the
+definition the model sees, the capability the action calls and the trust class — and the
+loaded fact carries them into the tool directory (`docs/tools.md`). A folder contributing
+nothing at all is refused (`noContributions`).
 
 Lifecycle — implemented — carrying Monday's security lessons in corrected form:
 

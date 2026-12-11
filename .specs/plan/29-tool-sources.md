@@ -41,7 +41,7 @@ the directory.
       stack; gated by default; both stubbed in tests
 - [x] tests: unit per capability; e2e that a manifest tool lists and executes; the
       web-search journey against loopback stubs, never the network
-- [ ] docs: glossary, a tools doc, changelog
+- [x] docs: glossary, a tools doc, changelog
 
 ## Acceptance
 

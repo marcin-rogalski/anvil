@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The docs name the new nouns: a tools doc covers the sources, the classes, the
+  self-defence and the catch-up; the glossary pins the manifest tool, broadens the trust
+  class to the directory, and puts the time line on the ContextPlan; the coverage map
+  carries the two manifest journeys (epic 29).
 - The directory's catch-up reads the log through the last `app.started`, the shell's
   per-process marker: a loaded fact from a dead process no longer puts an extension this
   process never loaded back into the tools, and a withdrawal made at runtime survives the

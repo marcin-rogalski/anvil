@@ -96,8 +96,9 @@ Fact types:
 
 ### context
 
-The context extension builds and describes the context plan, and holds the tool directory.
-The plan capabilities read no facts: every one takes the history `sessions.getHistory`
+The context extension builds and describes the context plan, holds the tool directory, and
+puts one line of the current time on the persona, so a turn answers "now" without a tool
+call. The plan capabilities read no facts: every one takes the history `sessions.getHistory`
 answers, so there is one fold of a session, and a fork plans the same history it shows.
 
 Capabilities:
@@ -114,6 +115,9 @@ Capabilities:
   the action and the trust class. One owner holds each name, and a second owner is refused
 - `context.registerDeclaredTools` — registers the tools an `extension.loaded` fact
   declares, and only from a core-emitted one
+- `context.backfillDeclaredTools` — catches the directory up from the log on every loaded
+  fact: the latest fact per extension decides, and facts older than the last `app.started`
+  belong to a dead process and never enter
 - `context.withdrawTool` — withdraws one tool, and only for its owner
 - `context.withdrawOwnerTools` — withdraws every tool an `extension.disabled` or
   `extension.revoked` fact named
@@ -146,9 +150,10 @@ panel shows and what the provider receives are the same numbers.
 
 The directory is the context extension's (ADR-0024): sources register explicitly — a
 manifest declaration at load, or a discovery at runtime — and there is no automatic pickup.
-`context.build` carries the definitions into the plan, so the two cannot drift. The three
-directory flows keep it honest: declarations enter from the loaded fact, and a disabled or
-revoked extension withdraws by owner.
+`context.build` carries the definitions into the plan, so the two cannot drift. The four
+directory flows keep it honest: declarations enter from the loaded fact, the catch-up reads
+the log through the last `app.started`, and a disabled or revoked extension withdraws by
+owner.
 
 Fact types:
 

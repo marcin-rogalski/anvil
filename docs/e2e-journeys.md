@@ -24,11 +24,14 @@ Covered — the journey spec walks them to a first reply.
 answer lands, and the turn links to its waterfall.
 Carried by: `chat-journey` (streams, stops, retries, queues, forks, compacts, restarts; the
 picker; the reasoning fold; the waterfall link), `mcp-tool-loop` (a free call runs inside
-the turn and feeds its result back; a gated call waits on the approval) and
+the turn and feeds its result back; a gated call waits on the approval),
 `approval-turn-journey` (a chat-UI turn whose gated call is decided from the Approvals
-dropdown, and answered).
+dropdown, and answered), `manifest-tool-journey` (a manifest tool lists in the plan and
+executes inside the turn, free of approvals) and `websearch-journey` (a gated search waits
+on Approvals and runs its frozen query against the stub stack).
 Covered — the approval turn walks the built chat, the Approvals surface and the dropdown in
-one spec.
+one spec, and the manifest tools walk both classes: the free one runs unasked, the gated
+one waits on a decision.
 
 **3. Manage sessions.** Sessions are created, switched, renamed, pinned, archived, and an
 old conversation is found by search.
@@ -118,9 +121,11 @@ The harness, in `tests/e2e/`:
   as first-party, `home/extensions-external` for dropped-in ones), `disposeHome(home)`
   removes it. An extension the journey installs goes into `extensions-external` before the
   launch, manifest and module included.
-- `omlxStubServer` — `startOmlxStub()` stands up a local model that answers word by word;
-  point the provider's settings at its `baseUrl` through the real settings form. A test
-  never reaches the network or a third party.
+- `omlxStubServer` — `startOmlxStub()` stands up a local model that answers word by word,
+  records every completion and web search it receives, and serves `/v1/web/search` from a
+  scripted result list; point the provider's settings — and, for the web-search journey,
+  the websearch extension's own `baseUrl` setting — at its `baseUrl` through the real
+  settings store. A test never reaches the network or a third party.
 - `surface`, `settings`, `inspector` — `openSurface`, `openSettingsSection` and
   `openInspectorView` drive the frame the way a person does.
 - `seedProposedFlow` — writes a proposed flow revision behind the app's back with
