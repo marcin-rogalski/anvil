@@ -1,7 +1,7 @@
 import type { CallContext, FactDto } from '@anvil/sdk';
 import manifest from '../anvil.extension.json';
 import { describe, expect, it } from 'vitest';
-import extension from '../index.js';
+import extension, { buildPersonaMessage } from '../index.js';
 
 const capabilityOf = (id: string) => {
   const found = extension.capabilities.find((entry) => entry.descriptor.id === id);
@@ -82,6 +82,25 @@ describe('context extension', () => {
     expect(result.messages[1]).toMatchObject({ role: 'user', content: 'Hello there' });
     expect(result.messages[2]).toMatchObject({ role: 'assistant', content: 'Hi there' });
     expect(result.tokensUsed).toBeGreaterThan(0);
+  });
+
+  it('the persona rides the plan with one line of the current time', async () => {
+    const result = await capabilityOf('context.build').run(
+      { sessionId: 's-1', history },
+      contextFor([]),
+    );
+    expect(result.messages[0].content).toMatch(
+      /Current time: \d{4}-\d{2}-\d{2}, \d{2}:\d{2}:\d{2} \S+/,
+    );
+  });
+
+  it('the time line renders in the zone and moment it is given', () => {
+    const message = buildPersonaMessage(new Date('2026-12-11T01:45:00.000Z'), 'UTC');
+    expect(message.role).toBe('system');
+    expect(message.content.startsWith('You are Anvil')).toBe(true);
+    expect(message.content.endsWith('Current time: 2026-12-11, 01:45:00 UTC (GMT+00:00).')).toBe(
+      true,
+    );
   });
 
   it('context.build renders the tool-call hops with the results under them', async () => {

@@ -34,7 +34,7 @@ the directory.
 
 ## Tasks
 
-- [ ] context: the current time rides into the ContextPlan as one line
+- [x] context: the current time rides into the ContextPlan as one line
 - [ ] clock extension: manifest tool plus capability, optional zone
 - [ ] terminal extension: run-a-command capability, gated by default
 - [ ] web search extension: google search plus markitdown page content through the omlx

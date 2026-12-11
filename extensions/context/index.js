@@ -9,6 +9,28 @@ const WINDOW_TOKENS = 8192;
 const PERSONA =
   'You are Anvil, a local desktop core. Answer plainly and briefly, and say when you do not know.';
 
+// The persona carries the current time so the model answers "now" without a tool round trip.
+export function buildPersonaMessage(
+  now = new Date(),
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+) {
+  const local = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(now);
+  const offset = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' })
+    .formatToParts(now)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  const line = `Current time: ${local} ${zone}${offset === undefined ? '' : ` (${offset})`}.`;
+  return { role: 'system', content: `${PERSONA}\n\n${line}` };
+}
+
 const activityStepSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('thinking'), seconds: z.number().min(0), summary: z.string() }),
   z.object({ kind: z.literal('call'), capability: z.string().min(1), meta: z.string() }),
@@ -145,7 +167,7 @@ function summariseExchanges(exchanges) {
 // The persona plus the whole planned history: the exact messages the overflow check and the
 // plan step measure, so the two never disagree about whether the session fits.
 function fullPlanMessages(history) {
-  return [{ role: 'system', content: PERSONA }, ...listHistoryMessages(history)];
+  return [buildPersonaMessage(), ...listHistoryMessages(history)];
 }
 
 // The request the model answers with a compaction summary: the folded turns as plain
@@ -230,7 +252,7 @@ const contextBuild = defineCapability({
     // The session's model and window when the flow names them, the extension's own when not.
     const model = input.model ?? MODEL;
     const windowTokens = input.windowTokens ?? WINDOW_TOKENS;
-    const persona = { role: 'system', content: PERSONA };
+    const persona = buildPersonaMessage();
     let messages = [persona, ...listHistoryMessages(input.history)];
     if (calculateMessageTokens(messages) > windowTokens) {
       const compacted = await compactToFit(
@@ -275,7 +297,7 @@ const contextDescribe = defineCapability({
     model: input.model ?? MODEL,
     windowTokens: input.windowTokens ?? WINDOW_TOKENS,
     layers: [
-      { name: 'Persona', tokens: estimateTokens(PERSONA) },
+      { name: 'Persona', tokens: estimateTokens(buildPersonaMessage().content) },
       { name: 'History', tokens: calculateMessageTokens(listHistoryMessages(input.history)) },
       { name: 'Attachments', tokens: 0 },
     ],

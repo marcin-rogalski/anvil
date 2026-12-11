@@ -9,6 +9,9 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The current time rides into every ContextPlan as one line on the persona, in the machine's
+  zone: a turn answers "what time is it" without a tool round trip, and the clock tool stays
+  for on-demand and other zones (epic 29).
 - Tools left the core: the context extension holds the tool directory — one owner per name,
   declarations enter only from the core-emitted loaded fact, a gated execute proposes and the
   decision fact proves the frozen resume — and the chat engine extension runs the turn. MCP
