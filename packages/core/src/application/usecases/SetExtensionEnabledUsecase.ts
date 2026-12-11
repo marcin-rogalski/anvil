@@ -63,6 +63,7 @@ export class SetExtensionEnabledUsecase implements SetExtensionEnabledPort {
         payload: {
           extensionId: input.extensionId,
           capabilities: load.definition.capabilities.map((capability) => capability.descriptor.id),
+          declaredTools: load.tools,
         },
       });
       wasLoaded = true;

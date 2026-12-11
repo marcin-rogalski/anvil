@@ -8,3 +8,8 @@ export async function openInspectorView(window: Page, title: string): Promise<vo
   await inspector.getByRole('tab', { name: title, exact: true }).click();
   await expect(inspector).toBeVisible();
 }
+
+/** Narrows the log explorer to one fact type: its first page holds the oldest hundred. */
+export async function filterLogByType(window: Page, type: string): Promise<void> {
+  await window.getByRole('textbox', { name: 'Type', exact: true }).fill(type);
+}

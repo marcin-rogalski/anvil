@@ -7,7 +7,7 @@ import { expect, test, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { seedProposedFlow } from './seedProposedFlow';
-import { openInspectorView } from './inspector';
+import { filterLogByType, openInspectorView } from './inspector';
 import { openSurface } from './surface';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -95,6 +95,7 @@ test('a proposed activation waits for the human and runs on approve', async () =
 
     // Nothing has run yet: the decision is the only door.
     await openInspectorView(window, 'Log explorer');
+    await filterLogByType(window, 'flow.activated');
     await expect(window.getByText('flow.activated', { exact: true })).toHaveCount(0);
 
     await openInspectorView(window, 'Approvals');
@@ -114,9 +115,12 @@ test('a proposed activation waits for the human and runs on approve', async () =
     await window.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(window.getByText('No pending approvals', { exact: true })).toBeVisible();
 
-    // The execution is the log's: the decision and the activation, as facts.
+    // The execution is the log's: the decision and the activation, as facts. The log's
+    // first page holds the oldest hundred, so each fact gets the type filter.
     await openInspectorView(window, 'Log explorer');
+    await filterLogByType(window, 'approval.approved');
     await expect(window.getByText('approval.approved', { exact: true }).first()).toBeVisible();
+    await filterLogByType(window, 'flow.activated');
     await expect(window.getByText('flow.activated', { exact: true }).first()).toBeVisible();
   } finally {
     await closeApp(seeded);
@@ -143,7 +147,9 @@ test('a rejected proposal stays inert: nothing runs, the queue empties', async (
 
     // The decision is a fact; the activation never happened.
     await openInspectorView(window, 'Log explorer');
+    await filterLogByType(window, 'approval.rejected');
     await expect(window.getByText('approval.rejected', { exact: true }).first()).toBeVisible();
+    await filterLogByType(window, 'flow.activated');
     await expect(window.getByText('flow.activated', { exact: true })).toHaveCount(0);
   } finally {
     await closeApp(seeded);
@@ -179,6 +185,7 @@ test('a waiting approval prompts over the surface and is decided from the prompt
     await expect(indicator).toBeHidden();
 
     await openInspectorView(window, 'Log explorer');
+    await filterLogByType(window, 'flow.activated');
     await expect(window.getByText('flow.activated', { exact: true }).first()).toBeVisible();
   } finally {
     await closeApp(seeded);

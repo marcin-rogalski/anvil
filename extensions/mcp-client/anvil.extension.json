@@ -3,12 +3,30 @@
   "version": "1.0.0",
   "api": "^1",
   "contributions": {
-    "capabilities": [
-      "mcp.listTools",
-      "mcp.toolDefinitions",
-      "mcp.callTool",
-      "mcp.handleToolCalls",
-      "mcp.resumeToolCall"
+    "capabilities": ["mcp.listTools", "mcp.syncTools", "mcp.callTool"],
+    "flows": [
+      {
+        "id": "mcp.directory.syncOnLoad",
+        "name": "Sync the directory when the client loads",
+        "trigger": {
+          "kind": "event",
+          "type": "extension.loaded",
+          "filter": { "extensionId": "mcp.client" }
+        },
+        "nodes": [{ "id": "sync", "capability": "mcp.syncTools" }],
+        "edges": []
+      },
+      {
+        "id": "mcp.directory.syncOnSettingsSaved",
+        "name": "Sync the directory when the server entries change",
+        "trigger": {
+          "kind": "event",
+          "type": "extension.settings.saved",
+          "filter": { "extensionId": "mcp.client" }
+        },
+        "nodes": [{ "id": "sync", "capability": "mcp.syncTools" }],
+        "edges": []
+      }
     ],
     "factTypes": [
       {

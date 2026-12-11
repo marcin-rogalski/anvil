@@ -480,79 +480,6 @@ describe('the event-log hexagon', () => {
       expect(result).toEqual({ status: 'invoked', output: { latest: { note: 'newest' } } });
     });
 
-    it('stamps the contributing extension onto a tool the call context registers', async () => {
-      driven.capabilityRegistry.register({
-        ...defineCapability({
-          id: 'test.tool.contributor',
-          description: 'Contributes a tool through the call context.',
-          input: z.object({}),
-          output: z.object({ contributed: z.string() }),
-          run: (_input, ctx): { contributed: string } => {
-            ctx.registerTool({
-              name: 'srv-1--add',
-              description: 'Adds two numbers.',
-              serverId: 'srv-1',
-              tool: 'add',
-              trustClass: 'free',
-            });
-            return { contributed: 'srv-1--add' };
-          },
-        }),
-        extensionId: 'test.extension',
-      });
-
-      const result = await usecases.invokeCapability.invokeCapability({
-        capabilityId: 'test.tool.contributor',
-        input: {},
-        traceId: 'trace-tool',
-        grantedPermissions: [],
-      });
-
-      expect(result.status).toBe('invoked');
-      expect(driven.toolRegistry.get('srv-1--add')).toMatchObject({
-        name: 'srv-1--add',
-        description: 'Adds two numbers.',
-        serverId: 'srv-1',
-        tool: 'add',
-        trustClass: 'free',
-        extensionId: 'test.extension',
-      });
-    });
-
-    it('reads and withdraws contributed tools through the call context', async () => {
-      driven.toolRegistry.register({
-        name: 'srv-2--echo',
-        serverId: 'srv-2',
-        tool: 'echo',
-        trustClass: 'free',
-        extensionId: 'test.extension',
-      });
-      driven.capabilityRegistry.register({
-        ...defineCapability({
-          id: 'test.tool.reader',
-          description: 'Reads a contributed tool, then withdraws it.',
-          input: z.object({}),
-          output: z.object({ seen: z.unknown(), gone: z.unknown() }),
-          run: (_input, ctx): { seen: unknown; gone: unknown } => {
-            const seen = ctx.getTool('srv-2--echo');
-            ctx.unregisterTool('srv-2--echo');
-            return { seen: seen?.tool, gone: ctx.getTool('srv-2--echo') };
-          },
-        }),
-        extensionId: 'test.extension',
-      });
-
-      const result = await usecases.invokeCapability.invokeCapability({
-        capabilityId: 'test.tool.reader',
-        input: {},
-        traceId: 'trace-tool-read',
-        grantedPermissions: [],
-      });
-
-      expect(result).toEqual({ status: 'invoked', output: { seen: 'echo', gone: undefined } });
-      expect(driven.toolRegistry.get('srv-2--echo')).toBeUndefined();
-    });
-
     it('finds logged facts through the search door on the call context', async () => {
       driven.capabilityRegistry.register(
         defineCapability({
@@ -2153,6 +2080,51 @@ ${settings === undefined ? '' : `  settings: ${settings},\n`}  capabilities: [ca
       expect(invoked).toEqual({ status: 'invoked', output: { text: 'demo: hello' } });
     });
 
+    it('installs the flows before the loaded fact, so they hear their own load', async () => {
+      const root = join(directory, 'user-extensions');
+      const userDirectory = dropExtension(
+        root,
+        'demo.loadedlistener',
+        'demo.loadedlistener.echo',
+        undefined,
+        [
+          {
+            id: 'ext.loadedlistener.flow',
+            name: 'Hears its own load',
+            trigger: {
+              kind: 'event',
+              type: 'extension.loaded',
+              filter: { extensionId: 'demo.loadedlistener' },
+            },
+            nodes: [
+              { id: 'echo', capability: 'demo.loadedlistener.echo', params: { text: 'hello' } },
+            ],
+            edges: [],
+          },
+        ],
+      );
+      composedDriving(usecases, driven);
+      const approved = await usecases.approveExtension.approveExtension({
+        extensionId: 'demo.loadedlistener',
+        directory: userDirectory,
+        traceId: 'trace-ext',
+        origin: 'first-party',
+      });
+      if (approved.status !== 'approved' || approved.load?.status !== 'loaded') {
+        throw new Error('expected the approval to load');
+      }
+      // Runs start after the fact dispatches, so their start is polled for.
+      let started: Fact[] = [];
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        started = await driven.eventLog.query({ types: ['flow.run.started'] });
+        if (started.length > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(started.map((fact) => fact.payload)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ flowId: 'ext.loadedlistener.flow' })]),
+      );
+    });
+
     it('rejects an invocation whose permission the caller did not grant', async () => {
       const root = join(directory, 'user-extensions');
       const userDirectory = dropExtension(root, 'demo.guarded', 'demo.guarded.write', ['log.emit']);
@@ -2556,6 +2528,7 @@ export default defineExtension({
       });
       expect(unchanged).toEqual({ status: 'revalidated', unloaded: false });
       expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeDefined();
+      expect(await driven.eventLog.query({ types: ['extension.disabled'] })).toHaveLength(0);
 
       writeFileSync(
         join(userDirectory, 'index.js'),
@@ -2567,6 +2540,13 @@ export default defineExtension({
       });
       expect(diverged).toEqual({ status: 'revalidated', unloaded: true });
       expect(driven.capabilityRegistry.get('demo.recheck.echo')).toBeUndefined();
+      // The directory withdraws the extension's tools from this fact.
+      const disabled = await driven.eventLog.query({ types: ['extension.disabled'] });
+      expect(disabled[0]?.source).toBe('extension');
+      expect(disabled[0]?.payload).toMatchObject({
+        extensionId: 'demo.recheck',
+        wasLoaded: true,
+      });
 
       const unknown = await usecases.revalidateExtension.revalidateExtension({
         directory: join(root, 'nowhere'),

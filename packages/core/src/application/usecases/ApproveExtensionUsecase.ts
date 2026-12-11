@@ -80,6 +80,9 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
       directory: input.directory,
     });
     if (load.status === 'loaded') {
+      // Flows first: the loaded fact dispatches to them, and an extension's own load-time
+      // flows must hear their own load — the directory registers declared tools from it.
+      await this.#installFlows(manifest.contributions.flows ?? [], input);
       await this.#bus.emit({
         type: EXTENSION_LOADED.type,
         source: EXTENSION_SOURCE,
@@ -87,9 +90,9 @@ export class ApproveExtensionUsecase implements ApproveExtensionPort {
         payload: {
           extensionId: input.extensionId,
           capabilities: load.definition.capabilities.map((capability) => capability.descriptor.id),
+          declaredTools: load.tools,
         },
       });
-      await this.#installFlows(manifest.contributions.flows ?? [], input);
     } else {
       await this.#bus.emit({
         type: EXTENSION_LOAD_REJECTED.type,

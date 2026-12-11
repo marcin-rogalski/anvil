@@ -6,6 +6,8 @@ import type { IpcEventName, IpcEventPayload, SystemStatusDto } from '@anvil/sdk'
 import {
   APP_CRASHED,
   APP_STARTED,
+  EXTENSION_LOADED,
+  EXTENSION_SOURCE,
   SYSTEM_SOURCE,
   composedDriven,
   composedDriving,
@@ -230,6 +232,20 @@ async function loadInstalledExtensions(
         );
         continue;
       }
+      // A warm reload is a load too: without the fact, the tool directory never hears
+      // the tools this extension declares on any start after the first.
+      await usecases.eventBus.emit({
+        type: EXTENSION_LOADED.type,
+        source: EXTENSION_SOURCE,
+        traceId: randomUUID(),
+        payload: {
+          extensionId: entry.extensionId,
+          capabilities: loaded.definition.capabilities.map(
+            (capability) => capability.descriptor.id,
+          ),
+          declaredTools: loaded.tools,
+        },
+      });
     }
     if (isUnder(firstPartyRoot, entry.directory)) {
       firstPartyLoaded.push(entry.extensionId);

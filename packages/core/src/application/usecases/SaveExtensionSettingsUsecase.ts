@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { EXTENSION_SETTINGS_SAVED } from '../../domain/FactType';
+import { EXTENSION_SOURCE } from '../../domain/SourceRegistry';
 import type { ExtensionFolderPort } from '../ports/adapters/ExtensionFolderPort';
 import type { SettingsStorePort } from '../ports/adapters/SettingsStorePort';
 import type {
@@ -8,20 +10,24 @@ import type {
   SaveExtensionSettingsResult,
 } from '../ports/usecases/SaveExtensionSettingsPort';
 import type { ApprovalGateService } from '../services/ApprovalGateService';
+import type { EventBus } from '../services/EventBus';
 
 export class SaveExtensionSettingsUsecase implements SaveExtensionSettingsPort {
   readonly #folder: ExtensionFolderPort;
   readonly #settings: SettingsStorePort;
   readonly #gate: ApprovalGateService;
+  readonly #bus: EventBus;
 
   constructor(deps: {
     folder: ExtensionFolderPort;
     settings: SettingsStorePort;
     gate: ApprovalGateService;
+    bus: EventBus;
   }) {
     this.#folder = deps.folder;
     this.#settings = deps.settings;
     this.#gate = deps.gate;
+    this.#bus = deps.bus;
   }
 
   async saveExtensionSettings(
@@ -59,6 +65,14 @@ export class SaveExtensionSettingsUsecase implements SaveExtensionSettingsPort {
     }
     // Settings are option bags; the store holds JSON objects.
     await this.#settings.save(input.extensionId, validated);
+    // The fact names the extension only: settings may carry credentials, and the log
+    // keeps whatever it is told.
+    await this.#bus.emit({
+      type: EXTENSION_SETTINGS_SAVED.type,
+      source: EXTENSION_SOURCE,
+      traceId: input.traceId ?? randomUUID(),
+      payload: { extensionId: input.extensionId },
+    });
     return { status: 'saved' };
   }
 }

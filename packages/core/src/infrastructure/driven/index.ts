@@ -1,5 +1,4 @@
 export * from './InMemoryCapabilityRegistry';
-export * from './InMemoryToolRegistry';
 export * from './SqliteEventLog';
 export * from './SystemEcho';
 export * from './SystemNow';

@@ -3,6 +3,7 @@ import type {
   ExtensionManifest,
   FactTypeContribution,
   Flow,
+  ToolDeclaration,
 } from '@anvil/sdk';
 
 /**
@@ -35,7 +36,11 @@ export interface FolderReadRefusal {
 }
 
 export type FolderLoadResult =
-  | { readonly status: 'loaded'; readonly definition: ExtensionDefinition }
+  | {
+      readonly status: 'loaded';
+      readonly definition: ExtensionDefinition;
+      readonly tools: readonly ToolDeclaration[];
+    }
   | {
       readonly status: 'refused';
       readonly reason: string;
@@ -51,4 +56,6 @@ export interface LoadedExtension {
   readonly flows: readonly Flow[];
   // The manifest's declared fact types; unload takes them out of the registry with it.
   readonly factTypes: readonly FactTypeContribution[];
+  // The manifest's declared tools; the directory hears about them on the loaded fact.
+  readonly tools: readonly ToolDeclaration[];
 }

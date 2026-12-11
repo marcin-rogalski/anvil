@@ -252,7 +252,12 @@ describe('ApprovalGateService', () => {
       type: 'approval.expired',
       source: 'approval',
       traceId: 'trace-gate',
-      payload: { approvalId: 'approval-1', subject: flowSubject, origin: agent },
+      payload: {
+        approvalId: 'approval-1',
+        subject: flowSubject,
+        origin: agent,
+        payloadSnapshot: { revisionId: 'rev-2' },
+      },
     });
   });
 

@@ -7,7 +7,6 @@ import { FactTypeRegistry } from '../../domain/FactTypeRegistry';
 import { SqliteDatabase } from '../SqliteDatabase';
 import { FilesystemExtensionFolder } from './FilesystemExtensionFolder';
 import { InMemoryCapabilityRegistry } from './InMemoryCapabilityRegistry';
-import { InMemoryToolRegistry } from './InMemoryToolRegistry';
 import { SqliteApprovalStore } from './SqliteApprovalStore';
 
 const MANIFEST_NAME = 'anvil.extension.json';
@@ -67,7 +66,6 @@ describe('FilesystemExtensionFolder', () => {
   let db: SqliteDatabase;
   let approvals: SqliteApprovalStore;
   let registry: InMemoryCapabilityRegistry;
-  let tools: InMemoryToolRegistry;
   let factTypes: FactTypeRegistry;
   let folder: FilesystemExtensionFolder;
 
@@ -76,13 +74,11 @@ describe('FilesystemExtensionFolder', () => {
     db = new SqliteDatabase(join(base, 'test.db'));
     approvals = new SqliteApprovalStore(db);
     registry = new InMemoryCapabilityRegistry();
-    tools = new InMemoryToolRegistry();
     factTypes = new FactTypeRegistry();
     folder = new FilesystemExtensionFolder({
       approvals,
       capabilityRegistry: registry,
       factTypeRegistry: factTypes,
-      toolRegistry: tools,
     });
   });
 
@@ -186,7 +182,6 @@ describe('FilesystemExtensionFolder', () => {
       approvals: mutatingApprovals,
       capabilityRegistry: registry,
       factTypeRegistry: factTypes,
-      toolRegistry: tools,
     });
 
     const result = await mutatingFolder.load({ extensionId: 'demo.extension', directory });
@@ -345,26 +340,6 @@ describe('FilesystemExtensionFolder', () => {
     const directory = caseDirectory('unloads-');
     writeExtension(directory, manifestText(), moduleText());
     await approve('demo.extension', directory);
-    await folder.load({ extensionId: 'demo.extension', directory });
-    tools.register({
-      name: 'demo--echo',
-      serverId: 'srv-1',
-      tool: 'echo',
-      trustClass: 'free',
-      extensionId: 'demo.extension',
-    });
-    tools.register({
-      name: 'other--echo',
-      serverId: 'srv-2',
-      tool: 'echo',
-      trustClass: 'free',
-      extensionId: 'other.extension',
-    });
-
-    expect(await folder.unload('demo.extension')).toBe(true);
-    expect(registry.get('demo.echo')).toBeUndefined();
-    expect(tools.get('demo--echo')).toBeUndefined();
-    expect(tools.get('other--echo')).toBeDefined();
     expect(await folder.getLoaded('demo.extension')).toBeUndefined();
     expect(await folder.unload('demo.extension')).toBe(false);
   });

@@ -132,6 +132,9 @@ export class ApprovalGateService {
         approvalId: request.id,
         subject: request.subject,
         origin: request.origin,
+        // The refusal resumes through a flow over this fact like the decision does, and
+        // the flow routes the result back through the frozen coordinates.
+        payloadSnapshot: request.payloadSnapshot,
       },
     });
     return true;

@@ -1,4 +1,4 @@
-import { defineCapability, defineExtension, z } from '@anvil/sdk';
+import { defineCapability, defineExtension, toolDeclarationSchema, z } from '@anvil/sdk';
 
 // Context decides what the model sees: the persona, the conversation and the attachments,
 // estimated in tokens and planned against the model's window. The history arrives from the
@@ -187,6 +187,26 @@ async function compactToFit(history, sessionId, summary, ctx) {
 
 const historyInput = z.array(conversationEntrySchema);
 
+const toolDefinitionSchema = z.object({
+  type: z.literal('function'),
+  function: z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+function listToolDefinitions() {
+  return [...directory.values()].map((entry) => ({
+    type: 'function',
+    function: {
+      name: entry.name,
+      ...(entry.description === undefined ? {} : { description: entry.description }),
+      parameters: entry.inputSchema ?? { type: 'object' },
+    },
+  }));
+}
+
 const contextBuild = defineCapability({
   id: 'context.build',
   description:
@@ -204,6 +224,7 @@ const contextBuild = defineCapability({
     model: z.string().min(1),
     messages: z.array(conversationMessageSchema),
     tokensUsed: z.number().int().min(0),
+    tools: z.array(toolDefinitionSchema),
   }),
   run: async (input, ctx) => {
     // The session's model and window when the flow names them, the extension's own when not.
@@ -220,7 +241,13 @@ const contextBuild = defineCapability({
       );
       if (compacted !== undefined) messages = [persona, ...compacted];
     }
-    return { model, messages, tokensUsed: calculateMessageTokens(messages) };
+    // The definitions ride the plan, so the model sees one object and the two cannot drift.
+    return {
+      model,
+      messages,
+      tokensUsed: calculateMessageTokens(messages),
+      tools: listToolDefinitions(),
+    };
   },
 });
 
@@ -326,9 +353,250 @@ const contextCommitCompaction = defineCapability({
   },
 });
 
+// The directory: the one map from tool name to contribution. Definitions and execution sit
+// together, so what the model sees and what runs cannot drift apart (ADR-0024).
+const directory = new Map();
+// The decision fact is the only proof a resume has: the gate froze the call under this
+// exact tool and id, a human approved it, and the log outlives every process.
+const frozenDecision = (ctx, name, approvalId) => {
+  const fact = ctx.triggerFact;
+  if (fact === undefined || fact.type !== 'approval.approved') return undefined;
+  // Only the gate emits under its own source; a capability emits under 'capability', so
+  // the source is what tells a decision from a forgery.
+  if (fact.source !== 'approval') return undefined;
+  const payload = fact.payload;
+  if (typeof payload !== 'object' || payload === null || payload.approvalId !== approvalId) {
+    return undefined;
+  }
+  const subject = payload.subject;
+  if (typeof subject !== 'object' || subject === null) return undefined;
+  if (subject.operationId !== 'context.executeTool') return undefined;
+  const snapshot = payload.payloadSnapshot;
+  if (typeof snapshot !== 'object' || snapshot === null || snapshot.name !== name) return undefined;
+  return snapshot;
+};
+
+// The action capability receives the extras at the top of its input and the call's own
+// arguments under `arguments`.
+const toolActionSchema = z.object({
+  capabilityId: z.string().min(1),
+  extras: z.record(z.string(), z.unknown()).optional(),
+});
+
+const contextRegisterTool = defineCapability({
+  id: 'context.registerTool',
+  description:
+    'Puts one tool into the directory under its name; the contributor is the extension the door stamped, never a name the caller picks.',
+  input: z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    inputSchema: z.record(z.string(), z.unknown()).optional(),
+    action: toolActionSchema,
+    trustClass: z.enum(['free', 'gated']),
+  }),
+  output: z.object({ registered: z.string().min(1), contributor: z.string().min(1) }),
+  run: (input, ctx) => {
+    const contributor = ctx.callerExtensionId;
+    if (contributor === undefined) {
+      throw new Error('no contributor: the door stamped none');
+    }
+    const existing = directory.get(input.name);
+    // One owner per name: a replace would hand another extension's tool to this caller,
+    // and with it the class the caller picked.
+    if (existing !== undefined && existing.extensionId !== contributor) {
+      throw new Error(`tool ${input.name} belongs to ${existing.extensionId}, not ${contributor}`);
+    }
+    directory.set(input.name, { ...input, extensionId: contributor });
+    return { registered: input.name, contributor };
+  },
+});
+
+const contextRegisterDeclaredTools = defineCapability({
+  id: 'context.registerDeclaredTools',
+  description:
+    'Puts the tools an extension.loaded fact declares into the directory under that extension; only a core-emitted loaded fact counts, and only valid declarations enter.',
+  input: z.object({}),
+  output: z.object({ registered: z.number().int().min(0) }),
+  run: (_input, ctx) => {
+    const fact = ctx.triggerFact;
+    // Only the core emits extension.loaded; a capability emits under its own source, so
+    // the source is what tells a declaration from a forgery.
+    if (fact === undefined || fact.source !== 'extension' || fact.type !== 'extension.loaded') {
+      return { registered: 0 };
+    }
+    const payload = fact.payload ?? {};
+    const extensionId = payload.extensionId;
+    if (typeof extensionId !== 'string') return { registered: 0 };
+    let registered = 0;
+    for (const candidate of payload.declaredTools ?? []) {
+      const declaration = toolDeclarationSchema.safeParse(candidate);
+      if (!declaration.success) continue;
+      const tool = declaration.data;
+      const existing = directory.get(tool.name);
+      // One owner per name, as in registration: a declaration cannot take over a tool
+      // another extension contributed.
+      if (existing !== undefined && existing.extensionId !== extensionId) continue;
+      directory.set(tool.name, {
+        name: tool.name,
+        ...(tool.description === undefined ? {} : { description: tool.description }),
+        ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+        action: {
+          capabilityId: tool.capabilityId,
+          ...(tool.extras === undefined ? {} : { extras: tool.extras }),
+        },
+        trustClass: tool.trustClass,
+        extensionId,
+      });
+      registered += 1;
+    }
+    return { registered };
+  },
+});
+
+const contextWithdrawOwnerTools = defineCapability({
+  id: 'context.withdrawOwnerTools',
+  description:
+    'Withdraws every directory entry the extension.named in a core-emitted disabled or revoked fact contributed; anything else passes silently.',
+  input: z.object({}),
+  output: z.object({ withdrawn: z.array(z.string().min(1)) }),
+  run: (_input, ctx) => {
+    const fact = ctx.triggerFact;
+    if (
+      fact === undefined ||
+      fact.source !== 'extension' ||
+      (fact.type !== 'extension.disabled' && fact.type !== 'extension.revoked')
+    ) {
+      return { withdrawn: [] };
+    }
+    const extensionId = fact.payload?.extensionId;
+    if (typeof extensionId !== 'string') return { withdrawn: [] };
+    const withdrawn = [];
+    for (const [name, entry] of directory) {
+      if (entry.extensionId === extensionId) {
+        directory.delete(name);
+        withdrawn.push(name);
+      }
+    }
+    return { withdrawn };
+  },
+});
+
+const contextWithdrawTool = defineCapability({
+  id: 'context.withdrawTool',
+  description:
+    'Withdraws one directory entry the calling extension contributed; an entry of another owner is refused, and an unknown name is already gone.',
+  input: z.object({ name: z.string().min(1) }),
+  output: z.object({
+    withdrawn: z.string().min(1).optional(),
+    reason: z.string().min(1).optional(),
+  }),
+  run: (input, ctx) => {
+    const entry = directory.get(input.name);
+    if (entry === undefined) return { withdrawn: input.name };
+    if (entry.extensionId !== ctx.callerExtensionId) {
+      return { reason: `${input.name} belongs to ${entry.extensionId}` };
+    }
+    directory.delete(input.name);
+    return { withdrawn: input.name };
+  },
+});
+
+const contextListToolDefinitions = defineCapability({
+  id: 'context.listToolDefinitions',
+  description: 'Answers the tool definitions the model sees, in the shape the provider carries.',
+  input: z.object({}),
+  output: z.object({ tools: z.array(toolDefinitionSchema) }),
+  run: () => ({ tools: listToolDefinitions() }),
+});
+
+const contextExecuteTool = defineCapability({
+  id: 'context.executeTool',
+  description:
+    'Runs one directory entry: a free tool runs at once, a gated tool becomes a pending approval, and a resume runs the frozen call the decision fact approved.',
+  input: z.object({
+    name: z.string().min(1),
+    arguments: z.record(z.string(), z.unknown()).optional(),
+    approvalId: z.string().min(1).optional(),
+    // Coordinates the caller wants frozen with the proposal, so a later resume routes the
+    // result back; the directory stores them without reading them.
+    correlation: z.record(z.string(), z.unknown()).optional(),
+  }),
+  output: z.object({
+    state: z.enum(['completed', 'failed', 'pending', 'unknown']),
+    text: z.string().optional(),
+    reason: z.string().optional(),
+    approvalId: z.string().optional(),
+  }),
+  run: async (input, ctx) => {
+    const entry = directory.get(input.name);
+    if (entry === undefined) {
+      return { state: 'unknown', reason: `no tool ${input.name} is in the directory` };
+    }
+    let callArguments = input.arguments ?? {};
+    if (input.approvalId !== undefined) {
+      const frozen = frozenDecision(ctx, input.name, input.approvalId);
+      if (frozen === undefined) {
+        return {
+          state: 'failed',
+          reason: `no approved decision for ${input.name} under ${input.approvalId}`,
+        };
+      }
+      // The human approved the frozen call, so the resume runs the frozen arguments and
+      // nothing a later caller supplies.
+      callArguments =
+        typeof frozen.arguments === 'object' && frozen.arguments !== null ? frozen.arguments : {};
+    } else if (entry.trustClass === 'gated') {
+      const outcome = await ctx.requestApproval({
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
+        origin: { kind: 'agent', agentId: 'anvil.context' },
+        payloadSnapshot: {
+          name: entry.name,
+          arguments: input.arguments ?? {},
+          ...(input.correlation === undefined ? {} : { correlation: input.correlation }),
+        },
+      });
+      if (outcome.status === 'pending') {
+        return { state: 'pending', approvalId: outcome.approvalId };
+      }
+    }
+    // Extras are the action's fixed coordinates at the top of the input; the call's own
+    // arguments travel under `arguments`, so they cannot point the call elsewhere.
+    const result = await ctx.invokeCapability({
+      capabilityId: entry.action.capabilityId,
+      input: { ...(entry.action.extras ?? {}), arguments: callArguments },
+    });
+    if (result.status !== 'invoked') {
+      return {
+        state: 'failed',
+        reason: `the run was ${result.status}: ${result.reason ?? result.error}`,
+      };
+    }
+    const output = result.output;
+    if (output !== null && typeof output === 'object' && output.state === 'failed') {
+      return { state: 'failed', reason: output.reason ?? 'the tool failed' };
+    }
+    const text =
+      output !== null && typeof output === 'object' && typeof output.text === 'string'
+        ? output.text
+        : JSON.stringify(output);
+    return { state: 'completed', text };
+  },
+});
+
 export default defineExtension({
   id: 'anvil.context',
   version: '1.0.0',
   api: '^1',
-  capabilities: [contextBuild, contextDescribe, contextPlanCompaction, contextCommitCompaction],
+  capabilities: [
+    contextBuild,
+    contextDescribe,
+    contextPlanCompaction,
+    contextCommitCompaction,
+    contextRegisterTool,
+    contextRegisterDeclaredTools,
+    contextWithdrawOwnerTools,
+    contextWithdrawTool,
+    contextListToolDefinitions,
+    contextExecuteTool,
+  ],
 });

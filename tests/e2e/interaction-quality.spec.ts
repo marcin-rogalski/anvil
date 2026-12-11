@@ -20,9 +20,13 @@ test('the surfaces walk by keyboard alone and the shortcuts reach them', async (
     const window = await app.firstWindow();
     const tabs = window.getByRole('tablist', { name: 'Surfaces', exact: true });
     await expect(tabs).toBeVisible({ timeout: 15_000 });
-    const ids = await surfaceTabIds(window);
-    const surfaces = ids.filter((id) => id !== 'settings');
-    expect(surfaces.length).toBeGreaterThanOrEqual(2);
+    // The strip renders before the extension surfaces register; the walk waits for them.
+    await expect
+      .poll(async () => (await surfaceTabIds(window)).filter((id) => id !== 'settings').length, {
+        timeout: 15_000,
+      })
+      .toBeGreaterThanOrEqual(2);
+    const surfaces = (await surfaceTabIds(window)).filter((id) => id !== 'settings');
     const surfaceAt = (index: number): string => {
       const id = surfaces[index];
       if (id === undefined) {

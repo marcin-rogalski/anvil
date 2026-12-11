@@ -36,12 +36,6 @@ const toolHopSchema = z.object({
   results: z.array(toolResultSchema),
 });
 
-const routeSchema = z.object({
-  name: z.string().min(1),
-  serverId: z.string().min(1),
-  tool: z.string().min(1),
-});
-
 // A hop is one model call that ended with tool calls: the words spoken, the calls and the
 // results that landed under them. The thread deepens hop by hop (ADR-0020).
 const conversationEntrySchema = z.discriminatedUnion('kind', [
@@ -757,7 +751,6 @@ const sessionsRecordReplyOutcome = defineCapability({
     thinking: z.string().optional(),
     reason: z.string().min(1).optional(),
     calls: z.array(toolCallSchema).optional(),
-    routes: z.array(routeSchema).optional(),
   }),
   output: z.object({ sessionId: z.string().min(1) }),
   run: async (input, ctx) => {
@@ -777,7 +770,6 @@ const sessionsRecordReplyOutcome = defineCapability({
           exchangeId,
           text: input.text ?? '',
           calls: input.calls,
-          routes: input.routes ?? [],
         },
       });
       return { sessionId };

@@ -71,7 +71,7 @@ const send = async (window: Page, text: string): Promise<void> => {
 
 const replyTo = (prompt: string): string => `Echo of "${prompt}" from the local stub.`;
 
-test('a registered server is discovered and its tools ride the routing table', async () => {
+test('a registered server is discovered and its tools enter the directory', async () => {
   test.setTimeout(120_000);
   const home = makeHome();
   const stub = await startMcpStub();
@@ -94,22 +94,19 @@ test('a registered server is discovered and its tools ride the routing table', a
     const connected = await listFacts(window, ['mcp.server.connected']);
     expect(connected[0]?.payload).toMatchObject({ serverId: 'srv-e2e', toolCount: 1 });
 
-    const definitions = (await invoke(window, 'capabilities.invoke', {
-      capabilityId: 'mcp.toolDefinitions',
-      input: {},
-    })) as {
-      output: {
-        tools: { function: { name: string } }[];
-        routes: { name: string; serverId: string; tool: string; class: string }[];
-      };
-    };
-    expect(definitions.output.tools[0]?.function.name).toBe('srv-e2e--add');
-    expect(definitions.output.routes[0]).toMatchObject({
-      name: 'srv-e2e--add',
-      serverId: 'srv-e2e',
-      tool: 'add',
-      class: 'gated',
-    });
+    // The settings save triggers the sync flow, so the directory answers once it lands.
+    await expect
+      .poll(
+        async () => {
+          const definitions = (await invoke(window, 'capabilities.invoke', {
+            capabilityId: 'context.listToolDefinitions',
+            input: {},
+          })) as { output: { tools: { function: { name: string } }[] } };
+          return definitions.output.tools.map((tool) => tool.function.name);
+        },
+        { timeout: 30_000 },
+      )
+      .toContain('srv-e2e--add');
   } finally {
     await app.close();
     await stub.close();
@@ -191,10 +188,10 @@ test("a gated server's call waits on the approval and runs when the person appro
     // nothing until the decision arrives.
     await openInspectorView(window, 'Approvals');
     const queue = window.getByRole('tabpanel', { name: 'Approvals', exact: true });
-    await expect(queue.getByText('mcp.callTool', { exact: true })).toBeVisible({
+    await expect(queue.getByText('context.executeTool', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(queue.getByText('mcp.client', { exact: true })).toBeVisible();
+    await expect(queue.getByText('anvil.context', { exact: true })).toBeVisible();
     expect(stub.calls).toEqual([]);
     await expect(conversation.getByText(replyTo('Add one and six.'), { exact: true })).toHaveCount(
       0,
@@ -240,14 +237,14 @@ test("a gated call decided from the queue's dropdown still runs, and the grant p
     await send(window, 'Add one and six.');
     await openInspectorView(window, 'Approvals');
     const queue = window.getByRole('tabpanel', { name: 'Approvals', exact: true });
-    await expect(queue.getByText('mcp.callTool', { exact: true })).toBeVisible({
+    await expect(queue.getByText('context.executeTool', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
 
     // The chevron beside Approve carries the two grant scopes; the persistent one lands in
     // the app preferences, where the gate reads it on every future routing.
     await queue
-      .getByRole('button', { name: 'More ways to approve mcp.callTool', exact: true })
+      .getByRole('button', { name: 'More ways to approve context.executeTool', exact: true })
       .click();
     await queue.getByRole('menuitem', { name: 'Always approve', exact: true }).click();
     await expect(queue.getByText('No pending approvals', { exact: true })).toBeVisible();
@@ -255,7 +252,7 @@ test("a gated call decided from the queue's dropdown still runs, and the grant p
     const preferences = (await invoke(window, 'preferences.get', {})) as {
       preferences: { alwaysApprovedOperationIds: string[] };
     };
-    expect(preferences.preferences.alwaysApprovedOperationIds).toContain('mcp.callTool');
+    expect(preferences.preferences.alwaysApprovedOperationIds).toContain('context.executeTool');
 
     // The decision ran the frozen call like any other: the grant changed the gate, not
     // the decision's own execution.
