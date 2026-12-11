@@ -25,6 +25,9 @@ detail, this file keeps the digest.
   hundred, so the fact assertions filter the log by type, and the designer's flow list
   ellipsizes a long flow id instead of overflowing the panel — the frame walk caught it
   (epic 28 — e2e).
+- The keyboard walk no longer races the strip: it read the surface tabs the moment the
+  strip showed, and under parallel load the extension surfaces had not registered yet — the
+  walk now waits for them, the way the focus walk waits for the model picker.
 
 ### 2026-12-10
 
