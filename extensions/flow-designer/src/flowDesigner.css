@@ -19,6 +19,15 @@
   color: var(--anvil-fg-muted);
 }
 
+/* A flow id is one unbreakable token: in the list's meta it ellipsizes like the title
+   above it, instead of widening the panel's body past the panel. */
+.dl-sidebar .anvil-list-item-meta > .designer-mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .designer-section {
   display: flex;
   flex-direction: column;

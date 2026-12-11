@@ -72,8 +72,11 @@ owner, the saved entry deciding the class.
       directory keeps serving a tool whose extension was unloaded under it — revalidate now
       emits `extension.disabled` after it unloads, the same fact the disable path emits, so
       the context's withdraw flows hear it
-- [ ] tests: unit for the directory — register, list, execute, gated pending, withdraw by
-      owner; the e2e MCP and approval journeys stay green through the new owners
+- [x] tests: unit for the directory — register, list, execute, gated pending, withdraw by
+      owner; the e2e MCP and approval journeys stay green through the new owners — the
+      journeys needed two repairs: the log explorer's first page holds the oldest hundred,
+      so the fact assertions filter the log by type; and the designer's flow list ellipsizes
+      a long flow id instead of overflowing the panel (the frame walk caught it)
 - [ ] docs: the glossary rewrite (the tool registry becomes the context's directory, the
       routing table retires, the loop's owner moves), the mcp-client doc, the chat doc;
       ADR-0024 gains the fact-driven resume and the one subject; changelog

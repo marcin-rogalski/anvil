@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Flow } from '@anvil/sdk';
 import { disposeHome, launchAnvil, makeHome } from './appHarness';
-import { openInspectorView } from './inspector';
+import { filterLogByType, openInspectorView } from './inspector';
 import { seedProposedFlow } from './seedProposedFlow';
 import { openSettingsSection } from './settings';
 import { openSurface } from './surface';
@@ -158,9 +158,13 @@ test('the authoring journey designs and runs a flow, decides an agent proposal, 
 
     // The trace in the inspector: the run the person started and the decision that
     // activated the agent's flow, as facts in the log.
+    // The log's first page holds the oldest hundred, so each fact gets the type filter.
     await openInspectorView(window, 'Log explorer');
+    await filterLogByType(window, 'flow.run.completed');
     await expect(window.getByText('flow.run.completed', { exact: true }).first()).toBeVisible();
+    await filterLogByType(window, 'approval.approved');
     await expect(window.getByText('approval.approved', { exact: true }).first()).toBeVisible();
+    await filterLogByType(window, 'flow.activated');
     await expect(window.getByText('flow.activated', { exact: true }).first()).toBeVisible();
   } finally {
     await app.close();
