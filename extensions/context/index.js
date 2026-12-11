@@ -405,6 +405,25 @@ const toolActionSchema = z.object({
   extras: z.record(z.string(), z.unknown()).optional(),
 });
 
+// Puts one valid declaration under its extension; false when another owner holds the name,
+// so a declaration can never take over a tool another extension contributed.
+function registerDeclaration(tool, extensionId) {
+  const existing = directory.get(tool.name);
+  if (existing !== undefined && existing.extensionId !== extensionId) return false;
+  directory.set(tool.name, {
+    name: tool.name,
+    ...(tool.description === undefined ? {} : { description: tool.description }),
+    ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+    action: {
+      capabilityId: tool.capabilityId,
+      ...(tool.extras === undefined ? {} : { extras: tool.extras }),
+    },
+    trustClass: tool.trustClass,
+    extensionId,
+  });
+  return true;
+}
+
 const contextRegisterTool = defineCapability({
   id: 'context.registerTool',
   description:
@@ -453,23 +472,42 @@ const contextRegisterDeclaredTools = defineCapability({
     for (const candidate of payload.declaredTools ?? []) {
       const declaration = toolDeclarationSchema.safeParse(candidate);
       if (!declaration.success) continue;
-      const tool = declaration.data;
-      const existing = directory.get(tool.name);
-      // One owner per name, as in registration: a declaration cannot take over a tool
-      // another extension contributed.
-      if (existing !== undefined && existing.extensionId !== extensionId) continue;
-      directory.set(tool.name, {
-        name: tool.name,
-        ...(tool.description === undefined ? {} : { description: tool.description }),
-        ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
-        action: {
-          capabilityId: tool.capabilityId,
-          ...(tool.extras === undefined ? {} : { extras: tool.extras }),
-        },
-        trustClass: tool.trustClass,
-        extensionId,
-      });
-      registered += 1;
+      if (registerDeclaration(declaration.data, extensionId)) registered += 1;
+    }
+    return { registered };
+  },
+});
+
+const contextBackfillDeclaredTools = defineCapability({
+  id: 'context.backfillDeclaredTools',
+  description:
+    'Holds the tools the log shows as loaded: an extension approved before this one existed emitted its loaded fact to no flow, and the directory catches up from the log.',
+  input: z.object({}),
+  output: z.object({ registered: z.number().int().min(0) }),
+  run: async (_input, ctx) => {
+    // The newest rows first: the first sighting of an extension is its latest state, so a
+    // disable or revoke after a load withdraws the load instead of racing it.
+    const facts = await ctx.listFacts({
+      types: ['extension.loaded', 'extension.disabled', 'extension.revoked'],
+      order: 'desc',
+      limit: 500,
+    });
+    const latest = new Map();
+    for (const fact of facts) {
+      // Only the core emits under 'extension'; a capability emits under its own source.
+      if (fact.source !== 'extension') continue;
+      const extensionId = fact.payload?.extensionId;
+      if (typeof extensionId !== 'string' || latest.has(extensionId)) continue;
+      latest.set(extensionId, fact);
+    }
+    let registered = 0;
+    for (const [extensionId, fact] of latest) {
+      if (fact.type !== 'extension.loaded') continue;
+      for (const candidate of fact.payload?.declaredTools ?? []) {
+        const declaration = toolDeclarationSchema.safeParse(candidate);
+        if (!declaration.success) continue;
+        if (registerDeclaration(declaration.data, extensionId)) registered += 1;
+      }
     }
     return { registered };
   },
@@ -616,6 +654,7 @@ export default defineExtension({
     contextCommitCompaction,
     contextRegisterTool,
     contextRegisterDeclaredTools,
+    contextBackfillDeclaredTools,
     contextWithdrawOwnerTools,
     contextWithdrawTool,
     contextListToolDefinitions,

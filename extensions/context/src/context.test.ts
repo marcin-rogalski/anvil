@@ -906,4 +906,65 @@ describe('the tool directory', () => {
     );
     expect(registered).toEqual({ registered: 0 });
   });
+
+  it('the backfill holds the tools the log shows as loaded, and skips the rest', async () => {
+    const logFact = (
+      seq: number,
+      type: string,
+      source: string,
+      extensionId: string,
+      declaredTools?: { name: string; capabilityId?: string; trustClass: string }[],
+    ) =>
+      ({
+        id: `f-bf-${seq}`,
+        seq,
+        time: '2026-12-11T00:00:00.000Z',
+        type,
+        source,
+        traceId: 't-bf',
+        spanId: '',
+        parentSpanId: '',
+        priority: 'normal',
+        payload: declaredTools === undefined ? { extensionId } : { extensionId, declaredTools },
+      }) as unknown as FactDto;
+    // Newest first, as the log answers: the first sighting of an extension is its latest.
+    const facts = [
+      logFact(6, 'extension.loaded', 'extension', 'test.malformed', [
+        { name: 'bfill.broken', trustClass: 'free' },
+      ]),
+      logFact(5, 'extension.loaded', 'capability', 'test.forged', [
+        { name: 'bfill.forged', capabilityId: 'anything.goes', trustClass: 'free' },
+      ]),
+      logFact(4, 'extension.disabled', 'extension', 'test.old'),
+      logFact(3, 'extension.loaded', 'extension', 'test.old', [
+        { name: 'bfill.old', capabilityId: 'old.gone', trustClass: 'free' },
+      ]),
+      logFact(2, 'extension.loaded', 'extension', 'test.terminal', [
+        { name: 'bfill.terminal', capabilityId: 'terminal.run', trustClass: 'gated' },
+      ]),
+      logFact(1, 'extension.loaded', 'extension', 'test.clock', [
+        { name: 'bfill.clock', capabilityId: 'clock.currentTime', trustClass: 'free' },
+      ]),
+    ];
+    const result = await capabilityOf('context.backfillDeclaredTools').run(
+      {},
+      contextFor([], { facts }),
+    );
+    expect(result.registered).toBe(2);
+    const listed = await capabilityOf('context.listToolDefinitions').run({}, contextFor([]));
+    const names = listed.tools.map((tool) => tool.function.name);
+    expect(names).toContain('bfill.clock');
+    expect(names).toContain('bfill.terminal');
+    expect(names).not.toContain('bfill.old');
+    expect(names).not.toContain('bfill.forged');
+    expect(names).not.toContain('bfill.broken');
+    for (const extensionId of ['test.clock', 'test.terminal']) {
+      await capabilityOf('context.withdrawOwnerTools').run(
+        {},
+        contextFor([], {
+          triggerFact: logFact(99, 'extension.disabled', 'extension', extensionId),
+        }),
+      );
+    }
+  });
 });

@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The clock extension joins the directory as the first manifest tool: `clock.currentTime`
+  answers on demand, in the machine's zone or one the caller names, free by class. The
+  directory also catches up from the log on every loaded fact, so an extension approved
+  before `anvil.context` on a first boot no longer loses its declared tools (epic 29).
 - The current time rides into every ContextPlan as one line on the persona, in the machine's
   zone: a turn answers "what time is it" without a tool round trip, and the clock tool stays
   for on-demand and other zones (epic 29).
