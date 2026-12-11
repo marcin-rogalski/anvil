@@ -7,6 +7,25 @@ detail, this file keeps the digest.
 
 ## 2026-12
 
+### 2026-12-11
+
+- Tools left the core: the context extension holds the tool directory — one owner per name,
+  declarations enter only from the core-emitted loaded fact, a gated execute proposes and the
+  decision fact proves the frozen resume — and the chat engine extension runs the turn. MCP
+  became a plain source that syncs its servers' tools into the directory and refuses a call
+  that did not come through it; the core lost the registry, the three `ctx` tool methods and
+  the withdraw-on-unload purge, keeping one generic invoke door (epic 28, ADR-0024).
+- Revalidating a diverged extension now emits `extension.disabled` after the unload, so the
+  directory withdraws the tools of an extension that was unloaded under it instead of
+  serving them (epic 28).
+- The directory's guarantees survived an audit of the build: a resume is proven only by a
+  fact the gate emitted, one owner holds each tool name, the sync runs one at a time and
+  sweeps the connections of servers the settings switched off (epic 28 — audit).
+- The e2e journeys survive the directory: the log explorer's first page holds the oldest
+  hundred, so the fact assertions filter the log by type, and the designer's flow list
+  ellipsizes a long flow id instead of overflowing the panel — the frame walk caught it
+  (epic 28 — e2e).
+
 ### 2026-12-10
 
 - ADR-0024 and the epic 28/29 plans: tools leave the core. The context extension holds the

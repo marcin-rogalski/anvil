@@ -62,6 +62,26 @@ and MCP should not own the loop.
   through the directory, and the door stamps the contributor.
 - The MCP journeys keep passing through facts; the resume flows move to the chat engine.
 
+## Amendment — what the implementation converged on
+
+Two details the decision left open settled during the epic's build:
+
+- **The resume is fact-driven.** The three resume flows fire on `approval.approved`,
+  `approval.rejected` and `approval.expired`, filtered to `context.executeTool` operations.
+  `context.executeTool` accepts a resume only from a fact the gate itself emitted — source
+  `approval`, the frozen payload's name matching the tool — and runs the frozen arguments
+  and nothing else. The action receives its fixed extras at the top of its input and the
+  call's own arguments under `arguments`, so the call cannot point the action elsewhere.
+
+- **One subject for every gated tool.** Every gated call proposes under the single subject
+  `{ kind: 'operation', operationId: 'context.executeTool' }`, the tool and its arguments
+  riding in the frozen payload. A grant therefore attaches to the operation, not the tool:
+  an always grant covers every gated tool until the preference changes. The cost is known
+  and tracked: every row in the Approvals view reads the same, and a person cannot see the
+  tool or its arguments before deciding. The fix carries a safe summary into the approval
+  DTO the way `preferenceChanges` does — a cross-cutting shape change for the approvals
+  surface, which the single-subject design made necessary but did not introduce alone.
+
 ## Alternatives considered
 
 - **Keep the core registry (0022).** Rejected: the core owns a chat concept for one

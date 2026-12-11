@@ -77,7 +77,7 @@ owner, the saved entry deciding the class.
       journeys needed two repairs: the log explorer's first page holds the oldest hundred,
       so the fact assertions filter the log by type; and the designer's flow list ellipsizes
       a long flow id instead of overflowing the panel (the frame walk caught it)
-- [ ] docs: the glossary rewrite (the tool registry becomes the context's directory, the
+- [x] docs: the glossary rewrite (the tool registry becomes the context's directory, the
       routing table retires, the loop's owner moves), the mcp-client doc, the chat doc;
       ADR-0024 gains the fact-driven resume and the one subject; changelog
 

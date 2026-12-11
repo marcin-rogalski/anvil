@@ -1,7 +1,7 @@
 # Chat extensions
 
-The chat is built as four extensions wired by flows. Each extension owns its own port and
-knows no other extension.
+The chat is built as five extensions wired by flows. Each extension owns its own port and
+knows no other extension; the flows that wire them ship in the chat engine.
 
 ## The extensions
 
@@ -10,7 +10,7 @@ knows no other extension.
 The chat UI owns its port: five `chat-ui.show*` capabilities a flow calls, the
 `chat-ui.replayPrompt` and `chat-ui.submitQueuedPrompt` capabilities the retry and drain
 flows drive, and twelve `chat-ui.*` facts for what the person does. The view feeds from the
-capabilities and records the facts. It knows no other extension.
+capabilities and records the facts. It runs nothing — the engine runs the turn (ADR-0024).
 
 Capabilities:
 
@@ -96,9 +96,9 @@ Fact types:
 
 ### context
 
-The context extension builds and describes the context plan. It reads no facts: every
-capability takes the history `sessions.getHistory` answers, so there is one fold of a
-session, and a fork plans the same history it shows.
+The context extension builds and describes the context plan, and holds the tool directory.
+The plan capabilities read no facts: every one takes the history `sessions.getHistory`
+answers, so there is one fold of a session, and a fork plans the same history it shows.
 
 Capabilities:
 
@@ -110,6 +110,17 @@ Capabilities:
   flow gives one, the extension's own when not — with the mechanical summary as the floor
 - `context.commitCompaction` — records a compaction the model summarised as a
   `context.compacted` fact
+- `context.registerTool` — registers a tool under the calling extension: the definition,
+  the action and the trust class. One owner holds each name, and a second owner is refused
+- `context.registerDeclaredTools` — registers the tools an `extension.loaded` fact
+  declares, and only from a core-emitted one
+- `context.withdrawTool` — withdraws one tool, and only for its owner
+- `context.withdrawOwnerTools` — withdraws every tool an `extension.disabled` or
+  `extension.revoked` fact named
+- `context.listToolDefinitions` — answers the OpenAI-shaped definitions the plan carries
+- `context.executeTool` — routes one call through the directory: a free tool runs through
+  its action, a gated one proposes an approval and answers pending; a resume runs only
+  what the decision fact proves
 
 A compaction replaces every exchange before it: the plan sends its summary and the
 exchanges after it, so the meter drops when a session is compacted.
@@ -132,6 +143,12 @@ history — and fall back to the extension's own model and window when none is n
 
 The estimate is four characters to a token, shared by the meter and the plan, so what the
 panel shows and what the provider receives are the same numbers.
+
+The directory is the context extension's (ADR-0024): sources register explicitly — a
+manifest declaration at load, or a discovery at runtime — and there is no automatic pickup.
+`context.build` carries the definitions into the plan, so the two cannot drift. The three
+directory flows keep it honest: declarations enter from the loaded fact, and a disabled or
+revoked extension withdraws by owner.
 
 Fact types:
 
@@ -159,10 +176,27 @@ Capabilities:
 - `provider.stop` — ends a running stream early; the turn's `provider.awaitReply` answers
   the partial text
 
+### chat-engine
+
+The chat engine runs the turn (ADR-0024). It ships the `chat.*` flows — the composition
+root of the chat — and the two capabilities the tool loop drives.
+
+Capabilities:
+
+- `chat.engine.runToolCalls` — runs the calls a reply ended with through the context
+  directory, one call at a time, and answers each with its result; a call the directory
+  made pending stays pending until a decision resumes it
+- `chat.engine.resumeToolCall` — runs the frozen call a decision proves: the decision fact
+  carries the frozen coordinates, and the engine calls the directory with them, so a resume
+  runs nothing but what was decided
+
+The engine imports nothing of the other extensions: its flows name their capabilities by
+id, which is the composition root, and the log carries everything else.
+
 ## The flows
 
 Flows are the composition root. They wire the extensions together without any of them knowing
-the others.
+the others; the `chat.*` flows ship in the chat engine, and chat-ui ships none.
 
 ### chat.sessions
 
@@ -195,10 +229,10 @@ Nodes: `sessions.getHistory` → `chat-ui.showConversation`
 
 Trigger: `chat-ui.promptSubmitted`
 Nodes: `sessions.start` → `sessions.getHistory` → `chat-ui.showConversation` →
-`context.planCompaction` → `provider.summarise` → `context.build` → `provider.startReply` →
-`chat-ui.showReply` → `provider.awaitReply` → `sessions.recordReplyOutcome` →
-`sessions.getHistory` → `chat-ui.showConversation` → `context.describe` →
-`chat-ui.showContext`.
+`context.planCompaction` → `provider.summarise` → `context.build` →
+`context.listToolDefinitions` → `provider.startReply` → `chat-ui.showReply` →
+`provider.awaitReply` → `sessions.recordReplyOutcome` → `sessions.getHistory` →
+`chat-ui.showConversation` → `context.describe` → `chat-ui.showContext`.
 
 The view gets the stream id while the reply is still speaking, so it shows the reply as it
 grows and Stop targets the running turn. The outcome comes from `provider.awaitReply`, so the
@@ -215,6 +249,38 @@ the model nothing, so the common turn pays only a cheap plan. The plan also name
 that writes the summary — the model the history names, or the extension's own when none is
 — so the summary and the reply come from one model. When the plan does overflow, the summary
 the model wrote is what `context.build` folds the older turns with.
+
+### chat.toolRound
+
+Trigger: `session.toolCalls`
+Nodes: `chat.engine.runToolCalls` → `sessions.appendToolResults` → `sessions.getHistory` →
+`chat-ui.showConversation`
+
+The reply ended with calls: the engine runs each through the directory and the results
+append under them. A call the directory made pending waits on a human and lands nowhere
+until a decision resumes it.
+
+### chat.continueTurn
+
+Trigger: `session.toolRoundComplete`
+Nodes: `sessions.getHistory` → `context.listToolDefinitions` → `context.planCompaction` →
+`provider.summarise` → `context.build` → `provider.startReply` → `chat-ui.showReply` →
+`provider.awaitReply` → `sessions.recordReplyOutcome` → `sessions.getHistory` →
+`chat-ui.showConversation` → `context.describe` → `chat-ui.showContext`
+
+When every call of the round has its result, the conversation goes back to the model — the
+same tail `chat.prompt` runs, definitions included. A reply that ends with calls again
+opens the next round; the model decides when to stop.
+
+### chat.resumeApprovedCall, chat.resumeRejectedCall and chat.resumeExpiredCall
+
+Triggers: `approval.approved`, `approval.rejected` and `approval.expired`, each filtered to
+`context.executeTool` operations
+Nodes: `chat.engine.resumeToolCall` → `sessions.appendToolResults` → `sessions.getHistory` →
+`chat-ui.showConversation`
+
+The decision resumes the call: an approved call runs through its frozen proof, a refusal or
+an expiry answers a failed result with its reason, and the result appends like any other.
 
 ### chat.stop
 
@@ -306,6 +372,35 @@ Nodes: `sessions.selectModel` → `sessions.getHistory` → `context.describe` �
 
 The pick of a session that does not exist yet travels with its first prompt instead, so
 `sessions.start` folds it into the session the same way.
+
+## The tool loop
+
+ADR-0024: the loop iterates through facts, not inside one flow run — one model call is one
+run, and the turn records the exchange and re-sends itself when its calls are answered.
+
+1. The provider reports the model's tool calls as the reply's terminal outcome:
+   `provider.awaitReply` answers state `toolCalls` with the calls, fragments reassembled.
+2. The turn's recorder (`sessions.recordReplyOutcome`) lands the exchange as
+   `session.toolCalls` — the words spoken and the calls — without closing it; the session
+   keeps working and the queue waits.
+3. `chat.toolRound` routes the calls through the directory and appends the results.
+4. When every call of the round has its result, `session.toolRoundComplete` fires and
+   `chat.continueTurn` re-sends the conversation. A reply that ends with calls again opens
+   the next round.
+5. A decision resumes a pending call through the three resume flows above. The decision
+   facts carry the frozen payload, so the resume reads nothing but the fact and the log
+   audits what was decided.
+
+The session holds the thread: an exchange's hops — the words, the calls, the results under
+them. `context.build` renders a hop as the assistant message with its calls and the tool
+results beneath, a refusal reason reading as the tool message the model reads, and skips a
+hop whose calls are not all answered, because the API refuses a call without its result.
+The view folds the tool path to one row between the exchange's prompts and replies,
+labelled while it works or with the calls it used; opening it shows the waiting calls,
+the result text, or the refusal reason — while the Approvals section stays the global queue.
+
+One rough edge: a turn interrupted by quitting ends as interrupted, and a decision that
+arrives after the restart lands in the log but its exchange no longer re-sends.
 
 ## The view feed
 
