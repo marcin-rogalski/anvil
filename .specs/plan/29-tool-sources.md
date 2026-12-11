@@ -37,7 +37,7 @@ the directory.
 - [x] context: the current time rides into the ContextPlan as one line
 - [x] clock extension: manifest tool plus capability, optional zone
 - [x] terminal extension: run-a-command capability, gated by default
-- [ ] web search extension: google search plus markitdown page content through the omlx
+- [x] web search extension: google search plus markitdown page content through the omlx
       stack; gated by default; both stubbed in tests
 - [ ] tests: unit per capability; e2e that a manifest tool lists and executes; the
       web-search journey against loopback stubs, never the network

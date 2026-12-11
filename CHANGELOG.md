@@ -9,6 +9,10 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The websearch extension joins the directory, both tools gated by their approved manifests:
+  `websearch.search` and `websearch.fetchPage` reach the oMLX stack — which owns the search
+  provider and turns pages into markdown — and each capability refuses any call the log holds
+  no decision for, because a query or a url is a channel out (epic 29).
 - The terminal extension joins the directory, gated by its approved manifest: every
   `terminal.runCommand` call waits for the owner's approval — which carries the command —
   and the capability itself refuses any call the log holds no decision for, the way
