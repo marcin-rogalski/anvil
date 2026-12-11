@@ -39,7 +39,7 @@ the directory.
 - [x] terminal extension: run-a-command capability, gated by default
 - [x] web search extension: google search plus markitdown page content through the omlx
       stack; gated by default; both stubbed in tests
-- [ ] tests: unit per capability; e2e that a manifest tool lists and executes; the
+- [x] tests: unit per capability; e2e that a manifest tool lists and executes; the
       web-search journey against loopback stubs, never the network
 - [ ] docs: glossary, a tools doc, changelog
 

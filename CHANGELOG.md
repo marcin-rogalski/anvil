@@ -9,6 +9,11 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- Two journeys walk the directory end to end, against loopback stubs and never the network:
+  the clock lists in the plan and executes inside the turn free of approvals, and the gated
+  web search waits on Approvals, runs its frozen query against the stub stack once decided.
+  The stub now records every completion and search the app sends, so a journey asserts on
+  what the provider offered and what the stack received (epic 29).
 - The websearch extension joins the directory, both tools gated by their approved manifests:
   `websearch.search` and `websearch.fetchPage` reach the oMLX stack — which owns the search
   provider and turns pages into markdown — and each capability refuses any call the log holds
