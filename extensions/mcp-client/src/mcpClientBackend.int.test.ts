@@ -165,6 +165,7 @@ interface ContextOptions {
   readonly triggerFact?: { readonly type: string; readonly payload: Record<string, unknown> };
   readonly invoke?: CallContext['invokeCapability'];
   readonly callerExtensionId?: string;
+  readonly listFacts?: CallContext['listFacts'];
 }
 
 function makeContext(
@@ -181,6 +182,7 @@ function makeContext(
     },
     triggerFact: options.triggerFact,
     invokeCapability: options.invoke ?? (async () => ({ status: 'invoked' as const, output: {} })),
+    listFacts: options.listFacts ?? (async () => []),
   } as unknown as CallContext;
 }
 
@@ -387,6 +389,64 @@ describe('the mcp client backend', () => {
         }),
       ),
     ).rejects.toThrow('only the context directory may call a server tool');
+    expect(stub.requests.some((one) => one.method === 'tools/call')).toBe(false);
+  });
+
+  it('refuses a gated server a call carries no approved decision for', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [{ ...httpEntry('srv-gated', stub.url), class: 'gated' }] };
+    const facts: EmittedFact[] = [];
+
+    await expect(
+      capability('mcp.callTool').run(
+        { serverId: 'srv-gated', tool: 'add', arguments: { a: 1, b: 2 } },
+        makeContext(settings, facts),
+      ),
+    ).rejects.toThrow('srv-gated is gated and srv-gated--add has no approved decision');
+    expect(stub.requests.some((one) => one.method === 'tools/call')).toBe(false);
+  });
+
+  it('calls a gated server once the log holds a decision for this exact call', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [{ ...httpEntry('srv-gated', stub.url), class: 'gated' }] };
+    const facts: EmittedFact[] = [];
+    const decision = {
+      source: 'approval',
+      type: 'approval.approved',
+      payload: {
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
+        payloadSnapshot: { name: 'srv-gated--add', arguments: { a: 1, b: 2 } },
+      },
+    };
+    const ctx = makeContext(settings, facts, { listFacts: async () => [decision] });
+
+    const output = (await capability('mcp.callTool').run(
+      { serverId: 'srv-gated', tool: 'add', arguments: { a: 1, b: 2 } },
+      ctx,
+    )) as { state: string; text: string };
+    expect(output).toMatchObject({ state: 'completed', text: '3' });
+  });
+
+  it('refuses a gated server when the decision froze different arguments', async () => {
+    const stub = await stubFor({});
+    const settings = { servers: [{ ...httpEntry('srv-gated', stub.url), class: 'gated' }] };
+    const facts: EmittedFact[] = [];
+    const decision = {
+      source: 'approval',
+      type: 'approval.approved',
+      payload: {
+        subject: { kind: 'operation', operationId: 'context.executeTool' },
+        payloadSnapshot: { name: 'srv-gated--add', arguments: { a: 9, b: 9 } },
+      },
+    };
+    const ctx = makeContext(settings, facts, { listFacts: async () => [decision] });
+
+    await expect(
+      capability('mcp.callTool').run(
+        { serverId: 'srv-gated', tool: 'add', arguments: { a: 1, b: 2 } },
+        ctx,
+      ),
+    ).rejects.toThrow('has no approved decision');
     expect(stub.requests.some((one) => one.method === 'tools/call')).toBe(false);
   });
 

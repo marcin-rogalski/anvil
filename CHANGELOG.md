@@ -21,6 +21,9 @@ detail, this file keeps the digest.
 - The directory's guarantees survived an audit of the build: a resume is proven only by a
   fact the gate emitted, one owner holds each tool name, the sync runs one at a time and
   sweeps the connections of servers the settings switched off (epic 28 — audit).
+- A gated MCP server is guarded by its own saved entry: `mcp.callTool` refuses a call to a
+  gated server unless the log holds a decision for that exact tool and arguments, so a
+  directory entry registered free against it cannot waive the gate (epic 28 — audit).
 - The e2e journeys survive the directory: the log explorer's first page holds the oldest
   hundred, so the fact assertions filter the log by type, and the designer's flow list
   ellipsizes a long flow id instead of overflowing the panel — the frame walk caught it

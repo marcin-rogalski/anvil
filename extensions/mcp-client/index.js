@@ -387,6 +387,30 @@ function definitionName(serverId, toolName) {
   return `${sanitiseNamePart(serverId)}--${sanitiseNamePart(toolName)}`.slice(0, 64);
 }
 
+function deepEqual(left, right) {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) return false;
+  return leftKeys.every((key) => deepEqual(left[key], right[key]));
+}
+
+// A decision the log holds for one exact call: the gate froze it under this directory name
+// and these arguments, so a call that is not that call did not pass the gate.
+function isApprovedCall(payload, name, callArguments) {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const subject = payload.subject;
+  if (typeof subject !== 'object' || subject === null) return false;
+  if (subject.operationId !== 'context.executeTool') return false;
+  const snapshot = payload.payloadSnapshot;
+  if (typeof snapshot !== 'object' || snapshot === null) return false;
+  if (snapshot.name !== name) return false;
+  return deepEqual(snapshot.arguments ?? {}, callArguments ?? {});
+}
+
 // Syncs run one at a time: two interleaving syncs can withdraw names one just
 // registered, and nothing re-triggers a sync afterwards.
 let syncChain = Promise.resolve();
@@ -544,6 +568,22 @@ const mcpCallTool = defineCapability({
     const entry = servers.find((one) => one.id === input.serverId);
     if (entry === undefined || !entry.enabled) {
       throw new Error(`server ${input.serverId} is not registered or enabled`);
+    }
+    // The saved entry decides the class, never a directory entry a caller shaped: a gated
+    // server runs only under a decision the log holds for this exact tool and arguments.
+    if (entry.class === 'gated') {
+      const name = definitionName(entry.id, input.tool);
+      const decisions = await ctx.listFacts({
+        types: ['approval.approved'],
+        order: 'desc',
+        limit: 100,
+      });
+      const approved = decisions.some(
+        (fact) => fact.source === 'approval' && isApprovedCall(fact.payload, name, input.arguments),
+      );
+      if (!approved) {
+        throw new Error(`server ${input.serverId} is gated and ${name} has no approved decision`);
+      }
     }
     try {
       const executed = await executeToolCall(entry, input.tool, input.arguments, ctx);
