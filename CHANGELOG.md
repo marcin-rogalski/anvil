@@ -9,6 +9,8 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The settings spec carries the web search section: its exact list gains the contributed
+  section, and the walk renders the stack setting the generic form draws (epic 29).
 - The docs name the new nouns: a tools doc covers the sources, the classes, the
   self-defence and the catch-up; the glossary pins the manifest tool, broadens the trust
   class to the directory, and puts the time line on the ContextPlan; the coverage map
