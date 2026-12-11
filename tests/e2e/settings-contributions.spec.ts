@@ -24,6 +24,7 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       'Approvals',
       'Model provider',
       'MCP servers',
+      'Web search',
     ]);
     // One divider separates the app sections from the contributed ones.
     await expect(sidebar.locator('.anvil-sidebar-divider')).toHaveCount(1);
@@ -58,6 +59,11 @@ test('the settings sidebar lists the sections extensions contribute and renders 
       window.getByRole('button', { name: 'Check connections', exact: true }),
     ).toBeVisible();
     await expect(window.getByRole('button', { name: 'Add server', exact: true })).toBeVisible();
+
+    // The websearch extension's stack setting renders under its contributed section, the
+    // generic schema form the settingsSchema draws.
+    await openSettingsSection(window, 'Web search');
+    await expect(window.getByRole('textbox', { name: 'Base Url', exact: true })).toBeVisible();
   } finally {
     await app.close();
     disposeHome(home);

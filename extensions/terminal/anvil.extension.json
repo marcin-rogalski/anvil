@@ -1,0 +1,30 @@
+{
+  "id": "anvil.terminal",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["terminal.runCommand"],
+    "tools": [
+      {
+        "name": "terminal.runCommand",
+        "description": "Runs a shell command on this machine and answers its output. Gated: every call waits for the owner's approval, which carries the command.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The shell command to run."
+            },
+            "cwd": {
+              "type": "string",
+              "description": "Working directory; defaults to the home directory."
+            }
+          },
+          "required": ["command"]
+        },
+        "capabilityId": "terminal.runCommand",
+        "trustClass": "gated"
+      }
+    ]
+  }
+}

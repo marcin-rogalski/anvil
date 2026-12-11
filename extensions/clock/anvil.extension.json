@@ -1,0 +1,27 @@
+{
+  "id": "anvil.clock",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["clock.currentTime"],
+    "tools": [
+      {
+        "name": "clock.currentTime",
+        "description": "The current date and time, in the machine's zone or one you name.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "zone": {
+              "type": "string",
+              "minLength": 1,
+              "description": "An IANA zone name such as Europe/Warsaw; omit for the machine's own."
+            }
+          },
+          "required": []
+        },
+        "capabilityId": "clock.currentTime",
+        "trustClass": "free"
+      }
+    ]
+  }
+}

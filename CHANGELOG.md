@@ -9,6 +9,47 @@ detail, this file keeps the digest.
 
 ### 2026-12-11
 
+- The second audit found the source check in the two self-defences untested: removing it
+  kept every test green. Forged-source fixtures now carry it — a decision-shaped fact a
+  capability emitted proves nothing, and deleting the check fails exactly the new tests.
+  Also: the capability schemas mirror the manifests, a 200 with no readable body reads as
+  a named failure, and the audit's follow-ups live in the plan with their shape
+  (epic 29 — audit).
+- The settings spec carries the web search section: its exact list gains the contributed
+  section, and the walk renders the stack setting the generic form draws (epic 29).
+- The docs name the new nouns: a tools doc covers the sources, the classes, the
+  self-defence and the catch-up; the glossary pins the manifest tool, broadens the trust
+  class to the directory, and puts the time line on the ContextPlan; the coverage map
+  carries the two manifest journeys (epic 29).
+- The directory's catch-up reads the log through the last `app.started`, the shell's
+  per-process marker: a loaded fact from a dead process no longer puts an extension this
+  process never loaded back into the tools, and a withdrawal made at runtime survives the
+  next loaded fact. Its test now answers through the store's query contract, so dropping
+  the newest-first read fails it (epic 29 — audit).
+- The persona falls back to UTC when a host resolves no zone, the clock manifest's zone
+  must name at least one character, and a non-zero offset is pinned in the persona and
+  clock tests (epic 29 — audit).
+- Two journeys walk the directory end to end, against loopback stubs and never the network:
+  the clock lists in the plan and executes inside the turn free of approvals, and the gated
+  web search waits on Approvals, runs its frozen query against the stub stack once decided.
+  The stub now records every completion and search the app sends, so a journey asserts on
+  what the provider offered and what the stack received (epic 29).
+- The websearch extension joins the directory, both tools gated by their approved manifests:
+  `websearch.search` and `websearch.fetchPage` reach the oMLX stack — which owns the search
+  provider and turns pages into markdown — and each capability refuses any call the log holds
+  no decision for, because a query or a url is a channel out (epic 29).
+- The terminal extension joins the directory, gated by its approved manifest: every
+  `terminal.runCommand` call waits for the owner's approval — which carries the command —
+  and the capability itself refuses any call the log holds no decision for, the way
+  mcp.callTool refuses a gated server, because the directory is not the only door in
+  (epic 29).
+- The clock extension joins the directory as the first manifest tool: `clock.currentTime`
+  answers on demand, in the machine's zone or one the caller names, free by class. The
+  directory also catches up from the log on every loaded fact, so an extension approved
+  before `anvil.context` on a first boot no longer loses its declared tools (epic 29).
+- The current time rides into every ContextPlan as one line on the persona, in the machine's
+  zone: a turn answers "what time is it" without a tool round trip, and the clock tool stays
+  for on-demand and other zones (epic 29).
 - Tools left the core: the context extension holds the tool directory — one owner per name,
   declarations enter only from the core-emitted loaded fact, a gated execute proposes and the
   decision fact proves the frozen resume — and the chat engine extension runs the turn. MCP

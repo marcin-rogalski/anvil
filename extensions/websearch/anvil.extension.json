@@ -1,0 +1,45 @@
+{
+  "id": "anvil.websearch",
+  "version": "1.0.0",
+  "api": "^1",
+  "contributions": {
+    "capabilities": ["websearch.search", "websearch.fetchPage"],
+    "settings": [
+      { "id": "websearch.settings", "title": "Web search", "order": 4, "icon": "search" }
+    ],
+    "tools": [
+      {
+        "name": "websearch.search",
+        "description": "Searches the web and answers the top results as titles, links and snippets. Gated: every search waits for the owner's approval, which carries the query.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "What to search for."
+            }
+          },
+          "required": ["query"]
+        },
+        "capabilityId": "websearch.search",
+        "trustClass": "gated"
+      },
+      {
+        "name": "websearch.fetchPage",
+        "description": "Fetches a public page and answers its content as markdown. Gated: every fetch waits for the owner's approval, which carries the url.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The public page to read."
+            }
+          },
+          "required": ["url"]
+        },
+        "capabilityId": "websearch.fetchPage",
+        "trustClass": "gated"
+      }
+    ]
+  }
+}

@@ -34,14 +34,14 @@ the directory.
 
 ## Tasks
 
-- [ ] context: the current time rides into the ContextPlan as one line
-- [ ] clock extension: manifest tool plus capability, optional zone
-- [ ] terminal extension: run-a-command capability, gated by default
-- [ ] web search extension: google search plus markitdown page content through the omlx
+- [x] context: the current time rides into the ContextPlan as one line
+- [x] clock extension: manifest tool plus capability, optional zone
+- [x] terminal extension: run-a-command capability, gated by default
+- [x] web search extension: google search plus markitdown page content through the omlx
       stack; gated by default; both stubbed in tests
-- [ ] tests: unit per capability; e2e that a manifest tool lists and executes; the
+- [x] tests: unit per capability; e2e that a manifest tool lists and executes; the
       web-search journey against loopback stubs, never the network
-- [ ] docs: glossary, a tools doc, changelog
+- [x] docs: glossary, a tools doc, changelog
 
 ## Acceptance
 
@@ -55,3 +55,20 @@ the directory.
 
 - Per-source health, retries and policies; tool marketplaces; OAuth.
 - The directory and the engine: epic 28.
+
+## Follow-ups (from the 2026-12-11 audit)
+
+- Grants contradict the capability self-defence (pre-existing, inherited): a session or
+  always grant exempts the operation at the gate, but the gated capability still requires
+  its own decision proof for the call — so a second call with different arguments after
+  "Approve in this session" fails without a re-prompt, and only exact replays of approved
+  arguments run. Fail-closed, not a safety hole; mcp.callTool carries the same
+  contradiction. The root sits in the approval/gate layer and wants its own epic.
+- `runInShell` kills the shell, not the process tree: children a command backgrounded
+  outlive the timeout or flood kill. A process-group kill (`detached: true` plus
+  `kill(-pid)`) would be tighter.
+- The terminal and websearch test mocks answer `listFacts` without honouring the query's
+  types, order and limit; every wrong-query failure mode is fail-closed, but the context
+  mock already mirrors the real store and these should for symmetry.
+- `mcp.callTool`'s source check lacks the forged-source test the terminal and websearch
+  now carry — the same gap, one extension over.

@@ -9,6 +9,29 @@ const WINDOW_TOKENS = 8192;
 const PERSONA =
   'You are Anvil, a local desktop core. Answer plainly and briefly, and say when you do not know.';
 
+// The persona carries the current time so the model answers "now" without a tool round trip.
+export function buildPersonaMessage(
+  now = new Date(),
+  // A host without tz data resolves an empty zone; the formatter would throw on it.
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+) {
+  const local = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(now);
+  const offset = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' })
+    .formatToParts(now)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  const line = `Current time: ${local} ${zone}${offset === undefined ? '' : ` (${offset})`}.`;
+  return { role: 'system', content: `${PERSONA}\n\n${line}` };
+}
+
 const activityStepSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('thinking'), seconds: z.number().min(0), summary: z.string() }),
   z.object({ kind: z.literal('call'), capability: z.string().min(1), meta: z.string() }),
@@ -145,7 +168,7 @@ function summariseExchanges(exchanges) {
 // The persona plus the whole planned history: the exact messages the overflow check and the
 // plan step measure, so the two never disagree about whether the session fits.
 function fullPlanMessages(history) {
-  return [{ role: 'system', content: PERSONA }, ...listHistoryMessages(history)];
+  return [buildPersonaMessage(), ...listHistoryMessages(history)];
 }
 
 // The request the model answers with a compaction summary: the folded turns as plain
@@ -230,7 +253,7 @@ const contextBuild = defineCapability({
     // The session's model and window when the flow names them, the extension's own when not.
     const model = input.model ?? MODEL;
     const windowTokens = input.windowTokens ?? WINDOW_TOKENS;
-    const persona = { role: 'system', content: PERSONA };
+    const persona = buildPersonaMessage();
     let messages = [persona, ...listHistoryMessages(input.history)];
     if (calculateMessageTokens(messages) > windowTokens) {
       const compacted = await compactToFit(
@@ -275,7 +298,7 @@ const contextDescribe = defineCapability({
     model: input.model ?? MODEL,
     windowTokens: input.windowTokens ?? WINDOW_TOKENS,
     layers: [
-      { name: 'Persona', tokens: estimateTokens(PERSONA) },
+      { name: 'Persona', tokens: estimateTokens(buildPersonaMessage().content) },
       { name: 'History', tokens: calculateMessageTokens(listHistoryMessages(input.history)) },
       { name: 'Attachments', tokens: 0 },
     ],
@@ -356,6 +379,9 @@ const contextCommitCompaction = defineCapability({
 // The directory: the one map from tool name to contribution. Definitions and execution sit
 // together, so what the model sees and what runs cannot drift apart (ADR-0024).
 const directory = new Map();
+// A runtime withdrawal has no fact of its own, so the directory remembers the names it
+// dropped; the backfill reads the log, and this is what stops it undoing a withdrawal.
+const withdrawnNames = new Set();
 // The decision fact is the only proof a resume has: the gate froze the call under this
 // exact tool and id, a human approved it, and the log outlives every process.
 const frozenDecision = (ctx, name, approvalId) => {
@@ -382,6 +408,25 @@ const toolActionSchema = z.object({
   capabilityId: z.string().min(1),
   extras: z.record(z.string(), z.unknown()).optional(),
 });
+
+// Puts one valid declaration under its extension; false when another owner holds the name,
+// so a declaration can never take over a tool another extension contributed.
+function registerDeclaration(tool, extensionId) {
+  const existing = directory.get(tool.name);
+  if (existing !== undefined && existing.extensionId !== extensionId) return false;
+  directory.set(tool.name, {
+    name: tool.name,
+    ...(tool.description === undefined ? {} : { description: tool.description }),
+    ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
+    action: {
+      capabilityId: tool.capabilityId,
+      ...(tool.extras === undefined ? {} : { extras: tool.extras }),
+    },
+    trustClass: tool.trustClass,
+    extensionId,
+  });
+  return true;
+}
 
 const contextRegisterTool = defineCapability({
   id: 'context.registerTool',
@@ -431,23 +476,48 @@ const contextRegisterDeclaredTools = defineCapability({
     for (const candidate of payload.declaredTools ?? []) {
       const declaration = toolDeclarationSchema.safeParse(candidate);
       if (!declaration.success) continue;
-      const tool = declaration.data;
-      const existing = directory.get(tool.name);
-      // One owner per name, as in registration: a declaration cannot take over a tool
-      // another extension contributed.
-      if (existing !== undefined && existing.extensionId !== extensionId) continue;
-      directory.set(tool.name, {
-        name: tool.name,
-        ...(tool.description === undefined ? {} : { description: tool.description }),
-        ...(tool.inputSchema === undefined ? {} : { inputSchema: tool.inputSchema }),
-        action: {
-          capabilityId: tool.capabilityId,
-          ...(tool.extras === undefined ? {} : { extras: tool.extras }),
-        },
-        trustClass: tool.trustClass,
-        extensionId,
-      });
-      registered += 1;
+      if (registerDeclaration(declaration.data, extensionId)) registered += 1;
+    }
+    return { registered };
+  },
+});
+
+const contextBackfillDeclaredTools = defineCapability({
+  id: 'context.backfillDeclaredTools',
+  description:
+    'Holds the tools this process loaded: an extension approved before this one existed emitted its loaded fact to no flow, and the directory catches up from the log. Facts older than the last app.started belong to a dead process and never enter.',
+  input: z.object({}),
+  output: z.object({ registered: z.number().int().min(0) }),
+  run: async (_input, ctx) => {
+    // The newest rows first: the first sighting of an extension is its latest state, so a
+    // disable or revoke after a load withdraws the load instead of racing it.
+    const facts = await ctx.listFacts({
+      types: ['extension.loaded', 'extension.disabled', 'extension.revoked', 'app.started'],
+      order: 'desc',
+      limit: 500,
+    });
+    // The log outlives the process: a loaded fact older than the last app.started is a dead
+    // process's, and it may not even load that extension now. No marker in the window means
+    // every row is newer than the real last marker, so the whole window is this process.
+    const marker = facts.find((fact) => fact.type === 'app.started');
+    const current = marker === undefined ? facts : facts.filter((fact) => fact.seq > marker.seq);
+    const latest = new Map();
+    for (const fact of current) {
+      // Only the core emits under 'extension'; a capability emits under its own source.
+      if (fact.source !== 'extension') continue;
+      const extensionId = fact.payload?.extensionId;
+      if (typeof extensionId !== 'string' || latest.has(extensionId)) continue;
+      latest.set(extensionId, fact);
+    }
+    let registered = 0;
+    for (const [extensionId, fact] of latest) {
+      if (fact.type !== 'extension.loaded') continue;
+      for (const candidate of fact.payload?.declaredTools ?? []) {
+        const declaration = toolDeclarationSchema.safeParse(candidate);
+        if (!declaration.success) continue;
+        if (withdrawnNames.has(declaration.data.name)) continue;
+        if (registerDeclaration(declaration.data, extensionId)) registered += 1;
+      }
     }
     return { registered };
   },
@@ -497,6 +567,7 @@ const contextWithdrawTool = defineCapability({
       return { reason: `${input.name} belongs to ${entry.extensionId}` };
     }
     directory.delete(input.name);
+    withdrawnNames.add(input.name);
     return { withdrawn: input.name };
   },
 });
@@ -594,6 +665,7 @@ export default defineExtension({
     contextCommitCompaction,
     contextRegisterTool,
     contextRegisterDeclaredTools,
+    contextBackfillDeclaredTools,
     contextWithdrawOwnerTools,
     contextWithdrawTool,
     contextListToolDefinitions,
